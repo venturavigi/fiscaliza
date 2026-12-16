@@ -2,11 +2,11 @@
 
 App para enviar recibos de pagamento (holerites) em PDF e ver as contas, o IRRF, a previdência e o FGTS conferidos mês a mês. App independente, com contas próprias no Supabase e no Cloudflare.
 
-Para trocar o nome: `public/config.js` (`name`), `public/manifest.webmanifest`, o `<title>` do `public/index.html` e `name` no `wrangler.jsonc` (o nome do Worker vira o começo do endereço).
+Para trocar o nome: `public/config.js` (`name`), `public/manifest.webmanifest` e o `<title>` do `public/index.html`. O endereço vem do nome do projeto no Cloudflare Pages (`fiscaliza-app`).
 
 ## Como é feito
 
-- Site só de arquivos (`public/`), publicado como Worker no Cloudflare. Não há build: o que está em `public/` é o que vai para o ar.
+- Site só de arquivos (`public/`), publicado no Cloudflare Pages. Não há build: o que está em `public/` é o que vai para o ar.
 - `public/shell.js`: login (cadastro, confirmação por e-mail, troca de senha) e guarda dos recibos.
 - `public/folha.js`: leitura dos recibos com pdf.js e conferências.
 - Recibos: o PDF fica no armazenamento privado `recibos` do Supabase, na pasta do usuário, e numa linha da tabela `recibos`. Uma cópia fica no navegador para abrir rápido; ao entrar, só é baixado o que falta.
@@ -22,12 +22,11 @@ Para trocar o nome: `public/config.js` (`name`), `public/manifest.webmanifest`, 
 5. **Authentication → Sign In / Providers → Email**: deixe **Confirm email** ligado (o app já avisa o usuário para confirmar).
 6. Os e-mails de confirmação saem do Supabase, com limite baixo de envios por hora. Para abrir ao público, configure um SMTP próprio em **Authentication → Emails → SMTP Settings**.
 
-### 2. Cloudflare (com o e-mail novo)
-1. Crie a conta em cloudflare.com.
-2. Em **Workers & Pages**, escolha o seu subdomínio `workers.dev`. Ele aparece no endereço: `fiscaliza.<subdominio>.workers.dev`.
-3. No computador, nesta pasta: `npm install` e depois `npx wrangler login` (entre com a conta nova).
-4. `npm run deploy`. No fim aparece o endereço do site.
-5. Domínio próprio (opcional): no painel do Worker, **Settings → Domains & Routes → Add → Custom domain**. Depois atualize o Site URL e os Redirect URLs do Supabase (passo 1.4) e, se quiser, mude `workers_dev` para `false` no `wrangler.jsonc`.
+### 2. Cloudflare (Pages)
+O site é um projeto do **Cloudflare Pages** ligado ao repositório `venturavigi/fiscaliza`: cada envio ao branch `main` é publicado sozinho em **https://fiscaliza-app.pages.dev**.
+- Configuração do projeto: Framework preset *None*, Build command vazio, Build output directory `public`.
+- Publicar do computador, sem GitHub (opcional): `npm install`, `npx wrangler login` (conta do Fiscaliza) e `npm run deploy`.
+- Domínio próprio (opcional): no projeto do Pages, **Custom domains → Set up a custom domain**. Depois atualize o Site URL e os Redirect URLs do Supabase (passo 1.4).
 
 ### 3. Antes de abrir ao público
 - Revise `public/privacidade.html` (é um modelo) e preencha os campos entre colchetes. Os recibos têm CPF, salário e conta bancária.
@@ -35,7 +34,7 @@ Para trocar o nome: `public/config.js` (`name`), `public/manifest.webmanifest`, 
 
 ## Atualizar
 
-Mude os arquivos em `public/` e rode `npm run deploy` (roda os testes antes). Ao mudar um `.js` ou `.css`, suba o `?v=` dele no `index.html`.
+Mude os arquivos em `public/` e envie ao `main` do GitHub: o Cloudflare publica sozinho. Ao mudar um `.js` ou `.css`, suba o `?v=` dele no `index.html`.
 
 ## Testes
 

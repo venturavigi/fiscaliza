@@ -1,12 +1,8 @@
 {
   "$schema": "./node_modules/wrangler/config-schema.json",
-  // Site só de arquivos (sem código no servidor): tudo em ./public. O endereço é
-  // https://<name>.<seu-subdominio>.workers.dev, ou o domínio próprio ligado no painel do Cloudflare.
-  "name": "fiscaliza",
+  // Site só de arquivos no Cloudflare Pages: https://fiscaliza-app.pages.dev
+  // Publica sozinho a cada envio ao branch main do GitHub (venturavigi/fiscaliza).
+  "name": "fiscaliza-app",
   "compatibility_date": "2026-12-02",
-  "assets": {
-    "directory": "./public",
-    "not_found_handling": "single-page-application"
-  },
-  "workers_dev": true
+  "pages_build_output_dir": "./public"
 }
