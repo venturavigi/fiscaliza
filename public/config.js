@@ -5,6 +5,6 @@
 window.APP_CONFIG = {
   name: 'Fiscaliza',
   tagline: 'Vigilância Sanitária: agenda, retornos, legislação e folha',
-  supabaseUrl: '',
-  supabaseKey: '',
+  supabaseUrl: 'https://pdifzvxubmikaeioivre.supabase.co',
+  supabaseKey: 'sb_publishable_P7OswIy48xWdwIPzqrekKg_iafq-n8T',
 };
