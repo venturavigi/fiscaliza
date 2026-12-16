@@ -1,0 +1,735 @@
+// @ts-nocheck
+// Função "legislacao" do Fiscaliza em um arquivo só (para colar no painel do Supabase: Edge Functions → legislacao → Code).
+// Função do servidor (Supabase Edge Function "legislacao"): baixa normas das páginas oficiais e confere as novas.
+// Ações (corpo JSON):
+//   { acao: "importar", url, esfera }  → baixa a página, separa os artigos, acha alterações/revogações e guarda.
+//   { acao: "atualizar", id }          → confere se o texto da norma mudou na fonte e atualiza.
+//   { acao: "coletar" }                → confere as fontes cadastradas e guarda só as normas sanitárias novas
+//                                        (e as publicações novas do Diário Oficial de SC com as palavras da fonte, ex.: Indaial).
+//   { acao: "doe_buscar", termo, de, ate } → procura no Diário Oficial de SC e guarda o que achar.
+//   { acao: "doe_texto", id }          → baixa o texto inteiro de uma publicação do Diário Oficial de SC.
+//   { acao: "doe_edicoes", data }      → edições do Diário Oficial de SC de um dia (com o PDF), de 03/10/2011 até hoje.
+//   { acao: "testar" }                 → diz se o servidor consegue abrir cada fonte.
+//   { acao: "conta_criar", nome, usuario, senha, nivel, equipe_id } → cria a conta (Coordenação, Administrativo, Administrador).
+//   { acao: "conta_senha", id, senha } → troca a senha de outra pessoa (mesmos níveis).
+// Quem chama: um usuário logado (pelo app) ou o agendamento do banco (cabeçalho x-coleta-segredo = segredo COLETA_SEGREDO).
+// Só baixa de endereços oficiais (*.gov.br, *.leg.br e o AnvisaLegis da Anvisa). Nada dos recibos passa por aqui.
+import { createClient } from 'npm:@supabase/supabase-js@2';
+
+// ---------- leitura de normas (legis-texto.js) ----------
+/* Leitura do texto de uma norma: transforma a página (HTML do Planalto, por exemplo), um texto colado ou o texto
+   de um PDF em partes (títulos, capítulos, seções, artigos, itens de anexo), marca o que está revogado (riscado)
+   e acha as alterações citadas no próprio texto ("Redação dada pela Lei nº ...", "Revogado pelo Decreto nº ...").
+   Mesmo arquivo usado na função do servidor (supabase/functions/legislacao/legis-texto.js): mantenha os dois iguais. */
+
+const ENT = { nbsp: ' ', amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", ordm: 'º', ordf: 'ª', deg: '°', sect: '§', ndash: '–', mdash: '—',
+  laquo: '«', raquo: '»', ldquo: '“', rdquo: '”', lsquo: '‘', rsquo: '’', hellip: '…', middot: '·', bull: '•',
+  aacute: 'á', eacute: 'é', iacute: 'í', oacute: 'ó', uacute: 'ú', Aacute: 'Á', Eacute: 'É', Iacute: 'Í', Oacute: 'Ó', Uacute: 'Ú',
+  agrave: 'à', Agrave: 'À', acirc: 'â', ecirc: 'ê', ocirc: 'ô', Acirc: 'Â', Ecirc: 'Ê', Ocirc: 'Ô', atilde: 'ã', otilde: 'õ', Atilde: 'Ã', Otilde: 'Õ',
+  ccedil: 'ç', Ccedil: 'Ç', uuml: 'ü', Uuml: 'Ü' };
+function decodificar(s) {
+  return String(s || '').replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (m, e) => {
+    if (e[0] === '#') { const n = e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10); return Number.isFinite(n) ? String.fromCodePoint(n) : m; }
+    return ENT[e] ?? ENT[e.toLowerCase()] ?? m;
+  });
+}
+
+/* HTML → linhas de texto. O que está dentro de <strike>, <s> ou <del> fica entre ~~ e ~~. */
+function htmlParaLinhas(h) {
+  let s = String(h || '');
+  s = s.replace(/<!--[\s\S]*?-->/g, ' ').replace(/<(script|style|head|noscript)\b[\s\S]*?<\/\1>/gi, ' ');
+  s = s.replace(/<(strike|s|del)\b[^>]*>/gi, '\u0001').replace(/<\/(strike|s|del)\s*>/gi, '\u0002');
+  s = s.replace(/<br\s*\/?>/gi, '\n').replace(/<\/?(p|div|h[1-6]|li|tr|table|blockquote|center|section|article)\b[^>]*>/gi, '\n');
+  s = s.replace(/<[^>]+>/g, '');
+  s = decodificar(s).replace(/ /g, ' ');
+  const linhas = [];
+  let dentro = 0; // o riscado pode atravessar várias linhas
+  for (const bruta of s.split('\n')) {
+    let out = dentro > 0 ? '~~' : '';
+    for (const c of bruta) {
+      if (c === '\u0001') { if (dentro++ === 0) out += '~~'; }
+      else if (c === '\u0002') { if (dentro > 0 && --dentro === 0) out += '~~'; }
+      else out += c;
+    }
+    if (dentro > 0) out += '~~';
+    const l = out.replace(/[ \t\r\f\v]+/g, ' ').replace(/~~(\s*)~~/g, '$1').trim();
+    if (l && l.replace(/~/g, '').trim()) linhas.push(l);
+  }
+  return linhas;
+}
+
+/* Texto simples (colado ou de PDF) → linhas. */
+function textoParaLinhas(t) {
+  return String(t || '').replace(/\r/g, '').split('\n').map((l) => l.replace(/[ \t]+/g, ' ').trim()).filter(Boolean);
+}
+
+const semRisco = (l) => l.replace(/~~/g, '');
+const RE = {
+  titulo: /^T[ÍI]TULO\s+[IVXLCDM]+\b/i,
+  capitulo: /^CAP[ÍI]TULO\s+[IVXLCDM]+\b|^CAP[ÍI]TULO\s+(ÚNICO|UNICO)\b/i,
+  secao: /^(SE[ÇC][ÃA]O|SUBSE[ÇC][ÃA]O)\s+([IVXLCDM]+|ÚNICA|UNICA)\b/i,
+  anexo: /^ANEXO\b/i,
+  artigo: /^Art\.?\s*(\d+[º°o]?(?:-[A-Z])?)/i,
+  item: /^(\d{1,3}(?:\.\d{1,3}){1,5})\.?\s+\S/,
+};
+const MAIUSC = (l) => l.length < 160 && l === l.toUpperCase() && /[A-ZÀ-Ú]{3}/.test(l);
+
+/* Linhas → dispositivos { ordem, tipo, rotulo, texto, revogado }. */
+function dividirDispositivos(linhas) {
+  const out = [];
+  let atual = { tipo: 'preambulo', rotulo: '', linhas: [] };
+  const fecha = () => {
+    if (!atual.linhas.length && atual.tipo === 'preambulo') return;
+    const texto = atual.linhas.join('\n');
+    const limpo = texto.replace(/\([^)]*\)/g, '').replace(/^\s*(~~)?\s*Art\.?\s*\S+\s*/i, '').trim();
+    const riscado = texto.replace(/~~[\s\S]*?~~/g, '').replace(/\([^)]*\)/g, '').replace(/[\s.,;:–-]/g, '');
+    const revogado = atual.tipo === 'artigo' && (riscado.length === 0 || /^\(?\s*(~~)?\s*Revogad[oa]/i.test(limpo) || /^\(\s*Revogad[oa]/i.test(texto.replace(/^\s*(~~)?\s*Art\.?\s*\S+\s*/i, '').trim()));
+    out.push({ ordem: out.length + 1, tipo: atual.tipo, rotulo: atual.rotulo.slice(0, 120), texto, revogado });
+  };
+  for (const l of linhas) {
+    const s = semRisco(l).trim();
+    let m;
+    const novo = (tipo, rotulo) => { fecha(); atual = { tipo, rotulo, linhas: [l] }; };
+    if (RE.titulo.test(s)) novo('titulo', s.slice(0, 120));
+    else if (RE.capitulo.test(s)) novo('capitulo', s.slice(0, 120));
+    else if (RE.secao.test(s)) novo('secao', s.slice(0, 120));
+    else if (RE.anexo.test(s) && s.length < 160) novo('anexo', s.slice(0, 120));
+    else if ((m = s.match(RE.artigo))) novo('artigo', 'Art. ' + m[1].replace(/[°o]$/, 'º'));
+    else if ((m = s.match(RE.item)) && atual.tipo !== 'preambulo') novo('artigo', 'Item ' + m[1]);
+    else if (['titulo', 'capitulo', 'secao'].includes(atual.tipo) && atual.linhas.length < 3 && MAIUSC(s)) atual.linhas.push(l); // nome do capítulo
+    else if (['titulo', 'capitulo', 'secao', 'anexo'].includes(atual.tipo) && atual.linhas.length >= 1 && !MAIUSC(s)) {
+      fecha(); atual = { tipo: 'texto', rotulo: '', linhas: [l] };
+    } else atual.linhas.push(l);
+  }
+  fecha();
+  return out;
+}
+
+const MESES = { janeiro: 1, fevereiro: 2, marco: 3, março: 3, abril: 4, maio: 5, junho: 6, julho: 7, agosto: 8, setembro: 9, outubro: 10, novembro: 11, dezembro: 12 };
+const TIPOS = [
+  ['Lei Complementar', /^LEI\s+COMPLEMENTAR/i], ['Decreto-Lei', /^DECRETO[-\s]LEI/i], ['Lei', /^LEI\b/i], ['Decreto', /^DECRETO\b/i],
+  ['RDC', /^(RDC|RESOLU[ÇC][ÃA]O\s*-\s*RDC|RESOLU[ÇC][ÃA]O\s+DA\s+DIRETORIA\s+COLEGIADA)/i], ['Resolução', /^RESOLU[ÇC][ÃA]O\b/i],
+  ['Instrução Normativa', /^INSTRU[ÇC][ÃA]O\s+NORMATIVA/i], ['Portaria', /^PORTARIA\b/i], ['Medida Provisória', /^MEDIDA\s+PROVIS/i],
+];
+const VERBOS = /^(Disp[õo]e|Institui|Altera|Aprova|Estabelece|Regulamenta|Define|Cria|Fixa|Determina|Proíbe|Proibe|Autoriza|Atualiza|Revoga|Inclui|Acrescenta)\b/i;
+
+/* Tipo, número, data, ementa e se a norma inteira foi revogada. */
+function metadados(linhas) {
+  const r = { tipo: '', numero: '', ano: null, data: null, ementa: '', revogada: false };
+  let iTitulo = -1;
+  for (let i = 0; i < Math.min(linhas.length, 40); i++) {
+    const s = semRisco(linhas[i]).trim();
+    const t = TIPOS.find(([, re]) => re.test(s));
+    if (!t) continue;
+    const m = s.match(/N[º°o.]?\s*([\d.]+(?:[-/][\dA-Z]+)?)/i);
+    if (!m) continue;
+    r.tipo = t[0]; r.numero = m[1].replace(/\.$/, ''); iTitulo = i;
+    const d = s.match(/DE\s+(\d{1,2})\s*[º°o]?\s+DE\s+([A-ZÇa-zç]+)\s+DE\s+(\d{4})/i);
+    if (d) {
+      const mes = MESES[d[2].toLowerCase()];
+      r.ano = Number(d[3]);
+      if (mes) r.data = `${d[3]}-${String(mes).padStart(2, '0')}-${String(d[1]).padStart(2, '0')}`;
+    } else { const a = s.match(/(?:DE|\/)\s*(\d{4})\b/); if (a) r.ano = Number(a[1]); }
+    break;
+  }
+  const ini = iTitulo + 1;
+  for (let i = ini; i < Math.min(linhas.length, ini + 12); i++) {
+    const s = semRisco(linhas[i]).trim();
+    if (!r.ementa && VERBOS.test(s)) r.ementa = s.replace(/\s*\((Vide|Regulamento|Mensagem)[^)]*\)/gi, '').slice(0, 4000);
+    if (/^\(?\s*Revogad[ao]\s+pel[ao]/i.test(s) && i < ini + 6) r.revogada = true;
+  }
+  if (!r.ementa && iTitulo >= 0 && linhas[ini] && !RE.artigo.test(semRisco(linhas[ini]))) r.ementa = semRisco(linhas[ini]).slice(0, 4000);
+  return r;
+}
+
+/* Alterações citadas no texto → eventos da linha do tempo, um por ato que alterou. */
+function eventosDoTexto(dispositivos) {
+  const porAto = new Map();
+  const re = /\(\s*(Reda[çc][ãa]o\s+dada|Inclu[íi]d[oa]|Acrescid[oa]|Acrescentad[oa]|Revogad[oa]|Renumerad[oa])\s+(?:pel[oa]s?|por)\s+([^()]{4,200}?)\s*\)/gi;
+  for (const d of dispositivos) {
+    const txt = semRisco(d.texto);
+    let m;
+    while ((m = re.exec(txt))) {
+      const verbo = m[1].toLowerCase();
+      const tipo = verbo.startsWith('revog') ? 'revoga_parcial' : verbo.startsWith('reda') || verbo.startsWith('renum') ? 'altera' : 'inclui';
+      const ato = m[2].replace(/\s+/g, ' ').replace(/[.;,]$/, '').trim();
+      const chave = tipo + '|' + ato.toLowerCase();
+      if (!porAto.has(chave)) {
+        const ano = (ato.match(/\b(1[89]\d{2}|2[01]\d{2})\b/) || [])[1];
+        porAto.set(chave, { tipo, ato: ato.slice(0, 300), ano: ano ? Number(ano) : null, lista: [] });
+      }
+      const ev = porAto.get(chave);
+      if (d.rotulo && !ev.lista.includes(d.rotulo)) ev.lista.push(d.rotulo);
+    }
+  }
+  return [...porAto.values()]
+    .map((e) => ({ tipo: e.tipo, ato: e.ato, ano: e.ano, dispositivos: e.lista.join(', ').slice(0, 2000) }))
+    .sort((a, b) => (a.ano || 0) - (b.ano || 0));
+}
+
+/* Tudo junto: página ou texto → { meta, dispositivos, eventos, hash }. */
+function lerNorma(conteudo, { html = false } = {}) {
+  const linhas = html ? htmlParaLinhas(conteudo) : textoParaLinhas(conteudo);
+  const meta = metadados(linhas);
+  const dispositivos = dividirDispositivos(linhas);
+  const eventos = eventosDoTexto(dispositivos);
+  return { meta, dispositivos, eventos, hash: resumo(dispositivos.map((d) => d.texto).join('\n')) };
+}
+
+/* Impressão digital do texto, para saber se mudou desde a última conferência. */
+function resumo(t) {
+  let h1 = 0x811c9dc5, h2 = 0x01000193;
+  for (let i = 0; i < t.length; i++) { const c = t.charCodeAt(i); h1 = Math.imul(h1 ^ c, 16777619) >>> 0; h2 = Math.imul(h2 + c, 2246822519) >>> 0; }
+  return h1.toString(16).padStart(8, '0') + h2.toString(16).padStart(8, '0') + t.length.toString(16);
+}
+
+// ---------- leitores das fontes (fontes.js) ----------
+/* Leitores das fontes oficiais usadas pela coleta. Só transformam o que a fonte devolve em listas simples;
+   quem baixa e grava é o index.ts. Funções puras, testadas em tests/vigilancia.test.mjs.
+   - Senado (Dados Abertos): lista JSON de leis e decretos federais do ano, com ementa.
+   - ALESC (leis.alesc.sc.gov.br): exportação CSV da pesquisa, ordenada pelas mais recentes.
+   - Anvisa (anvisalegis.datalegis.net): página "Extrato DOU Anvisa" com os atos do dia.
+   - Diário Oficial de SC (portal.doe.sea.sc.gov.br): busca de publicações (JSON) e lista de edições (JSON). */
+
+const DOE = 'https://portal.doe.sea.sc.gov.br';
+
+/* "15/12/2026" → "2026-12-15". */
+function dataBR(s) {
+  const m = String(s || '').match(/(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+  return m ? `${m[3]}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}` : null;
+}
+
+/* ---------- Senado ---------- */
+const SENADO_TIPO = { 'LEI-n': 'Lei', 'LCP-n': 'Lei Complementar', 'DEC-n': 'Decreto', 'MPV-n': 'Medida Provisória', 'DLG-n': 'Decreto Legislativo' };
+const URN_TIPO = { Lei: 'lei', 'Lei Complementar': 'lei.complementar', Decreto: 'decreto', 'Medida Provisória': 'medida.provisoria', 'Decreto Legislativo': 'decreto.legislativo' };
+
+/* Endereço do texto no Planalto (padrão das leis e decretos desde 2007). */
+function enderecoPlanalto(tipo, numero, ano) {
+  if (!numero || !ano || ano < 2007) return null;
+  const ini = 2007 + Math.floor((ano - 2007) / 4) * 4; // mandatos: 2007-2010, ..., 2023-2026, 2027-2030
+  const pasta = { Lei: ['lei', 'L'], 'Lei Complementar': ['lei', 'Lcp'], Decreto: ['decreto', 'D'] }[tipo];
+  if (!pasta) return null;
+  const n = String(numero).replace(/\D/g, '');
+  if (tipo === 'Lei Complementar') return `https://www.planalto.gov.br/ccivil_03/leis/lcp/Lcp${n}.htm`;
+  return `https://www.planalto.gov.br/ccivil_03/_ato${ini}-${ini + 3}/${ano}/${pasta[0]}/${pasta[1]}${n}.htm`;
+}
+
+/* JSON de /dadosabertos/legislacao/lista → [{ tipo, numero, ano, data, ementa, url, planalto }]. */
+function lerSenado(json) {
+  let docs = json?.ListaDocumento?.documentos?.documento || [];
+  if (!Array.isArray(docs)) docs = [docs];
+  return docs.map((d) => {
+    const tipo = SENADO_TIPO[d.tipo] || d.descricao || 'Lei';
+    const data = dataBR(d.dataassinatura);
+    const ano = Number(d.anoassinatura) || (data ? Number(data.slice(0, 4)) : null);
+    const numero = String(d.numero || '').replace(/^0+/, '');
+    const urn = URN_TIPO[tipo] && data && numero ? `urn:lex:br:federal:${URN_TIPO[tipo]}:${data};${numero}` : null;
+    return {
+      tipo, numero, ano, data, ementa: String(d.ementa || '').trim(),
+      url: urn ? 'https://normas.leg.br/?urn=' + urn : `https://legis.senado.leg.br/dadosabertos/legislacao/${d.id}`,
+      planalto: enderecoPlanalto(tipo, numero, ano),
+    };
+  }).filter((x) => x.numero);
+}
+
+/* ---------- ALESC (CSV separado por ponto e vírgula, com aspas) ---------- */
+function lerCSV(texto, sep = ';') {
+  const linhas = []; let campo = '', linha = [], aspas = false;
+  const t = String(texto || '').replace(/^﻿/, '');
+  for (let i = 0; i < t.length; i++) {
+    const c = t[i];
+    if (aspas) {
+      if (c === '"') { if (t[i + 1] === '"') { campo += '"'; i++; } else aspas = false; } else campo += c;
+    } else if (c === '"') aspas = true;
+    else if (c === sep) { linha.push(campo); campo = ''; }
+    else if (c === '\n') { linha.push(campo); linhas.push(linha); linha = []; campo = ''; }
+    else if (c !== '\r') campo += c;
+  }
+  if (campo || linha.length) { linha.push(campo); linhas.push(linha); }
+  return linhas;
+}
+
+/* CSV da ALESC → [{ tipo, numero, ano, data, ementa, url }], na ordem do arquivo. */
+function lerAlesc(csv) {
+  const [cab, ...resto] = lerCSV(csv);
+  if (!cab) return [];
+  const col = (nome) => cab.findIndex((c) => c.trim().toLowerCase().startsWith(nome));
+  const iNome = col('lei'), iTipo = col('tipo'), iData = col('data'), iEmenta = col('ementa'), iUrl = col('url');
+  return resto.filter((l) => l[iUrl]?.startsWith('http')).map((l) => {
+    const nome = l[iNome] || '', data = dataBR(l[iData]);
+    const numero = ((nome.match(/n[º°o.]*\s*([\d.]+)/i) || [])[1] || '').replace(/\./g, '');
+    return { tipo: (l[iTipo] || 'Lei').trim(), numero, ano: data ? Number(data.slice(0, 4)) : null, data, ementa: (l[iEmenta] || '').replace(/\s+/g, ' ').trim(), url: l[iUrl].trim(), nome: nome.trim() };
+  });
+}
+
+/* ---------- Anvisa: Extrato DOU ---------- */
+const ANVISA_TIPOS = /Resolu[çc][ãa]o da Diretoria Colegiada|\bRDC\b|Instru[çc][ãa]o Normativa|\bIN\b|Portaria/i;
+function lerAnvisa(htmlTxt, base = 'https://anvisalegis.datalegis.net/') {
+  const out = []; const vistos = new Set();
+  const re = /<a\b[^>]*href\s*=\s*["']([^"']*detalharAtosArvore[^"']*)["'][^>]*>([\s\S]*?)<\/a>/gi;
+  let m;
+  while ((m = re.exec(htmlTxt))) {
+    const url = new URL(decodificar(m[1]), base).toString();
+    if (vistos.has(url)) continue; vistos.add(url);
+    const texto = htmlParaLinhas(m[2]).join(' ').replace(/\s+/g, ' ').trim()
+      .replace(/^(VIGENTE|REVOGAD[OA]|RETIFICADORES|ALTERADOR(ES)?)\s*/i, '');
+    const t = texto.match(/^(.*?)\s*n[º°o]\s*([\d.]+)\s*,\s*de\s*(\d{1,2}\/\d{1,2}\/\d{4})\s*(.*)$/i);
+    if (!t) continue;
+    const tipoLongo = t[1].replace(/\s*-\s*/g, ' - ').trim();
+    if (!ANVISA_TIPOS.test(tipoLongo)) continue; // "Resolução - RE" (registros, autorizações) fica de fora
+    const tipo = /Diretoria Colegiada|RDC/i.test(tipoLongo) ? 'RDC' : /Instru/i.test(tipoLongo) ? 'Instrução Normativa' : 'Portaria';
+    const data = dataBR(t[3]);
+    out.push({ tipo, numero: t[2].replace(/\./g, ''), ano: data ? Number(data.slice(0, 4)) : null, data, ementa: t[4].trim(), url });
+  }
+  return out;
+}
+
+/* ---------- Diário Oficial de SC ---------- */
+/* Corpo da busca de publicações (mesmo formato que o portal usa). */
+const doeBusca = (termo, de, ate, from = 0, size = 50) => ({
+  busca: termo, dtIni: de, dtFim: ate, tipoBusca: 2, pagination: { from, size }, resumo: false, aCdAssunto: [], aCdCategoria: [],
+});
+
+/* Resposta de /apis/busca-materia → linhas da tabela doe_publicacoes (sem o texto completo). */
+function lerDoe(json, termo) {
+  return (json?.materias || []).filter((m) => m && m.id && !m.cancelada).map((m) => ({
+    id: Number(m.id), cd_jornal: Number(m.cdJornal) || null, edicao: String(m.nrJornal || ''), data: String(m.publicacao || '').slice(0, 10),
+    categoria: String(m.categoria || ''), assunto: String(m.assunto || ''), resumo: String(m.resumo || '').replace(/[ \t]+/g, ' ').trim().slice(0, 20000),
+    preview_url: m.preview && String(m.preview).startsWith(DOE + '/') ? m.preview : null,
+    extrato_url: `${DOE}/#/portal/edicao/${m.cdJornal}/materia/${m.id}`,
+    termos: termo ? [termo] : [],
+  }));
+}
+
+/* Lista de edições (/apis/jornal/) → { cdJornal: endereço do PDF }. */
+function pdfsDoe(json) {
+  const out = {};
+  for (const j of json?.records?.data || []) if (j.cdJornal && j.dsArquivo) out[j.cdJornal] = DOE + '/repositorio' + j.dsArquivo;
+  return out;
+}
+
+/* HTML da publicação (…_final.html) → texto com parágrafos. */
+function textoDoe(htmlTxt) {
+  const corpo = String(htmlTxt || '').replace(/^[\s\S]*?<body[^>]*>/i, '').replace(/<\/body>[\s\S]*$/i, '');
+  return htmlParaLinhas(corpo).join('\n').slice(0, 200000);
+}
+
+// ---------- função ----------
+
+const CORS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-coleta-segredo',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+};
+const resp = (corpo: unknown, status = 200) => new Response(JSON.stringify(corpo), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
+
+const URL_SB = Deno.env.get('SUPABASE_URL')!;
+// Chave de servidor: só para a coleta automática (sem usuário). Ações de um usuário usam o login dele e as regras do banco.
+const CHAVE_SERVIDOR = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '';
+const admin = CHAVE_SERVIDOR ? createClient(URL_SB, CHAVE_SERVIDOR, { auth: { persistSession: false } }) : null;
+// deno-lint-ignore no-explicit-any
+type DB = any;
+
+const HOSTS_OK = /(^|\.)(gov\.br|leg\.br)$|^anvisalegis\.datalegis\.net$/i;
+const RELEVANTE = /sanit[aá]ri|vigil[aâ]ncia|anvisa|aliment|sa[uú]de|medicament|cosm[eé]tic|saneante|higien|zoonose|[aá]gua para consumo|agrot[oó]xic|farm[aá]cia|hospital|resíduos de servi/i;
+
+function urlPermitida(u: string) {
+  try { const x = new URL(u); return (x.protocol === 'https:' || x.protocol === 'http:') && HOSTS_OK.test(x.hostname); } catch { return false; }
+}
+
+const UA = 'Mozilla/5.0 (compatible; leitor-de-normas)';
+/* Pedido a um site oficial, com limite de tempo. */
+async function pedir(url: string, init: RequestInit = {}, segundos = 25) {
+  if (!urlPermitida(url)) throw new Error('Só dá para baixar de sites oficiais (gov.br ou leg.br).');
+  const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), segundos * 1000);
+  try {
+    const r = await fetch(url, { ...init, signal: ctl.signal, redirect: 'follow', headers: { 'User-Agent': UA, ...(init.headers || {}) } });
+    if (!r.ok) throw new Error(`A página respondeu com erro ${r.status}.`);
+    if (!urlPermitida(r.url)) throw new Error('A página redirecionou para um site que não é oficial.');
+    return r;
+  } catch (e) {
+    if ((e as Error).name === 'AbortError') throw new Error('O site demorou demais para responder.');
+    throw e;
+  } finally { clearTimeout(t); }
+}
+async function pedirJSON(url: string, init: RequestInit = {}) {
+  const r = await pedir(url, { ...init, headers: { Accept: 'application/json', ...(init.headers || {}) } });
+  return await r.json();
+}
+
+async function baixar(url: string) {
+  const r = await pedir(url);
+  {
+    const tipo = r.headers.get('content-type') || '';
+    if (/pdf/i.test(tipo)) throw new Error('Este endereço é um PDF. Baixe o arquivo e use a opção "Arquivo PDF".');
+    const buf = new Uint8Array(await r.arrayBuffer());
+    if (buf.length > 8_000_000) throw new Error('Página grande demais.');
+    let cs = (tipo.match(/charset=([\w-]+)/i) || [])[1];
+    if (!cs) { const cab = new TextDecoder('latin1').decode(buf.slice(0, 4000)); cs = (cab.match(/charset=["']?([\w-]+)/i) || [])[1]; }
+    let dec: TextDecoder; try { dec = new TextDecoder(cs || 'utf-8'); } catch { dec = new TextDecoder('utf-8'); }
+    return { html: dec.decode(buf), url: r.url };
+  }
+}
+
+type Perfil = { id: string; nivel: string; ativo: boolean };
+async function quemChama(req: Request): Promise<{ perfil: Perfil | null; robo: boolean; db: DB | null; motivo: string }> {
+  const segredo = Deno.env.get('COLETA_SEGREDO');
+  if (segredo && req.headers.get('x-coleta-segredo') === segredo) return { perfil: null, robo: true, db: admin, motivo: '' };
+  const token = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
+  const chave = req.headers.get('apikey') || Deno.env.get('SUPABASE_ANON_KEY') || '';
+  if (!token || !chave) return { perfil: null, robo: false, db: null, motivo: 'sem login' };
+  const db = createClient(URL_SB, chave, { auth: { persistSession: false }, global: { headers: { Authorization: 'Bearer ' + token } } });
+  const { data, error } = await db.auth.getUser(token);
+  if (!data?.user) return { perfil: null, robo: false, db: null, motivo: 'login não reconhecido (' + (error?.message || 'sem usuário') + ')' };
+  const { data: p, error: e2 } = await db.from('perfis').select('id,nivel,ativo').eq('id', data.user.id).maybeSingle();
+  if (!p) return { perfil: null, robo: false, db, motivo: 'perfil não encontrado (' + (e2?.message || 'vazio') + ')' };
+  return { perfil: p as Perfil, robo: false, db, motivo: '' };
+}
+const liberado = (p: Perfil | null) => !!p && p.ativo && p.nivel !== 'pendente';
+const veTudo = (p: Perfil | null) => liberado(p) && ['administrativo', 'coordenacao', 'administrador'].includes(p!.nivel);
+
+const titulo = (m: { tipo: string; numero: string; ano: number | null }) => `${m.tipo}${m.numero ? ' nº ' + m.numero : ''}${m.ano ? ', de ' + m.ano : ''}`;
+
+async function gravarTexto(db: DB, id: string, lido: ReturnType<typeof lerNorma>, autor: string | null) {
+  await db.from('norma_dispositivos').delete().eq('norma_id', id);
+  for (let i = 0; i < lido.dispositivos.length; i += 400) {
+    const { error } = await db.from('norma_dispositivos').insert(lido.dispositivos.slice(i, i + 400).map((d) => ({ norma_id: id, ...d })));
+    if (error) throw error;
+  }
+  const { data: ja } = await db.from('norma_eventos').select('tipo,ato').eq('norma_id', id);
+  const tem = new Set((ja || []).map((e: { tipo: string; ato: string }) => e.tipo + '|' + String(e.ato).toLowerCase()));
+  const novos = lido.eventos.filter((e) => !tem.has(e.tipo + '|' + e.ato.toLowerCase()));
+  if (novos.length) await db.from('norma_eventos').insert(novos.map((e) => ({ norma_id: id, ...e, criado_por: autor, atualizado_por: autor })));
+  return novos.length;
+}
+
+async function importar(db: DB, url: string, esfera: string, autor: string | null, fonte = 'endereço importado', exigirRelevante = false) {
+  const { data: existe } = await db.from('normas').select('id,tipo,numero,ano').eq('url', url).maybeSingle();
+  if (existe) return { id: existe.id, nova: false, titulo: titulo(existe) };
+  const pagina = await baixar(url);
+  const lido = lerNorma(pagina.html, { html: true });
+  const artigos = lido.dispositivos.filter((d) => d.tipo === 'artigo').length;
+  if (!lido.meta.tipo || artigos === 0) throw new Error('Não encontrei uma norma com artigos nesta página. Confira se é a página do texto da norma.');
+  if (exigirRelevante && !RELEVANTE.test(lido.meta.ementa + ' ' + lido.dispositivos.slice(0, 15).map((d) => d.texto).join(' '))) return null;
+  const { data: n, error } = await db.from('normas').insert({
+    tipo: lido.meta.tipo, numero: lido.meta.numero, ano: lido.meta.ano, data: lido.meta.data, esfera: ['federal', 'sc', 'municipal'].includes(esfera) ? esfera : 'federal',
+    ementa: lido.meta.ementa, situacao: lido.meta.revogada ? 'revogada' : 'vigente', url, fonte, texto_hash: lido.hash, texto_conferido_em: new Date().toISOString(),
+    criado_por: autor, atualizado_por: autor,
+  }).select('id').single();
+  if (error) throw error;
+  await gravarTexto(db, n.id, lido, autor);
+  return { id: n.id, nova: true, titulo: titulo(lido.meta) };
+}
+
+async function atualizar(db: DB, id: string, autor: string | null) {
+  const { data: n } = await db.from('normas').select('*').eq('id', id).maybeSingle();
+  if (!n?.url) throw new Error('Esta norma não tem endereço de origem.');
+  const pagina = await baixar(n.url);
+  const lido = lerNorma(pagina.html, { html: true });
+  const agora = new Date().toISOString();
+  if (!lido.dispositivos.some((d) => d.tipo === 'artigo')) throw new Error('A página de origem não tem mais o texto da norma.');
+  if (lido.hash === n.texto_hash) { await db.from('normas').update({ texto_conferido_em: agora, atualizado_por: autor }).eq('id', id); return { mudou: false }; }
+  await gravarTexto(db, id, lido, autor);
+  await db.from('normas').update({ texto_hash: lido.hash, texto_conferido_em: agora, atualizado_por: autor, ...(lido.meta.revogada ? { situacao: 'revogada' } : {}) }).eq('id', id);
+  await db.from('norma_eventos').insert({ norma_id: id, tipo: 'texto_atualizado', data: agora.slice(0, 10), ano: Number(agora.slice(0, 4)), ato: 'Texto conferido na fonte oficial', criado_por: autor, atualizado_por: autor });
+  await db.from('informes').insert({ texto: `Norma atualizada: ${titulo(n)}. O texto mudou na fonte oficial: confira a linha do tempo na aba Legislação.` });
+  return { mudou: true };
+}
+
+function linksDaPagina(htmlTxt: string, base: string, filtro: string) {
+  const out = new Set<string>();
+  const re = /<a\b[^>]*href\s*=\s*["']([^"'#]+)["'][^>]*>/gi;
+  let m: RegExpExecArray | null;
+  let filtroRe: RegExp | null = null; try { filtroRe = filtro ? new RegExp(filtro, 'i') : null; } catch { filtroRe = null; }
+  while ((m = re.exec(htmlTxt))) {
+    try {
+      const u = new URL(m[1], base).toString();
+      if (!urlPermitida(u) || /\.(pdf|doc|docx|zip|jpg|png)$/i.test(u)) continue;
+      if (filtroRe ? !filtroRe.test(u) : !/\.html?$/i.test(new URL(u).pathname)) continue;
+      out.add(u);
+    } catch { /* link quebrado */ }
+  }
+  return [...out];
+}
+
+
+/* Dia de hoje no horário de Brasília. */
+const hojeBR = () => new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 10);
+const somaDias = (d: string, n: number) => new Date(Date.parse(d + 'T12:00:00Z') + n * 86400000).toISOString().slice(0, 10);
+const chaveNorma = (t: string, n: string, a: number | null) => `${String(t).toLowerCase()}|${String(n).replace(/\D/g, '')}|${a ?? ''}`;
+
+type Item = { tipo: string; numero: string; ano: number | null; data: string | null; ementa: string; url: string; planalto?: string | null };
+type Conhecidas = { urls: Set<string>; chaves: Set<string> };
+
+async function conhecidas(db: DB): Promise<Conhecidas> {
+  const urls = new Set<string>(), chaves = new Set<string>();
+  for (let de = 0; ; de += 1000) {
+    const { data } = await db.from('normas').select('url,tipo,numero,ano').range(de, de + 999);
+    for (const n of data || []) { if (n.url) urls.add(n.url); if (n.numero) chaves.add(chaveNorma(n.tipo, n.numero, n.ano)); }
+    if (!data || data.length < 1000) break;
+  }
+  return { urls, chaves };
+}
+
+/* Guarda uma norma achada numa fonte: tenta o texto completo; se não der, guarda só a ementa e o endereço. */
+async function guardarItem(db: DB, it: Item, esfera: string, fonte: string, autor: string | null, ja: Conhecidas, comTexto: boolean) {
+  const chave = chaveNorma(it.tipo, it.numero, it.ano);
+  if (ja.urls.has(it.url) || (it.planalto && ja.urls.has(it.planalto)) || ja.chaves.has(chave)) return false;
+  ja.chaves.add(chave); ja.urls.add(it.url);
+  if (comTexto) {
+    for (const u of [it.planalto, it.url].filter(Boolean) as string[]) {
+      try { const r = await importar(db, u, esfera, autor, fonte); if (r?.nova) { ja.urls.add(u); return true; } if (r) return false; } catch { /* sem texto nesse endereço */ }
+    }
+  }
+  const { error } = await db.from('normas').insert({
+    tipo: it.tipo.slice(0, 60), numero: it.numero.slice(0, 40), ano: it.ano, data: it.data, esfera, ementa: it.ementa.slice(0, 4000),
+    situacao: 'vigente', url: it.url, fonte, criado_por: autor, atualizado_por: autor,
+  });
+  if (error && !/duplicate|unique/i.test(error.message)) throw error;
+  return !error;
+}
+
+/* Itens novos de uma fonte com leitor próprio (Senado, ALESC, Anvisa). */
+async function itensDaFonte(f: { leitor: string; url: string }): Promise<Item[]> {
+  const limite = somaDias(hojeBR(), -120); // só o que é recente: o acervo antigo entra pela inclusão manual
+  if (f.leitor === 'senado') {
+    const ano = Number(hojeBR().slice(0, 4));
+    const anos = new Date().getUTCMonth() === 0 ? [ano, ano - 1] : [ano];
+    const out: Item[] = [];
+    for (const a of anos) {
+      const u = new URL(f.url.replace('/lista?', '/lista.json?')); u.searchParams.set('ano', String(a));
+      out.push(...lerSenado(await pedirJSON(u.toString())).filter((x: Item) => RELEVANTE.test(x.ementa)));
+    }
+    return out.filter((x) => !x.data || x.data >= limite);
+  }
+  if (f.leitor === 'alesc') return lerAlesc((await baixar(f.url)).html).slice(0, 60).filter((x) => !x.data || x.data >= limite);
+  if (f.leitor === 'anvisa') return lerAnvisa((await baixar(f.url)).html, f.url);
+  return [];
+}
+
+/* Diário Oficial de SC: guarda as publicações com a palavra procurada (ex.: Indaial) entre "de" e "ate". */
+async function coletarDoe(db: DB, termo: string, de: string | null, ate: string | null, maximo = 500) {
+  const fim = ate || hojeBR();
+  let ini = de;
+  if (!ini) {
+    const { data: ult } = await db.from('doe_publicacoes').select('data').contains('termos', [termo]).order('data', { ascending: false }).limit(1);
+    ini = ult?.[0]?.data ? somaDias(ult[0].data, -2) : somaDias(fim, -30); // primeira vez: últimos 30 dias
+  }
+  const achadas = new Map<number, ReturnType<typeof lerDoe>[number]>();
+  let total = 0;
+  for (let from = 0; from < maximo; from += 50) {
+    const j = await pedirJSON(DOE + '/apis/busca-materia', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(doeBusca(termo, ini, fim, from, 50)) });
+    total = Number(j?.total) || 0;
+    const lista = lerDoe(j, termo);
+    for (const p of lista) achadas.set(p.id, p);
+    if (!j?.materias?.length || from + 50 >= total) break;
+  }
+  if (!achadas.size) return { termo, de: ini, ate: fim, achadas: 0, novas: 0 };
+  // Endereço do PDF de cada edição.
+  let pdfs: Record<string, string> = {};
+  try { pdfs = pdfsDoe(await pedirJSON(`${DOE}/apis/jornal/?page=1&perPage=100&dtStart=${ini}%2000:00:00&dtEnd=${fim}%2023:59:59`)) as Record<string, string>; } catch { /* sem PDF, segue */ }
+  const ids = [...achadas.keys()];
+  const existentes = new Map<number, string[]>();
+  for (let i = 0; i < ids.length; i += 200) {
+    const { data } = await db.from('doe_publicacoes').select('id,termos').in('id', ids.slice(i, i + 200));
+    for (const r of data || []) existentes.set(Number(r.id), r.termos || []);
+  }
+  const novas = [...achadas.values()].filter((p) => !existentes.has(p.id)).map((p) => ({ ...p, pdf_url: (p.cd_jornal && pdfs[p.cd_jornal]) || null }));
+  for (let i = 0; i < novas.length; i += 200) {
+    const { error } = await db.from('doe_publicacoes').upsert(novas.slice(i, i + 200), { onConflict: 'id', ignoreDuplicates: true });
+    if (error) throw error;
+  }
+  for (const [id, termos] of existentes) {
+    if (!termos.includes(termo)) await db.from('doe_publicacoes').update({ termos: [...termos, termo] }).eq('id', id);
+  }
+  return { termo, de: ini, ate: fim, achadas: achadas.size, novas: novas.length };
+}
+
+async function textoDaPublicacao(db: DB, id: number) {
+  const { data: p } = await db.from('doe_publicacoes').select('id,texto,preview_url').eq('id', id).maybeSingle();
+  if (!p) throw new Error('Publicação não encontrada.');
+  if (p.texto) return { texto: p.texto };
+  if (!p.preview_url || !p.preview_url.startsWith(DOE + '/')) throw new Error('Esta publicação não tem texto no portal. Abra o PDF da edição.');
+  const texto = textoDoe((await baixar(p.preview_url)).html);
+  if (!texto) throw new Error('O portal não devolveu o texto. Abra o PDF da edição.');
+  await db.from('doe_publicacoes').update({ texto }).eq('id', id);
+  return { texto };
+}
+
+/* Edições do Diário Oficial de SC num período (com o endereço do PDF oficial). */
+async function edicoesDoe(de: string, ate: string) {
+  const j = await pedirJSON(`${DOE}/apis/jornal/?page=1&perPage=100&dtStart=${de}%2000:00:00&dtEnd=${ate}%2023:59:59`);
+  // deno-lint-ignore no-explicit-any
+  return ((j?.records?.data || []) as any[]).filter((e) => e.dsArquivo && !e.stCancelado).map((e) => ({
+    cd_jornal: Number(e.cdJornal), numero: String(e.vlNumero || ''), data: String(e.dtPublicacao || '').slice(0, 10),
+    tipo: ({ '0': 'Ordinária', '1': 'Extra' } as Record<string, string>)[String(e.tpJornal)] || 'Suplemento', paginas: Number(e.vlNumeropaginas) || null,
+    pdf_url: DOE + '/repositorio' + e.dsArquivo,
+  }));
+}
+async function guardarEdicoes(db: DB, de: string, ate: string) {
+  const eds = await edicoesDoe(de, ate);
+  if (eds.length) { const { error } = await db.from('doe_edicoes').upsert(eds, { onConflict: 'cd_jornal' }); if (error) throw error; }
+  return eds.length;
+}
+
+/* ---------- contas (criadas pela Coordenação, Administrativo ou Administrador) ---------- */
+const USUARIO_OK = /^[a-z0-9][a-z0-9._-]{1,39}$/;
+const NIVEIS_OK = ['fiscal', 'administrativo', 'coordenacao', 'administrador'];
+const senhaFraca = (s: string) => s.length < 8 || !/[a-z]/i.test(s) || !/\d/.test(s);
+async function contaCriar(db: DB, perfil: Perfil, c: { nome?: string; usuario?: string; senha?: string; nivel?: string; equipe_id?: string | null }) {
+  if (!admin) throw new Error('Falta a chave de servidor (SUPABASE_SERVICE_ROLE_KEY) na função.');
+  const nome = String(c.nome || '').trim().slice(0, 80), usuario = String(c.usuario || '').trim().toLowerCase(), senha = String(c.senha || '');
+  const nivel = NIVEIS_OK.includes(String(c.nivel)) ? String(c.nivel) : 'fiscal';
+  if (nome.length < 3) throw new Error('Escreva o nome completo.');
+  if (!USUARIO_OK.test(usuario)) throw new Error('Usuário inválido: use letras minúsculas, números e ponto (ex.: guilherme.lv).');
+  if (senhaFraca(senha)) throw new Error('Senha fraca: use pelo menos 8 caracteres, com letras e números.');
+  if (nivel === 'administrador' && perfil.nivel !== 'administrador') throw new Error('Só o Administrador cria outro Administrador.');
+  if (nivel === 'fiscal' && !c.equipe_id) throw new Error('Escolha a equipe do Fiscal.');
+  const { data: ja } = await db.from('perfis').select('id').eq('usuario', usuario).maybeSingle();
+  if (ja) throw new Error('Já existe alguém com o usuário ' + usuario + '.');
+  const { data, error } = await admin.auth.admin.createUser({
+    email: usuario + '@fiscaliza.local', password: senha, email_confirm: true,
+    user_metadata: { nome, usuario }, app_metadata: { criado_pelo_app: 'sim' },
+  });
+  if (error || !data?.user) throw new Error(/already/i.test(error?.message || '') ? 'Já existe alguém com o usuário ' + usuario + '.' : 'Não consegui criar a conta (' + (error?.message || 'sem resposta') + ').');
+  // Libera com o login de quem criou: o histórico mostra quem fez e as regras do banco conferem o nível.
+  const { error: e2 } = await db.from('perfis').update({ nome, nivel, equipe_id: c.equipe_id || null, ativo: true }).eq('id', data.user.id);
+  if (e2) { await admin.auth.admin.deleteUser(data.user.id); throw new Error('Não consegui liberar a conta (' + e2.message + ').'); }
+  return { id: data.user.id, usuario };
+}
+async function contaSenha(db: DB, perfil: Perfil, id: string, senha: string) {
+  if (!admin) throw new Error('Falta a chave de servidor (SUPABASE_SERVICE_ROLE_KEY) na função.');
+  if (senhaFraca(senha)) throw new Error('Senha fraca: use pelo menos 8 caracteres, com letras e números.');
+  const { data: alvo } = await db.from('perfis').select('id,nivel').eq('id', id).maybeSingle();
+  if (!alvo) throw new Error('Pessoa não encontrada.');
+  if (alvo.nivel === 'administrador' && perfil.nivel !== 'administrador') throw new Error('Só o Administrador troca a senha de um Administrador.');
+  const { error } = await admin.auth.admin.updateUserById(id, { password: senha });
+  if (error) throw new Error('Não consegui trocar a senha (' + error.message + ').');
+  await db.from('perfis').update({ atualizado_em: new Date().toISOString() }).eq('id', id); // fica no histórico
+  return { ok: true };
+}
+
+async function coletar(db: DB, autor: string | null) {
+  const resumo: string[] = [], avisosAlerta: string[] = []; let novas = 0, atualizadas = 0, tentativas = 0, doeNovas = 0;
+  const { data: fontes } = await db.from('legis_fontes').select('*').eq('ativa', true);
+  const ja = await conhecidas(db);
+  for (const f of fontes || []) {
+    try {
+      if (f.leitor === 'doe') {
+        const termos = String(f.termos || '').split(/[,;\n]/).map((t: string) => t.trim()).filter(Boolean);
+        for (const t of termos.length ? termos : ['Indaial']) {
+          const r = await coletarDoe(db, t, null, null);
+          doeNovas += r.novas;
+          resumo.push(`${f.nome} (${t}): ${r.novas} publicação(ões) nova(s) de ${r.achadas} achada(s) entre ${r.de} e ${r.ate}.`);
+        }
+        // Alertas: palavras procuradas no Diário Oficial inteiro.
+        const { data: alertas } = await db.from('doe_alertas').select('termo').eq('ativo', true);
+        for (const a of alertas || []) {
+          try {
+            const r = await coletarDoe(db, a.termo, null, null, 300);
+            if (r.novas) avisosAlerta.push(`"${a.termo}": ${r.novas} publicação(ões) nova(s)`);
+            resumo.push(`Alerta "${a.termo}": ${r.novas} nova(s) de ${r.achadas}.`);
+          } catch (e) { resumo.push(`Alerta "${a.termo}": erro (${(e as Error).message}).`); }
+        }
+        try { resumo.push(`Edições guardadas: ${await guardarEdicoes(db, somaDias(hojeBR(), -30), hojeBR())}.`); } catch (e) { resumo.push(`Edições: erro (${(e as Error).message}).`); }
+        await (admin ?? db).rpc('limpar_doe', { dias: 30 });
+        continue;
+      }
+      if (f.leitor && f.leitor !== 'pagina') {
+        const itens = await itensDaFonte(f);
+        let daFonte = 0;
+        for (const it of itens) {
+          if (tentativas >= 40) break;
+          const nova = await guardarItem(db, it, f.esfera, 'coleta: ' + f.nome, autor, ja, tentativas++ < 15);
+          if (nova) { novas++; daFonte++; }
+        }
+        resumo.push(`${f.nome}: ${daFonte} nova(s) de ${itens.length} recente(s).`);
+        continue;
+      }
+      const pg = await baixar(f.url);
+      const links = linksDaPagina(pg.html, pg.url, f.filtro_links).filter((u) => !ja.urls.has(u));
+      let daFonte = 0;
+      for (const u of links) {
+        if (tentativas >= 40) break; tentativas++;
+        try { const r = await importar(db, u, f.esfera, autor, 'coleta: ' + f.nome, true); ja.urls.add(u); if (r?.nova) { novas++; daFonte++; } } catch { /* página que não é norma */ }
+      }
+      resumo.push(`${f.nome}: ${daFonte} nova(s) de ${links.length} link(s) novo(s).`);
+    } catch (e) { resumo.push(`${f.nome}: erro (${(e as Error).message}).`); }
+  }
+  // Confere o texto das normas guardadas há mais tempo sem conferência.
+  const { data: velhas } = await db.from('normas').select('id').not('url', 'is', null).not('texto_hash', 'is', null).order('texto_conferido_em', { ascending: true, nullsFirst: true }).limit(10);
+  for (const v of velhas || []) { try { if ((await atualizar(db, v.id, autor)).mudou) atualizadas++; } catch { /* fonte fora do ar */ } }
+  // Avisos da coleta vão para os Informes gerais da Visão geral (autor: Coleta automática).
+  if (novas) await db.from('informes').insert({ texto: `Coleta: ${novas} norma(s) sanitária(s) nova(s) na aba Legislação.\n` + resumo.filter((l) => / [1-9]\d* nova/.test(l) && !/Alerta|Diário/.test(l)).join('\n').slice(0, 3500) });
+  if (doeNovas) await db.from('informes').insert({ texto: `Diário Oficial de SC: ${doeNovas} publicação(ões) nova(s) de Indaial. Veja na aba Diário Oficial.` });
+  if (avisosAlerta.length) await db.from('informes').insert({ texto: ('Alertas do Diário Oficial de SC: ' + avisosAlerta.join('; ') + '. Veja na aba Diário Oficial.').slice(0, 4000) });
+  await (admin ?? db).from('legis_coletas').insert({ quem: autor, novas: novas + doeNovas, atualizadas, resumo: resumo.join('\n').slice(0, 8000) });
+  return { novas, atualizadas, doe: doeNovas, resumo };
+}
+
+/* Abre cada fonte uma vez e diz se o servidor consegue ler. */
+async function testar(db: DB) {
+  const { data: fontes } = await db.from('legis_fontes').select('*').order('nome');
+  const extra = [{ nome: 'Planalto (texto das leis federais)', url: 'https://www.planalto.gov.br/ccivil_03/leis/l9294.htm', leitor: 'pagina' }];
+  const out: { nome: string; ok: boolean; detalhe: string; ms: number }[] = [];
+  await Promise.all([...(fontes || []), ...extra].map(async (f: { nome: string; url: string; leitor: string; termos?: string }) => {
+    const t0 = Date.now();
+    try {
+      let detalhe = '';
+      if (f.leitor === 'doe') {
+        const j = await pedirJSON(DOE + '/apis/busca-materia', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(doeBusca((f.termos || 'Indaial').split(',')[0].trim(), somaDias(hojeBR(), -7), hojeBR(), 0, 5)) });
+        detalhe = `${j?.total ?? 0} publicação(ões) nos últimos 7 dias`;
+      } else if (f.leitor && f.leitor !== 'pagina') {
+        detalhe = `${(await itensDaFonte(f)).length} norma(s) recente(s) lida(s)`;
+      } else {
+        const pg = await baixar(f.url); detalhe = `página aberta (${Math.round(pg.html.length / 1024)} KB)`;
+      }
+      out.push({ nome: f.nome, ok: true, detalhe, ms: Date.now() - t0 });
+    } catch (e) { out.push({ nome: f.nome, ok: false, detalhe: (e as Error).message, ms: Date.now() - t0 }); }
+  }));
+  return { fontes: out.sort((a, b) => a.nome.localeCompare(b.nome)) };
+}
+
+Deno.serve(async (req) => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
+  if (req.method !== 'POST') return resp({ erro: 'Use POST.' }, 405);
+  try {
+    const { perfil, robo, db, motivo } = await quemChama(req);
+    const corpo = await req.json().catch(() => ({}));
+    const autor = perfil?.id ?? null;
+    const negado = () => resp({ erro: motivo ? 'Entre com uma conta liberada (' + motivo + ').' : 'Só Administrativo, Coordenação ou Administrador.' }, 403);
+    if (corpo.acao === 'coletar' || corpo.acao === 'testar') {
+      if (!robo && !veTudo(perfil)) return negado();
+      if (!db) return resp({ erro: 'Chave de servidor ausente para a coleta automática.' }, 500);
+      return resp(corpo.acao === 'coletar' ? await coletar(db, autor) : await testar(db));
+    }
+    if (!liberado(perfil) || !db) return resp({ erro: 'Entre com uma conta liberada' + (motivo ? ' (' + motivo + ')' : ' (nível ' + (perfil?.nivel || '?') + ')') + '.' }, 401);
+    if (corpo.acao === 'importar') return resp(await importar(db, String(corpo.url || '').trim(), String(corpo.esfera || 'federal'), autor));
+    if (corpo.acao === 'atualizar') {
+      const { data: n } = await db.from('normas').select('criado_por').eq('id', corpo.id).maybeSingle();
+      if (!n) return resp({ erro: 'Norma não encontrada.' }, 404);
+      if (n.criado_por !== autor && !veTudo(perfil)) return resp({ erro: 'Sem permissão.' }, 403);
+      return resp(await atualizar(db, String(corpo.id), autor));
+    }
+    if (corpo.acao === 'doe_buscar') {
+      const termo = String(corpo.termo || '').trim().slice(0, 80);
+      if (termo.length < 3) return resp({ erro: 'Escreva pelo menos 3 letras para procurar.' }, 400);
+      const dia = /^\d{4}-\d{2}-\d{2}$/;
+      const de = dia.test(corpo.de) ? corpo.de : null, ate = dia.test(corpo.ate) ? corpo.ate : null;
+      return resp(await coletarDoe(db, termo, de, ate, 300));
+    }
+    if (corpo.acao === 'doe_texto') return resp(await textoDaPublicacao(db, Number(corpo.id)));
+    if (corpo.acao === 'doe_edicoes') {
+      const d = /^\d{4}-\d{2}-\d{2}$/.test(corpo.data) ? corpo.data : hojeBR();
+      if (d < '2011-10-03' || d > hojeBR()) return resp({ erro: 'O portal tem edições de 03/10/2011 até hoje.' }, 400);
+      return resp({ data: d, edicoes: await edicoesDoe(d, d) });
+    }
+    if (corpo.acao === 'conta_criar' || corpo.acao === 'conta_senha') {
+      if (!veTudo(perfil)) return resp({ erro: 'Só Coordenação, Administrativo ou Administrador criam contas e trocam senhas.' }, 403);
+      return resp(corpo.acao === 'conta_criar' ? await contaCriar(db, perfil!, corpo) : await contaSenha(db, perfil!, String(corpo.id || ''), String(corpo.senha || '')));
+    }
+    return resp({ erro: 'Ação desconhecida.' }, 400);
+  } catch (e) {
+    return resp({ erro: (e as Error).message || 'Erro no servidor.' }, 400);
+  }
+});
