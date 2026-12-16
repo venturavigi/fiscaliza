@@ -2,11 +2,16 @@
 // Ações (corpo JSON):
 //   { acao: "importar", url, esfera }  → baixa a página, separa os artigos, acha alterações/revogações e guarda.
 //   { acao: "atualizar", id }          → confere se o texto da norma mudou na fonte e atualiza.
-//   { acao: "coletar" }                → confere as fontes cadastradas e guarda só as normas sanitárias novas.
+//   { acao: "coletar" }                → confere as fontes cadastradas e guarda só as normas sanitárias novas
+//                                        (e as publicações novas do Diário Oficial de SC com as palavras da fonte, ex.: Indaial).
+//   { acao: "doe_buscar", termo, de, ate } → procura no Diário Oficial de SC e guarda o que achar.
+//   { acao: "doe_texto", id }          → baixa o texto inteiro de uma publicação do Diário Oficial de SC.
+//   { acao: "testar" }                 → diz se o servidor consegue abrir cada fonte.
 // Quem chama: um usuário logado (pelo app) ou o agendamento do banco (cabeçalho x-coleta-segredo = segredo COLETA_SEGREDO).
-// Só baixa de endereços oficiais (*.gov.br e *.leg.br). Nada dos recibos passa por aqui.
+// Só baixa de endereços oficiais (*.gov.br, *.leg.br e o AnvisaLegis da Anvisa). Nada dos recibos passa por aqui.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { lerNorma } from './legis-texto.js';
+import { lerSenado, lerAlesc, lerAnvisa, lerDoe, pdfsDoe, textoDoe, doeBusca, DOE } from './fontes.js';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -22,20 +27,36 @@ const admin = CHAVE_SERVIDOR ? createClient(URL_SB, CHAVE_SERVIDOR, { auth: { pe
 // deno-lint-ignore no-explicit-any
 type DB = any;
 
-const HOSTS_OK = /(^|\.)(gov\.br|leg\.br)$/i;
+const HOSTS_OK = /(^|\.)(gov\.br|leg\.br)$|^anvisalegis\.datalegis\.net$/i;
 const RELEVANTE = /sanit[aá]ri|vigil[aâ]ncia|anvisa|aliment|sa[uú]de|medicament|cosm[eé]tic|saneante|higien|zoonose|[aá]gua para consumo|agrot[oó]xic|farm[aá]cia|hospital|resíduos de servi/i;
 
 function urlPermitida(u: string) {
   try { const x = new URL(u); return (x.protocol === 'https:' || x.protocol === 'http:') && HOSTS_OK.test(x.hostname); } catch { return false; }
 }
 
-async function baixar(url: string) {
+const UA = 'Mozilla/5.0 (compatible; leitor-de-normas)';
+/* Pedido a um site oficial, com limite de tempo. */
+async function pedir(url: string, init: RequestInit = {}, segundos = 25) {
   if (!urlPermitida(url)) throw new Error('Só dá para baixar de sites oficiais (gov.br ou leg.br).');
-  const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 25000);
+  const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), segundos * 1000);
   try {
-    const r = await fetch(url, { signal: ctl.signal, redirect: 'follow', headers: { 'User-Agent': 'Mozilla/5.0 (compatible; leitor-de-normas)' } });
+    const r = await fetch(url, { ...init, signal: ctl.signal, redirect: 'follow', headers: { 'User-Agent': UA, ...(init.headers || {}) } });
     if (!r.ok) throw new Error(`A página respondeu com erro ${r.status}.`);
     if (!urlPermitida(r.url)) throw new Error('A página redirecionou para um site que não é oficial.');
+    return r;
+  } catch (e) {
+    if ((e as Error).name === 'AbortError') throw new Error('O site demorou demais para responder.');
+    throw e;
+  } finally { clearTimeout(t); }
+}
+async function pedirJSON(url: string, init: RequestInit = {}) {
+  const r = await pedir(url, { ...init, headers: { Accept: 'application/json', ...(init.headers || {}) } });
+  return await r.json();
+}
+
+async function baixar(url: string) {
+  const r = await pedir(url);
+  {
     const tipo = r.headers.get('content-type') || '';
     if (/pdf/i.test(tipo)) throw new Error('Este endereço é um PDF. Baixe o arquivo e use a opção "Arquivo PDF".');
     const buf = new Uint8Array(await r.arrayBuffer());
@@ -44,7 +65,7 @@ async function baixar(url: string) {
     if (!cs) { const cab = new TextDecoder('latin1').decode(buf.slice(0, 4000)); cs = (cab.match(/charset=["']?([\w-]+)/i) || [])[1]; }
     let dec: TextDecoder; try { dec = new TextDecoder(cs || 'utf-8'); } catch { dec = new TextDecoder('utf-8'); }
     return { html: dec.decode(buf), url: r.url };
-  } finally { clearTimeout(t); }
+  }
 }
 
 type Perfil = { id: string; nivel: string; ativo: boolean };
@@ -129,32 +150,183 @@ function linksDaPagina(htmlTxt: string, base: string, filtro: string) {
   return [...out];
 }
 
+
+/* Dia de hoje no horário de Brasília. */
+const hojeBR = () => new Date(Date.now() - 3 * 3600000).toISOString().slice(0, 10);
+const somaDias = (d: string, n: number) => new Date(Date.parse(d + 'T12:00:00Z') + n * 86400000).toISOString().slice(0, 10);
+const chaveNorma = (t: string, n: string, a: number | null) => `${String(t).toLowerCase()}|${String(n).replace(/\D/g, '')}|${a ?? ''}`;
+
+type Item = { tipo: string; numero: string; ano: number | null; data: string | null; ementa: string; url: string; planalto?: string | null };
+type Conhecidas = { urls: Set<string>; chaves: Set<string> };
+
+async function conhecidas(db: DB): Promise<Conhecidas> {
+  const urls = new Set<string>(), chaves = new Set<string>();
+  for (let de = 0; ; de += 1000) {
+    const { data } = await db.from('normas').select('url,tipo,numero,ano').range(de, de + 999);
+    for (const n of data || []) { if (n.url) urls.add(n.url); if (n.numero) chaves.add(chaveNorma(n.tipo, n.numero, n.ano)); }
+    if (!data || data.length < 1000) break;
+  }
+  return { urls, chaves };
+}
+
+/* Guarda uma norma achada numa fonte: tenta o texto completo; se não der, guarda só a ementa e o endereço. */
+async function guardarItem(db: DB, it: Item, esfera: string, fonte: string, autor: string | null, ja: Conhecidas, comTexto: boolean) {
+  const chave = chaveNorma(it.tipo, it.numero, it.ano);
+  if (ja.urls.has(it.url) || (it.planalto && ja.urls.has(it.planalto)) || ja.chaves.has(chave)) return false;
+  ja.chaves.add(chave); ja.urls.add(it.url);
+  if (comTexto) {
+    for (const u of [it.planalto, it.url].filter(Boolean) as string[]) {
+      try { const r = await importar(db, u, esfera, autor, fonte); if (r?.nova) { ja.urls.add(u); return true; } if (r) return false; } catch { /* sem texto nesse endereço */ }
+    }
+  }
+  const { error } = await db.from('normas').insert({
+    tipo: it.tipo.slice(0, 60), numero: it.numero.slice(0, 40), ano: it.ano, data: it.data, esfera, ementa: it.ementa.slice(0, 4000),
+    situacao: 'vigente', url: it.url, fonte, criado_por: autor, atualizado_por: autor,
+  });
+  if (error && !/duplicate|unique/i.test(error.message)) throw error;
+  return !error;
+}
+
+/* Itens novos de uma fonte com leitor próprio (Senado, ALESC, Anvisa). */
+async function itensDaFonte(f: { leitor: string; url: string }): Promise<Item[]> {
+  const limite = somaDias(hojeBR(), -120); // só o que é recente: o acervo antigo entra pela inclusão manual
+  if (f.leitor === 'senado') {
+    const ano = Number(hojeBR().slice(0, 4));
+    const anos = new Date().getUTCMonth() === 0 ? [ano, ano - 1] : [ano];
+    const out: Item[] = [];
+    for (const a of anos) {
+      const u = new URL(f.url.replace('/lista?', '/lista.json?')); u.searchParams.set('ano', String(a));
+      out.push(...lerSenado(await pedirJSON(u.toString())).filter((x: Item) => RELEVANTE.test(x.ementa)));
+    }
+    return out.filter((x) => !x.data || x.data >= limite);
+  }
+  if (f.leitor === 'alesc') return lerAlesc((await baixar(f.url)).html).slice(0, 60).filter((x) => !x.data || x.data >= limite);
+  if (f.leitor === 'anvisa') return lerAnvisa((await baixar(f.url)).html, f.url);
+  return [];
+}
+
+/* Diário Oficial de SC: guarda as publicações com a palavra procurada (ex.: Indaial) entre "de" e "ate". */
+async function coletarDoe(db: DB, termo: string, de: string | null, ate: string | null, maximo = 500) {
+  const fim = ate || hojeBR();
+  let ini = de;
+  if (!ini) {
+    const { data: ult } = await db.from('doe_publicacoes').select('data').contains('termos', [termo]).order('data', { ascending: false }).limit(1);
+    ini = ult?.[0]?.data ? somaDias(ult[0].data, -2) : somaDias(fim, -30); // primeira vez: últimos 30 dias
+  }
+  const achadas = new Map<number, ReturnType<typeof lerDoe>[number]>();
+  let total = 0;
+  for (let from = 0; from < maximo; from += 50) {
+    const j = await pedirJSON(DOE + '/apis/busca-materia', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(doeBusca(termo, ini, fim, from, 50)) });
+    total = Number(j?.total) || 0;
+    const lista = lerDoe(j, termo);
+    for (const p of lista) achadas.set(p.id, p);
+    if (!j?.materias?.length || from + 50 >= total) break;
+  }
+  if (!achadas.size) return { termo, de: ini, ate: fim, achadas: 0, novas: 0 };
+  // Endereço do PDF de cada edição.
+  let pdfs: Record<string, string> = {};
+  try { pdfs = pdfsDoe(await pedirJSON(`${DOE}/apis/jornal/?page=1&perPage=100&dtStart=${ini}%2000:00:00&dtEnd=${fim}%2023:59:59`)) as Record<string, string>; } catch { /* sem PDF, segue */ }
+  const ids = [...achadas.keys()];
+  const existentes = new Map<number, string[]>();
+  for (let i = 0; i < ids.length; i += 200) {
+    const { data } = await db.from('doe_publicacoes').select('id,termos').in('id', ids.slice(i, i + 200));
+    for (const r of data || []) existentes.set(Number(r.id), r.termos || []);
+  }
+  const novas = [...achadas.values()].filter((p) => !existentes.has(p.id)).map((p) => ({ ...p, pdf_url: (p.cd_jornal && pdfs[p.cd_jornal]) || null }));
+  for (let i = 0; i < novas.length; i += 200) {
+    const { error } = await db.from('doe_publicacoes').upsert(novas.slice(i, i + 200), { onConflict: 'id', ignoreDuplicates: true });
+    if (error) throw error;
+  }
+  for (const [id, termos] of existentes) {
+    if (!termos.includes(termo)) await db.from('doe_publicacoes').update({ termos: [...termos, termo] }).eq('id', id);
+  }
+  return { termo, de: ini, ate: fim, achadas: achadas.size, novas: novas.length };
+}
+
+async function textoDaPublicacao(db: DB, id: number) {
+  const { data: p } = await db.from('doe_publicacoes').select('id,texto,preview_url').eq('id', id).maybeSingle();
+  if (!p) throw new Error('Publicação não encontrada.');
+  if (p.texto) return { texto: p.texto };
+  if (!p.preview_url || !p.preview_url.startsWith(DOE + '/')) throw new Error('Esta publicação não tem texto no portal. Abra o PDF da edição.');
+  const texto = textoDoe((await baixar(p.preview_url)).html);
+  if (!texto) throw new Error('O portal não devolveu o texto. Abra o PDF da edição.');
+  await db.from('doe_publicacoes').update({ texto }).eq('id', id);
+  return { texto };
+}
+
 async function coletar(db: DB, autor: string | null) {
-  const resumo: string[] = []; let novas = 0, atualizadas = 0, tentativas = 0;
+  const resumo: string[] = []; let novas = 0, atualizadas = 0, tentativas = 0, doeNovas = 0;
   const { data: fontes } = await db.from('legis_fontes').select('*').eq('ativa', true);
-  const { data: conhecidas } = await db.from('normas').select('url').not('url', 'is', null);
-  const ja = new Set((conhecidas || []).map((x: { url: string }) => x.url));
+  const ja = await conhecidas(db);
   for (const f of fontes || []) {
     try {
+      if (f.leitor === 'doe') {
+        const termos = String(f.termos || '').split(/[,;\n]/).map((t: string) => t.trim()).filter(Boolean);
+        for (const t of termos.length ? termos : ['Indaial']) {
+          const r = await coletarDoe(db, t, null, null);
+          doeNovas += r.novas;
+          resumo.push(`${f.nome} (${t}): ${r.novas} publicação(ões) nova(s) de ${r.achadas} achada(s) entre ${r.de} e ${r.ate}.`);
+        }
+        continue;
+      }
+      if (f.leitor && f.leitor !== 'pagina') {
+        const itens = await itensDaFonte(f);
+        let daFonte = 0;
+        for (const it of itens) {
+          if (tentativas >= 40) break;
+          const nova = await guardarItem(db, it, f.esfera, 'coleta: ' + f.nome, autor, ja, tentativas++ < 15);
+          if (nova) { novas++; daFonte++; }
+        }
+        resumo.push(`${f.nome}: ${daFonte} nova(s) de ${itens.length} recente(s).`);
+        continue;
+      }
       const pg = await baixar(f.url);
-      const links = linksDaPagina(pg.html, pg.url, f.filtro_links).filter((u) => !ja.has(u));
+      const links = linksDaPagina(pg.html, pg.url, f.filtro_links).filter((u) => !ja.urls.has(u));
       let daFonte = 0;
       for (const u of links) {
-        if (tentativas >= 25) break; tentativas++;
-        try { const r = await importar(db, u, f.esfera, autor, 'coleta: ' + f.nome, true); ja.add(u); if (r?.nova) { novas++; daFonte++; } } catch { /* página que não é norma */ }
+        if (tentativas >= 40) break; tentativas++;
+        try { const r = await importar(db, u, f.esfera, autor, 'coleta: ' + f.nome, true); ja.urls.add(u); if (r?.nova) { novas++; daFonte++; } } catch { /* página que não é norma */ }
       }
       resumo.push(`${f.nome}: ${daFonte} nova(s) de ${links.length} link(s) novo(s).`);
     } catch (e) { resumo.push(`${f.nome}: erro (${(e as Error).message}).`); }
   }
   // Confere o texto das normas guardadas há mais tempo sem conferência.
-  const { data: velhas } = await db.from('normas').select('id').not('url', 'is', null).order('texto_conferido_em', { ascending: true, nullsFirst: true }).limit(10);
+  const { data: velhas } = await db.from('normas').select('id').not('url', 'is', null).not('texto_hash', 'is', null).order('texto_conferido_em', { ascending: true, nullsFirst: true }).limit(10);
   for (const v of velhas || []) { try { if ((await atualizar(db, v.id, autor)).mudou) atualizadas++; } catch { /* fonte fora do ar */ } }
+  const validade = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
   if (novas) {
-    await db.from('avisos').insert({ titulo: `${novas} norma(s) sanitária(s) nova(s) na aba Legislação`, texto: resumo.join('\n'), importancia: 'informativo',
-      validade: new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10), criado_por: autor, atualizado_por: autor });
+    await db.from('avisos').insert({ titulo: `${novas} norma(s) sanitária(s) nova(s) na aba Legislação`, texto: resumo.join('\n').slice(0, 4000), importancia: 'informativo',
+      validade, criado_por: autor, atualizado_por: autor });
   }
-  await (admin ?? db).from('legis_coletas').insert({ quem: autor, novas, atualizadas, resumo: resumo.join('\n').slice(0, 8000) });
-  return { novas, atualizadas, resumo };
+  if (doeNovas) {
+    await db.from('avisos').insert({ titulo: `${doeNovas} publicação(ões) nova(s) no Diário Oficial de SC`, texto: 'Veja na aba Diário Oficial.', importancia: 'informativo',
+      validade, criado_por: autor, atualizado_por: autor });
+  }
+  await (admin ?? db).from('legis_coletas').insert({ quem: autor, novas: novas + doeNovas, atualizadas, resumo: resumo.join('\n').slice(0, 8000) });
+  return { novas, atualizadas, doe: doeNovas, resumo };
+}
+
+/* Abre cada fonte uma vez e diz se o servidor consegue ler. */
+async function testar(db: DB) {
+  const { data: fontes } = await db.from('legis_fontes').select('*').order('nome');
+  const extra = [{ nome: 'Planalto (texto das leis federais)', url: 'https://www.planalto.gov.br/ccivil_03/leis/l9294.htm', leitor: 'pagina' }];
+  const out: { nome: string; ok: boolean; detalhe: string; ms: number }[] = [];
+  await Promise.all([...(fontes || []), ...extra].map(async (f: { nome: string; url: string; leitor: string; termos?: string }) => {
+    const t0 = Date.now();
+    try {
+      let detalhe = '';
+      if (f.leitor === 'doe') {
+        const j = await pedirJSON(DOE + '/apis/busca-materia', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(doeBusca((f.termos || 'Indaial').split(',')[0].trim(), somaDias(hojeBR(), -7), hojeBR(), 0, 5)) });
+        detalhe = `${j?.total ?? 0} publicação(ões) nos últimos 7 dias`;
+      } else if (f.leitor && f.leitor !== 'pagina') {
+        detalhe = `${(await itensDaFonte(f)).length} norma(s) recente(s) lida(s)`;
+      } else {
+        const pg = await baixar(f.url); detalhe = `página aberta (${Math.round(pg.html.length / 1024)} KB)`;
+      }
+      out.push({ nome: f.nome, ok: true, detalhe, ms: Date.now() - t0 });
+    } catch (e) { out.push({ nome: f.nome, ok: false, detalhe: (e as Error).message, ms: Date.now() - t0 }); }
+  }));
+  return { fontes: out.sort((a, b) => a.nome.localeCompare(b.nome)) };
 }
 
 Deno.serve(async (req) => {
@@ -164,10 +336,11 @@ Deno.serve(async (req) => {
     const { perfil, robo, db, motivo } = await quemChama(req);
     const corpo = await req.json().catch(() => ({}));
     const autor = perfil?.id ?? null;
-    if (corpo.acao === 'coletar') {
-      if (!robo && !veTudo(perfil)) return resp({ erro: motivo ? 'Entre com uma conta liberada (' + motivo + ').' : 'Só Administrativo, Coordenação ou Administrador.' }, 403);
+    const negado = () => resp({ erro: motivo ? 'Entre com uma conta liberada (' + motivo + ').' : 'Só Administrativo, Coordenação ou Administrador.' }, 403);
+    if (corpo.acao === 'coletar' || corpo.acao === 'testar') {
+      if (!robo && !veTudo(perfil)) return negado();
       if (!db) return resp({ erro: 'Chave de servidor ausente para a coleta automática.' }, 500);
-      return resp(await coletar(db, autor));
+      return resp(corpo.acao === 'coletar' ? await coletar(db, autor) : await testar(db));
     }
     if (!liberado(perfil) || !db) return resp({ erro: 'Entre com uma conta liberada' + (motivo ? ' (' + motivo + ')' : ' (nível ' + (perfil?.nivel || '?') + ')') + '.' }, 401);
     if (corpo.acao === 'importar') return resp(await importar(db, String(corpo.url || '').trim(), String(corpo.esfera || 'federal'), autor));
@@ -177,6 +350,14 @@ Deno.serve(async (req) => {
       if (n.criado_por !== autor && !veTudo(perfil)) return resp({ erro: 'Sem permissão.' }, 403);
       return resp(await atualizar(db, String(corpo.id), autor));
     }
+    if (corpo.acao === 'doe_buscar') {
+      const termo = String(corpo.termo || '').trim().slice(0, 80);
+      if (termo.length < 3) return resp({ erro: 'Escreva pelo menos 3 letras para procurar.' }, 400);
+      const dia = /^\d{4}-\d{2}-\d{2}$/;
+      const de = dia.test(corpo.de) ? corpo.de : null, ate = dia.test(corpo.ate) ? corpo.ate : null;
+      return resp(await coletarDoe(db, termo, de, ate, 300));
+    }
+    if (corpo.acao === 'doe_texto') return resp(await textoDaPublicacao(db, Number(corpo.id)));
     return resp({ erro: 'Ação desconhecida.' }, 400);
   } catch (e) {
     return resp({ erro: (e as Error).message || 'Erro no servidor.' }, 400);

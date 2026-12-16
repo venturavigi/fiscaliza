@@ -192,3 +192,14 @@ mark{background:color-mix(in srgb,#facc15 55%,transparent);color:inherit;border-
   .vs-norma-cab{grid-template-columns:1fr}
   .vs-form .vs-2c{grid-template-columns:1fr}
 }
+
+/* Diário Oficial */
+a.vs-btn{display:inline-block;text-decoration:none;border:1px solid var(--line-strong);border-radius:9px;padding:7px 13px;background:var(--surface);color:var(--text);font-weight:550;box-shadow:var(--shadow)}
+a.vs-btn:hover{background:var(--surface-2)}
+.vs-doe-item{padding:12px 0;border-top:1px solid var(--line)}
+.vs-doe-item:first-of-type{border-top:0}
+.vs-doe-item p{margin:6px 0;line-height:1.5}
+.vs-doe-meta{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:13.5px}
+.vs-doe-texto{white-space:pre-wrap;line-height:1.55;max-height:65vh;overflow:auto;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--surface-2)}
+.vs-teste-ok{color:#16a34a;font-weight:600}
+.vs-teste-erro{color:#dc2626;font-weight:600}

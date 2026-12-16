@@ -402,8 +402,19 @@ function Sinonimos() {
   </div>`;
 }
 
+const LEITORES = { pagina: 'Página com links', senado: 'Senado (Dados Abertos)', alesc: 'ALESC (exportação CSV)', anvisa: 'Anvisa (Extrato DOU)', doe: 'Diário Oficial de SC' };
+
 function Coleta() {
-  const [aberto, setAberto] = useState(false), [ocupado, setOcupado] = useState(false), [fonte, setFonte] = useState(null);
+  const [aberto, setAberto] = useState(false), [ocupado, setOcupado] = useState(false), [fonte, setFonte] = useState(null), [teste, setTeste] = useState(null);
+  const testar = async () => {
+    setTeste({ carregando: true });
+    try {
+      const { data, error } = await S.sb.functions.invoke('legislacao', { body: { acao: 'testar' } });
+      if (data?.erro) throw new Error(data.erro);
+      if (error) throw new Error('A função de legislação não respondeu. Ela já foi publicada no Supabase?');
+      setTeste(data); setAberto(true);
+    } catch (err) { setTeste(null); toast(msgErro(err)); }
+  };
   const { dados, recarregar } = useDados(async () => ({
     coletas: await q(S.sb.from('legis_coletas').select('*').order('quando', { ascending: false }).limit(5)),
     fontes: await q(S.sb.from('legis_fontes').select('*').order('nome')),
@@ -413,7 +424,7 @@ function Coleta() {
     try {
       const { data, error } = await S.sb.functions.invoke('legislacao', { body: { acao: 'coletar' } });
       if (error || data?.erro) throw new Error(data?.erro || 'A função de legislação não respondeu. Ela já foi publicada no Supabase?');
-      toast(`Coleta feita: ${data.novas} nova(s), ${data.atualizadas} atualizada(s).`); recarregar();
+      toast(`Coleta feita: ${data.novas} norma(s) nova(s), ${data.atualizadas} atualizada(s), ${data.doe || 0} publicação(ões) no Diário Oficial.`); recarregar();
     } catch (err) { toast(msgErro(err)); } finally { setOcupado(false); }
   };
   const ult = dados?.coletas?.[0];
@@ -422,12 +433,15 @@ function Coleta() {
       <p class="note">O servidor confere as fontes abaixo e baixa só as normas sanitárias que ainda não estão guardadas. Também confere se o texto das guardadas mudou.
         ${ult ? html` Última coleta: ${quandoBR(ult.quando)} (${ult.novas} nova(s), ${ult.atualizadas} atualizada(s)).` : ' Nenhuma coleta feita ainda.'}</p></div>
       <div class="vs-linha"><button onClick=${() => setAberto(!aberto)}>${aberto ? 'Esconder' : 'Fontes e histórico'}</button>
-        ${veTudo() ? html`<button class="primary" onClick=${agora} disabled=${ocupado}>${ocupado ? 'Procurando…' : 'Procurar agora'}</button>` : ''}</div></div>
+        ${veTudo() ? html`<button onClick=${testar} disabled=${teste?.carregando}>${teste?.carregando ? 'Testando…' : 'Testar acesso às fontes'}</button>
+          <button class="primary" onClick=${agora} disabled=${ocupado}>${ocupado ? 'Procurando…' : 'Procurar agora'}</button>` : ''}</div></div>
+    ${teste?.fontes ? html`<div class="vs-dia" style="display:block"><b>Teste de acesso (pelo servidor do Supabase)</b>
+      ${teste.fontes.map((t) => html`<div><span class=${t.ok ? 'vs-teste-ok' : 'vs-teste-erro'}>${t.ok ? '✓ abriu' : '✗ não abriu'}</span> ${t.nome}: ${t.detalhe} <span class="muted">(${(t.ms / 1000).toFixed(1)} s)</span></div>`)}</div>` : ''}
     ${aberto ? html`
-      <table class="vs-tab"><thead><tr><th>Fonte</th><th>Esfera</th><th>Endereço</th><th>Ativa</th><th></th></tr></thead><tbody>
-        ${(dados?.fontes || []).map((f) => html`<tr><td>${f.nome}</td><td>${ESFERAS[f.esfera]}</td><td style="word-break:break-all"><a href=${f.url} target="_blank" rel="noopener noreferrer">${f.url}</a></td><td>${f.ativa ? 'sim' : 'não'}</td>
+      <table class="vs-tab"><thead><tr><th>Fonte</th><th>Como lê</th><th>Esfera</th><th>Endereço</th><th>Ativa</th><th></th></tr></thead><tbody>
+        ${(dados?.fontes || []).map((f) => html`<tr><td>${f.nome}${f.termos ? html`<br /><small class="muted">Procura: ${f.termos}</small>` : ''}</td><td>${LEITORES[f.leitor] || LEITORES.pagina}</td><td>${ESFERAS[f.esfera]}</td><td style="word-break:break-all"><a href=${f.url} target="_blank" rel="noopener noreferrer">${f.url}</a></td><td>${f.ativa ? 'sim' : 'não'}</td>
           <td>${veTudo() ? html`<button class="link-btn" onClick=${() => setFonte(f)}>Editar</button>` : ''}</td></tr>`)}
-        ${!dados?.fontes?.length ? html`<tr><td colspan="5" class="vs-vazio">Nenhuma fonte cadastrada.</td></tr>` : ''}
+        ${!dados?.fontes?.length ? html`<tr><td colspan="6" class="vs-vazio">Nenhuma fonte cadastrada.</td></tr>` : ''}
       </tbody></table>
       ${veTudo() ? html`<p><button onClick=${() => setFonte({})}>+ Incluir fonte</button></p>` : ''}
       ${(dados?.coletas || []).map((c) => html`<div class="vs-dia"><b style="min-width:150px">${quandoBR(c.quando)}</b><span style="flex:1;white-space:pre-wrap">${c.novas} nova(s), ${c.atualizadas} atualizada(s). ${c.resumo}</span><span class="vs-autor">${nomePessoa(c.quem)}</span></div>`)}` : ''}
@@ -436,7 +450,8 @@ function Coleta() {
 }
 
 function FormFonte({ f: fonte, onFechar }) {
-  const [f, set] = useState({ nome: fonte.nome || '', url: fonte.url || '', esfera: fonte.esfera || 'federal', tipo_padrao: fonte.tipo_padrao || 'Lei', filtro_links: fonte.filtro_links || '', ativa: fonte.ativa ?? true });
+  const [f, set] = useState({ nome: fonte.nome || '', url: fonte.url || '', esfera: fonte.esfera || 'federal', tipo_padrao: fonte.tipo_padrao || 'Lei', filtro_links: fonte.filtro_links || '', ativa: fonte.ativa ?? true,
+    leitor: fonte.leitor || 'pagina', termos: fonte.termos || '' });
   const M = (k) => (e) => set({ ...f, [k]: e.target.value });
   const salvar = async (e) => { e.preventDefault(); await tentar(() => q(fonte.id ? S.sb.from('legis_fontes').update(f).eq('id', fonte.id) : S.sb.from('legis_fontes').insert(f)), 'Fonte salva.'); onFechar(); };
   const apagar = async () => { if (await confirmar('Apagar esta fonte?', { ok: 'Apagar', danger: true })) { await tentar(() => q(S.sb.from('legis_fontes').delete().eq('id', fonte.id)), 'Fonte apagada.'); onFechar(); } };
@@ -448,7 +463,9 @@ function FormFonte({ f: fonte, onFechar }) {
         <${Campo} rotulo="Esfera"><select value=${f.esfera} onChange=${M('esfera')}>${Object.entries(ESFERAS).map(([k, v]) => html`<option value=${k}>${v}</option>`)}</select><//>
         <${Campo} rotulo="Tipo das normas"><select value=${f.tipo_padrao} onChange=${M('tipo_padrao')}>${TIPOS.map((t) => html`<option>${t}</option>`)}</select><//>
       </div>
-      <${Campo} rotulo="Só links que contêm (opcional)" dica="Ex.: /lei/ ou _ato2023. Deixe vazio para todos os links da página."><input value=${f.filtro_links} onInput=${M('filtro_links')} /><//>
+      <${Campo} rotulo="Como ler esta fonte"><select value=${f.leitor} onChange=${M('leitor')}>${Object.entries(LEITORES).map(([k, v]) => html`<option value=${k}>${v}</option>`)}</select><//>
+      ${f.leitor === 'doe' ? html`<${Campo} rotulo="Palavras procuradas no Diário Oficial" dica="Cidades ou assuntos separados por vírgula. Ex.: Indaial, Timbó"><input value=${f.termos} maxlength="500" onInput=${M('termos')} /><//>` : ''}
+      ${f.leitor === 'pagina' ? html`<${Campo} rotulo="Só links que contêm (opcional)" dica="Ex.: /lei/ ou _ato2023. Deixe vazio para todos os links da página."><input value=${f.filtro_links} onInput=${M('filtro_links')} /><//>` : ''}
       <label class="vs-linha"><input type="checkbox" style="width:auto" checked=${f.ativa} onChange=${(e) => set({ ...f, ativa: e.target.checked })} /> Ativa</label>
       <div class="vs-acoes">${fonte.id ? html`<button type="button" class="danger-btn esq" onClick=${apagar}>Apagar</button>` : ''}<button type="button" onClick=${onFechar}>Cancelar</button><button class="primary">Salvar</button></div>
     </form>

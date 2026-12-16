@@ -38,6 +38,7 @@ select teste.igual((select count(*) from perfis), 1::bigint, 'pendente vê só o
 select teste.igual((select count(*) from equipes), 0::bigint, 'pendente não vê equipes');
 select teste.falha($$insert into informes (texto) values ('oi')$$, 'pendente publicando informe');
 select teste.falha($$update perfis set nivel = 'administrador' where id = '00000000-0000-0000-0000-00000000000b'$$, 'mudar o próprio nível');
+select teste.falha($$insert into doe_publicacoes (id, data) values (1, '2026-12-16')$$, 'pendente guardando publicação do Diário Oficial');
 
 -- Administradora libera as contas.
 select teste.como('00000000-0000-0000-0000-00000000000a');
@@ -124,6 +125,22 @@ select teste.igual((select count(*) from buscar_normas('banheiro', 'sc')), 0::bi
 select teste.igual((select count(*) from buscar_normas('de da para')), 0::bigint, 'só palavras comuns não quebra');
 select teste.igual((select position(chr(1) in trecho) > 0 from buscar_normas('pragas') limit 1), true, 'trecho marca a palavra achada');
 select teste.igual((select 'sanitário' = any(termos_da_busca('banheiro'))), true, 'mostra os sinônimos usados');
+
+-- Diário Oficial de SC: fiscal guarda o que a busca achou; a lista filtra pela cidade.
+select teste.como('00000000-0000-0000-0000-00000000000b');
+insert into doe_publicacoes (id, edicao, data, assunto, categoria, resumo, termos) values
+  (1254297, '22904', '2026-12-16', 'EXTRATO', 'Infraestrutura', 'Extrato do convênio com o Município de Indaial para pavimentação.', '{Indaial}'),
+  (1254300, '22904', '2026-12-16', 'PORTARIA', 'Saúde', 'Portaria sobre vigilância sanitária em Blumenau.', '{Blumenau}');
+select teste.igual((select coletado_por from doe_publicacoes where id = 1254297), '00000000-0000-0000-0000-00000000000b'::uuid, 'publicação guarda quem trouxe');
+select teste.igual((select count(*) from buscar_doe(null, 'Indaial')), 1::bigint, 'padrão: só Indaial');
+select teste.igual((select count(*) from buscar_doe(null, null)), 2::bigint, 'todas as cidades');
+select teste.igual((select count(*) from buscar_doe('convenios', 'Indaial')), 1::bigint, 'busca sem acento e por radical');
+select teste.igual((select count(*) from buscar_doe('banheiro', 'Indaial')), 0::bigint, 'busca que não acha');
+select teste.igual((select count(*) from buscar_doe(null, 'Indaial', '2026-12-17')), 0::bigint, 'filtro de data');
+delete from doe_publicacoes where id = 1254297;
+select teste.igual((select count(*) from doe_publicacoes), 2::bigint, 'fiscal não apaga');
+select teste.igual((select count(*) from legis_fontes where leitor = 'doe' and termos = 'Indaial'), 1::bigint, 'fonte do Diário Oficial cadastrada com Indaial');
+select teste.igual((select count(*) from legis_fontes where leitor in ('senado', 'alesc', 'anvisa')), 5::bigint, 'fontes recomendadas cadastradas uma vez só');
 
 reset role;
 select 'regras ok';

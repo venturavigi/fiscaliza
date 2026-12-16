@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { situacao, ordenarRetornos, lerPlanilha, trechoHTML } from '../public/app/regras.js';
 import { lerNorma, htmlParaLinhas } from '../public/app/legis-texto.js';
+import { lerSenado, lerAlesc, lerAnvisa, lerDoe, pdfsDoe, textoDoe, enderecoPlanalto, doeBusca } from '../supabase/functions/legislacao/fontes.js';
 
 test('situação do retorno junta status e dias em atraso', () => {
   assert.equal(situacao({ data_retorno: '2026-12-11' }, '2026-12-16').texto, 'Atrasado há 5 dias');
@@ -61,10 +62,57 @@ test('a função do servidor usa a mesma leitura de normas do app', () => {
 });
 
 // Regras de acesso e busca no banco: roda se houver um Postgres local (variável PGTESTE="host porta").
+test('Senado: lista de leis vira normas com endereço do texto', () => {
+  const j = { ListaDocumento: { documentos: { documento: [
+    { id: '1', tipo: 'LEI-n', numero: '15587', ementa: 'Altera a Lei de crimes ambientais.', dataassinatura: '15/12/2026', anoassinatura: '2026' },
+    { id: '2', tipo: 'DEC-n', numero: '012345', ementa: 'Regulamenta a vigilância sanitária.', dataassinatura: '01/03/2027', anoassinatura: '2027' },
+  ] } } };
+  const [a, b] = lerSenado(j);
+  assert.deepEqual([a.tipo, a.numero, a.ano, a.data], ['Lei', '15587', 2026, '2026-12-15']);
+  assert.equal(a.url, 'https://normas.leg.br/?urn=urn:lex:br:federal:lei:2026-12-15;15587');
+  assert.equal(a.planalto, 'https://www.planalto.gov.br/ccivil_03/_ato2023-2026/2026/lei/L15587.htm');
+  assert.equal(b.planalto, 'https://www.planalto.gov.br/ccivil_03/_ato2027-2030/2027/decreto/D12345.htm');
+  assert.equal(enderecoPlanalto('Lei', '9294', 1996), null);
+});
+
+test('ALESC: CSV exportado vira normas estaduais', () => {
+  const csv = 'Lei;"Tipo do Ato Normativo";"Data do Ato Normativo";Autor(es);Tema;Subtema(s);Município(s);Ementa;URL\n' +
+    '"Lei nº 12.499, de 12 de dezembro de 2002";"Lei Ordinária";12/12/2002;;"Agricultura";Taxas;;"Cria a taxa de vigilância sanitária animal; e outras.\r\n\r\n";https://leis.alesc.sc.gov.br/ato-normativo/14139\n';
+  const [l] = lerAlesc(csv);
+  assert.deepEqual([l.tipo, l.numero, l.ano, l.data, l.url], ['Lei Ordinária', '12499', 2002, '2002-12-12', 'https://leis.alesc.sc.gov.br/ato-normativo/14139']);
+  assert.equal(l.ementa, 'Cria a taxa de vigilância sanitária animal; e outras.');
+});
+
+test('Anvisa: extrato do DOU guarda RDC e deixa de fora as resoluções RE', () => {
+  const h = '<a href="ActionDatalegis.php?acao=detalharAtosArvore&amp;tipo=RES&amp;numeroAto=00004887"><span>VIGENTE</span>Resolução - RE nº 4.887, de 14/12/2026 Defere petições.</a>' +
+    '<a href="/action/ActionDatalegis.php?acao=detalharAtosArvore&tipo=RDC&numeroAto=00000999"><span>VIGENTE</span>Resolução da Diretoria Colegiada - RDC nº 999, de 15/12/2026 Dispõe sobre boas práticas.</a>';
+  const r = lerAnvisa(h, 'https://anvisalegis.datalegis.net/action/ActionDatalegis.php?acao=abrirEmentario');
+  assert.equal(r.length, 1);
+  assert.deepEqual([r[0].tipo, r[0].numero, r[0].data, r[0].ementa], ['RDC', '999', '2026-12-15', 'Dispõe sobre boas práticas.']);
+  assert.equal(r[0].url, 'https://anvisalegis.datalegis.net/action/ActionDatalegis.php?acao=detalharAtosArvore&tipo=RDC&numeroAto=00000999');
+});
+
+test('Diário Oficial de SC: busca, edições e texto da publicação', () => {
+  assert.deepEqual(doeBusca('Indaial', '2026-12-01', '2026-12-16'), { busca: 'Indaial', dtIni: '2026-12-01', dtFim: '2026-12-16', tipoBusca: 2, pagination: { from: 0, size: 50 }, resumo: false, aCdAssunto: [], aCdCategoria: [] });
+  const j = { total: 2, materias: [
+    { id: 1254297, nrJornal: '22904', cdJornal: 4752, publicacao: '2026-12-16T00:00:00.000Z', categoria: 'Infraestrutura', assunto: 'EXTRATO', cancelada: false,
+      preview: 'https://portal.doe.sea.sc.gov.br/repositorio/2026/20261216/Materias/1254297/1254297_final.html', resumo: 'EXTRATO DO CONVÊNIO.  CONVENENTE: Município de Indaial.' },
+    { id: 9, cancelada: true },
+    { id: 10, nrJornal: '1', cdJornal: 1, publicacao: '2026-12-15T00:00:00.000Z', preview: 'https://outro.site/x.html', resumo: '' },
+  ] };
+  const [p, q] = lerDoe(j, 'Indaial');
+  assert.deepEqual([p.id, p.edicao, p.data, p.assunto, p.termos[0]], [1254297, '22904', '2026-12-16', 'EXTRATO', 'Indaial']);
+  assert.equal(p.extrato_url, 'https://portal.doe.sea.sc.gov.br/#/portal/edicao/4752/materia/1254297');
+  assert.equal(p.resumo, 'EXTRATO DO CONVÊNIO. CONVENENTE: Município de Indaial.');
+  assert.equal(q.preview_url, null, 'só guarda endereço do próprio portal');
+  assert.deepEqual(pdfsDoe({ records: { data: [{ cdJornal: 4752, dsArquivo: '/2026/20261216/Jornal/22904-v1.pdf' }] } }), { 4752: 'https://portal.doe.sea.sc.gov.br/repositorio/2026/20261216/Jornal/22904-v1.pdf' });
+  assert.equal(textoDoe('<html><head><style>p{}</style></head><body><p><b>EXTRATO</b> nº 1.</p><p>CONVENENTE: Indaial.</p></body></html>'), 'EXTRATO nº 1.\nCONVENENTE: Indaial.');
+});
+
 test('regras de acesso e busca no banco', { skip: !process.env.PGTESTE && 'defina PGTESTE="/tmp/pg 5544" para rodar' }, () => {
   const [host, port] = process.env.PGTESTE.split(' ');
   const psql = (args) => execFileSync('psql', ['-h', host, '-p', port, '-U', 'postgres', '-v', 'ON_ERROR_STOP=1', '-q', ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
   psql(['-c', 'drop database if exists fiscaliza_teste', '-c', 'create database fiscaliza_teste']);
-  for (const f of ['tests/sql/supabase-simulado.sql', 'supabase/setup.sql', 'supabase/vigilancia.sql', 'supabase/vigilancia.sql']) psql(['-d', 'fiscaliza_teste', '-f', f]);
+  for (const f of ['tests/sql/supabase-simulado.sql', 'supabase/setup.sql', 'supabase/vigilancia.sql', 'supabase/vigilancia.sql', 'supabase/diario-oficial.sql', 'supabase/diario-oficial.sql']) psql(['-d', 'fiscaliza_teste', '-f', f]);
   assert.match(psql(['-d', 'fiscaliza_teste', '-f', 'tests/sql/regras.sql']), /regras ok/);
 });

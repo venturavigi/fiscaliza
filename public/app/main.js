@@ -4,7 +4,8 @@ import { html, render, useState, useEffect, S, avisar, useSessao, carregarBase, 
 import { VisaoGeral } from './visao.js?v=2';
 import { Agenda } from './agenda.js?v=2';
 import { Retornos } from './retornos.js?v=2';
-import { Legislacao } from './legislacao.js?v=2';
+import { Legislacao } from './legislacao.js?v=3';
+import { DiarioOficial } from './diario.js?v=1';
 import { Usuarios } from './usuarios.js?v=2';
 
 const I = (d) => html`<svg viewBox="0 0 24 24" aria-hidden="true"><path d=${d} /></svg>`;
@@ -14,6 +15,7 @@ const ICONES = {
   retornos: 'M4 12a8 8 0 1 0 3-6.2M4 4v4h4M12 8v4l3 2',
   folha: 'M6 3h9l3 3v15H6zM9 9h6M9 13h6M9 17h4',
   legislacao: 'M12 4v16M5 7h14M7 7l-3 7a3 3 0 0 0 6 0zM17 7l-3 7a3 3 0 0 0 6 0zM8 20h8',
+  diario: 'M4 5h11v14H6a2 2 0 0 1-2-2zM15 8h4v9a2 2 0 0 1-2 2h-2M7 9h5M7 12h5M7 15h3',
   usuarios: 'M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 20a6 6 0 0 1 12 0M16 5a3 3 0 0 1 0 6M18 14a5 5 0 0 1 3 6',
   tema: 'M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9z',
   menu: 'M4 7h16M4 12h16M4 17h16',
@@ -24,6 +26,7 @@ const ABAS = [
   { id: 'retornos', nome: 'Retornos' },
   { id: 'folha', nome: 'Folha de pagamento' },
   { id: 'legislacao', nome: 'Legislação' },
+  { id: 'diario', nome: 'Diário Oficial' },
 ];
 const ADMIN = [{ id: 'usuarios', nome: 'Usuários e equipes' }];
 
@@ -130,6 +133,7 @@ function App() {
   else if (atual.id === 'agenda') corpo = html`<${Agenda} />`;
   else if (atual.id === 'retornos') corpo = html`<${Retornos} />`;
   else if (atual.id === 'legislacao') corpo = html`<${Legislacao} />`;
+  else if (atual.id === 'diario') corpo = html`<${DiarioOficial} />`;
   else if (atual.id === 'usuarios') corpo = html`<${Usuarios} />`;
 
   return html`
