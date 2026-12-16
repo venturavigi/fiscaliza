@@ -89,6 +89,7 @@ language sql stable as $$ select public.liberado() and (public.ve_tudo() or (e i
 create or replace function public.carimbo() returns trigger
 language plpgsql security definer set search_path = '' as $$
 begin
+  if current_setting('app.recalculo', true) = '1' then return new; end if;
   if tg_op = 'INSERT' then
     if tg_table_name <> 'perfis' then new.criado_por := coalesce(auth.uid(), new.criado_por); end if;
     new.criado_em := now();
@@ -188,7 +189,7 @@ create table if not exists public.retornos (
   endereco text not null default '' check (char_length(endereco) <= 300),
   data_vistoria date not null,
   dias_retorno int not null check (dias_retorno between 0 and 3650),
-  data_retorno date generated always as (data_vistoria + dias_retorno + 1) stored, -- mesma conta da planilha: vistoria + dias + 1
+  data_retorno date, -- vistoria + dias + o número da configuração 'retorno_dias_extra' (1 = como a planilha); calculada pelo banco
   concluido_em date,
   observacao text not null default '' check (char_length(observacao) <= 2000),
   equipe_id uuid not null references public.equipes (id) on delete cascade,
@@ -200,6 +201,48 @@ create table if not exists public.retornos (
   atualizado_em timestamptz not null default now()
 );
 create index if not exists retornos_equipe_idx on public.retornos (equipe_id, data_retorno);
+alter table public.retornos alter column data_retorno drop expression if exists;
+
+-- Configurações que valem para todos (hoje: o número somado na conta da data de retorno).
+create table if not exists public.configuracoes (
+  chave text primary key,
+  valor jsonb not null,
+  criado_por uuid references public.perfis (id) on delete set null,
+  criado_em timestamptz not null default now(),
+  atualizado_por uuid references public.perfis (id) on delete set null,
+  atualizado_em timestamptz not null default now()
+);
+insert into public.configuracoes (chave, valor) values ('retorno_dias_extra', '1') on conflict (chave) do nothing;
+
+create or replace function public.dias_extra_retorno() returns int
+language sql stable security definer set search_path = '' as $$
+  select coalesce((select (valor #>> '{}')::int from public.configuracoes where chave = 'retorno_dias_extra'), 1)
+$$;
+create or replace function public.calcular_retorno() returns trigger
+language plpgsql set search_path = '' as $$
+begin
+  new.data_retorno := new.data_vistoria + new.dias_retorno + public.dias_extra_retorno();
+  return new;
+end $$;
+drop trigger if exists calcular_retorno on public.retornos;
+create trigger calcular_retorno before insert or update of data_vistoria, dias_retorno on public.retornos
+  for each row execute function public.calcular_retorno();
+update public.retornos set data_retorno = data_vistoria + dias_retorno + public.dias_extra_retorno()
+  where data_retorno is distinct from data_vistoria + dias_retorno + public.dias_extra_retorno();
+
+-- Ao mudar o número, todas as linhas são recalculadas (sem mudar o autor nem encher o histórico).
+create or replace function public.recalcular_retornos() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if new.chave = 'retorno_dias_extra' and new.valor is distinct from old.valor then
+    perform set_config('app.recalculo', '1', true);
+    update public.retornos set data_retorno = data_vistoria + dias_retorno + (new.valor #>> '{}')::int;
+    perform set_config('app.recalculo', '', true);
+  end if;
+  return null;
+end $$;
+drop trigger if exists recalcular_retornos on public.configuracoes;
+create trigger recalcular_retornos after update on public.configuracoes for each row execute function public.recalcular_retornos();
 
 -- ---------------------------------------------------------------- legislação
 -- Busca em português sem acento: "sanitario" acha "sanitário", "alimentos" acha "alimento".
@@ -462,10 +505,11 @@ declare
   nome text;
   resumo text;
 begin
-  if tg_table_name = 'norma_dispositivos' then return null; end if;
+  if tg_table_name = 'norma_dispositivos' or current_setting('app.recalculo', true) = '1' then return null; end if;
   select coalesce(nullif(p.nome, ''), p.email) into nome from public.perfis p where p.id = quem;
-  resumo := left(coalesce(r ->> 'titulo', r ->> 'estabelecimento', r ->> 'nome',
-                          nullif(btrim(coalesce(r ->> 'tipo', '') || ' ' || coalesce(r ->> 'numero', '')), ''), r ->> 'texto', ''), 140);
+  if tg_table_name = 'configuracoes' then resumo := (r ->> 'chave') || ' = ' || (r ->> 'valor'); end if;
+  resumo := coalesce(resumo, left(coalesce(r ->> 'titulo', r ->> 'estabelecimento', r ->> 'nome',
+                          nullif(btrim(coalesce(r ->> 'tipo', '') || ' ' || coalesce(r ->> 'numero', '')), ''), r ->> 'texto', ''), 140));
   if tg_table_name = 'perfis' and tg_op = 'UPDATE' then
     resumo := coalesce(r ->> 'nome', '') || ': nível ' || (r ->> 'nivel') || ', equipe ' ||
               coalesce((select e.nome from public.equipes e where e.id = (r ->> 'equipe_id')::uuid), 'nenhuma') ||
@@ -482,7 +526,7 @@ do $$
 declare t text;
 begin
   foreach t in array array['equipes', 'perfis', 'informes', 'avisos', 'postits', 'agendamentos', 'retornos', 'normas',
-                           'norma_eventos', 'sinonimos', 'legis_fontes'] loop
+                           'norma_eventos', 'sinonimos', 'legis_fontes', 'configuracoes'] loop
     execute format('drop trigger if exists carimbo on public.%I', t);
     execute format('create trigger carimbo before insert or update on public.%I for each row execute function public.carimbo()', t);
     execute format('drop trigger if exists historico on public.%I', t);
@@ -506,6 +550,7 @@ grant select, insert, update, delete on public.equipes, public.informes, public.
   public.retornos, public.normas, public.norma_dispositivos, public.norma_eventos, public.sinonimos, public.legis_fontes to authenticated;
 grant select, update on public.perfis to authenticated;
 grant select on public.atividades, public.legis_coletas to authenticated;
+grant select, update on public.configuracoes to authenticated;
 
 -- Políticas (apaga e recria para poder rodar de novo).
 do $$
@@ -513,7 +558,7 @@ declare p record;
 begin
   for p in select policyname, tablename from pg_policies where schemaname = 'public'
            and tablename in ('equipes', 'perfis', 'informes', 'avisos', 'postits', 'agendamentos', 'retornos', 'normas',
-                             'norma_dispositivos', 'norma_eventos', 'sinonimos', 'legis_fontes', 'atividades', 'legis_coletas') loop
+                             'norma_dispositivos', 'norma_eventos', 'sinonimos', 'legis_fontes', 'atividades', 'legis_coletas', 'configuracoes') loop
     execute format('drop policy %I on public.%I', p.policyname, p.tablename);
   end loop;
 end $$;
@@ -590,6 +635,12 @@ create policy "fontes: ver" on public.legis_fontes for select to authenticated u
 create policy "fontes: gravar" on public.legis_fontes for all to authenticated using (public.ve_tudo()) with check (public.ve_tudo());
 create policy "coletas: ver" on public.legis_coletas for select to authenticated using (public.liberado());
 
+-- configurações: todos leem; Administrativo, Coordenação e Administrador mudam (só números de 0 a 30).
+create policy "configuracoes: ver" on public.configuracoes for select to authenticated using (public.liberado());
+create policy "configuracoes: mudar" on public.configuracoes for update to authenticated using (public.ve_tudo())
+  with check (public.ve_tudo() and (chave <> 'retorno_dias_extra'
+    or (jsonb_typeof(valor) = 'number' and (valor #>> '{}')::numeric between 0 and 30 and (valor #>> '{}')::numeric = floor((valor #>> '{}')::numeric))));
+
 -- histórico: só Administrativo, Coordenação e Administrador veem.
 create policy "atividades: ver" on public.atividades for select to authenticated using (public.ve_tudo());
 
@@ -602,7 +653,7 @@ do $$
 declare t text;
 begin
   if not exists (select 1 from pg_publication where pubname = 'supabase_realtime') then return; end if;
-  foreach t in array array['informes', 'avisos', 'postits', 'agendamentos', 'retornos', 'normas', 'norma_eventos'] loop
+  foreach t in array array['informes', 'avisos', 'postits', 'agendamentos', 'retornos', 'normas', 'norma_eventos', 'configuracoes'] loop
     if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = t) then
       execute format('alter publication supabase_realtime add table public.%I', t);
     end if;

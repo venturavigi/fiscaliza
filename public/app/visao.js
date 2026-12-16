@@ -1,6 +1,6 @@
 /* Aba Visão geral: avisos com cor de importância, informes gerais, post-its e o resumo do dia. */
 import { html, useState, S, q, tentar, confirmar, useDados, Autor, Janela, Campo, Etiqueta, equipesGravaveis, souAutor, podeModerar,
-  hojeISO, dataBR, nomePessoa, nomeEquipe } from './base.js?v=1';
+  hojeISO, dataBR, nomePessoa, nomeEquipe } from './base.js?v=2';
 
 const IMP = {
   informativo: { nome: 'Informativo', cor: '#2563eb' },

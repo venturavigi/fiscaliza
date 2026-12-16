@@ -1,8 +1,8 @@
 /* Aba Legislação: busca inteligente (sinônimos, sem acento, por radical), ficha visual da norma com linha do tempo
    de alterações e revogações, texto com o revogado riscado, inclusão de normas pelos usuários e coleta das novas. */
 import { html, useState, useEffect, useRef, useMemo, S, q, tentar, confirmar, useDados, Autor, Janela, Campo, veTudo, podeModerar, souAutor,
-  dataBR, quandoBR, nomePessoa, msgErro, toast } from './base.js?v=1';
-import { trechoHTML } from './regras.js?v=1';
+  dataBR, quandoBR, nomePessoa, msgErro, toast } from './base.js?v=2';
+import { trechoHTML } from './regras.js?v=2';
 import { lerNorma } from './legis-texto.js?v=1';
 
 const ESFERAS = { federal: 'Federal', sc: 'Santa Catarina', municipal: 'Municipal' };

@@ -1,5 +1,5 @@
 /* Aba Usuários e equipes (só Administrativo, Coordenação e Administrador): liberar contas, nível, equipe e histórico. */
-import { html, useState, S, q, tentar, confirmar, useDados, carregarBase, Janela, Campo, NIVEIS, podeModerar, quandoBR, dataBR } from './base.js?v=1';
+import { html, useState, S, q, tentar, confirmar, useDados, carregarBase, Janela, Campo, NIVEIS, podeModerar, quandoBR, dataBR } from './base.js?v=2';
 
 const TABELAS = { informes: 'Informe', avisos: 'Aviso', postits: 'Post-it', agendamentos: 'Agenda', retornos: 'Retorno', normas: 'Norma',
   norma_eventos: 'Linha do tempo', sinonimos: 'Sinônimos', legis_fontes: 'Fonte da coleta', equipes: 'Equipe', perfis: 'Usuário' };

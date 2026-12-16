@@ -41,7 +41,7 @@ function dividirLinha(l, sep) {
   }
   out.push(cur); return out;
 }
-export function lerPlanilha(texto) {
+export function lerPlanilha(texto, diasExtra = 1) {
   const linhas = String(texto || '').replace(/\r/g, '').split('\n').filter((l) => l.trim());
   if (!linhas.length) return { itens: [], ignoradas: 0 };
   const sep = linhas[0].includes('\t') ? '\t' : (linhas[0].split(';').length > linhas[0].split(',').length ? ';' : ',');
@@ -67,7 +67,7 @@ export function lerPlanilha(texto) {
     const est = c[cols.est] || '', vis = lerData(c[cols.vis]);
     let dias = parseInt(String(c[cols.dias] || '').replace(/\D/g, ''), 10);
     const ret = cols.ret >= 0 ? lerData(c[cols.ret]) : '';
-    if (!Number.isFinite(dias) && vis && ret) dias = difDias(ret, vis) - 1;
+    if (!Number.isFinite(dias) && vis && ret) dias = difDias(ret, vis) - diasExtra;
     if (!est || !vis || !Number.isFinite(dias)) { ignoradas++; continue; }
     itens.push({ estabelecimento: est.slice(0, 200), endereco: (c[cols.end] || '').slice(0, 300), data_vistoria: vis, dias_retorno: dias,
       observacao: (cols.obs >= 0 ? c[cols.obs] || '' : '').slice(0, 2000) });

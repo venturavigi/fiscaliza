@@ -1,7 +1,7 @@
 /* Aba Retornos: a planilha de controle, com a Situação calculada todo dia. A linha fica vermelha só quando atrasa. */
-import { html, useState, S, q, tentar, confirmar, useDados, Autor, Janela, Campo, SeletorEquipe, Etiqueta, veTudo, equipesGravaveis,
-  hojeISO, somaDias, dataBR, nomePessoa } from './base.js?v=1';
-import { situacao, ordenarRetornos, lerPlanilha } from './regras.js?v=1';
+import { html, useState, S, q, carregarBase, tentar, confirmar, useDados, Autor, Janela, Campo, SeletorEquipe, Etiqueta, veTudo, equipesGravaveis,
+  hojeISO, somaDias, dataBR, nomePessoa } from './base.js?v=2';
+import { situacao, ordenarRetornos, lerPlanilha } from './regras.js?v=2';
 
 const mudou = () => dispatchEvent(new Event('vs-retornos-mudou'));
 
@@ -17,7 +17,7 @@ function FormRetorno({ r, onFechar }) {
     estabelecimento: r.estabelecimento || '', endereco: r.endereco || '', data_vistoria: r.data_vistoria || hojeISO(), dias_retorno: r.dias_retorno ?? 30,
     observacao: r.observacao || '', equipe_id: r.equipe_id || S.perfil?.equipe_id || minhas[0]?.id || '', fiscal_id: r.id ? r.fiscal_id : (r.fiscal_id ?? S.user.id),
   });
-  const retorno = f.data_vistoria && f.dias_retorno !== '' ? somaDias(f.data_vistoria, Number(f.dias_retorno) + 1) : '';
+  const retorno = f.data_vistoria && f.dias_retorno !== '' ? somaDias(f.data_vistoria, Number(f.dias_retorno) + S.diasExtra) : '';
   const salvar = async (e) => {
     e.preventDefault();
     const d = { ...f, estabelecimento: f.estabelecimento.trim(), endereco: f.endereco.trim(), dias_retorno: Number(f.dias_retorno) };
@@ -63,7 +63,7 @@ function Concluir({ r, onFechar }) {
       <${Campo} rotulo="Retorno feito em"><input type="date" required value=${data} onInput=${(e) => setData(e.target.value)} /><//>
       <label class="vs-linha" style="font-weight:600"><input type="checkbox" style="width:auto" checked=${novo} onChange=${(e) => setNovo(e.target.checked)} /> Dar um novo prazo (cria outro retorno ligado a este)</label>
       ${novo ? html`<div class="vs-2c">
-        <${Campo} rotulo="Novo prazo (dias)" dica=${'Retorno em ' + dataBR(somaDias(data, (Number(dias) || 0) + 1))}><input type="number" min="0" max="3650" value=${dias} onInput=${(e) => setDias(e.target.value)} /><//>
+        <${Campo} rotulo="Novo prazo (dias)" dica=${'Retorno em ' + dataBR(somaDias(data, (Number(dias) || 0) + S.diasExtra))}><input type="number" min="0" max="3650" value=${dias} onInput=${(e) => setDias(e.target.value)} /><//>
         <${Campo} rotulo="Observação do novo prazo"><input value=${obs} maxlength="2000" onInput=${(e) => setObs(e.target.value)} /><//></div>` : ''}
       <div class="vs-acoes"><button type="button" onClick=${onFechar}>Cancelar</button><button class="primary">Concluir</button></div>
     </form>
@@ -73,7 +73,7 @@ function Concluir({ r, onFechar }) {
 function Importar({ onFechar }) {
   const minhas = equipesGravaveis();
   const [txt, setTxt] = useState(''), [eq, setEq] = useState(S.perfil?.equipe_id || minhas[0]?.id || '');
-  const lido = lerPlanilha(txt);
+  const lido = lerPlanilha(txt, S.diasExtra);
   const importar = async () => {
     const linhas = lido.itens.map((i) => ({ ...i, equipe_id: eq, fiscal_id: S.user.id }));
     await tentar(() => q(S.sb.from('retornos').insert(linhas)), linhas.length + ' retorno(s) importado(s).');
@@ -92,6 +92,26 @@ function Importar({ onFechar }) {
       <div class="vs-acoes"><button type="button" onClick=${onFechar}>Cancelar</button><button class="primary" disabled=${!lido.itens.length || !eq} onClick=${importar}>Importar</button></div>
     </div>
   <//>`;
+}
+
+/* Número somado na conta da data de retorno (vale para todas as linhas). */
+function DiasExtra() {
+  const [v, setV] = useState(String(S.diasExtra)), [ocupado, setOcupado] = useState(false);
+  const alterado = Number(v) !== S.diasExtra;
+  const salvar = async (e) => {
+    e.preventDefault();
+    const n = Number(v);
+    if (!Number.isInteger(n) || n < 0 || n > 30) { window.CA_TOAST?.('Use um número inteiro de 0 a 30.'); return; }
+    if (!(await confirmar(`Mudar a conta para vistoria + dias + ${n}? Todas as datas de retorno serão recalculadas.`, { ok: 'Recalcular' }))) return;
+    setOcupado(true);
+    try { await tentar(() => q(S.sb.from('configuracoes').update({ valor: n }).eq('chave', 'retorno_dias_extra')), 'Datas de retorno recalculadas.'); await carregarBase(); mudou(); }
+    finally { setOcupado(false); }
+  };
+  return html`<form class="vs-linha vs-extra" onSubmit=${salvar} title="Vale para todas as linhas">
+    <span>Data de retorno = vistoria + dias +</span>
+    ${veTudo() ? html`<input type="number" min="0" max="30" step="1" value=${v} onInput=${(e) => setV(e.target.value)} style="width:70px" />
+      ${alterado ? html`<button class="primary" disabled=${ocupado}>Aplicar a todas</button>` : ''}` : html`<b>${S.diasExtra}</b>`}
+  </form>`;
 }
 
 export function Retornos() {
@@ -118,7 +138,7 @@ export function Retornos() {
     </div>
     <div class="panel">
       <div class="vs-cab">
-        <div><h2>Controle de retornos</h2><p class="note">A situação se atualiza sozinha todo dia. A linha fica vermelha quando o retorno atrasa.</p></div>
+        <div><h2>Controle de retornos</h2><p class="note">A situação se atualiza sozinha todo dia. A linha fica vermelha quando o retorno atrasa.</p><${DiasExtra} /></div>
         <div class="vs-linha">
           <input type="search" placeholder="Buscar estabelecimento, endereço…" value=${busca} onInput=${(e) => setBusca(e.target.value)} style="width:240px" />
           ${veTudo() ? html`<${SeletorEquipe} todas valor=${eq} vazio="Todas as equipes" onTroca=${(v) => setEq(v || '')} />` : ''}

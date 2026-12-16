@@ -72,6 +72,18 @@ select teste.igual((select count(*) from informes), 1::bigint, 'informes são de
 delete from informes where texto = 'Reunião sexta';
 select teste.igual((select count(*) from informes), 1::bigint, 'informe continua lá');
 
+-- Número somado na data de retorno: Fiscal não muda; Administrativo muda e todas as linhas são recalculadas.
+update configuracoes set valor = '0' where chave = 'retorno_dias_extra';
+select teste.igual((select valor #>> '{}' from configuracoes where chave = 'retorno_dias_extra'), '1', 'fiscal não muda a configuração');
+select teste.como('00000000-0000-0000-0000-00000000000d');
+select teste.falha($$update configuracoes set valor = '"x"' where chave = 'retorno_dias_extra'$$, 'valor que não é número');
+update configuracoes set valor = '0' where chave = 'retorno_dias_extra';
+select teste.igual((select data_retorno from retornos where estabelecimento = 'Mercado Exemplo'), '2026-12-01'::date, 'recalculou com +0');
+select teste.igual((select atualizado_por from retornos where estabelecimento = 'Mercado Exemplo'), '00000000-0000-0000-0000-00000000000b'::uuid, 'recalcular não troca o autor');
+update configuracoes set valor = '1' where chave = 'retorno_dias_extra';
+select teste.igual((select data_retorno from retornos where estabelecimento = 'Mercado Exemplo'), '2026-12-02'::date, 'voltou para +1');
+select teste.como('00000000-0000-0000-0000-00000000000c');
+
 -- Administrativo vê tudo das equipes, mas não o post-it pessoal; não dá nível de Administrador.
 select teste.como('00000000-0000-0000-0000-00000000000d');
 select teste.igual((select count(*) from retornos), 1::bigint, 'administrativo vê retornos de todas as equipes');

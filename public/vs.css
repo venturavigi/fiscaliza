@@ -115,6 +115,8 @@
 .vs-ag-item:hover{filter:brightness(.97);box-shadow:0 2px 8px rgba(2,6,23,.12)}
 
 /* retornos */
+.vs-extra{margin-top:8px;font-size:13px;color:var(--muted)}
+.vs-extra input{height:32px!important}
 .vs-ret td{vertical-align:top}
 .vs-ret tr.atraso td{background:color-mix(in srgb,#ef4444 20%,var(--surface))!important;color:color-mix(in srgb,#b91c1c 70%,var(--text));font-weight:650}
 :root[data-theme="dark"] .vs-ret tr.atraso td{color:#ffb4b4}

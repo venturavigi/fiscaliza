@@ -1,11 +1,11 @@
 /* Estrutura do app: barra lateral com as abas, barra do topo e a aba aberta.
    O login fica no shell.js, que avisa com o evento "app-user" quando alguém entra. */
-import { html, render, useState, useEffect, S, avisar, useSessao, carregarBase, NIVEIS, veTudo, q, hojeISO, Janela, Campo, tentar } from './base.js?v=1';
-import { VisaoGeral } from './visao.js?v=1';
-import { Agenda } from './agenda.js?v=1';
-import { Retornos } from './retornos.js?v=1';
-import { Legislacao } from './legislacao.js?v=1';
-import { Usuarios } from './usuarios.js?v=1';
+import { html, render, useState, useEffect, S, avisar, useSessao, carregarBase, NIVEIS, veTudo, q, hojeISO, Janela, Campo, tentar } from './base.js?v=2';
+import { VisaoGeral } from './visao.js?v=2';
+import { Agenda } from './agenda.js?v=2';
+import { Retornos } from './retornos.js?v=2';
+import { Legislacao } from './legislacao.js?v=2';
+import { Usuarios } from './usuarios.js?v=2';
 
 const I = (d) => html`<svg viewBox="0 0 24 24" aria-hidden="true"><path d=${d} /></svg>`;
 const ICONES = {

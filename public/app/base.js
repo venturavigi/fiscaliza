@@ -5,7 +5,7 @@ export { html, render, useState, useEffect, useRef, useMemo, useCallback };
 export const NIVEIS = { pendente: 'Aguardando liberação', fiscal: 'Fiscal', administrativo: 'Administrativo', coordenacao: 'Coordenação', administrador: 'Administrador' };
 
 /* Estado da sessão: quem está logado, o perfil dele, equipes e pessoas. */
-export const S = { sb: null, user: null, perfil: null, equipes: [], pessoas: [], ouvintes: new Set() };
+export const S = { sb: null, user: null, perfil: null, equipes: [], pessoas: [], diasExtra: 1, ouvintes: new Set() };
 export const avisar = () => { for (const f of S.ouvintes) f(); };
 export function useSessao() {
   const [, set] = useState(0);
@@ -24,11 +24,14 @@ export const equipesGravaveis = () => (veTudo() ? S.equipes : S.equipes.filter((
 
 export async function carregarBase() {
   const sb = S.sb;
-  const [p, e, ps] = await Promise.all([
+  const [p, e, ps, cfg] = await Promise.all([
     sb.from('perfis').select('*').eq('id', S.user.id).maybeSingle(),
     sb.from('equipes').select('*').order('nome'),
     sb.from('perfis').select('id,nome,email,nivel,equipe_id,ativo,criado_em').order('nome'),
+    sb.from('configuracoes').select('chave,valor'),
   ]);
+  const extra = (cfg.data || []).find((c) => c.chave === 'retorno_dias_extra');
+  S.diasExtra = extra ? Number(extra.valor) : 1;
   if (p.error) throw p.error;
   S.perfil = p.data; S.equipes = e.data || []; S.pessoas = ps.data || [];
   avisar();
