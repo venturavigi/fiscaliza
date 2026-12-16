@@ -1,29 +1,21 @@
-/* Aba Usuários e equipes (só Administrativo, Coordenação e Administrador): liberar contas, nível, equipe e histórico. */
-import { html, useState, S, q, tentar, confirmar, useDados, carregarBase, Janela, Campo, NIVEIS, podeModerar, quandoBR, dataBR, toast, msgErro } from './base.js?v=3';
-import { sugerirUsuario } from './regras.js?v=3';
+/* Aba Configurações (só Administrativo, Coordenação e Administrador): pessoas, senhas, equipes, ruas de Indaial e histórico (só Administrador). */
+import { html, useState, S, q, tentar, confirmar, useDados, carregarBase, Janela, Campo, NIVEIS, podeModerar, quandoBR, dataBR, toast, msgErro, funcao } from './base.js?v=4';
+import { sugerirUsuario } from './regras.js?v=4';
 
-const funcao = async (body) => {
-  const { data, error } = await S.sb.functions.invoke('legislacao', { body });
-  if (data?.erro) throw new Error(data.erro);
-  if (error) throw new Error('A função do servidor não respondeu. Ela já foi publicada no Supabase?');
-  return data;
-};
-const senhaFraca = (s) => s.length < 8 || !/[a-z]/i.test(s) || !/\d/.test(s);
+export const SENHA_PADRAO = '123456';
 
 function NovaPessoa({ onFechar }) {
   const souAdmin = S.perfil?.nivel === 'administrador';
-  const [f, set] = useState({ nome: '', usuario: '', senha: '', senha2: '', nivel: 'fiscal', equipe_id: S.equipes[0]?.id || '' });
+  const [f, set] = useState({ nome: '', usuario: '', nivel: 'fiscal', equipe_id: S.equipes[0]?.id || '' });
   const [mexeu, setMexeu] = useState(false), [ocupado, setOcupado] = useState(false), [erro, setErro] = useState('');
   const usados = S.pessoas.map((p) => p.usuario);
   const nome = (v) => set({ ...f, nome: v, usuario: mexeu ? f.usuario : sugerirUsuario(v, usados) });
   const salvar = async (e) => {
     e.preventDefault(); setErro('');
-    if (senhaFraca(f.senha)) return setErro('Senha fraca: use pelo menos 8 caracteres, com letras e números.');
-    if (f.senha !== f.senha2) return setErro('As duas senhas não são iguais.');
     setOcupado(true);
     try {
-      const r = await funcao({ acao: 'conta_criar', nome: f.nome.trim(), usuario: f.usuario.trim(), senha: f.senha, nivel: f.nivel, equipe_id: f.equipe_id || null });
-      toast(`Conta criada. Usuário: ${r.usuario}`); await carregarBase(); onFechar();
+      const r = await funcao({ acao: 'conta_criar', nome: f.nome.trim(), usuario: f.usuario.trim(), nivel: f.nivel, equipe_id: f.equipe_id || null });
+      toast(`Conta criada. Usuário: ${r.usuario} · senha: ${r.senha || SENHA_PADRAO}`); await carregarBase(); onFechar();
     } catch (err) { setErro(msgErro(err)); } finally { setOcupado(false); }
   };
   return html`<${Janela} titulo="Nova pessoa" onFechar=${onFechar}>
@@ -33,46 +25,32 @@ function NovaPessoa({ onFechar }) {
         <input value=${f.usuario} required maxlength="40" pattern="[a-z0-9][a-z0-9._\\-]{1,39}" autocapitalize="none" spellcheck="false"
           onInput=${(e) => { setMexeu(true); set({ ...f, usuario: e.target.value.toLowerCase().replace(/\s/g, '') }); }} /><//>
       <div class="vs-2c">
-        <${Campo} rotulo="Senha"><input type="password" autocomplete="new-password" required minlength="8" value=${f.senha} onInput=${(e) => set({ ...f, senha: e.target.value })} /><//>
-        <${Campo} rotulo="Repita a senha"><input type="password" autocomplete="new-password" required minlength="8" value=${f.senha2} onInput=${(e) => set({ ...f, senha2: e.target.value })} /><//>
         <${Campo} rotulo="Nível"><select value=${f.nivel} onChange=${(e) => set({ ...f, nivel: e.target.value })}>
           ${Object.entries(NIVEIS).filter(([k]) => k !== 'pendente' && (souAdmin || k !== 'administrador')).map(([k, v]) => html`<option value=${k}>${v}</option>`)}</select><//>
         <${Campo} rotulo="Equipe"><select value=${f.equipe_id} onChange=${(e) => set({ ...f, equipe_id: e.target.value })}>
           ${f.nivel !== 'fiscal' ? html`<option value="">— nenhuma —</option>` : ''}${S.equipes.map((e) => html`<option value=${e.id}>${e.nome}</option>`)}</select><//>
       </div>
-      <p class="note">Passe o usuário e a senha para a pessoa. Ela entra na tela inicial com esses dados.</p>
+      <p class="note">A senha inicial é <b>${SENHA_PADRAO}</b>. Passe o usuário e essa senha para a pessoa: no primeiro acesso o app pede para ela criar a própria senha.</p>
       ${erro ? html`<p class="red">${erro}</p>` : ''}
       <div class="vs-acoes"><button type="button" onClick=${onFechar}>Cancelar</button><button class="primary" disabled=${ocupado}>${ocupado ? 'Criando…' : 'Criar conta'}</button></div>
     </form>
   <//>`;
 }
 
-function TrocarSenha({ p, onFechar }) {
-  const [s1, set1] = useState(''), [s2, set2] = useState(''), [erro, setErro] = useState(''), [ocupado, setOcupado] = useState(false);
-  const salvar = async (e) => {
-    e.preventDefault(); setErro('');
-    if (senhaFraca(s1)) return setErro('Senha fraca: use pelo menos 8 caracteres, com letras e números.');
-    if (s1 !== s2) return setErro('As duas senhas não são iguais.');
-    setOcupado(true);
-    try { await funcao({ acao: 'conta_senha', id: p.id, senha: s1 }); toast('Senha trocada.'); onFechar(); }
-    catch (err) { setErro(msgErro(err)); } finally { setOcupado(false); }
-  };
-  return html`<${Janela} titulo=${'Nova senha para ' + (p.nome || p.usuario || p.email)} onFechar=${onFechar}>
-    <form class="vs-form" onSubmit=${salvar}>
-      <${Campo} rotulo="Nova senha"><input type="password" autocomplete="new-password" required minlength="8" autofocus value=${s1} onInput=${(e) => set1(e.target.value)} /><//>
-      <${Campo} rotulo="Repita a nova senha"><input type="password" autocomplete="new-password" required minlength="8" value=${s2} onInput=${(e) => set2(e.target.value)} /><//>
-      ${erro ? html`<p class="red">${erro}</p>` : ''}
-      <div class="vs-acoes"><button type="button" onClick=${onFechar}>Cancelar</button><button class="primary" disabled=${ocupado}>Trocar senha</button></div>
-    </form>
-  <//>`;
+/* Volta a senha da pessoa para a padrão; ela cria uma nova no próximo acesso. */
+async function resetarSenha(p) {
+  const quem = p.nome || p.usuario || p.email;
+  if (!(await confirmar(`Resetar a senha de ${quem}? A senha volta a ser ${SENHA_PADRAO} e a pessoa cria uma nova ao entrar.`, { ok: 'Resetar senha' }))) return;
+  try { await funcao({ acao: 'conta_senha', id: p.id }); toast(`Senha de ${quem} resetada para ${SENHA_PADRAO}.`); }
+  catch (err) { toast(msgErro(err)); }
 }
 
 const TABELAS = { informes: 'Informe', avisos: 'Aviso', postits: 'Post-it', agendamentos: 'Agenda', retornos: 'Retorno', normas: 'Norma',
-  norma_eventos: 'Linha do tempo', sinonimos: 'Sinônimos', legis_fontes: 'Fonte da coleta', doe_alertas: 'Alerta do Diário Oficial', equipes: 'Equipe', perfis: 'Usuário' };
+  norma_eventos: 'Linha do tempo', sinonimos: 'Sinônimos', legis_fontes: 'Fonte da coleta', doe_alertas: 'Alerta do Diário Oficial', arquivos: 'Arquivo', equipes: 'Equipe', perfis: 'Usuário' };
 
 function Pessoas() {
   useDados(() => carregarBase(), ['perfis']);
-  const [nova, setNova] = useState(false), [senha, setSenha] = useState(null);
+  const [nova, setNova] = useState(false);
   const souAdmin = S.perfil?.nivel === 'administrador';
   const mudar = async (p, campo, valor) => {
     await tentar(() => q(S.sb.from('perfis').update({ [campo]: valor }).eq('id', p.id)), 'Salvo.').catch(() => {});
@@ -108,25 +86,51 @@ function Pessoas() {
               ${p.nivel === 'pendente' ? html`<option value="pendente">${NIVEIS.pendente}</option>` : ''}${niveis.map(([k, v]) => html`<option value=${k}>${v}</option>`)}</select>`}</td>
             <td><select value=${p.equipe_id || ''} onChange=${(e) => mudar(p, 'equipe_id', e.target.value || null)}>
               <option value="">— nenhuma —</option>${S.equipes.map((e) => html`<option value=${e.id}>${e.nome}</option>`)}</select></td>
-            <td>${eu || (p.nivel === 'administrador' && !souAdmin) ? '' : html`<button class="link-btn" onClick=${() => setSenha(p)}>Trocar</button>`}</td>
+            <td>${eu || (p.nivel === 'administrador' && !souAdmin) ? '' : html`<button class="link-btn" onClick=${() => resetarSenha(p)}>Resetar</button>`}</td>
             <td>${eu ? 'ativo' : html`<button class=${p.ativo ? 'danger-btn' : ''} disabled=${travado} onClick=${() => desativar(p)}>${p.ativo ? 'Desativar' : 'Reativar'}</button>`}</td></tr>`;
         })}
       </tbody></table></div>
-      <p class="note">As contas são criadas aqui, com nome, usuário e senha. Ninguém cria conta sozinho pela tela inicial.</p>
+      <p class="note">As contas são criadas aqui. Toda conta nova e todo reset usam a senha ${SENHA_PADRAO}, e a pessoa troca no primeiro acesso.</p>
     </div>
     ${nova ? html`<${NovaPessoa} onFechar=${() => setNova(false)} />` : ''}
-    ${senha ? html`<${TrocarSenha} p=${senha} onFechar=${() => setSenha(null)} />` : ''}
   </div>`;
 }
 
 function Equipes() {
   const [form, setForm] = useState(null);
+  const sem = S.pessoas.filter((p) => p.ativo && p.nivel === 'fiscal' && !p.equipe_id);
   return html`<div class="panel">
-    <div class="vs-cab"><div><h2>Equipes</h2><p class="note">Áreas de atuação dos fiscais.</p></div><button class="primary" onClick=${() => setForm({})}>+ Nova equipe</button></div>
-    ${S.equipes.map((e) => html`<div class="vs-dia"><span class="vs-tag" style=${'--tag:' + e.cor}>${e.nome}</span>
-      <span style="flex:1" class="muted">${S.pessoas.filter((p) => p.equipe_id === e.id && p.ativo).length} pessoa(s)</span>
-      <button class="link-btn" onClick=${() => setForm(e)}>Editar</button></div>`)}
+    <div class="vs-cab"><div><h2>Equipes</h2><p class="note">Áreas de atuação. Cada Fiscal fica em uma equipe; quem vê todas as equipes pode estar em uma ou em nenhuma.</p></div>
+      <button class="primary" onClick=${() => setForm({})}>+ Nova equipe</button></div>
+    <div class="vs-equipes">
+      ${S.equipes.map((e) => {
+        const membros = S.pessoas.filter((p) => p.equipe_id === e.id && p.ativo && p.nivel !== 'pendente');
+        return html`<div class="vs-equipe" style=${'--tag:' + e.cor}>
+          <div class="vs-equipe-top"><b>${e.nome}</b><span>${membros.length} pessoa(s)</span>
+            <button class="link-btn" onClick=${() => setForm(e)}>Editar</button></div>
+          <ul>${membros.length ? membros.map((p) => html`<li><span class="vs-ini" style=${'background:' + e.cor}>${(p.nome || '?')[0].toUpperCase()}</span>
+            <span>${p.nome || p.usuario}</span><small class="muted">${NIVEIS[p.nivel]}</small></li>`) : html`<li class="muted">Ninguém ainda.</li>`}</ul>
+        </div>`;
+      })}
+    </div>
+    ${sem.length ? html`<p class="note red">Fiscais sem equipe: ${sem.map((p) => p.nome || p.usuario).join(', ')}.</p>` : ''}
     ${form ? html`<${FormEquipe} e=${form} onFechar=${() => setForm(null)} />` : ''}
+  </div>`;
+}
+
+/* Ruas de Indaial para as sugestões de endereço (vêm do OpenStreetMap, pela função do servidor). */
+function Ruas() {
+  const { dados, recarregar } = useDados(async () => { const { count } = await S.sb.from('enderecos').select('id', { count: 'exact', head: true }); return count || 0; }, []);
+  const [ocupado, setOcupado] = useState(false);
+  const carregar = async () => {
+    setOcupado(true);
+    try { const r = await funcao({ acao: 'enderecos_carregar' }); toast(`${r.ruas} ruas de Indaial conferidas, ${r.novas} nova(s).`); recarregar(); }
+    catch (err) { toast(msgErro(err)); } finally { setOcupado(false); }
+  };
+  return html`<div class="panel">
+    <div class="vs-cab"><div><h2>Ruas de Indaial</h2>
+      <p class="note">Sugestões do campo de endereço na Agenda e nos Retornos. ${dados == null ? '' : dados ? dados + ' ruas guardadas.' : 'Nenhuma rua guardada ainda.'} Fonte: OpenStreetMap.</p></div>
+      <button onClick=${carregar} disabled=${ocupado}>${ocupado ? 'Carregando (pode levar 1 minuto)…' : dados ? 'Atualizar ruas' : 'Carregar ruas de Indaial'}</button></div>
   </div>`;
 }
 
@@ -167,5 +171,5 @@ function Historico() {
 }
 
 export function Usuarios() {
-  return html`<div><${Pessoas} /><${Equipes} /><${Historico} /></div>`;
+  return html`<div><${Pessoas} /><${Equipes} /><${Ruas} />${S.perfil?.nivel === 'administrador' ? html`<${Historico} />` : ''}</div>`;
 }

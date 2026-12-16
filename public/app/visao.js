@@ -1,35 +1,111 @@
-/* Aba Visão geral: informes gerais, o resumo do dia e os post-its (meus e da equipe). */
-import { html, useState, S, q, tentar, confirmar, useDados, Autor, Janela, Campo, Etiqueta, equipesGravaveis, souAutor, podeModerar,
-  hojeISO, dataBR, nomePessoa, nomeEquipe } from './base.js?v=3';
+/* Aba Visão Geral: previsão do tempo, informes gerais (com curtidas), o resumo do dia e os post-its (meus e da equipe). */
+import { html, useState, useEffect, S, q, tentar, confirmar, useDados, Autor, Janela, Campo, Etiqueta, equipesGravaveis, souAutor, podeModerar,
+  hojeISO, dataBR, deISO, DIAS_SEMANA, nomePessoa, nomeEquipe } from './base.js?v=4';
 
 const CORES = { amarelo: '#fde68a', verde: '#bbf7d0', azul: '#bfdbfe', rosa: '#fbcfe8', laranja: '#fed7aa' };
 const podeMexer = (r) => souAutor(r) || podeModerar();
 
-function Informes() {
-  const [texto, setTexto] = useState(''), [editando, setEditando] = useState(null);
-  const { dados } = useDados(() => q(S.sb.from('informes').select('*').order('criado_em', { ascending: false }).limit(40)), ['informes']);
-  const publicar = async (e) => {
-    e.preventDefault(); if (!texto.trim()) return;
-    await tentar(() => q(S.sb.from('informes').insert({ texto: texto.trim() })), 'Informe publicado.'); setTexto('');
+const CORES_INFORME = { azul: '#3b82f6', verde: '#10b981', amarelo: '#f59e0b', laranja: '#f97316', rosa: '#ec4899', roxo: '#8b5cf6' };
+const EMOJI_INFORME = { azul: '📢', verde: '✅', amarelo: '💡', laranja: '⚠️', rosa: '🎉', roxo: '📌' };
+
+function FormInforme({ informe, onFechar }) {
+  const [f, set] = useState({ titulo: informe?.titulo || '', texto: informe?.texto || '', cor: informe?.cor || 'azul' });
+  const salvar = async (e) => {
+    e.preventDefault();
+    const d = { titulo: f.titulo.trim(), texto: f.texto.trim(), cor: f.cor };
+    await tentar(() => q(informe ? S.sb.from('informes').update(d).eq('id', informe.id) : S.sb.from('informes').insert(d)), informe ? 'Informe salvo.' : 'Informe publicado.');
+    onFechar();
   };
-  const salvar = async () => { await tentar(() => q(S.sb.from('informes').update({ texto: editando.texto.trim() }).eq('id', editando.id)), 'Informe salvo.'); setEditando(null); };
-  const apagar = async (i) => { if (await confirmar('Apagar este informe?', { ok: 'Apagar', danger: true })) await tentar(() => q(S.sb.from('informes').delete().eq('id', i.id)), 'Informe apagado.'); };
-  return html`<div class="panel vs-informes">
-    <h2>Informes gerais</h2><p class="note">Qualquer pessoa da equipe pode postar. Todos veem. Avisos da coleta automática também aparecem aqui.</p>
-    <form class="vs-form" onSubmit=${publicar} style="margin:10px 0 6px">
-      <textarea rows="4" maxlength="4000" placeholder="Escreva um informe para todos…" value=${texto} onInput=${(e) => setTexto(e.target.value)}></textarea>
-      <div class="vs-acoes"><button class="primary" disabled=${!texto.trim()}>Publicar</button></div>
+  return html`<${Janela} titulo=${informe ? 'Editar informe' : 'Criar informe'} onFechar=${onFechar}>
+    <form class="vs-form" onSubmit=${salvar}>
+      <${Campo} rotulo="Título (opcional)"><input value=${f.titulo} maxlength="120" autofocus placeholder="Ex.: Reunião geral" onInput=${(e) => set({ ...f, titulo: e.target.value })} /><//>
+      <${Campo} rotulo="Informe"><textarea rows="6" maxlength="4000" required placeholder="Escreva o informe para todos…" value=${f.texto} onInput=${(e) => set({ ...f, texto: e.target.value })}></textarea><//>
+      <div class="vs-campo"><span>Estilo do card</span><div class="vs-escolha">
+        ${Object.entries(CORES_INFORME).map(([k, c]) => html`<label class=${'vs-estilo' + (f.cor === k ? ' ativo' : '')} style=${'--ic:' + c}>
+          <input type="radio" name="cor" checked=${f.cor === k} onChange=${() => set({ ...f, cor: k })} />${EMOJI_INFORME[k]}</label>`)}
+      </div></div>
+      <div class="vs-acoes"><button type="button" onClick=${onFechar}>Cancelar</button><button class="primary">${informe ? 'Salvar' : 'Publicar'}</button></div>
     </form>
+  <//>`;
+}
+
+/* Botão de curtir / não curtir: ao passar o mouse, mostra quem clicou. */
+function Reacao({ tipo, lista, minha, onClick }) {
+  const nomes = lista.map((r) => nomePessoa(r.usuario_id));
+  return html`<span class="vs-reacao-wrap">
+    <button type="button" class=${'vs-reacao' + (minha ? ' minha' : '')} onClick=${onClick} aria-label=${tipo === 'gostei' ? 'Gostei' : 'Não gostei'}>
+      ${tipo === 'gostei' ? '👍' : '👎'} <b>${lista.length}</b></button>
+    <span class="vs-reacao-quem" role="tooltip">${nomes.length ? nomes.map((n) => html`<span>${n}</span>`) : html`<span class="muted">Ninguém ainda</span>`}</span>
+  </span>`;
+}
+
+function Informes() {
+  const [form, setForm] = useState(null);
+  const { dados } = useDados(async () => {
+    const lista = await q(S.sb.from('informes').select('*').order('criado_em', { ascending: false }).limit(40));
+    const reacoes = lista.length ? await q(S.sb.from('informe_reacoes').select('*').in('informe_id', lista.map((i) => i.id))) : [];
+    return { lista, reacoes };
+  }, ['informes', 'informe_reacoes']);
+  const apagar = async (i) => { if (await confirmar('Apagar este informe?', { ok: 'Apagar', danger: true })) await tentar(() => q(S.sb.from('informes').delete().eq('id', i.id)), 'Informe apagado.'); };
+  const reagir = async (i, tipo, minha) => {
+    if (minha?.tipo === tipo) await tentar(() => q(S.sb.from('informe_reacoes').delete().eq('informe_id', i.id).eq('usuario_id', S.user.id)));
+    else await tentar(() => q(S.sb.from('informe_reacoes').upsert({ informe_id: i.id, usuario_id: S.user.id, tipo }, { onConflict: 'informe_id,usuario_id' })));
+  };
+  return html`<div class="panel vs-informes">
+    <div class="vs-cab"><div><h2>Informes gerais</h2><p class="note">Todos veem. Avisos da coleta automática também aparecem aqui.</p></div>
+      <button class="primary" onClick=${() => setForm({})}>+ Criar informe</button></div>
     <div class="vs-informes-lista">
-    ${!dados ? html`<p class="vs-vazio">Carregando…</p>` : !dados.length ? html`<p class="vs-vazio">Nenhum informe ainda.</p>`
-      : dados.map((i) => html`<div class="vs-informe">
-        ${editando?.id === i.id ? html`<textarea rows="3" value=${editando.texto} onInput=${(e) => setEditando({ ...editando, texto: e.target.value })}></textarea>
-          <div class="vs-acoes"><button onClick=${() => setEditando(null)}>Cancelar</button><button class="primary" onClick=${salvar}>Salvar</button></div>`
-        : html`<p>${i.texto}</p>`}
-        <div class="vs-linha"><${Autor} r=${i} />
-          ${podeMexer(i) && editando?.id !== i.id ? html`<span style="margin-left:auto"><button class="link-btn" onClick=${() => setEditando({ id: i.id, texto: i.texto })}>Editar</button><button class="link-btn danger-btn" onClick=${() => apagar(i)}>Apagar</button></span>` : ''}</div>
-      </div>`)}
+    ${!dados ? html`<p class="vs-vazio">Carregando…</p>` : !dados.lista.length ? html`<p class="vs-vazio">Nenhum informe ainda. Que tal criar o primeiro?</p>`
+      : dados.lista.map((i) => {
+        const rs = dados.reacoes.filter((r) => r.informe_id === i.id), minha = rs.find((r) => r.usuario_id === S.user.id);
+        const cor = CORES_INFORME[i.cor] || CORES_INFORME.azul, robo = !i.criado_por;
+        return html`<article class="vs-informe" style=${'--ic:' + (robo ? '#64748b' : cor)}>
+          <div class="vs-informe-emoji">${robo ? '🤖' : EMOJI_INFORME[i.cor] || '📢'}</div>
+          <div class="vs-informe-corpo">
+            ${i.titulo ? html`<h3>${i.titulo}</h3>` : ''}
+            <p>${i.texto}</p>
+            <div class="vs-informe-rod"><${Autor} r=${i} />
+              <span class="vs-reacoes">
+                <${Reacao} tipo="gostei" lista=${rs.filter((r) => r.tipo === 'gostei')} minha=${minha?.tipo === 'gostei'} onClick=${() => reagir(i, 'gostei', minha)} />
+                <${Reacao} tipo="nao_gostei" lista=${rs.filter((r) => r.tipo === 'nao_gostei')} minha=${minha?.tipo === 'nao_gostei'} onClick=${() => reagir(i, 'nao_gostei', minha)} />
+              </span>
+              ${podeMexer(i) ? html`<span><button class="link-btn" onClick=${() => setForm(i)}>Editar</button><button class="link-btn danger-btn" onClick=${() => apagar(i)}>Apagar</button></span>` : ''}</div>
+          </div>
+        </article>`;
+      })}
     </div>
+    ${form ? html`<${FormInforme} informe=${form.id ? form : null} onFechar=${() => setForm(null)} />` : ''}
+  </div>`;
+}
+
+/* Previsão do tempo de Indaial para 5 dias (Open-Meteo, sem cadastro; só as coordenadas da cidade são enviadas). */
+const TEMPO = { 0: ['☀️', 'Céu limpo'], 1: ['🌤️', 'Poucas nuvens'], 2: ['⛅', 'Parcialmente nublado'], 3: ['☁️', 'Nublado'], 45: ['🌫️', 'Neblina'], 48: ['🌫️', 'Neblina'],
+  51: ['🌦️', 'Garoa fraca'], 53: ['🌦️', 'Garoa'], 55: ['🌧️', 'Garoa forte'], 61: ['🌦️', 'Chuva fraca'], 63: ['🌧️', 'Chuva'], 65: ['🌧️', 'Chuva forte'],
+  80: ['🌦️', 'Pancadas de chuva'], 81: ['🌧️', 'Pancadas de chuva'], 82: ['⛈️', 'Pancadas fortes'], 95: ['⛈️', 'Trovoadas'], 96: ['⛈️', 'Trovoadas com granizo'], 99: ['⛈️', 'Trovoadas com granizo'] };
+const URL_TEMPO = 'https://api.open-meteo.com/v1/forecast?latitude=-26.8978&longitude=-49.2317&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=America%2FSao_Paulo&forecast_days=5';
+async function previsao() {
+  try { const c = JSON.parse(sessionStorage.getItem('vs_tempo') || 'null'); if (c && Date.now() - c.t < 1800000) return c.d; } catch (e) { /* sem cache */ }
+  const r = await fetch(URL_TEMPO); if (!r.ok) throw new Error('sem previsão');
+  const j = await r.json(), d = j.daily;
+  const dias = d.time.map((dia, i) => ({ dia, codigo: d.weather_code[i], max: Math.round(d.temperature_2m_max[i]), min: Math.round(d.temperature_2m_min[i]), chuva: d.precipitation_probability_max?.[i] }));
+  try { sessionStorage.setItem('vs_tempo', JSON.stringify({ t: Date.now(), d: dias })); } catch (e) { /* sem espaço */ }
+  return dias;
+}
+function Tempo() {
+  const [dias, setDias] = useState(null), [erro, setErro] = useState(false);
+  useEffect(() => { let vivo = true; previsao().then((d) => vivo && setDias(d)).catch(() => vivo && setErro(true)); return () => { vivo = false; }; }, []);
+  const hoje = hojeISO();
+  return html`<div class="panel vs-clima">
+    <div class="vs-cab"><h2>Previsão do tempo · Indaial</h2><small class="muted">Open-Meteo</small></div>
+    ${erro ? html`<p class="vs-vazio">Não consegui carregar a previsão agora.</p>` : !dias ? html`<p class="vs-vazio">Carregando…</p>` : html`<div class="vs-clima-dias">
+      ${dias.map((d) => { const [ic, txt] = TEMPO[d.codigo] || ['🌡️', '']; const eh = d.dia === hoje;
+        return html`<div class=${'vs-clima-dia' + (eh ? ' hoje' : '')}>
+          <small>${eh ? 'HOJE' : DIAS_SEMANA[deISO(d.dia).getDay()]}</small><small class="muted">${dataBR(d.dia).slice(0, 5)}</small>
+          <span class="vs-clima-ic" title=${txt}>${ic}</span>${eh ? html`<span class="vs-clima-txt">${txt}</span>` : ''}
+          <span><b>${d.max}°</b> <span class="muted">${d.min}°</span></span>
+          ${d.chuva != null ? html`<small title="Chance de chuva">💧 ${d.chuva}%</small>` : ''}
+        </div>`; })}
+    </div>`}
   </div>`;
 }
 
@@ -50,8 +126,8 @@ function FormPostit({ postit, equipePadrao, onFechar }) {
         ${Object.entries(CORES).map(([k, c]) => html`<label style=${'--pc:' + c} title=${k}><input type="radio" name="cor" checked=${f.cor === k} onChange=${() => set({ ...f, cor: k })} /></label>`)}
       </div></div>
       <div class="vs-campo"><span>Quem vê</span><div class="vs-escolha">
-        <label><input type="radio" name="vis" checked=${!f.equipe_id} onChange=${() => set({ ...f, equipe_id: null })} /> Só eu</label>
-        ${minhas.map((e) => html`<label><input type="radio" name="vis" checked=${f.equipe_id === e.id} onChange=${() => set({ ...f, equipe_id: e.id })} /> Equipe ${e.nome}</label>`)}
+        <label><input type="radio" name="vis" checked=${!f.equipe_id} onChange=${() => set({ ...f, equipe_id: null })} /> 🔒 Só eu</label>
+        ${minhas.map((e) => html`<label><input type="radio" name="vis" checked=${f.equipe_id === e.id} onChange=${() => set({ ...f, equipe_id: e.id })} /> 👥 Equipe ${e.nome}</label>`)}
       </div></div>
       <div class="vs-acoes"><button type="button" onClick=${onFechar}>Cancelar</button><button class="primary">Salvar</button></div>
     </form>
@@ -62,7 +138,7 @@ function Postit({ p, onEditar }) {
   const arquivar = async () => { if (await confirmar('Arquivar este post-it? Ele some da lista.', { ok: 'Arquivar' })) await tentar(() => q(S.sb.from('postits').update({ arquivado: true }).eq('id', p.id)), 'Post-it arquivado.'); };
   let h = 0; for (const c of p.id) h = (h * 31 + c.charCodeAt(0)) | 0;
   return html`<div class="vs-postit" style=${'--pc:' + CORES[p.cor] + ';--rot:' + ((h % 5) - 2) * 0.6 + 'deg'}>
-    ${p.equipe_id ? html`<span class="vs-pi-eq">${nomeEquipe(p.equipe_id)}</span>` : ''}
+    <span class="vs-pi-eq" title="Quem vê este post-it">${p.equipe_id ? '👥 Equipe ' + nomeEquipe(p.equipe_id) : '🔒 Só você'}</span>
     <p onClick=${() => onEditar(p)} style="cursor:pointer;padding-top:8px">${p.texto}</p>
     <div class="vs-pi-rod"><span>${nomePessoa(p.criado_por)}${p.atualizado_por && p.atualizado_por !== p.criado_por ? ' · mudado por ' + nomePessoa(p.atualizado_por) : ''}</span>
       <button onClick=${arquivar} title="Arquivar">✓</button></div>
@@ -81,11 +157,11 @@ function Postits() {
     onKeyDown=${(e) => e.key === 'Enter' && setForm({ equipePadrao: equipe })}>+ Novo post-it</div>`;
   return html`<div class="vs-grade vs-2 vs-postits-col">
     <div class="panel">
-      <h2>Meus post-its</h2><p class="note">Privados: só você vê. Clique num post-it para editar.</p>
+      <h2>Meus post-its</h2><p class="note">🔒 Privados: só você vê. Clique num post-it para editar.</p>
       <div class="vs-postits">${novo(null)}${meus.map((p) => html`<${Postit} key=${p.id} p=${p} onEditar=${setForm} />`)}</div>
     </div>
     <div class="panel">
-      <div class="vs-cab"><div><h2>Post-its da equipe</h2><p class="note">${S.perfil?.equipe_id ? 'Compartilhados com a equipe ' + nomeEquipe(S.perfil.equipe_id) + '.' : 'Compartilhados com cada equipe.'}</p></div>
+      <div class="vs-cab"><div><h2>Post-its da equipe</h2><p class="note">👥 ${S.perfil?.equipe_id ? 'Só a equipe ' + nomeEquipe(S.perfil.equipe_id) + ' vê.' : 'Cada post-it só aparece para a equipe dele.'}</p></div>
         ${equipesVistas.length > 1 ? html`<select value=${filtro} onChange=${(e) => setFiltro(e.target.value)} style="width:auto">
           <option value="">Todas as equipes</option>${equipesVistas.map((id) => html`<option value=${id}>${nomeEquipe(id)}</option>`)}</select>` : ''}</div>
       <div class="vs-postits">${minhaEquipe ? novo(minhaEquipe) : ''}${daEquipe.map((p) => html`<${Postit} key=${p.id} p=${p} onEditar=${setForm} />`)}</div>
@@ -116,5 +192,5 @@ function ResumoDia() {
 }
 
 export function VisaoGeral() {
-  return html`<div class="vs-grade vs-visao"><${Informes} /><${ResumoDia} /></div><${Postits} />`;
+  return html`<${Tempo} /><div class="vs-grade vs-visao"><${Informes} /><${ResumoDia} /></div><${Postits} />`;
 }

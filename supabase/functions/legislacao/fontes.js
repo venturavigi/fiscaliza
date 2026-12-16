@@ -128,3 +128,15 @@ export function textoDoe(htmlTxt) {
   const corpo = String(htmlTxt || '').replace(/^[\s\S]*?<body[^>]*>/i, '').replace(/<\/body>[\s\S]*$/i, '');
   return htmlParaLinhas(corpo).join('\n').slice(0, 200000);
 }
+
+/* Ruas de Indaial devolvidas pelo Overpass (OpenStreetMap): nomes sem repetição, em ordem alfabética. */
+export function ruasOverpass(j) {
+  const vistos = new Map();
+  for (const el of j.elements || []) {
+    const nome = String(el.tags?.name || '').replace(/\s+/g, ' ').trim();
+    if (nome.length < 2 || nome.length > 160) continue;
+    const chave = nome.toLowerCase();
+    if (!vistos.has(chave)) vistos.set(chave, { logradouro: nome, bairro: String(el.tags?.['addr:suburb'] || '').slice(0, 80), cidade: 'Indaial' });
+  }
+  return [...vistos.values()].sort((a, b) => a.logradouro.localeCompare(b.logradouro, 'pt-BR'));
+}

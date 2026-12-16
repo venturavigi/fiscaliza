@@ -228,3 +228,71 @@ button.vs-ag-cab:hover{filter:brightness(.97);text-decoration:underline}
 .vs-doe-barra{display:flex;flex-wrap:wrap;gap:12px 18px;align-items:flex-end;margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
 .vs-doe-alerta{display:inline-flex;gap:6px;align-items:center;border:1px solid var(--line-strong);border-radius:999px;padding:3px 6px 3px 12px;margin:3px}
 .vs-doe-alerta button{padding:1px 7px;box-shadow:none;border-radius:999px}
+
+/* ---- dez/2026 (2): informes em cards, curtidas, tempo, equipes, retornos, arquivos e documentos ---- */
+.vs-informes-lista{display:grid;gap:12px;margin-top:12px}
+.vs-informe{display:flex;gap:14px;padding:14px 16px;border:1px solid color-mix(in srgb,var(--ic) 35%,var(--line));border-left:6px solid var(--ic);border-radius:14px;
+  background:linear-gradient(135deg,color-mix(in srgb,var(--ic) 13%,var(--surface)),var(--surface) 70%);box-shadow:0 2px 10px color-mix(in srgb,var(--ic) 12%,transparent);transition:transform .15s}
+.vs-informe:hover{transform:translateY(-1px)}
+.vs-informe:last-child{border-bottom:1px solid color-mix(in srgb,var(--ic) 35%,var(--line))}
+.vs-informe-emoji{font-size:28px;line-height:1;flex:none;width:44px;height:44px;display:grid;place-items:center;border-radius:12px;background:color-mix(in srgb,var(--ic) 18%,var(--surface))}
+.vs-informe-corpo{flex:1;min-width:0}
+.vs-informe h3{margin:0 0 4px;font-size:16px;color:color-mix(in srgb,var(--ic) 70%,var(--text))}
+.vs-informe-rod{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:8px}
+.vs-reacoes{display:flex;gap:6px;margin-left:auto}
+.vs-reacao-wrap{position:relative}
+.vs-reacao{padding:3px 10px;border-radius:999px;font-size:13px;box-shadow:none;background:var(--surface)}
+.vs-reacao.minha{border-color:var(--ic);background:color-mix(in srgb,var(--ic) 18%,var(--surface))}
+.vs-reacao-quem{display:none;position:absolute;bottom:calc(100% + 6px);right:0;z-index:20;min-width:150px;max-width:260px;padding:8px 10px;border-radius:10px;
+  background:#111827;color:#f9fafb;font-size:12px;box-shadow:0 6px 20px rgba(0,0,0,.25);flex-direction:column;gap:2px}
+.vs-reacao-wrap:hover .vs-reacao-quem,.vs-reacao-wrap:focus-within .vs-reacao-quem{display:flex}
+.vs-estilo{display:inline-grid!important;place-items:center;width:42px;height:42px;border-radius:12px;border:2px solid transparent;background:color-mix(in srgb,var(--ic) 18%,var(--surface));font-size:20px;cursor:pointer}
+.vs-estilo input{position:absolute;opacity:0;pointer-events:none}
+.vs-estilo.ativo{border-color:var(--ic)}
+.vs-clima{margin-bottom:16px}
+.vs-clima-dias{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-top:8px}
+.vs-clima-dia{display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 6px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2)}
+.vs-clima-dia.hoje{border:2px solid var(--accent);background:color-mix(in srgb,var(--accent) 12%,var(--surface));transform:scale(1.04);box-shadow:0 4px 14px color-mix(in srgb,var(--accent) 20%,transparent)}
+.vs-clima-dia.hoje small:first-child{color:var(--accent);font-weight:800}
+.vs-clima-ic{font-size:30px;line-height:1.2}
+.vs-clima-dia.hoje .vs-clima-ic{font-size:40px}
+.vs-clima-txt{font-size:12px;font-weight:600;text-align:center}
+.vs-postit .vs-pi-eq{position:static;display:inline-block;margin-bottom:2px;padding:1px 7px;border-radius:999px;background:rgba(255,255,255,.55)}
+.vs-botoes-eq{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 12px}
+.vs-botoes-eq button{border-radius:999px;padding:5px 14px;box-shadow:none;font-size:13px}
+.vs-botoes-eq button.ativo{background:var(--tag,var(--accent));border-color:var(--tag,var(--accent));color:#fff;font-weight:700}
+button.vs-ag-hora{background:none;border:0;border-top:1px solid var(--line);border-radius:0;box-shadow:none;cursor:pointer;width:100%}
+button.vs-ag-hora:hover{color:var(--accent);background:color-mix(in srgb,var(--accent) 8%,transparent)}
+.vs table.vs-ret th,.vs table.vs-ret td{border-right:1px solid var(--line)}
+.vs table.vs-ret th:last-child,.vs table.vs-ret td:last-child{border-right:0}
+.vs table.vs-ret td.c{text-align:center!important}
+.vs-ret tr.clicavel{cursor:pointer}
+.vs-ret tr.clicavel:hover td{background:color-mix(in srgb,var(--accent) 6%,var(--surface))}
+.vs-ret td.est{font-weight:650}
+.vs-extra{margin-top:14px;padding-top:12px;border-top:1px solid var(--line);flex-wrap:wrap}
+.vs-equipes{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;margin-top:10px}
+.vs-equipe{border:1px solid var(--line);border-top:5px solid var(--tag);border-radius:12px;padding:12px 14px;background:color-mix(in srgb,var(--tag) 6%,var(--surface))}
+.vs-equipe-top{display:flex;align-items:center;gap:8px}
+.vs-equipe-top b{flex:1;font-size:15px;color:color-mix(in srgb,var(--tag) 75%,var(--text))}
+.vs-equipe-top{flex-wrap:wrap}.vs-equipe-top span{order:3;flex-basis:100%;font-size:12px;color:var(--muted)}
+.vs-equipe ul{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:6px}
+.vs-equipe li{display:flex;align-items:center;gap:8px;font-size:13.5px}
+.vs-equipe li small{margin-left:auto}
+.vs-equipe .vs-ini{width:24px;height:24px;font-size:11px;color:#fff}
+.vs-arq-envio{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:16px;border:2px dashed var(--line);border-radius:12px;background:var(--surface-2)}
+.vs-arq-envio.sobre{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 8%,var(--surface))}
+.vs-arq-nome{font-weight:600;text-align:left}
+.vs .vs-3c{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.vs-rh-lista{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px;margin-top:10px}
+.vs-rh-card{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:16px;border-radius:12px;text-align:left;min-height:110px}
+.vs-rh-ic{font-size:26px}
+.vs-rh-doc{grid-template-columns:minmax(280px,1fr) 1.4fr;align-items:start}
+.vs-doc-folha{background:#fff;color:#111;padding:48px 56px;border:1px solid var(--line);border-radius:6px;font-family:Georgia,'Times New Roman',serif;font-size:15px;line-height:1.7;min-height:600px}
+.vs-doc-folha p{white-space:pre-wrap;text-align:justify}
+.vs-doc-titulo{text-align:center;font-size:18px;text-transform:uppercase;margin-bottom:28px}
+@media (max-width:900px){.vs-clima-dias{grid-template-columns:repeat(3,1fr)}.vs .vs-3c,.vs-rh-doc{grid-template-columns:1fr}}
+@media print{
+  body *{visibility:hidden}
+  .vs-doc-folha,.vs-doc-folha *{visibility:visible}
+  .vs-doc-folha{position:absolute;inset:0;border:0;padding:0;min-height:0}
+}

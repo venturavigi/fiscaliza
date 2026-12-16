@@ -1,7 +1,7 @@
 /* Aba Retornos: a planilha de controle, com a Situação calculada todo dia. A linha fica vermelha só quando atrasa. */
 import { html, useState, S, q, carregarBase, tentar, confirmar, useDados, Autor, Janela, Campo, SeletorEquipe, Etiqueta, veTudo, equipesGravaveis,
-  hojeISO, somaDias, dataBR, nomePessoa, CampoEndereco, LinkMapa } from './base.js?v=3';
-import { situacao, ordenarRetornos, lerPlanilha } from './regras.js?v=3';
+  hojeISO, somaDias, dataBR, nomePessoa, CampoEndereco, LinkMapa, BotoesEquipe } from './base.js?v=4';
+import { situacao, ordenarRetornos, lerPlanilha } from './regras.js?v=4';
 
 const mudou = () => dispatchEvent(new Event('vs-retornos-mudou'));
 
@@ -17,7 +17,7 @@ function FormRetorno({ r, onFechar }) {
     estabelecimento: r.estabelecimento || '', endereco: r.endereco || '', data_vistoria: r.data_vistoria || hojeISO(), dias_retorno: r.dias_retorno ?? 30,
     observacao: r.observacao || '', equipe_id: r.equipe_id || S.perfil?.equipe_id || minhas[0]?.id || '', fiscal_id: r.id ? r.fiscal_id : (r.fiscal_id ?? S.user.id),
   });
-  const retorno = f.data_vistoria && f.dias_retorno !== '' ? somaDias(f.data_vistoria, Number(f.dias_retorno) + S.diasExtra) : '';
+  const retorno = f.data_vistoria && f.dias_retorno !== '' ? somaDias(f.data_vistoria, Number(f.dias_retorno) + (r.id && r.dias_extra != null ? r.dias_extra : S.diasExtra)) : '';
   const salvar = async (e) => {
     e.preventDefault();
     const d = { ...f, estabelecimento: f.estabelecimento.trim(), endereco: f.endereco.trim(), dias_retorno: Number(f.dias_retorno) };
@@ -94,7 +94,7 @@ function Importar({ onFechar }) {
   <//>`;
 }
 
-/* Número somado na conta da data de retorno (vale para todas as linhas). */
+/* Número somado na conta da data de retorno. Ao confirmar, vale para os retornos incluídos daqui em diante; os já incluídos não mudam. */
 function DiasExtra() {
   const [v, setV] = useState(String(S.diasExtra)), [ocupado, setOcupado] = useState(false);
   const alterado = Number(v) !== S.diasExtra;
@@ -102,15 +102,16 @@ function DiasExtra() {
     e.preventDefault();
     const n = Number(v);
     if (!Number.isInteger(n) || n < 0 || n > 30) { window.CA_TOAST?.('Use um número inteiro de 0 a 30.'); return; }
-    if (!(await confirmar(`Mudar a conta para vistoria + dias + ${n}? Todas as datas de retorno serão recalculadas.`, { ok: 'Recalcular' }))) return;
+    if (!(await confirmar(`Usar vistoria + dias + ${n} nos próximos retornos? Os retornos já incluídos continuam com a data que têm.`, { ok: 'Confirmar' }))) return;
     setOcupado(true);
-    try { await tentar(() => q(S.sb.from('configuracoes').update({ valor: n }).eq('chave', 'retorno_dias_extra')), 'Datas de retorno recalculadas.'); await carregarBase(); mudou(); }
+    try { await tentar(() => q(S.sb.from('configuracoes').update({ valor: n }).eq('chave', 'retorno_dias_extra')), `Próximos retornos: vistoria + dias + ${n}.`); await carregarBase(); }
     finally { setOcupado(false); }
   };
-  return html`<form class="vs-linha vs-extra" onSubmit=${salvar} title="Vale para todas as linhas">
+  return html`<form class="vs-linha vs-extra" onSubmit=${salvar}>
     <span>Data de retorno = vistoria + dias +</span>
     ${veTudo() ? html`<input type="number" min="0" max="30" step="1" value=${v} onInput=${(e) => setV(e.target.value)} style="width:70px" />
-      ${alterado ? html`<button class="primary" disabled=${ocupado}>Aplicar a todas</button>` : ''}` : html`<b>${S.diasExtra}</b>`}
+      <button class="primary" disabled=${ocupado || !alterado}>Confirmar</button>` : html`<b>${S.diasExtra}</b>`}
+    <small class="muted">Vale para os próximos retornos incluídos. Os que já estão na tabela não mudam.</small>
   </form>`;
 }
 
@@ -141,30 +142,32 @@ export function Retornos() {
     </div>
     <div class="panel">
       <div class="vs-cab">
-        <div><h2>Controle de retornos</h2><p class="note">A situação se atualiza sozinha todo dia. A linha fica vermelha quando o retorno atrasa e amarela quando está "Em contato".</p><${DiasExtra} /></div>
+        <div><h2>Controle de retornos</h2><p class="note">A situação se atualiza sozinha todo dia. A linha fica vermelha quando o retorno atrasa e amarela quando está "Em contato". Clique numa linha para abrir.</p></div>
         <div class="vs-linha">
           <input type="search" placeholder="Buscar estabelecimento, endereço…" value=${busca} onInput=${(e) => setBusca(e.target.value)} style="width:240px" />
-          ${veTudo() ? html`<${SeletorEquipe} todas valor=${eq} vazio="Todas as equipes" onTroca=${(v) => setEq(v || '')} />` : ''}
           <label class="vs-linha" style="font-size:13px"><input type="checkbox" style="width:auto" checked=${feitos} onChange=${(e) => setFeitos(e.target.checked)} /> Mostrar concluídos</label>
           <button onClick=${() => setImp(true)}>Importar planilha</button>
           <button class="primary" onClick=${() => setForm({})}>+ Novo retorno</button>
         </div>
       </div>
+      ${veTudo() ? html`<${BotoesEquipe} valor=${eq} onTroca=${setEq} />` : ''}
       ${erro ? html`<p class="red">${erro}</p>` : ''}
       <div class="scroll" style="max-height:none"><table class="vs-tab vs-ret">
         <thead><tr><th>Estabelecimento</th><th>Endereço</th><th>Data vistoria</th><th>Dias p/ retorno</th><th>Data retorno</th><th>Situação</th><th>Equipe · Fiscal</th><th>Observação</th><th></th></tr></thead>
         <tbody>
           ${!dados ? html`<tr><td colspan="9" class="vs-vazio">Carregando…</td></tr>` : !lista.length ? html`<tr><td colspan="9" class="vs-vazio">Nenhum retorno${busca ? ' com essa busca' : ''}.</td></tr>` : ''}
-          ${lista.map((r) => { const s = situacao(r, hoje); return html`<tr class=${s.contato ? 'contato' : s.atraso ? 'atraso' : s.feito ? 'feito' : ''}>
-            <td><a href="#" onClick=${(e) => { e.preventDefault(); setForm(r); }} style="color:inherit;font-weight:650">${r.estabelecimento}</a>${r.anterior_id ? html`<br /><small class="muted">novo prazo</small>` : ''}</td>
-            <td><${LinkMapa} endereco=${r.endereco} /></td><td>${dataBR(r.data_vistoria)}</td><td>${r.dias_retorno}</td><td>${dataBR(r.data_retorno)}</td>
+          ${lista.map((r) => { const s = situacao(r, hoje); return html`<tr class=${(s.contato ? 'contato' : s.atraso ? 'atraso' : s.feito ? 'feito' : '') + ' clicavel'}
+            onClick=${(e) => { if (!e.target.closest('a,button,select')) setForm(r); }} title="Clique para abrir">
+            <td class="est">${r.estabelecimento}${r.anterior_id ? html`<br /><small class="muted">novo prazo</small>` : ''}</td>
+            <td><${LinkMapa} endereco=${r.endereco} /></td><td class="c">${dataBR(r.data_vistoria)}</td><td class="c">${r.dias_retorno}</td><td class="c">${dataBR(r.data_retorno)}</td>
             <td>${s.atraso ? html`<select class="vs-estado" value=${r.em_contato ? 'contato' : 'atrasado'} onChange=${(e) => estado(r, e.target.value === 'contato')} title="Mudar a situação">
               <option value="atrasado">${'Atrasado há ' + s.dias + (s.dias === 1 ? ' dia' : ' dias')}</option><option value="contato">Em contato</option></select>` : s.texto}</td>
             <td><${Etiqueta} equipeId=${r.equipe_id} />${r.fiscal_id ? html`<br /><small>${nomePessoa(r.fiscal_id)}</small>` : ''}</td>
-            <td class="obs"><div class="vs-obs" title=${r.observacao}>${r.observacao}</div><span class="vs-autor">por ${nomePessoa(r.criado_por)}${r.atualizado_por && r.atualizado_por !== r.criado_por ? ' · mudado por ' + nomePessoa(r.atualizado_por) : ''}</span></td>
+            <td class="obs"><div class="vs-obs" title=${r.observacao}>${r.observacao}</div></td>
             <td class="acoes">${s.feito ? html`<button onClick=${() => reabrir(r)}>Reabrir</button>` : html`<button onClick=${() => setConcluir(r)}>Concluir</button>`}</td>
           </tr>`; })}
         </tbody></table></div>
+      <${DiasExtra} />
     </div>
     ${form ? html`<${FormRetorno} r=${form} onFechar=${() => setForm(null)} />` : ''}
     ${concluir ? html`<${Concluir} r=${concluir} onFechar=${() => setConcluir(null)} />` : ''}

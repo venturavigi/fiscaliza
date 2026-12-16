@@ -77,22 +77,26 @@ select teste.igual((select count(*) from informes), 1::bigint, 'informes são de
 delete from informes where texto = 'Reunião sexta';
 select teste.igual((select count(*) from informes), 1::bigint, 'informe continua lá');
 
--- Número somado na data de retorno: Fiscal não muda; Administrativo muda e todas as linhas são recalculadas.
+-- Número somado na data de retorno: Fiscal não muda; Administrativo muda e vale só para os próximos retornos.
 update configuracoes set valor = '0' where chave = 'retorno_dias_extra';
 select teste.igual((select valor #>> '{}' from configuracoes where chave = 'retorno_dias_extra'), '1', 'fiscal não muda a configuração');
 select teste.como('00000000-0000-0000-0000-00000000000d');
 select teste.falha($$update configuracoes set valor = '"x"' where chave = 'retorno_dias_extra'$$, 'valor que não é número');
 update configuracoes set valor = '0' where chave = 'retorno_dias_extra';
-select teste.igual((select data_retorno from retornos where estabelecimento = 'Mercado Exemplo'), '2026-12-01'::date, 'recalculou com +0');
-select teste.igual((select atualizado_por from retornos where estabelecimento = 'Mercado Exemplo'), '00000000-0000-0000-0000-00000000000b'::uuid, 'recalcular não troca o autor');
+select teste.igual((select data_retorno from retornos where estabelecimento = 'Mercado Exemplo'), '2026-12-02'::date, 'retorno já incluído não muda');
+insert into retornos (estabelecimento, data_vistoria, dias_retorno, equipe_id) values ('Novo com +0', '2026-11-01', 30, (select id from equipes where nome = 'Alimentos'));
+select teste.igual((select data_retorno from retornos where estabelecimento = 'Novo com +0'), '2026-12-01'::date, 'retorno novo usa +0');
+update retornos set dias_retorno = 31 where estabelecimento = 'Mercado Exemplo';
+select teste.igual((select data_retorno from retornos where estabelecimento = 'Mercado Exemplo'), '2026-12-03'::date, 'mudar os dias mantém o +1 do retorno');
+update retornos set dias_retorno = 30 where estabelecimento = 'Mercado Exemplo';
+delete from retornos where estabelecimento = 'Novo com +0';
 update configuracoes set valor = '1' where chave = 'retorno_dias_extra';
-select teste.igual((select data_retorno from retornos where estabelecimento = 'Mercado Exemplo'), '2026-12-02'::date, 'voltou para +1');
 select teste.como('00000000-0000-0000-0000-00000000000c');
 
 -- Administrativo vê tudo das equipes, mas não o post-it pessoal; não dá nível de Administrador.
 select teste.como('00000000-0000-0000-0000-00000000000d');
 select teste.igual((select count(*) from retornos), 1::bigint, 'administrativo vê retornos de todas as equipes');
-select teste.igual((select count(*) from postits), 1::bigint, 'administrativo vê o post-it da equipe, não o pessoal');
+select teste.igual((select count(*) from postits), 0::bigint, 'administrativo fora da equipe não vê o post-it dela nem o pessoal');
 insert into equipes (nome) values ('Ambiental');
 select teste.falha($$update perfis set nivel = 'administrador' where email = 'carla@exemplo.com'$$, 'administrativo dando nível de Administrador');
 update perfis set equipe_id = (select id from equipes where nome = 'Ambiental') where email = 'carla@exemplo.com';
@@ -104,7 +108,7 @@ select teste.como('00000000-0000-0000-0000-00000000000a');
 select teste.igual((select count(*) from recibos), 0::bigint, 'administradora não vê os recibos de outra pessoa');
 
 -- Histórico com o nome de quem fez.
-select teste.igual((select usuario_nome from atividades where tabela = 'retornos' and acao = 'criou'), 'Bruno', 'histórico guarda o nome');
+select teste.igual((select usuario_nome from atividades where tabela = 'retornos' and acao = 'criou' order by quando limit 1), 'Bruno', 'histórico guarda o nome');
 select teste.igual((select count(*) from atividades where tabela = 'perfis' and resumo like 'Carla: nível fiscal, equipe Ambiental%'), 1::bigint, 'mudança de equipe no histórico');
 
 -- Legislação: busca sem acento, por radical, por sinônimo e no artigo certo.
@@ -173,6 +177,43 @@ insert into doe_edicoes (cd_jornal, numero, data, pdf_url) values (1, '1', curre
 insert into doe_publicacoes (id, data, termos) values (77, current_date - 40, '{Indaial}');
 select teste.igual(limpar_doe(30), 1, 'apaga as publicações com mais de 30 dias');
 select teste.igual((select count(*) from doe_edicoes), 1::bigint, 'e as edições antigas');
+-- Post-it da equipe: só quem é da equipe (ou quem escreveu) vê; o Administrativo sem a equipe não vê mais.
+select teste.como('00000000-0000-0000-0000-00000000000b');
+select teste.igual((select count(*) from postits where equipe_id is not null), 1::bigint, 'quem é da equipe vê o post-it');
+-- Histórico: só o Administrador.
+select teste.como('00000000-0000-0000-0000-00000000000d');
+select teste.igual((select count(*) from atividades), 0::bigint, 'administrativo não vê o histórico');
+select teste.como('00000000-0000-0000-0000-00000000000a');
+select teste.igual((select count(*) > 0 from atividades), true, 'administrador vê o histórico');
+-- Senha padrão: a pessoa só desliga o aviso de troca, não liga.
+update perfis set trocar_senha = true where id = '00000000-0000-0000-0000-00000000000a';
+select teste.igual((select trocar_senha from perfis where id = '00000000-0000-0000-0000-00000000000a'), false, 'usuário não liga o aviso de troca de senha');
+-- Dados pessoais: só a própria pessoa vê.
+select teste.como('00000000-0000-0000-0000-00000000000b');
+insert into dados_pessoais (id, dados) values ('00000000-0000-0000-0000-00000000000b', '{"cpf":"000.000.000-00"}');
+select teste.falha($$insert into dados_pessoais (id, dados) values ('00000000-0000-0000-0000-00000000000c', '{}')$$, 'gravar dados pessoais de outra pessoa');
+select teste.como('00000000-0000-0000-0000-00000000000a');
+select teste.igual((select count(*) from dados_pessoais), 0::bigint, 'nem o administrador vê os dados pessoais dos outros');
+-- Informes: curtidas de cada um.
+select teste.como('00000000-0000-0000-0000-00000000000b');
+insert into informe_reacoes (informe_id, tipo) select id, 'gostei' from informes limit 1;
+select teste.falha($$insert into informe_reacoes (informe_id, usuario_id, tipo) select id, '00000000-0000-0000-0000-00000000000c', 'gostei' from informes limit 1$$, 'curtir no nome de outra pessoa');
+select teste.como('00000000-0000-0000-0000-00000000000c');
+select teste.igual((select count(*) from informe_reacoes), 1::bigint, 'todos veem quem curtiu');
+delete from informe_reacoes;
+select teste.igual((select count(*) from informe_reacoes), 1::bigint, 'não apaga a curtida de outro');
+-- Arquivos: o caminho começa pelo id de quem envia.
+insert into arquivos (nome, caminho) values ('roteiro.pdf', '00000000-0000-0000-0000-00000000000c/1-roteiro.pdf');
+select teste.falha($$insert into arquivos (nome, caminho) values ('x.pdf', '00000000-0000-0000-0000-00000000000b/2-x.pdf')$$, 'arquivo na pasta de outra pessoa');
+select teste.como('00000000-0000-0000-0000-00000000000b');
+select teste.igual((select count(*) from arquivos), 1::bigint, 'todos veem os arquivos');
+delete from arquivos;
+select teste.igual((select count(*) from arquivos), 1::bigint, 'fiscal não apaga o arquivo de outro');
+-- Ruas: só quem vê tudo cadastra.
+select teste.falha($$insert into enderecos (logradouro) values ('Rua Teste')$$, 'fiscal cadastrando rua');
+select teste.como('00000000-0000-0000-0000-00000000000d');
+insert into enderecos (logradouro) values ('Rua Tiradentes');
+select teste.igual((select count(*) from enderecos), 1::bigint, 'administrativo cadastra rua');
 
 reset role;
 select 'regras ok';

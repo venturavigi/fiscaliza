@@ -8,13 +8,14 @@
 //   { acao: "doe_texto", id }          → baixa o texto inteiro de uma publicação do Diário Oficial de SC.
 //   { acao: "doe_edicoes", data }      → edições do Diário Oficial de SC de um dia (com o PDF), de 03/10/2011 até hoje.
 //   { acao: "testar" }                 → diz se o servidor consegue abrir cada fonte.
-//   { acao: "conta_criar", nome, usuario, senha, nivel, equipe_id } → cria a conta (Coordenação, Administrativo, Administrador).
-//   { acao: "conta_senha", id, senha } → troca a senha de outra pessoa (mesmos níveis).
+//   { acao: "conta_criar", nome, usuario, nivel, equipe_id } → cria a conta com a senha padrão (Coordenação, Administrativo, Administrador).
+//   { acao: "conta_senha", id } → volta a senha da pessoa para a padrão (mesmos níveis); ela troca no próximo acesso.
+//   { acao: "enderecos_carregar" } → guarda as ruas de Indaial (OpenStreetMap) para sugerir endereços.
 // Quem chama: um usuário logado (pelo app) ou o agendamento do banco (cabeçalho x-coleta-segredo = segredo COLETA_SEGREDO).
 // Só baixa de endereços oficiais (*.gov.br, *.leg.br e o AnvisaLegis da Anvisa). Nada dos recibos passa por aqui.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { lerNorma } from './legis-texto.js';
-import { lerSenado, lerAlesc, lerAnvisa, lerDoe, pdfsDoe, textoDoe, doeBusca, DOE } from './fontes.js';
+import { lerSenado, lerAlesc, lerAnvisa, lerDoe, pdfsDoe, textoDoe, doeBusca, DOE, ruasOverpass } from './fontes.js';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -275,14 +276,14 @@ async function guardarEdicoes(db: DB, de: string, ate: string) {
 /* ---------- contas (criadas pela Coordenação, Administrativo ou Administrador) ---------- */
 const USUARIO_OK = /^[a-z0-9][a-z0-9._-]{1,39}$/;
 const NIVEIS_OK = ['fiscal', 'administrativo', 'coordenacao', 'administrador'];
-const senhaFraca = (s: string) => s.length < 8 || !/[a-z]/i.test(s) || !/\d/.test(s);
+/* Senha de toda conta nova e de todo reset; a pessoa é obrigada a trocar no primeiro acesso. */
+const SENHA_PADRAO = '123456';
 async function contaCriar(db: DB, perfil: Perfil, c: { nome?: string; usuario?: string; senha?: string; nivel?: string; equipe_id?: string | null }) {
   if (!admin) throw new Error('Falta a chave de servidor (SUPABASE_SERVICE_ROLE_KEY) na função.');
-  const nome = String(c.nome || '').trim().slice(0, 80), usuario = String(c.usuario || '').trim().toLowerCase(), senha = String(c.senha || '');
+  const nome = String(c.nome || '').trim().slice(0, 80), usuario = String(c.usuario || '').trim().toLowerCase(), senha = SENHA_PADRAO;
   const nivel = NIVEIS_OK.includes(String(c.nivel)) ? String(c.nivel) : 'fiscal';
   if (nome.length < 3) throw new Error('Escreva o nome completo.');
   if (!USUARIO_OK.test(usuario)) throw new Error('Usuário inválido: use letras minúsculas, números e ponto (ex.: guilherme.lv).');
-  if (senhaFraca(senha)) throw new Error('Senha fraca: use pelo menos 8 caracteres, com letras e números.');
   if (nivel === 'administrador' && perfil.nivel !== 'administrador') throw new Error('Só o Administrador cria outro Administrador.');
   if (nivel === 'fiscal' && !c.equipe_id) throw new Error('Escolha a equipe do Fiscal.');
   const { data: ja } = await db.from('perfis').select('id').eq('usuario', usuario).maybeSingle();
@@ -295,18 +296,38 @@ async function contaCriar(db: DB, perfil: Perfil, c: { nome?: string; usuario?: 
   // Libera com o login de quem criou: o histórico mostra quem fez e as regras do banco conferem o nível.
   const { error: e2 } = await db.from('perfis').update({ nome, nivel, equipe_id: c.equipe_id || null, ativo: true }).eq('id', data.user.id);
   if (e2) { await admin.auth.admin.deleteUser(data.user.id); throw new Error('Não consegui liberar a conta (' + e2.message + ').'); }
-  return { id: data.user.id, usuario };
+  await admin.from('perfis').update({ trocar_senha: true }).eq('id', data.user.id);
+  return { id: data.user.id, usuario, senha: SENHA_PADRAO };
 }
-async function contaSenha(db: DB, perfil: Perfil, id: string, senha: string) {
+async function contaSenha(db: DB, perfil: Perfil, id: string) {
   if (!admin) throw new Error('Falta a chave de servidor (SUPABASE_SERVICE_ROLE_KEY) na função.');
-  if (senhaFraca(senha)) throw new Error('Senha fraca: use pelo menos 8 caracteres, com letras e números.');
   const { data: alvo } = await db.from('perfis').select('id,nivel').eq('id', id).maybeSingle();
   if (!alvo) throw new Error('Pessoa não encontrada.');
   if (alvo.nivel === 'administrador' && perfil.nivel !== 'administrador') throw new Error('Só o Administrador troca a senha de um Administrador.');
-  const { error } = await admin.auth.admin.updateUserById(id, { password: senha });
-  if (error) throw new Error('Não consegui trocar a senha (' + error.message + ').');
+  const { error } = await admin.auth.admin.updateUserById(id, { password: SENHA_PADRAO });
+  if (error) throw new Error('Não consegui resetar a senha (' + error.message + ').');
+  await admin.from('perfis').update({ trocar_senha: true }).eq('id', id);
   await db.from('perfis').update({ atualizado_em: new Date().toISOString() }).eq('id', id); // fica no histórico
-  return { ok: true };
+  return { ok: true, senha: SENHA_PADRAO };
+}
+
+/* Ruas de Indaial no OpenStreetMap (Overpass), para sugerir endereços na Agenda e nos Retornos. */
+const OVERPASS = 'https://overpass-api.de/api/interpreter';
+async function carregarEnderecos(db: DB) {
+  const consulta = '[out:json][timeout:90];area["name"="Indaial"]["boundary"="administrative"]["admin_level"="8"]->.a;' +
+    'way(area.a)["highway"]["name"];out tags;';
+  const r = await fetch(OVERPASS, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', 'user-agent': 'Fiscaliza/1.0' },
+    body: 'data=' + encodeURIComponent(consulta), signal: AbortSignal.timeout(100000) });
+  if (!r.ok) throw new Error('O OpenStreetMap não respondeu (' + r.status + '). Tente de novo mais tarde.');
+  const ruas = ruasOverpass(await r.json());
+  if (!ruas.length) throw new Error('O OpenStreetMap não devolveu nenhuma rua de Indaial.');
+  let novas = 0;
+  for (let i = 0; i < ruas.length; i += 500) {
+    const { data, error } = await db.from('enderecos').upsert(ruas.slice(i, i + 500), { onConflict: 'logradouro,bairro,cidade', ignoreDuplicates: true }).select('id');
+    if (error) throw new Error('Não consegui guardar as ruas (' + error.message + ').');
+    novas += (data || []).length;
+  }
+  return { ruas: ruas.length, novas };
 }
 
 async function coletar(db: DB, autor: string | null) {
@@ -424,9 +445,13 @@ Deno.serve(async (req) => {
       if (d < '2011-10-03' || d > hojeBR()) return resp({ erro: 'O portal tem edições de 03/10/2011 até hoje.' }, 400);
       return resp({ data: d, edicoes: await edicoesDoe(d, d) });
     }
+    if (corpo.acao === 'enderecos_carregar') {
+      if (!veTudo(perfil)) return negado();
+      return resp(await carregarEnderecos(db));
+    }
     if (corpo.acao === 'conta_criar' || corpo.acao === 'conta_senha') {
       if (!veTudo(perfil)) return resp({ erro: 'Só Coordenação, Administrativo ou Administrador criam contas e trocam senhas.' }, 403);
-      return resp(corpo.acao === 'conta_criar' ? await contaCriar(db, perfil!, corpo) : await contaSenha(db, perfil!, String(corpo.id || ''), String(corpo.senha || '')));
+      return resp(corpo.acao === 'conta_criar' ? await contaCriar(db, perfil!, corpo) : await contaSenha(db, perfil!, String(corpo.id || '')));
     }
     return resp({ erro: 'Ação desconhecida.' }, 400);
   } catch (e) {

@@ -1,12 +1,14 @@
 /* Estrutura do app: barra lateral com as abas, barra do topo e a aba aberta.
    O login fica no shell.js, que avisa com o evento "app-user" quando alguém entra. */
-import { html, render, useState, useEffect, S, avisar, useSessao, carregarBase, NIVEIS, veTudo, q, hojeISO, Janela, Campo, tentar } from './base.js?v=3';
-import { VisaoGeral } from './visao.js?v=3';
-import { Agenda } from './agenda.js?v=3';
-import { Retornos } from './retornos.js?v=3';
-import { Legislacao } from './legislacao.js?v=4';
-import { DiarioOficial } from './diario.js?v=2';
-import { Usuarios } from './usuarios.js?v=3';
+import { html, render, useState, useEffect, S, avisar, useSessao, carregarBase, NIVEIS, veTudo, q, hojeISO, Janela, Campo, tentar, toast, msgErro } from './base.js?v=4';
+import { VisaoGeral } from './visao.js?v=4';
+import { Agenda } from './agenda.js?v=4';
+import { Retornos } from './retornos.js?v=4';
+import { Legislacao } from './legislacao.js?v=5';
+import { DiarioOficial } from './diario.js?v=3';
+import { Usuarios } from './usuarios.js?v=4';
+import { Arquivos } from './arquivos.js?v=1';
+import { DocumentosRH } from './rh.js?v=1';
 
 const I = (d) => html`<svg viewBox="0 0 24 24" aria-hidden="true"><path d=${d} /></svg>`;
 const ICONES = {
@@ -16,19 +18,24 @@ const ICONES = {
   folha: 'M6 3h9l3 3v15H6zM9 9h6M9 13h6M9 17h4',
   legislacao: 'M12 4v16M5 7h14M7 7l-3 7a3 3 0 0 0 6 0zM17 7l-3 7a3 3 0 0 0 6 0zM8 20h8',
   diario: 'M4 5h11v14H6a2 2 0 0 1-2-2zM15 8h4v9a2 2 0 0 1-2 2h-2M7 9h5M7 12h5M7 15h3',
+  arquivos: 'M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z',
+  rh: 'M8 3h8v4H8zM6 5H5v16h14V5h-1M9 12h6M9 16h4',
   usuarios: 'M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 20a6 6 0 0 1 12 0M16 5a3 3 0 0 1 0 6M18 14a5 5 0 0 1 3 6',
   tema: 'M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9z',
   menu: 'M4 7h16M4 12h16M4 17h16',
 };
 const ABAS = [
-  { id: 'visao', nome: 'Visão geral' },
+  { id: 'visao', nome: 'Visão Geral' },
   { id: 'agenda', nome: 'Agenda' },
   { id: 'retornos', nome: 'Retornos' },
-  { id: 'folha', nome: 'Folha de pagamento' },
+  { id: 'folha', nome: 'Folha de Pagamento' },
+  { id: 'rh', nome: 'Documentos RH' },
+  { id: 'arquivos', nome: 'Arquivos' },
   { id: 'legislacao', nome: 'Legislação' },
   { id: 'diario', nome: 'Diário Oficial' },
 ];
-const ADMIN = [{ id: 'usuarios', nome: 'Usuários e equipes' }];
+const ADMIN = [{ id: 'usuarios', nome: 'Configurações' }];
+const senhaFraca = (s) => s.length < 8 || !/[a-z]/i.test(s) || !/\d/.test(s);
 
 const rota = () => (location.hash.replace(/^#\/?/, '').split('/')[0] || 'visao');
 
@@ -57,8 +64,38 @@ function Atrasados() {
   return n ? html`<span class="vs-badge" title=${n + ' retorno(s) em atraso'}>${n}</span>` : null;
 }
 
+/* Troca da própria senha: obrigatória no primeiro acesso e depois de um reset (senha padrão). */
+function NovaSenha({ obrigatoria, onFechar }) {
+  const [s1, set1] = useState(''), [s2, set2] = useState(''), [erro, setErro] = useState(''), [ocupado, setOcupado] = useState(false);
+  const salvar = async (e) => {
+    e.preventDefault(); setErro('');
+    if (senhaFraca(s1)) return setErro('Use pelo menos 8 caracteres, com letras e números.');
+    if (s1 === '123456') return setErro('Escolha uma senha diferente da senha padrão.');
+    if (s1 !== s2) return setErro('As duas senhas não são iguais.');
+    setOcupado(true);
+    try {
+      const { error } = await S.sb.auth.updateUser({ password: s1 });
+      if (error) throw error;
+      await q(S.sb.from('perfis').update({ trocar_senha: false }).eq('id', S.user.id));
+      toast('Senha nova salva.'); await carregarBase(); onFechar?.();
+    } catch (err) { setErro(/different from the old|same/i.test(String(err?.message)) ? 'A senha nova precisa ser diferente da atual.' : msgErro(err)); }
+    finally { setOcupado(false); }
+  };
+  const form = html`<form class="vs-form" onSubmit=${salvar}>
+    <${Campo} rotulo="Senha nova" dica="Pelo menos 8 caracteres, com letras e números."><input type="password" autocomplete="new-password" required minlength="8" autofocus value=${s1} onInput=${(e) => set1(e.target.value)} /><//>
+    <${Campo} rotulo="Repita a senha nova"><input type="password" autocomplete="new-password" required minlength="8" value=${s2} onInput=${(e) => set2(e.target.value)} /><//>
+    ${erro ? html`<p class="red">${erro}</p>` : ''}
+    <div class="vs-acoes">${obrigatoria ? html`<button type="button" onClick=${() => window.APP_SAIR?.()}>Sair</button>` : html`<button type="button" onClick=${onFechar}>Cancelar</button>`}
+      <button class="primary" disabled=${ocupado}>${ocupado ? 'Salvando…' : 'Salvar senha'}</button></div>
+  </form>`;
+  if (obrigatoria) return html`<div class="panel vs-pendente"><h2>Crie a sua senha</h2>
+    <p>Você entrou com a senha padrão. Para continuar, crie uma senha só sua.</p>${form}</div>`;
+  return html`<${Janela} titulo="Trocar minha senha" onFechar=${onFechar}>${form}<//>`;
+}
+
 function MeuPerfil({ onFechar }) {
-  const [nome, setNome] = useState(S.perfil?.nome || '');
+  const [nome, setNome] = useState(S.perfil?.nome || ''), [senha, setSenha] = useState(false);
+  if (senha) return html`<${NovaSenha} onFechar=${onFechar} />`;
   const salvar = async (e) => {
     e.preventDefault();
     await tentar(() => q(S.sb.from('perfis').update({ nome: nome.trim() }).eq('id', S.user.id)), 'Nome salvo.');
@@ -67,7 +104,9 @@ function MeuPerfil({ onFechar }) {
   return html`<${Janela} titulo="Meu perfil" onFechar=${onFechar}>
     <form class="vs-form" onSubmit=${salvar}>
       <${Campo} rotulo="Nome que aparece para a equipe"><input value=${nome} maxlength="80" required onInput=${(e) => setNome(e.target.value)} /><//>
-      <p class="note">E-mail: ${S.user?.email} · Nível: ${NIVEIS[S.perfil?.nivel]} · Equipe: ${S.equipes.find((x) => x.id === S.perfil?.equipe_id)?.nome || 'nenhuma'}</p>
+      <p class="note">Usuário: ${S.perfil?.usuario || S.user?.email} · Nível: ${NIVEIS[S.perfil?.nivel]} · Equipe: ${S.equipes.find((x) => x.id === S.perfil?.equipe_id)?.nome || 'nenhuma'}</p>
+      <div class="vs-linha"><button type="button" onClick=${() => setSenha(true)}>Trocar minha senha</button>
+        <a class="vs-btn" href="#/rh" onClick=${onFechar}>Meus dados para documentos</a></div>
       <div class="vs-acoes"><button type="button" onClick=${onFechar}>Cancelar</button><button class="primary">Salvar</button></div>
     </form>
   <//>`;
@@ -116,18 +155,19 @@ function App() {
 
   useEffect(() => {
     const f = document.getElementById('folha'); if (!f) return;
-    const naFolha = atual.id === 'folha';
+    const naFolha = atual.id === 'folha' && !S.perfil?.trocar_senha;
     f.classList.toggle('hidden', !naFolha);
     if (naFolha) window.CA_RENDER_FOLHA?.();
     setMenu(false);
     document.title = atual.nome + ' · ' + (window.APP_CONFIG?.name || 'App');
-  }, [atual.id]);
+  }, [atual.id, S.perfil?.trocar_senha]);
 
   const item = (a) => html`<a href=${'#/' + a.id} class=${'vs-nav-item' + (a.id === atual.id ? ' ativo' : '')} aria-current=${a.id === atual.id ? 'page' : null}>
     ${I(ICONES[a.id])}<span>${a.nome}</span>${a.id === 'retornos' && !pend ? html`<${Atrasados} />` : ''}</a>`;
 
   let corpo = null;
-  if (atual.id === 'folha') corpo = null;
+  if (S.perfil?.trocar_senha) corpo = html`<${NovaSenha} obrigatoria />`;
+  else if (atual.id === 'folha') corpo = null;
   else if (pend) corpo = html`<${Pendente} />`;
   else if (atual.id === 'visao') corpo = html`<${VisaoGeral} />`;
   else if (atual.id === 'agenda') corpo = html`<${Agenda} />`;
@@ -135,6 +175,8 @@ function App() {
   else if (atual.id === 'legislacao') corpo = html`<${Legislacao} />`;
   else if (atual.id === 'diario') corpo = html`<${DiarioOficial} />`;
   else if (atual.id === 'usuarios') corpo = html`<${Usuarios} />`;
+  else if (atual.id === 'arquivos') corpo = html`<${Arquivos} />`;
+  else if (atual.id === 'rh') corpo = html`<${DocumentosRH} />`;
 
   return html`
     <aside class=${'vs-side' + (menu ? ' aberto' : '')}>

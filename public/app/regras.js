@@ -10,7 +10,7 @@ export function situacao(r, hoje) {
   if (d > 0 && r.em_contato) return { atraso: true, contato: true, dias: d, texto: 'Em contato · atrasado há ' + d + (d === 1 ? ' dia' : ' dias') };
   if (d > 0) return { atraso: true, dias: d, texto: 'Atrasado há ' + d + (d === 1 ? ' dia' : ' dias') };
   if (d === 0) return { atraso: false, dias: 0, texto: 'Retorno hoje' };
-  return { atraso: false, dias: d, texto: 'Aguardando · faltam ' + -d + (d === -1 ? ' dia' : ' dias') };
+  return { atraso: false, dias: d, texto: 'Faltam ' + -d + (d === -1 ? ' dia' : ' dias') };
 }
 /* Ordem da lista: atrasados primeiro (o mais atrasado no topo), depois pela data de retorno; concluídos no fim. */
 export function ordenarRetornos(lista, hoje) {
@@ -96,4 +96,10 @@ export function sugerirUsuario(nome, usados = []) {
 }
 
 /* Endereço → link do Google Maps (abre a busca do lugar; não precisa de chave). */
-export const linkMapa = (endereco) => 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(String(endereco || '').trim());
+/* Endereço para o mapa: sem cidade escrita, procura em Indaial (SC). */
+export const comCidade = (endereco) => {
+  const e = String(endereco || '').trim();
+  if (!e) return '';
+  return /indaial|blumenau|timb[oó]|pomerode|ascurra|rodeio|apiúna|apiuna|gaspar|benedito novo|\bsc\b|santa catarina/i.test(e) ? e : e + ', Indaial - SC';
+};
+export const linkMapa = (endereco) => 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(comCidade(endereco));

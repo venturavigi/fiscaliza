@@ -1,5 +1,6 @@
 /* Peças comuns das abas: componentes (Preact + htm), acesso ao Supabase, datas e nomes. */
 import { html, render, useState, useEffect, useRef, useMemo, useCallback } from '../vendor/preact-htm.mjs?v=1';
+import { linkMapa, comCidade } from './regras.js?v=4';
 export { html, render, useState, useEffect, useRef, useMemo, useCallback };
 
 export const NIVEIS = { pendente: 'Aguardando liberação', fiscal: 'Fiscal', administrativo: 'Administrativo', coordenacao: 'Coordenação', administrador: 'Administrador' };
@@ -46,7 +47,7 @@ export async function q(promessa) {
 export function msgErro(e) {
   const m = String(e?.message || e || '');
   if (/row-level security|permission denied|violates row-level/i.test(m)) return 'Sem permissão para isso.';
-  if (/Failed to fetch|NetworkError|network/i.test(m)) return 'Sem conexão. Tente de novo.';
+  if (/Failed to fetch|NetworkError|Load failed|network/i.test(m)) return 'Sem conexão com o servidor. Tente de novo. (detalhe: ' + m.slice(0, 120) + ')';
   if (/duplicate key|unique/i.test(m)) return 'Já existe um registro igual.';
   if (/check constraint|violates check/i.test(m)) return 'Algum campo está vazio ou grande demais.';
   return m || 'Algo deu errado.';
@@ -127,17 +128,57 @@ export function useDados(carregar, tabelas, deps = []) {
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-/* Campo de endereço com o Google Maps: abre o mapa só quando a pessoa pede (o endereço vai para o Google nessa hora). */
+/* Ruas de Indaial guardadas no banco (carregadas uma vez por sessão), para sugerir no campo de endereço. */
+let ruas = null;
+async function carregarRuas() {
+  if (ruas) return ruas;
+  const tudo = [];
+  for (let i = 0; i < 10; i++) {
+    const { data, error } = await S.sb.from('enderecos').select('logradouro,bairro').order('logradouro').range(i * 1000, i * 1000 + 999);
+    if (error || !data) break;
+    tudo.push(...data); if (data.length < 1000) break;
+  }
+  ruas = tudo; return ruas;
+}
+const semAcento = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+/* Campo de endereço com sugestões das ruas de Indaial e o Google Maps (o endereço só vai para o Google quando a pessoa pede).
+   Sem cidade escrita, o mapa procura em Indaial. */
 export function CampoEndereco({ valor, onTroca, rotulo = 'Endereço (opcional)' }) {
-  const [mapa, setMapa] = useState(false);
-  const tem = String(valor || '').trim().length > 3;
-  const busca = encodeURIComponent(String(valor || '').trim());
+  const [mapa, setMapa] = useState(false), [lista, setLista] = useState([]);
+  const id = useMemo(() => 'ruas-' + Math.random().toString(36).slice(2), []);
+  useEffect(() => { let vivo = true; carregarRuas().then((r) => vivo && setLista(r)).catch(() => {}); return () => { vivo = false; }; }, []);
+  const v = String(valor || '');
+  const tem = v.trim().length > 3;
+  const t = semAcento(v.split(',')[0].trim());
+  const sugestoes = t.length >= 2 && !v.includes(',') ? lista.filter((r) => semAcento(r.logradouro).includes(t)).slice(0, 30) : [];
   return html`<div class="vs-campo"><span>${rotulo}</span>
-    <div class="vs-linha"><input style="flex:1" value=${valor} maxlength="300" placeholder="Rua, número, bairro, cidade" onInput=${(e) => onTroca(e.target.value)} />
+    <div class="vs-linha"><input style="flex:1" value=${valor} maxlength="300" list=${id} placeholder="Comece a digitar a rua; depois, o número" autocomplete="off" onInput=${(e) => onTroca(e.target.value)} />
+      <datalist id=${id}>${sugestoes.map((r) => html`<option value=${r.logradouro + ', '}>${r.bairro || 'Indaial'}</option>`)}</datalist>
       <button type="button" disabled=${!tem} onClick=${() => setMapa(!mapa)}>${mapa ? 'Esconder mapa' : 'Ver no mapa'}</button>
-      ${tem ? html`<a class="vs-btn" href=${'https://www.google.com/maps/search/?api=1&query=' + busca} target="_blank" rel="noopener noreferrer">Abrir no Google Maps</a>` : ''}</div>
-    ${mapa && tem ? html`<iframe class="vs-mapa" title="Mapa" loading="lazy" referrerpolicy="no-referrer" src=${'https://www.google.com/maps?q=' + busca + '&output=embed'}></iframe>` : ''}
+      ${tem ? html`<a class="vs-btn" href=${linkMapa(v)} target="_blank" rel="noopener noreferrer">Abrir no Google Maps</a>` : ''}</div>
+    ${tem ? html`<small class="muted">No mapa: ${comCidade(v)}</small>` : ''}
+    ${mapa && tem ? html`<iframe class="vs-mapa" title="Mapa" loading="lazy" referrerpolicy="no-referrer" src=${'https://www.google.com/maps?q=' + encodeURIComponent(comCidade(v)) + '&output=embed'}></iframe>` : ''}
   </div>`;
 }
 export const LinkMapa = ({ endereco, children }) => String(endereco || '').trim()
-  ? html`<a href=${'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(endereco.trim())} target="_blank" rel="noopener noreferrer" title="Abrir no Google Maps" onClick=${(e) => e.stopPropagation()}>${children || endereco}</a>` : null;
+  ? html`<a href=${linkMapa(endereco)} target="_blank" rel="noopener noreferrer" title="Abrir no Google Maps" onClick=${(e) => e.stopPropagation()}>${children || endereco}</a>` : null;
+
+/* Botões para escolher a equipe exibida (para quem vê todas as equipes). */
+export function BotoesEquipe({ valor, onTroca }) {
+  return html`<div class="vs-botoes-eq" role="group" aria-label="Equipe exibida">
+    <button type="button" class=${!valor ? 'ativo' : ''} onClick=${() => onTroca('')}>Todas</button>
+    ${S.equipes.map((e) => html`<button type="button" class=${valor === e.id ? 'ativo' : ''} style=${'--tag:' + e.cor} onClick=${() => onTroca(e.id)}>${e.nome}</button>`)}
+  </div>`;
+}
+
+/* Chamada à função do servidor "legislacao" (contas, coleta, Diário Oficial, ruas). */
+export async function funcao(body) {
+  const { data, error } = await S.sb.functions.invoke('legislacao', { body });
+  if (data?.erro) throw new Error(data.erro);
+  if (error) {
+    let m = ''; try { m = (await error.context?.json?.())?.erro || ''; } catch (e) { /* sem corpo */ }
+    throw new Error(m || 'A função do servidor não respondeu. Ela já foi publicada no Supabase?');
+  }
+  return data;
+}

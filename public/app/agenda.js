@@ -1,6 +1,6 @@
 /* Aba Agenda: semana de segunda a domingo, de 30 em 30 minutos (08:00–11:30 e 13:00–16:30), como a planilha. */
 import { html, useState, useRef, S, q, tentar, confirmar, useDados, Autor, Janela, Campo, SeletorEquipe, Etiqueta, equipe, veTudo, equipesGravaveis,
-  hojeISO, iso, deISO, somaDias, dataBR, DIAS_SEMANA, CampoEndereco, LinkMapa } from './base.js?v=3';
+  hojeISO, iso, deISO, somaDias, dataBR, DIAS_SEMANA, CampoEndereco, LinkMapa, BotoesEquipe } from './base.js?v=4';
 
 const manha = ['08:00', '08:30', '09:00', '09:30', '10:00', '10:30', '11:00', '11:30'];
 const tarde = ['13:00', '13:30', '14:00', '14:30', '15:00', '15:30', '16:00', '16:30'];
@@ -37,7 +37,7 @@ function FormAgendamento({ ag, onFechar }) {
       <${Campo} rotulo="O quê" dica="Ex.: Vistoria Padaria Central, LT Valmir, Hospital, Retornos"><input value=${f.titulo} maxlength="160" required autofocus onInput=${(e) => set({ ...f, titulo: e.target.value })} /><//>
       <div class="vs-2c">
         <${Campo} rotulo="Dia"><input type="date" required value=${f.dia} onInput=${(e) => set({ ...f, dia: e.target.value })} /><//>
-        <${Campo} rotulo="Horário"><select value=${f.hora} onChange=${(e) => set({ ...f, hora: e.target.value })}>${HORARIOS.map((h) => html`<option>${h}</option>`)}</select><//>
+        <${Campo} rotulo="Horário"><select value=${f.hora} onChange=${(e) => set({ ...f, hora: e.target.value })}>${HORARIOS.map((h) => html`<option value=${h} selected=${h === f.hora}>${h}</option>`)}</select><//>
         <${Campo} rotulo="Duração"><select value=${f.duracao_min} onChange=${(e) => set({ ...f, duracao_min: e.target.value })}>
           ${[30, 60, 90, 120, 150, 180, 210, 240, 300, 360, 480].map((m) => html`<option value=${m}>${m < 60 ? m + ' min' : (m / 60).toString().replace('.', ',') + ' h'}</option>`)}</select><//>
       </div>
@@ -79,7 +79,7 @@ export function Agenda() {
   };
   const cel = (dia, h, i) => {
     const fds = i >= 5;
-    return html`<div class=${'vs-ag-cel' + (fds ? ' fds' : '')} onClick=${(e) => { if (!e.target.closest('.vs-ag-item')) setForm({ dia, hora: h }); }}
+    return html`<div class=${'vs-ag-cel' + (fds ? ' fds' : '')} onClick=${(e) => { if (!e.target.closest('.vs-ag-item')) novo(dia, h); }}
       title=${'Agendar em ' + dataBR(dia) + ' às ' + h}>
       ${naCelula(dia, h).map(({ a, cont }) => html`<div class="vs-ag-item" style=${'--tag:' + cores(a)[0] + (cores(a).length > 1 ? ';--tag2:' + cores(a)[1] : '') + (cont ? ';opacity:.55' : '')}
         onClick=${() => setForm(a)} title=${a.titulo + (a.endereco ? '\n' + a.endereco : '') + (a.observacao ? '\n' + a.observacao : '')}>
@@ -88,13 +88,13 @@ export function Agenda() {
       </div>`)}
     </div>`;
   };
-  const linha = (h) => html`<div class="vs-ag-hora">${h}</div>${dias.map((d, i) => cel(d, h, i))}`;
+  const novo = (dia, hora) => setForm({ dia, hora, equipes: filtro ? [filtro] : undefined });
+  const linha = (h) => html`<button type="button" class="vs-ag-hora" title=${'Agendar às ' + h} onClick=${() => novo(dias.includes(hoje) ? hoje : ini, h)}>${h}</button>${dias.map((d, i) => cel(d, h, i))}`;
   return html`<div class="panel">
     <div class="vs-cab">
       <div><h2><button type="button" class="vs-semana-btn" onClick=${escolherDia} title="Escolher um dia">Semana de ${dataBR(ini)} a ${dataBR(fim)} ▾</button></h2>
-        <p class="note">Clique na data para escolher um dia e ver a semana dele. Clique num horário vazio para agendar. ${veTudo() ? 'Você vê todas as equipes.' : 'Você vê a agenda da sua equipe.'}</p></div>
+        <p class="note">Clique na data para escolher um dia e ver a semana dele. Clique num horário para agendar já com a hora escolhida. ${veTudo() ? 'Você vê todas as equipes.' : 'Você vê a agenda da sua equipe.'}</p></div>
       <div class="vs-linha">
-        ${veTudo() ? html`<${SeletorEquipe} todas valor=${filtro} vazio="Todas as equipes" onTroca=${(v) => setFiltro(v || '')} />` : ''}
         <button onClick=${() => setIni(somaDias(ini, -7))} aria-label="Semana anterior">◀</button>
         <button onClick=${() => setIni(segunda(hoje))}>Hoje</button>
         <button onClick=${() => setIni(somaDias(ini, 7))} aria-label="Próxima semana">▶</button>
@@ -102,6 +102,7 @@ export function Agenda() {
         <button class="primary" onClick=${() => setForm({ dia: dias.includes(hoje) ? hoje : ini, hora: '08:00' })}>+ Agendar</button>
       </div>
     </div>
+    ${veTudo() ? html`<${BotoesEquipe} valor=${filtro} onTroca=${setFiltro} />` : ''}
     ${erro ? html`<p class="red">${erro}</p>` : ''}
     <div class="vs-ag-wrap"><div class="vs-ag">
       <div class="vs-ag-cab"></div>

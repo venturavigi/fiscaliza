@@ -1,8 +1,8 @@
 /* Aba Legislação: busca inteligente (sinônimos, sem acento, por radical), ficha visual da norma com linha do tempo
    de alterações e revogações, texto com o revogado riscado, inclusão de normas pelos usuários e coleta das novas. */
 import { html, useState, useEffect, useRef, useMemo, S, q, tentar, confirmar, useDados, Autor, Janela, Campo, veTudo, podeModerar, souAutor,
-  dataBR, quandoBR, nomePessoa, msgErro, toast } from './base.js?v=3';
-import { trechoHTML } from './regras.js?v=3';
+  dataBR, quandoBR, nomePessoa, msgErro, toast } from './base.js?v=4';
+import { trechoHTML } from './regras.js?v=4';
 import { lerNorma } from './legis-texto.js?v=1';
 
 const ESFERAS = { federal: 'Federal', sc: 'Santa Catarina', municipal: 'Municipal' };
@@ -211,7 +211,7 @@ function IncluirNorma({ onFechar }) {
         : html`<${Campo} rotulo="Texto da norma" dica="Cole o texto inteiro, do título até o fim. Os artigos são separados sozinhos."><textarea rows="8" value=${texto} onInput=${(e) => setTexto(e.target.value)} onBlur=${() => texto.trim() && analisar(texto)}></textarea><//>`}
       ${lido ? html`<p class=${lido.dispositivos.length > 1 ? 'green' : 'red'}>${lido.dispositivos.filter((d) => d.tipo === 'artigo').length} artigo(s) ou item(ns) encontrados${lido.eventos.length ? ' · ' + lido.eventos.length + ' alteração(ões) citada(s) no texto' : ''}. Confira os dados abaixo.</p>` : ''}
       <div class="vs-2c">
-        <${Campo} rotulo="Tipo"><select value=${meta.tipo} onChange=${M('tipo')}>${TIPOS.map((t) => html`<option>${t}</option>`)}</select><//>
+        <${Campo} rotulo="Tipo"><select value=${meta.tipo} onChange=${M('tipo')}>${TIPOS.map((t) => html`<option value=${t}>${t}</option>`)}</select><//>
         <${Campo} rotulo="Número"><input value=${meta.numero} maxlength="40" onInput=${M('numero')} /><//>
         <${Campo} rotulo="Data"><input type="date" value=${meta.data} onInput=${(e) => setMeta({ ...meta, data: e.target.value, ano: e.target.value ? e.target.value.slice(0, 4) : meta.ano })} /><//>
         <${Campo} rotulo="Ano"><input type="number" min="1800" max="2200" value=${meta.ano} onInput=${M('ano')} /><//>
@@ -272,7 +272,7 @@ function EditarNorma({ n, onFechar }) {
   return html`<${Janela} larga titulo="Dados da norma" onFechar=${onFechar}>
     <form class="vs-form" onSubmit=${salvar}>
       <div class="vs-2c">
-        <${Campo} rotulo="Tipo"><select value=${f.tipo} onChange=${M('tipo')}>${[...new Set([f.tipo, ...TIPOS])].map((t) => html`<option>${t}</option>`)}</select><//>
+        <${Campo} rotulo="Tipo"><select value=${f.tipo} onChange=${M('tipo')}>${[...new Set([f.tipo, ...TIPOS])].map((t) => html`<option value=${t}>${t}</option>`)}</select><//>
         <${Campo} rotulo="Número"><input value=${f.numero} maxlength="40" onInput=${M('numero')} /><//>
         <${Campo} rotulo="Data"><input type="date" value=${f.data} onInput=${M('data')} /><//>
         <${Campo} rotulo="Ano"><input type="number" value=${f.ano} onInput=${M('ano')} /><//>
@@ -461,7 +461,7 @@ function FormFonte({ f: fonte, onFechar }) {
       <${Campo} rotulo="Endereço da página com a lista de normas" dica="Uma página oficial que lista as normas publicadas, com um link para cada uma."><input type="url" required value=${f.url} onInput=${M('url')} /><//>
       <div class="vs-2c">
         <${Campo} rotulo="Esfera"><select value=${f.esfera} onChange=${M('esfera')}>${Object.entries(ESFERAS).map(([k, v]) => html`<option value=${k}>${v}</option>`)}</select><//>
-        <${Campo} rotulo="Tipo das normas"><select value=${f.tipo_padrao} onChange=${M('tipo_padrao')}>${TIPOS.map((t) => html`<option>${t}</option>`)}</select><//>
+        <${Campo} rotulo="Tipo das normas"><select value=${f.tipo_padrao} onChange=${M('tipo_padrao')}>${TIPOS.map((t) => html`<option value=${t}>${t}</option>`)}</select><//>
       </div>
       <${Campo} rotulo="Como ler esta fonte"><select value=${f.leitor} onChange=${M('leitor')}>${Object.entries(LEITORES).map(([k, v]) => html`<option value=${k}>${v}</option>`)}</select><//>
       ${f.leitor === 'doe' ? html`<${Campo} rotulo="Palavras procuradas no Diário Oficial" dica="Cidades ou assuntos separados por vírgula. Ex.: Indaial, Timbó"><input value=${f.termos} maxlength="500" onInput=${M('termos')} /><//>` : ''}
