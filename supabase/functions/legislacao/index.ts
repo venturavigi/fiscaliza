@@ -73,7 +73,7 @@ async function gravarTexto(db: DB, id: string, lido: ReturnType<typeof lerNorma>
     if (error) throw error;
   }
   const { data: ja } = await db.from('norma_eventos').select('tipo,ato').eq('norma_id', id);
-  const tem = new Set((ja || []).map((e) => e.tipo + '|' + String(e.ato).toLowerCase()));
+  const tem = new Set((ja || []).map((e: { tipo: string; ato: string }) => e.tipo + '|' + String(e.ato).toLowerCase()));
   const novos = lido.eventos.filter((e) => !tem.has(e.tipo + '|' + e.ato.toLowerCase()));
   if (novos.length) await db.from('norma_eventos').insert(novos.map((e) => ({ norma_id: id, ...e, criado_por: autor, atualizado_por: autor })));
   return novos.length;
@@ -133,7 +133,7 @@ async function coletar(db: DB, autor: string | null) {
   const resumo: string[] = []; let novas = 0, atualizadas = 0, tentativas = 0;
   const { data: fontes } = await db.from('legis_fontes').select('*').eq('ativa', true);
   const { data: conhecidas } = await db.from('normas').select('url').not('url', 'is', null);
-  const ja = new Set((conhecidas || []).map((x) => x.url));
+  const ja = new Set((conhecidas || []).map((x: { url: string }) => x.url));
   for (const f of fontes || []) {
     try {
       const pg = await baixar(f.url);
