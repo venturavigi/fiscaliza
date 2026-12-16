@@ -1,0 +1,12 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  // Site só de arquivos (sem código no servidor): tudo em ./public. O endereço é
+  // https://<name>.<seu-subdominio>.workers.dev, ou o domínio próprio ligado no painel do Cloudflare.
+  "name": "fiscaliza",
+  "compatibility_date": "2026-12-02",
+  "assets": {
+    "directory": "./public",
+    "not_found_handling": "single-page-application"
+  },
+  "workers_dev": true
+}

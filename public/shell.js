@@ -1,0 +1,262 @@
+/* Estrutura do app: login, conta e guarda dos recibos.
+   - Login pelo Supabase (e-mail e senha), com cadastro, confirmação por e-mail e troca de senha.
+   - Recibos: cada PDF fica no armazenamento privado "recibos" (pasta do próprio usuário) e numa linha da tabela
+     "recibos"; uma cópia fica no navegador (IndexedDB) para abrir rápido. Ao entrar, só o que falta é baixado.
+   - Preferências da tela (período, folhas já vistas…) ficam na tabela "preferencias", iguais em todo aparelho.
+   - folha.js (leitura e conferências) usa daqui: window.fileDB, window.CA_CLOUD, window.CA_TOAST e window.caConfirm. */
+(function () {
+  'use strict';
+  const C = window.APP_CONFIG || {};
+  const $ = (id) => document.getElementById(id);
+  const KIND = 'folha_pagamento', BUCKET = 'recibos', TABLE = 'recibos', PREFS = 'preferencias';
+  const PREF_PREFIX = 'ca_folha';
+  const DEL_KEY = 'app_pending_delete';
+
+  for (const el of document.querySelectorAll('[data-app-name]')) el.textContent = C.name || 'App';
+  for (const el of document.querySelectorAll('[data-app-tagline]')) el.textContent = C.tagline || '';
+  document.title = C.name || document.title;
+
+  /* ---------------- avisos e confirmação ---------------- */
+  let toastTimer = null;
+  window.CA_TOAST = (msg) => {
+    const t = $('toast'); if (!t) return;
+    t.textContent = msg; t.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, 4500);
+  };
+  window.caConfirm = (message, o = {}) => new Promise((resolve) => {
+    const d = document.createElement('dialog'); d.className = 'ca-confirm';
+    d.innerHTML = '<p></p><div class="ca-confirm-actions"><button type="button" data-v="0"></button><button type="button" data-v="1"></button></div>';
+    d.querySelector('p').textContent = message;
+    d.querySelector('[data-v="0"]').textContent = o.cancel || 'Cancelar';
+    const ok = d.querySelector('[data-v="1"]'); ok.textContent = o.ok || 'Confirmar'; ok.className = o.danger ? 'danger-btn' : 'primary';
+    let settled = false;
+    const done = (v) => { if (settled) return; settled = true; if (d.open) d.close(); d.remove(); resolve(v); };
+    d.addEventListener('click', (e) => { const b = e.target.closest('[data-v]'); if (b) done(b.dataset.v === '1'); else if (e.target === d) done(false); });
+    d.addEventListener('cancel', (e) => { e.preventDefault(); done(false); });
+    document.body.appendChild(d); d.showModal(); ok.focus();
+  });
+  const status = (msg, bad) => { const s = $('authMsg'); if (!s) return; s.textContent = msg || ''; s.classList.toggle('bad', !!bad); s.hidden = !msg; };
+  const syncNote = (msg) => { const s = $('syncNote'); if (s) { s.textContent = msg || ''; s.hidden = !msg; } };
+
+  if (!C.supabaseUrl || !C.supabaseKey || !window.supabase?.createClient) {
+    show('auth');
+    status(!window.supabase?.createClient ? 'Não foi possível carregar a conexão. Verifique sua internet ou bloqueadores e recarregue a página.'
+      : 'App ainda não configurado: preencha supabaseUrl e supabaseKey em config.js.', true);
+    for (const f of document.querySelectorAll('#authBox form')) f.querySelectorAll('input,button').forEach((x) => { x.disabled = true; });
+    return;
+  }
+  const sb = window.supabase.createClient(C.supabaseUrl, C.supabaseKey, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
+  let user = null;
+
+  /* ---------------- telas ---------------- */
+  function show(which) {
+    $('authScreen').hidden = which !== 'auth';
+    $('appScreen').hidden = which !== 'app';
+    document.body.dataset.screen = which;
+  }
+  function form(name) {
+    for (const f of document.querySelectorAll('#authBox form')) f.hidden = f.dataset.form !== name;
+    status('');
+    document.querySelector(`#authBox form[data-form="${name}"] input`)?.focus();
+  }
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-go]'); if (b) { e.preventDefault(); form(b.dataset.go); }
+    // Menu da conta: fecha ao escolher uma opção ou ao clicar fora.
+    for (const m of document.querySelectorAll('.app-menu[open]')) if (!m.contains(e.target) || e.target.closest('.app-menu > div > *')) m.open = false;
+  });
+
+  /* ---------------- arquivos no navegador (IndexedDB, um banco por conta) ---------------- */
+  let dbName = '';
+  function openDB() {
+    return new Promise((ok, no) => {
+      const r = indexedDB.open(dbName, 1);
+      r.onupgradeneeded = () => { if (!r.result.objectStoreNames.contains('files')) r.result.createObjectStore('files', { keyPath: 'id', autoIncrement: true }); };
+      r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error);
+    });
+  }
+  async function local(action, data) {
+    if (!dbName) throw new Error('sem conta');
+    const db = await openDB();
+    return new Promise((ok, no) => {
+      const tx = db.transaction('files', action === 'getAll' || action === 'get' ? 'readonly' : 'readwrite'), s = tx.objectStore('files');
+      const q = action === 'getAll' ? s.getAll() : action === 'get' ? s.get(data) : action === 'add' ? s.add(data) : action === 'put' ? s.put(data) : action === 'delete' ? s.delete(data) : s.clear();
+      q.onsuccess = () => ok(q.result); q.onerror = () => no(q.error);
+      tx.oncomplete = () => db.close(); tx.onerror = () => { db.close(); no(tx.error); };
+    });
+  }
+
+  /* ---------------- recibos na conta (armazenamento + tabela) ---------------- */
+  const sending = new Map();
+  const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
+  async function removeCloud(rec) {
+    if (rec.cloudId) { const { error } = await sb.from(TABLE).delete().eq('id', rec.cloudId); if (error) throw error; }
+    if (rec.cloudPath) { const { error } = await sb.storage.from(BUCKET).remove([rec.cloudPath]); if (error) console.warn('Arquivo do recibo', error); }
+  }
+  async function sendOne(rec) {
+    if (!user || rec.cloudPath || !rec.blob) return;
+    const path = user.id + '/' + uuid() + '.pdf';
+    const { error: upErr } = await sb.storage.from(BUCKET).upload(path, rec.blob, { contentType: 'application/pdf', upsert: false });
+    if (upErr) throw upErr;
+    const { data, error } = await sb.from(TABLE).insert({ name: String(rec.name || 'recibo.pdf').slice(0, 200), size_bytes: rec.size || rec.blob.size, object_path: path }).select('id').single();
+    if (error) { await sb.storage.from(BUCKET).remove([path]).catch(() => {}); throw error; }
+    const cur = await local('get', rec.id);
+    if (cur) await local('put', { ...cur, cloudPath: path, cloudId: data.id });
+    else await removeCloud({ cloudPath: path, cloudId: data.id }).catch(() => {}); // apagado enquanto era enviado
+  }
+  function send(rec) {
+    if (sending.has(rec.id)) return sending.get(rec.id);
+    const p = sendOne(rec)
+      .then(() => { if (!sending.size || sending.size === 1) syncNote(''); })
+      .catch((e) => { console.warn('Envio do recibo', e); syncNote('Um recibo ainda não foi salvo na sua conta (sem conexão?). O app tenta de novo.'); throw e; })
+      .finally(() => sending.delete(rec.id));
+    sending.set(rec.id, p); return p;
+  }
+  const pendingDel = () => { try { const v = JSON.parse(localStorage.getItem(DEL_KEY) || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; } };
+  const setPendingDel = (v) => { try { localStorage.setItem(DEL_KEY, JSON.stringify(v)); } catch (e) { /* ignora */ } };
+
+  // Interface que folha.js usa (a mesma do app de origem): getAll, get, add, put, delete, clear.
+  window.fileDB = async (action, data) => {
+    if (action === 'add') { const id = await local('add', data); send({ ...data, id }).catch(() => {}); return id; }
+    if (action === 'delete') {
+      const rec = await local('get', data); await local('delete', data);
+      if (rec && (rec.cloudId || rec.cloudPath)) {
+        try { await removeCloud(rec); }
+        catch (e) { console.warn('Apagar recibo', e); setPendingDel([...pendingDel(), { cloudId: rec.cloudId, cloudPath: rec.cloudPath }]); }
+      }
+      return undefined;
+    }
+    return local(action, data);
+  };
+
+  async function syncDown() {
+    for (const d of pendingDel()) { try { await removeCloud(d); setPendingDel(pendingDel().filter((x) => x.cloudPath !== d.cloudPath)); } catch (e) { /* tenta depois */ } }
+    const { data: rows, error } = await sb.from(TABLE).select('id,name,size_bytes,object_path,created_at').order('created_at');
+    if (error) throw error;
+    const gone = new Set(pendingDel().map((d) => d.cloudPath));
+    const cloud = new Map(rows.filter((r) => !gone.has(r.object_path)).map((r) => [r.object_path, r]));
+    const all = await local('getAll');
+    const have = new Set();
+    for (const f of all) {
+      if (!f.cloudPath) continue;
+      if (!cloud.has(f.cloudPath) || !f.blob || have.has(f.cloudPath)) await local('delete', f.id); else have.add(f.cloudPath);
+    }
+    const need = [...cloud.values()].filter((r) => !have.has(r.object_path));
+    let changed = all.length !== have.size || need.length > 0;
+    if (need.length) syncNote(`Baixando ${need.length === 1 ? '1 recibo' : need.length + ' recibos'} da sua conta…`);
+    let failed = 0;
+    const queue = need.slice();
+    await Promise.all(Array.from({ length: Math.min(4, queue.length) }, async () => {
+      while (queue.length) {
+        const r = queue.shift();
+        try {
+          const { data: blob, error: e } = await sb.storage.from(BUCKET).download(r.object_path); if (e) throw e;
+          await local('add', { kind: KIND, name: r.name, type: 'application/pdf', size: r.size_bytes || blob.size, addedAt: Date.parse(r.created_at) || Date.now(), blob, cloudPath: r.object_path, cloudId: r.id });
+        } catch (e) { failed++; console.warn('Baixar recibo', r.name, e); }
+      }
+    }));
+    syncNote(failed ? `${failed === 1 ? 'Um recibo não pôde ser baixado' : failed + ' recibos não puderam ser baixados'} agora. Recarregue a página para tentar de novo.` : '');
+    for (const f of await local('getAll')) if (!f.cloudPath && f.blob) send(f).catch(() => {});
+    return changed;
+  }
+
+  /* ---------------- preferências da tela ---------------- */
+  const prefKeys = () => { const k = []; for (let i = 0; i < localStorage.length; i++) { const x = localStorage.key(i); if (x && x.startsWith(PREF_PREFIX)) k.push(x); } return k; };
+  let prefTimer = null;
+  async function savePrefs() {
+    if (!user) return;
+    const data = {}; for (const k of prefKeys()) data[k] = localStorage.getItem(k);
+    const { error } = await sb.from(PREFS).upsert({ user_id: user.id, data, updated_at: new Date().toISOString() });
+    if (error) console.warn('Preferências', error);
+  }
+  async function loadPrefs() {
+    for (const k of prefKeys()) localStorage.removeItem(k); // eram de outra conta neste navegador
+    const { data, error } = await sb.from(PREFS).select('data').eq('user_id', user.id).maybeSingle();
+    if (error) { console.warn('Preferências', error); return; }
+    for (const [k, v] of Object.entries(data?.data || {})) if (k.startsWith(PREF_PREFIX) && typeof v === 'string') { try { localStorage.setItem(k, v); } catch (e) { /* ignora */ } }
+  }
+  window.CA_CLOUD = {
+    isReady: () => !!user,
+    getCurrentUser: () => user,
+    scheduleSync: () => { clearTimeout(prefTimer); prefTimer = setTimeout(() => savePrefs().catch(() => {}), 1500); },
+    markRemoved() {}, markRemovedFile() {},
+  };
+  window.addEventListener('pagehide', () => { if (prefTimer) { clearTimeout(prefTimer); savePrefs().catch(() => {}); } });
+
+  /* ---------------- entrada no app ---------------- */
+  let entering = null;
+  async function enter(u) {
+    if (user?.id === u.id) return;
+    if (entering) return entering;
+    entering = (async () => {
+      user = u; dbName = 'app-recibos-' + u.id;
+      $('userEmail').textContent = u.email || '';
+      show('app');
+      window.CA_RENDER_FOLHA?.(); // primeiro o que já está neste aparelho
+      try { await loadPrefs(); } catch (e) { console.warn(e); }
+      try { if (await syncDown()) document.dispatchEvent(new CustomEvent('ca-cloud-files-restored')); else window.CA_RENDER_FOLHA?.(); }
+      catch (e) { console.warn('Recibos da conta', e); syncNote('Não foi possível conferir os recibos da sua conta agora. Os deste aparelho continuam aqui.'); window.CA_RENDER_FOLHA?.(); }
+    })().finally(() => { entering = null; });
+    return entering;
+  }
+  function leave() { user = null; dbName = ''; show('auth'); form('login'); }
+
+  const busy = (f, on) => f.querySelectorAll('button,input').forEach((x) => { x.disabled = on; });
+  const val = (f, n) => (f.elements[n]?.value || '').trim();
+  const msgOf = (e) => {
+    const m = String(e?.message || e || '');
+    if (/invalid login credentials/i.test(m)) return 'E-mail ou senha incorretos.';
+    if (/email not confirmed/i.test(m)) return 'Confirme seu e-mail pelo link que enviamos antes de entrar.';
+    if (/already registered|already exists/i.test(m)) return 'Este e-mail já tem cadastro. Entre ou use "Esqueci a senha".';
+    if (/password.*(least|short|weak)/i.test(m)) return 'Senha fraca: use pelo menos 8 caracteres, com letras e números.';
+    if (/rate limit|too many/i.test(m)) return 'Muitas tentativas. Espere alguns minutos e tente de novo.';
+    return m || 'Algo deu errado. Tente de novo.';
+  };
+  document.addEventListener('submit', async (e) => {
+    const f = e.target.closest('#authBox form'); if (!f) return;
+    e.preventDefault(); busy(f, true); status('');
+    try {
+      const kind = f.dataset.form, email = val(f, 'email');
+      if (kind === 'login') {
+        const { data, error } = await sb.auth.signInWithPassword({ email, password: f.elements.password.value }); if (error) throw error;
+        await enter(data.user);
+      } else if (kind === 'signup') {
+        const p = f.elements.password.value;
+        if (p.length < 8 || !/[a-z]/i.test(p) || !/\d/.test(p)) throw new Error('Senha fraca: use pelo menos 8 caracteres, com letras e números.');
+        if (p !== f.elements.password2.value) throw new Error('As duas senhas não são iguais.');
+        if (!f.elements.terms.checked) throw new Error('Para criar a conta, aceite os termos de uso e a política de privacidade.');
+        const { data, error } = await sb.auth.signUp({ email, password: p, options: { emailRedirectTo: location.origin + location.pathname } }); if (error) throw error;
+        if (data.session) await enter(data.user);
+        else { form('login'); status('Conta criada. Enviamos um link de confirmação para ' + email + ': abra o e-mail e depois entre aqui.'); }
+      } else if (kind === 'forgot') {
+        const { error } = await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname }); if (error) throw error;
+        form('login'); status('Se houver uma conta com ' + email + ', enviamos um link para criar uma nova senha.');
+      } else if (kind === 'reset') {
+        const p = f.elements.password.value;
+        if (p.length < 8 || !/[a-z]/i.test(p) || !/\d/.test(p)) throw new Error('Senha fraca: use pelo menos 8 caracteres, com letras e números.');
+        if (p !== f.elements.password2.value) throw new Error('As duas senhas não são iguais.');
+        const { data, error } = await sb.auth.updateUser({ password: p }); if (error) throw error;
+        history.replaceState(null, '', location.pathname);
+        await enter(data.user); window.CA_TOAST('Senha trocada.');
+      }
+    } catch (err) { status(msgOf(err), true); }
+    finally { busy(f, false); }
+  });
+  $('logout')?.addEventListener('click', async () => {
+    if (!(await window.caConfirm('Sair da sua conta neste aparelho?', { ok: 'Sair' }))) return;
+    clearTimeout(prefTimer); await savePrefs().catch(() => {});
+    await sb.auth.signOut(); leave();
+  });
+  $('wipeLocal')?.addEventListener('click', async () => {
+    if (!(await window.caConfirm('Apagar a cópia dos recibos guardada neste aparelho e sair? Os recibos continuam na sua conta e voltam quando você entrar de novo.', { ok: 'Apagar e sair', danger: true }))) return;
+    for (const [, p] of sending) await p.catch(() => {});
+    try { await local('clear'); } catch (e) { /* ignora */ }
+    for (const k of prefKeys()) localStorage.removeItem(k);
+    await sb.auth.signOut(); leave();
+  });
+
+  sb.auth.onAuthStateChange((event, session) => {
+    if (event === 'PASSWORD_RECOVERY') { show('auth'); form('reset'); status('Crie uma nova senha para a sua conta.'); return; }
+    if (event === 'SIGNED_OUT') { if (user) leave(); return; }
+    if (session?.user && (event === 'SIGNED_IN' || event === 'INITIAL_SESSION') && !/type=recovery/.test(location.hash)) setTimeout(() => enter(session.user), 0);
+    if (event === 'INITIAL_SESSION' && !session) { show('auth'); form('login'); }
+  });
+})();

@@ -1,0 +1,12 @@
+{
+  "name": "Fiscaliza",
+  "short_name": "Fiscaliza",
+  "description": "Seus recibos de pagamento lidos e conferidos",
+  "lang": "pt-BR",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0a0e16",
+  "theme_color": "#0a0e16",
+  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fiscaliza</title>
+<meta name="description" content="Envie seus recibos de pagamento em PDF e veja as contas, o IRRF, o INSS e o FGTS conferidos mês a mês.">
+<meta name="theme-color" content="#0a0e16" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#f3f5f9" media="(prefers-color-scheme: light)">
+<link rel="icon" type="image/svg+xml" href="/icon.svg">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="stylesheet" href="/app.css?v=1">
+<link rel="stylesheet" href="/shell.css?v=1">
+<script src="/config.js?v=1"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" integrity="sha384-vsrfeLOOY6KuIYKDlmVH5UiBmgIdB1oEf7p01YgWHuqmOHfZr374+odEv96n9tNC" crossorigin="anonymous"></script>
+</head>
+<body data-screen="loading">
+<div id="authScreen" class="auth-screen" hidden>
+  <div class="auth-card" id="authBox">
+    <div class="auth-brand"><img src="/icon.svg" alt="" width="44" height="44"><div><h1 data-app-name>Fiscaliza</h1><p data-app-tagline></p></div></div>
+    <form data-form="login" novalidate>
+      <label>E-mail<input name="email" type="email" autocomplete="email" required></label>
+      <label>Senha<input name="password" type="password" autocomplete="current-password" required></label>
+      <button type="submit" class="primary">Entrar</button>
+      <div class="auth-links"><a href="#" data-go="forgot">Esqueci a senha</a><a href="#" data-go="signup">Criar conta</a></div>
+    </form>
+    <form data-form="signup" novalidate hidden>
+      <label>E-mail<input name="email" type="email" autocomplete="email" required></label>
+      <label>Senha<input name="password" type="password" autocomplete="new-password" minlength="8" required></label>
+      <label>Repita a senha<input name="password2" type="password" autocomplete="new-password" minlength="8" required></label>
+      <label class="auth-check"><input name="terms" type="checkbox"> Li e aceito a <a href="/privacidade.html" target="_blank" rel="noopener">política de privacidade e os termos de uso</a>.</label>
+      <button type="submit" class="primary">Criar conta</button>
+      <div class="auth-links"><a href="#" data-go="login">Já tenho conta</a></div>
+    </form>
+    <form data-form="forgot" novalidate hidden>
+      <p class="auth-help">Informe o e-mail da sua conta. Enviaremos um link para criar uma nova senha.</p>
+      <label>E-mail<input name="email" type="email" autocomplete="email" required></label>
+      <button type="submit" class="primary">Enviar link</button>
+      <div class="auth-links"><a href="#" data-go="login">Voltar</a></div>
+    </form>
+    <form data-form="reset" novalidate hidden>
+      <label>Nova senha<input name="password" type="password" autocomplete="new-password" minlength="8" required></label>
+      <label>Repita a nova senha<input name="password2" type="password" autocomplete="new-password" minlength="8" required></label>
+      <button type="submit" class="primary">Salvar senha</button>
+    </form>
+    <p id="authMsg" class="auth-msg" role="status" hidden></p>
+  </div>
+</div>
+
+<div id="appScreen" hidden>
+  <header class="app-top">
+    <div class="app-brand"><img src="/icon.svg" alt="" width="30" height="30"><strong data-app-name>Fiscaliza</strong></div>
+    <div class="app-user"><span id="userEmail" class="muted"></span>
+      <details class="app-menu"><summary aria-label="Conta">Conta</summary><div>
+        <a href="/privacidade.html" target="_blank" rel="noopener">Privacidade e termos</a>
+        <button type="button" id="wipeLocal">Apagar cópia deste aparelho</button>
+        <button type="button" id="logout">Sair</button>
+      </div></details>
+    </div>
+  </header>
+  <p id="syncNote" class="sync-note" role="status" hidden></p>
+  <main class="app-main"><section id="folha"><div id="folhaHost"></div></section></main>
+</div>
+<div id="toast" class="toast" role="status" hidden></div>
+
+<script src="/shell.js?v=1"></script>
+<script src="/folha.js?v=1"></script>
+</body>
+</html>
