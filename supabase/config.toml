@@ -1,0 +1,3 @@
+# Configuração da função do servidor. A função confere o login ela mesma (aceita também o agendamento do banco).
+[functions.legislacao]
+verify_jwt = false

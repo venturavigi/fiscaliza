@@ -4,7 +4,7 @@
    A chave pública pode ficar no site: quem protege os dados são as regras do banco (supabase/setup.sql). */
 window.APP_CONFIG = {
   name: 'Fiscaliza',
-  tagline: 'Seus recibos de pagamento lidos e conferidos',
+  tagline: 'Vigilância Sanitária: agenda, retornos, legislação e folha',
   supabaseUrl: '',
   supabaseKey: '',
 };

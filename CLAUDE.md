@@ -1,6 +1,8 @@
 # Fiscaliza
 
-App web para o usuário enviar os seus recibos de pagamento (holerites/contracheques em PDF) e ver as contas, o IRRF, a previdência (INSS ou regime próprio) e o FGTS conferidos mês a mês. Público: trabalhadores no Brasil. Tudo em português do Brasil.
+App web interno da equipe de Vigilância Sanitária (poucos usuários). Abas laterais: Visão geral (avisos com cor de importância, informes, post-its pessoais ou da equipe), Agenda semanal, Retornos (situação calculada; linha vermelha quando atrasa), Folha de pagamento (holerites em PDF com IRRF, previdência e FGTS conferidos, sempre só do próprio usuário), Legislação (busca com sinônimos, ficha com linha do tempo de alterações e revogações, inclusão pelos usuários, coleta das normas novas) e Usuários e equipes. Tudo em português do Brasil. Futuro: app Android com uso offline (ainda não feito).
+
+Níveis: Fiscal (vê e grava só da sua equipe, uma equipe só), Administrativo, Coordenação e Administrador (veem todas as equipes, criam equipes e põem pessoas nelas; só o Administrador dá o nível de Administrador). Contas novas ficam "pendente" até alguém liberar; a primeira conta vira Administrador. Equipes iniciais: Alimentos, Interesse à Saúde, Saúde. Toda gravação guarda quem criou e quem mudou (criado_por, atualizado_por) e entra na tabela atividades.
 
 Projeto independente: contas próprias (outro e-mail) no Supabase, no Cloudflare e no GitHub. Não tem relação com nenhum outro app; não citar outros projetos no código, nos textos nem nos commits.
 
@@ -16,14 +18,18 @@ Cada push no `main` é publicado sozinho pelo Cloudflare Pages (preset None, sem
 - Ao mudar um `.js` ou `.css` de `public/`, suba o `?v=` dele no `public/index.html`.
 
 ## Código
-- `public/index.html`: telas de entrada (login, cadastro, esqueci a senha, nova senha) e do app.
+- `public/index.html`: telas de entrada (login, cadastro, esqueci a senha, nova senha) e a moldura do app (`#vsRoot` para as abas, `#folha` para a Folha).
+- `public/app/`: as abas, em módulos ES com Preact + htm (`public/vendor/preact-htm.mjs`, sem etapa de montagem). `main.js` (barra lateral, topo, rotas `#/visao`, `#/agenda`, `#/retornos`, `#/folha`, `#/legislacao`, `#/usuarios`), `base.js` (sessão, perfil, equipes, autor, janelas), `visao.js`, `agenda.js`, `retornos.js`, `legislacao.js`, `usuarios.js`, `regras.js` (contas sem tela, testadas) e `legis-texto.js` (leitura de normas: artigos, riscado, alterações; cópia idêntica em `supabase/functions/legislacao/`). Ao mudar um módulo, suba o `?v=` em quem o importa.
+- `public/vs.css`: layout e estilos das abas novas. `public/tema.js`: tema claro/escuro salvo.
 - `public/config.js`: nome do app e dados públicos do Supabase (`supabaseUrl`, `supabaseKey` = chave publishable). Nunca colocar chave secret/service_role no site.
-- `public/shell.js`: login (Supabase Auth, e-mail e senha, confirmação por e-mail), guarda dos recibos e preferências. Expõe para o folha.js: `window.fileDB` (getAll/get/add/put/delete/clear, IndexedDB por conta + envio ao Supabase), `window.CA_CLOUD`, `window.CA_TOAST`, `window.caConfirm`.
+- `public/shell.js`: login (Supabase Auth, e-mail e senha, confirmação por e-mail), guarda dos recibos e preferências. Expõe para o folha.js: `window.fileDB` (getAll/get/add/put/delete/clear, IndexedDB por conta + envio ao Supabase), `window.CA_CLOUD`, `window.CA_TOAST`, `window.caConfirm`; para as abas: `window.APP_SB`, `window.APP_USER`, `APP_SAIR`, `APP_APAGAR_COPIA` e os eventos `app-user` / `app-leave`.
 - `public/folha.js`: leitura dos PDFs com pdf.js (jsDelivr) e todas as conferências e gráficos (Chart.js). Prefixos de classe `fp-`; chaves de preferência `ca_folha*` (sincronizadas na tabela `preferencias`).
 - `public/app.css` (base: cores claro/escuro, botões, tabelas) e `public/shell.css` (telas de entrada e barra do topo).
 - `public/_headers`: cabeçalhos de segurança (CSP: scripts só do próprio site e de cdn.jsdelivr.net; conexões só com *.supabase.co). Ao usar outro serviço, liberar aqui.
 - `public/privacidade.html`: modelo de política de privacidade e termos, com campos entre colchetes ainda por preencher.
 - `supabase/setup.sql`: tabelas `recibos` e `preferencias`, armazenamento privado `recibos` (só PDF, até 20 MB, pasta `<id do usuário>/`) e regras RLS: cada usuário só vê, grava e apaga o que é seu. Mudanças no banco: novo arquivo SQL em `supabase/` para o dono rodar no SQL Editor.
+- `supabase/vigilancia.sql` (rodar depois do setup.sql): perfis, equipes, informes, avisos, postits, agendamentos, retornos (data_retorno = vistoria + dias + 1, como a planilha da equipe), normas, norma_dispositivos, norma_eventos, sinonimos, legis_fontes, legis_coletas, atividades; regras RLS por nível e equipe; busca `buscar_normas` (português sem acento, radical, prefixo, sinônimos) e `termos_da_busca`.
+- `supabase/functions/legislacao/`: função do servidor (Deno) que importa uma norma por endereço oficial (só *.gov.br e *.leg.br), confere se o texto mudou e coleta normas sanitárias novas das fontes cadastradas. `verify_jwt = false` (`supabase/config.toml`): a função confere o login sozinha ou o cabeçalho `x-coleta-segredo` (segredo `COLETA_SEGREDO`). `supabase/coleta-agendada.sql`: agenda diária (pg_cron + pg_net).
 
 ## Dados sensíveis
 Os recibos têm nome, CPF, empregador, salário e conta bancária. Nunca registrar conteúdo dos recibos em logs, não enviar a terceiros, manter o armazenamento privado e as regras RLS. Qualquer serviço novo que receba dados precisa ser citado na política de privacidade.
@@ -33,10 +39,11 @@ Os recibos têm nome, CPF, empregador, salário e conta bancária. Nunca registr
 - Cloudflare Pages: arquivos estáticos sem limite de acessos.
 
 ## Testes
-- `npm test`: leitura dos recibos e conferências (`tests/folha.test.mjs`).
+- `npm test`: leitura dos recibos e conferências (`tests/folha.test.mjs`); retornos, planilha e leitura de normas (`tests/vigilancia.test.mjs`). Com um Postgres local, `PGTESTE="<pasta do socket> <porta>" npm test` roda também as regras de acesso e a busca (`tests/sql/regras.sql`, sobre `tests/sql/supabase-simulado.sql`).
 - Telas: servir `public/` localmente e testar com Playwright, trocando o supabase-js do jsDelivr por um Supabase simulado (cadastro, envio de recibo, recarregar, outro aparelho, outra conta) e o pdf.js por uma cópia local.
 
 ## Pendências (dez/2026)
+- Rodar `supabase/vigilancia.sql` no SQL Editor; publicar a função `legislacao` (Edge Functions) com verify_jwt desligado; cadastrar fontes da coleta na aba Legislação e, se quiser coleta diária, rodar `supabase/coleta-agendada.sql`.
 - Preencher `supabaseUrl` e `supabaseKey` em `public/config.js` (o site mostra "App ainda não configurado" até lá).
 - Supabase → Authentication → URL Configuration: Site URL `https://fiscaliza-app.pages.dev` e Redirect URL `https://fiscaliza-app.pages.dev/**`.
 - Apagar no Cloudflare o Worker antigo `fiscaliza` (endereço workers.dev), substituído pelo Pages.

@@ -46,6 +46,7 @@
   }
   const sb = window.supabase.createClient(C.supabaseUrl, C.supabaseKey, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
   let user = null;
+  window.APP_SB = sb; // usado pelas abas (public/app/)
 
   /* ---------------- telas ---------------- */
   function show(which) {
@@ -188,8 +189,8 @@
     if (entering) return entering;
     entering = (async () => {
       user = u; dbName = 'app-recibos-' + u.id;
-      $('userEmail').textContent = u.email || '';
       show('app');
+      window.APP_USER = u; document.dispatchEvent(new CustomEvent('app-user', { detail: u }));
       window.CA_RENDER_FOLHA?.(); // primeiro o que já está neste aparelho
       try { await loadPrefs(); } catch (e) { console.warn(e); }
       try { if (await syncDown()) document.dispatchEvent(new CustomEvent('ca-cloud-files-restored')); else window.CA_RENDER_FOLHA?.(); }
@@ -197,7 +198,10 @@
     })().finally(() => { entering = null; });
     return entering;
   }
-  function leave() { user = null; dbName = ''; show('auth'); form('login'); }
+  function leave() {
+    user = null; dbName = ''; window.APP_USER = null; show('auth'); form('login');
+    document.dispatchEvent(new CustomEvent('app-leave'));
+  }
 
   const busy = (f, on) => f.querySelectorAll('button,input').forEach((x) => { x.disabled = on; });
   const val = (f, n) => (f.elements[n]?.value || '').trim();
@@ -240,18 +244,18 @@
     } catch (err) { status(msgOf(err), true); }
     finally { busy(f, false); }
   });
-  $('logout')?.addEventListener('click', async () => {
+  window.APP_SAIR = async () => {
     if (!(await window.caConfirm('Sair da sua conta neste aparelho?', { ok: 'Sair' }))) return;
     clearTimeout(prefTimer); await savePrefs().catch(() => {});
     await sb.auth.signOut(); leave();
-  });
-  $('wipeLocal')?.addEventListener('click', async () => {
+  };
+  window.APP_APAGAR_COPIA = async () => {
     if (!(await window.caConfirm('Apagar a cópia dos recibos guardada neste aparelho e sair? Os recibos continuam na sua conta e voltam quando você entrar de novo.', { ok: 'Apagar e sair', danger: true }))) return;
     for (const [, p] of sending) await p.catch(() => {});
     try { await local('clear'); } catch (e) { /* ignora */ }
     for (const k of prefKeys()) localStorage.removeItem(k);
     await sb.auth.signOut(); leave();
-  });
+  };
 
   sb.auth.onAuthStateChange((event, session) => {
     if (event === 'PASSWORD_RECOVERY') { show('auth'); form('reset'); status('Crie uma nova senha para a sua conta.'); return; }

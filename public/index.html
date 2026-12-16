@@ -4,14 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Fiscaliza</title>
-<meta name="description" content="Envie seus recibos de pagamento em PDF e veja as contas, o IRRF, o INSS e o FGTS conferidos mês a mês.">
+<meta name="description" content="App da equipe de Vigilância Sanitária: avisos, agenda, retornos, legislação sanitária e conferência da folha de pagamento.">
 <meta name="theme-color" content="#0a0e16" media="(prefers-color-scheme: dark)">
 <meta name="theme-color" content="#f3f5f9" media="(prefers-color-scheme: light)">
 <link rel="icon" type="image/svg+xml" href="/icon.svg">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="stylesheet" href="/app.css?v=1">
 <link rel="stylesheet" href="/shell.css?v=1">
-<script src="/config.js?v=1"></script>
+<link rel="stylesheet" href="/vs.css?v=1">
+<script src="/tema.js?v=1"></script>
+<script src="/config.js?v=2"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" integrity="sha384-vsrfeLOOY6KuIYKDlmVH5UiBmgIdB1oEf7p01YgWHuqmOHfZr374+odEv96n9tNC" crossorigin="anonymous"></script>
 </head>
@@ -48,23 +50,17 @@
   </div>
 </div>
 
-<div id="appScreen" hidden>
-  <header class="app-top">
-    <div class="app-brand"><img src="/icon.svg" alt="" width="30" height="30"><strong data-app-name>Fiscaliza</strong></div>
-    <div class="app-user"><span id="userEmail" class="muted"></span>
-      <details class="app-menu"><summary aria-label="Conta">Conta</summary><div>
-        <a href="/privacidade.html" target="_blank" rel="noopener">Privacidade e termos</a>
-        <button type="button" id="wipeLocal">Apagar cópia deste aparelho</button>
-        <button type="button" id="logout">Sair</button>
-      </div></details>
-    </div>
-  </header>
-  <p id="syncNote" class="sync-note" role="status" hidden></p>
-  <main class="app-main"><section id="folha"><div id="folhaHost"></div></section></main>
+<div id="appScreen" class="vs" hidden>
+  <div id="vsRoot" class="vs-root"></div>
+  <main class="vs-main">
+    <p id="syncNote" class="sync-note" role="status" hidden></p>
+    <section id="folha" class="hidden"><div id="folhaHost"></div></section>
+  </main>
 </div>
 <div id="toast" class="toast" role="status" hidden></div>
 
-<script src="/shell.js?v=1"></script>
+<script src="/shell.js?v=2"></script>
 <script src="/folha.js?v=1"></script>
+<script type="module" src="/app/main.js?v=1"></script>
 </body>
 </html>

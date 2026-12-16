@@ -1,0 +1,149 @@
+/* Aba Retornos: a planilha de controle, com a Situação calculada todo dia. A linha fica vermelha só quando atrasa. */
+import { html, useState, S, q, tentar, confirmar, useDados, Autor, Janela, Campo, SeletorEquipe, Etiqueta, veTudo, equipesGravaveis,
+  hojeISO, somaDias, dataBR, nomePessoa } from './base.js?v=1';
+import { situacao, ordenarRetornos, lerPlanilha } from './regras.js?v=1';
+
+const mudou = () => dispatchEvent(new Event('vs-retornos-mudou'));
+
+function Fiscais({ equipeId, valor, onTroca }) {
+  const lista = S.pessoas.filter((p) => p.ativo && p.nivel !== 'pendente' && (!equipeId || p.equipe_id === equipeId || p.nivel !== 'fiscal'));
+  return html`<select value=${valor || ''} onChange=${(e) => onTroca(e.target.value || null)}>
+    <option value="">— ninguém —</option>${lista.map((p) => html`<option value=${p.id}>${p.nome || p.email}</option>`)}</select>`;
+}
+
+function FormRetorno({ r, onFechar }) {
+  const minhas = equipesGravaveis();
+  const [f, set] = useState({
+    estabelecimento: r.estabelecimento || '', endereco: r.endereco || '', data_vistoria: r.data_vistoria || hojeISO(), dias_retorno: r.dias_retorno ?? 30,
+    observacao: r.observacao || '', equipe_id: r.equipe_id || S.perfil?.equipe_id || minhas[0]?.id || '', fiscal_id: r.id ? r.fiscal_id : (r.fiscal_id ?? S.user.id),
+  });
+  const retorno = f.data_vistoria && f.dias_retorno !== '' ? somaDias(f.data_vistoria, Number(f.dias_retorno) + 1) : '';
+  const salvar = async (e) => {
+    e.preventDefault();
+    const d = { ...f, estabelecimento: f.estabelecimento.trim(), endereco: f.endereco.trim(), dias_retorno: Number(f.dias_retorno) };
+    if (r.anterior_id && !r.id) d.anterior_id = r.anterior_id;
+    await tentar(() => q(r.id ? S.sb.from('retornos').update(d).eq('id', r.id) : S.sb.from('retornos').insert(d)), 'Retorno salvo.');
+    mudou(); onFechar();
+  };
+  const apagar = async () => {
+    if (!(await confirmar('Apagar o retorno de "' + r.estabelecimento + '"? Não dá para desfazer.', { ok: 'Apagar', danger: true }))) return;
+    await tentar(() => q(S.sb.from('retornos').delete().eq('id', r.id)), 'Retorno apagado.'); mudou(); onFechar();
+  };
+  return html`<${Janela} titulo=${r.id ? 'Retorno' : 'Novo retorno'} onFechar=${onFechar}>
+    <form class="vs-form" onSubmit=${salvar}>
+      <${Campo} rotulo="Estabelecimento"><input value=${f.estabelecimento} maxlength="200" required autofocus onInput=${(e) => set({ ...f, estabelecimento: e.target.value })} /><//>
+      <${Campo} rotulo="Endereço"><input value=${f.endereco} maxlength="300" onInput=${(e) => set({ ...f, endereco: e.target.value })} /><//>
+      <div class="vs-2c">
+        <${Campo} rotulo="Data da vistoria"><input type="date" required value=${f.data_vistoria} onInput=${(e) => set({ ...f, data_vistoria: e.target.value })} /><//>
+        <${Campo} rotulo="Dias para retorno" dica=${retorno ? 'Retorno em ' + dataBR(retorno) : ''}><input type="number" min="0" max="3650" required value=${f.dias_retorno} onInput=${(e) => set({ ...f, dias_retorno: e.target.value })} /><//>
+        <${Campo} rotulo="Equipe"><${SeletorEquipe} valor=${f.equipe_id} onTroca=${(v) => set({ ...f, equipe_id: v })} /><//>
+        <${Campo} rotulo="Fiscal responsável"><${Fiscais} equipeId=${f.equipe_id} valor=${f.fiscal_id} onTroca=${(v) => set({ ...f, fiscal_id: v })} /><//>
+      </div>
+      <${Campo} rotulo="Observação"><textarea rows="3" maxlength="2000" value=${f.observacao} onInput=${(e) => set({ ...f, observacao: e.target.value })}></textarea><//>
+      ${r.id ? html`<p class="note"><${Autor} r=${r} /></p>` : ''}
+      <div class="vs-acoes">${r.id ? html`<button type="button" class="danger-btn esq" onClick=${apagar}>Apagar</button>` : ''}
+        <button type="button" onClick=${onFechar}>Cancelar</button><button class="primary" disabled=${!minhas.length}>Salvar</button></div>
+    </form>
+  <//>`;
+}
+
+function Concluir({ r, onFechar }) {
+  const [data, setData] = useState(hojeISO()), [novo, setNovo] = useState(false), [dias, setDias] = useState(30), [obs, setObs] = useState('');
+  const salvar = async (e) => {
+    e.preventDefault();
+    await tentar(async () => {
+      await q(S.sb.from('retornos').update({ concluido_em: data }).eq('id', r.id));
+      if (novo) await q(S.sb.from('retornos').insert({ estabelecimento: r.estabelecimento, endereco: r.endereco, data_vistoria: data, dias_retorno: Number(dias),
+        observacao: obs.trim(), equipe_id: r.equipe_id, fiscal_id: r.fiscal_id, anterior_id: r.id }));
+    }, novo ? 'Retorno concluído e novo prazo lançado.' : 'Retorno concluído.');
+    mudou(); onFechar();
+  };
+  return html`<${Janela} titulo=${'Concluir: ' + r.estabelecimento} onFechar=${onFechar}>
+    <form class="vs-form" onSubmit=${salvar}>
+      <${Campo} rotulo="Retorno feito em"><input type="date" required value=${data} onInput=${(e) => setData(e.target.value)} /><//>
+      <label class="vs-linha" style="font-weight:600"><input type="checkbox" style="width:auto" checked=${novo} onChange=${(e) => setNovo(e.target.checked)} /> Dar um novo prazo (cria outro retorno ligado a este)</label>
+      ${novo ? html`<div class="vs-2c">
+        <${Campo} rotulo="Novo prazo (dias)" dica=${'Retorno em ' + dataBR(somaDias(data, (Number(dias) || 0) + 1))}><input type="number" min="0" max="3650" value=${dias} onInput=${(e) => setDias(e.target.value)} /><//>
+        <${Campo} rotulo="Observação do novo prazo"><input value=${obs} maxlength="2000" onInput=${(e) => setObs(e.target.value)} /><//></div>` : ''}
+      <div class="vs-acoes"><button type="button" onClick=${onFechar}>Cancelar</button><button class="primary">Concluir</button></div>
+    </form>
+  <//>`;
+}
+
+function Importar({ onFechar }) {
+  const minhas = equipesGravaveis();
+  const [txt, setTxt] = useState(''), [eq, setEq] = useState(S.perfil?.equipe_id || minhas[0]?.id || '');
+  const lido = lerPlanilha(txt);
+  const importar = async () => {
+    const linhas = lido.itens.map((i) => ({ ...i, equipe_id: eq, fiscal_id: S.user.id }));
+    await tentar(() => q(S.sb.from('retornos').insert(linhas)), linhas.length + ' retorno(s) importado(s).');
+    mudou(); onFechar();
+  };
+  return html`<${Janela} larga titulo="Importar da planilha" onFechar=${onFechar}>
+    <div class="vs-form">
+      <p class="note">No Google Planilhas, selecione as linhas (pode incluir a linha do título), aperte Ctrl+C e cole aqui com Ctrl+V.
+        Colunas esperadas, nesta ordem: Estabelecimento, Endereço, Data vistoria, Dias para retorno, Data retorno, Status, Dias em atraso, Observação.
+        Status e Dias em atraso são recalculados pelo app.</p>
+      <textarea rows="10" placeholder="Cole aqui…" value=${txt} onInput=${(e) => setTxt(e.target.value)}></textarea>
+      <div class="vs-linha"><span>Equipe dos retornos:</span><${SeletorEquipe} valor=${eq} onTroca=${setEq} /></div>
+      ${txt.trim() ? html`<p class=${lido.itens.length ? 'green' : 'red'}>${lido.itens.length} linha(s) prontas para importar${lido.ignoradas ? ` · ${lido.ignoradas} ignorada(s) (sem estabelecimento, data ou prazo)` : ''}.</p>` : ''}
+      ${lido.itens.length ? html`<div class="scroll" style="max-height:220px"><table class="vs-tab"><thead><tr><th>Estabelecimento</th><th>Vistoria</th><th>Dias</th><th>Observação</th></tr></thead>
+        <tbody>${lido.itens.slice(0, 50).map((i) => html`<tr><td>${i.estabelecimento}</td><td>${dataBR(i.data_vistoria)}</td><td>${i.dias_retorno}</td><td>${i.observacao}</td></tr>`)}</tbody></table></div>` : ''}
+      <div class="vs-acoes"><button type="button" onClick=${onFechar}>Cancelar</button><button class="primary" disabled=${!lido.itens.length || !eq} onClick=${importar}>Importar</button></div>
+    </div>
+  <//>`;
+}
+
+export function Retornos() {
+  const hoje = hojeISO();
+  const [busca, setBusca] = useState(''), [eq, setEq] = useState(''), [feitos, setFeitos] = useState(false);
+  const [form, setForm] = useState(null), [concluir, setConcluir] = useState(null), [imp, setImp] = useState(false);
+  const { dados, erro } = useDados(async () => {
+    let c = S.sb.from('retornos').select('*').order('data_retorno');
+    if (!feitos) c = c.is('concluido_em', null);
+    return q(c.limit(2000));
+  }, ['retornos'], [feitos]);
+  const t = busca.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+  const casa = (r) => !t || (r.estabelecimento + ' ' + r.endereco + ' ' + r.observacao).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().includes(t);
+  const lista = ordenarRetornos((dados || []).filter((r) => (!eq || r.equipe_id === eq) && casa(r)), hoje);
+  const atrasados = lista.filter((r) => situacao(r, hoje).atraso).length;
+  const semana = lista.filter((r) => { const s = situacao(r, hoje); return !s.feito && !s.atraso && s.dias >= -7; }).length;
+  const reabrir = async (r) => { await tentar(() => q(S.sb.from('retornos').update({ concluido_em: null }).eq('id', r.id)), 'Retorno reaberto.'); mudou(); };
+
+  return html`<div>
+    <div class="vs-kpis">
+      <div class=${'vs-kpi' + (atrasados ? ' ruim' : '')}><small>Em atraso</small><strong>${atrasados}</strong><small>passaram da data de retorno</small></div>
+      <div class="vs-kpi"><small>Próximos 7 dias</small><strong>${semana}</strong><small>vencem até ${dataBR(somaDias(hoje, 7))}</small></div>
+      <div class="vs-kpi"><small>Abertos</small><strong>${lista.filter((r) => !r.concluido_em).length}</strong><small>${veTudo() ? 'de todas as equipes' : 'da sua equipe'}</small></div>
+    </div>
+    <div class="panel">
+      <div class="vs-cab">
+        <div><h2>Controle de retornos</h2><p class="note">A situação se atualiza sozinha todo dia. A linha fica vermelha quando o retorno atrasa.</p></div>
+        <div class="vs-linha">
+          <input type="search" placeholder="Buscar estabelecimento, endereço…" value=${busca} onInput=${(e) => setBusca(e.target.value)} style="width:240px" />
+          ${veTudo() ? html`<${SeletorEquipe} todas valor=${eq} vazio="Todas as equipes" onTroca=${(v) => setEq(v || '')} />` : ''}
+          <label class="vs-linha" style="font-size:13px"><input type="checkbox" style="width:auto" checked=${feitos} onChange=${(e) => setFeitos(e.target.checked)} /> Mostrar concluídos</label>
+          <button onClick=${() => setImp(true)}>Importar planilha</button>
+          <button class="primary" onClick=${() => setForm({})}>+ Novo retorno</button>
+        </div>
+      </div>
+      ${erro ? html`<p class="red">${erro}</p>` : ''}
+      <div class="scroll" style="max-height:none"><table class="vs-tab vs-ret">
+        <thead><tr><th>Estabelecimento</th><th>Endereço</th><th>Data vistoria</th><th>Dias p/ retorno</th><th>Data retorno</th><th>Situação</th><th>Equipe · Fiscal</th><th>Observação</th><th></th></tr></thead>
+        <tbody>
+          ${!dados ? html`<tr><td colspan="9" class="vs-vazio">Carregando…</td></tr>` : !lista.length ? html`<tr><td colspan="9" class="vs-vazio">Nenhum retorno${busca ? ' com essa busca' : ''}.</td></tr>` : ''}
+          ${lista.map((r) => { const s = situacao(r, hoje); return html`<tr class=${s.atraso ? 'atraso' : s.feito ? 'feito' : ''}>
+            <td><a href="#" onClick=${(e) => { e.preventDefault(); setForm(r); }} style="color:inherit;font-weight:650">${r.estabelecimento}</a>${r.anterior_id ? html`<br /><small class="muted">novo prazo</small>` : ''}</td>
+            <td>${r.endereco}</td><td>${dataBR(r.data_vistoria)}</td><td>${r.dias_retorno}</td><td>${dataBR(r.data_retorno)}</td>
+            <td>${s.texto}</td>
+            <td><${Etiqueta} equipeId=${r.equipe_id} />${r.fiscal_id ? html`<br /><small>${nomePessoa(r.fiscal_id)}</small>` : ''}</td>
+            <td class="obs">${r.observacao}<br /><span class="vs-autor">por ${nomePessoa(r.criado_por)}${r.atualizado_por && r.atualizado_por !== r.criado_por ? ' · mudado por ' + nomePessoa(r.atualizado_por) : ''}</span></td>
+            <td class="acoes">${s.feito ? html`<button onClick=${() => reabrir(r)}>Reabrir</button>` : html`<button onClick=${() => setConcluir(r)}>Concluir</button>`}</td>
+          </tr>`; })}
+        </tbody></table></div>
+    </div>
+    ${form ? html`<${FormRetorno} r=${form} onFechar=${() => setForm(null)} />` : ''}
+    ${concluir ? html`<${Concluir} r=${concluir} onFechar=${() => setConcluir(null)} />` : ''}
+    ${imp ? html`<${Importar} onFechar=${() => setImp(false)} />` : ''}
+  </div>`;
+}
