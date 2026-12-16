@@ -6,7 +6,10 @@
 //                                        (e as publicações novas do Diário Oficial de SC com as palavras da fonte, ex.: Indaial).
 //   { acao: "doe_buscar", termo, de, ate } → procura no Diário Oficial de SC e guarda o que achar.
 //   { acao: "doe_texto", id }          → baixa o texto inteiro de uma publicação do Diário Oficial de SC.
+//   { acao: "doe_edicoes", data }      → edições do Diário Oficial de SC de um dia (com o PDF), de 03/10/2011 até hoje.
 //   { acao: "testar" }                 → diz se o servidor consegue abrir cada fonte.
+//   { acao: "conta_criar", nome, usuario, senha, nivel, equipe_id } → cria a conta (Coordenação, Administrativo, Administrador).
+//   { acao: "conta_senha", id, senha } → troca a senha de outra pessoa (mesmos níveis).
 // Quem chama: um usuário logado (pelo app) ou o agendamento do banco (cabeçalho x-coleta-segredo = segredo COLETA_SEGREDO).
 // Só baixa de endereços oficiais (*.gov.br, *.leg.br e o AnvisaLegis da Anvisa). Nada dos recibos passa por aqui.
 import { createClient } from 'npm:@supabase/supabase-js@2';
@@ -129,8 +132,7 @@ async function atualizar(db: DB, id: string, autor: string | null) {
   await gravarTexto(db, id, lido, autor);
   await db.from('normas').update({ texto_hash: lido.hash, texto_conferido_em: agora, atualizado_por: autor, ...(lido.meta.revogada ? { situacao: 'revogada' } : {}) }).eq('id', id);
   await db.from('norma_eventos').insert({ norma_id: id, tipo: 'texto_atualizado', data: agora.slice(0, 10), ano: Number(agora.slice(0, 4)), ato: 'Texto conferido na fonte oficial', criado_por: autor, atualizado_por: autor });
-  await db.from('avisos').insert({ titulo: `Norma atualizada: ${titulo(n)}`, texto: 'O texto mudou na fonte oficial. Confira a linha do tempo na aba Legislação.', importancia: 'atencao',
-    validade: new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10), criado_por: autor, atualizado_por: autor });
+  await db.from('informes').insert({ texto: `Norma atualizada: ${titulo(n)}. O texto mudou na fonte oficial: confira a linha do tempo na aba Legislação.` });
   return { mudou: true };
 }
 
@@ -254,8 +256,61 @@ async function textoDaPublicacao(db: DB, id: number) {
   return { texto };
 }
 
+/* Edições do Diário Oficial de SC num período (com o endereço do PDF oficial). */
+async function edicoesDoe(de: string, ate: string) {
+  const j = await pedirJSON(`${DOE}/apis/jornal/?page=1&perPage=100&dtStart=${de}%2000:00:00&dtEnd=${ate}%2023:59:59`);
+  // deno-lint-ignore no-explicit-any
+  return ((j?.records?.data || []) as any[]).filter((e) => e.dsArquivo && !e.stCancelado).map((e) => ({
+    cd_jornal: Number(e.cdJornal), numero: String(e.vlNumero || ''), data: String(e.dtPublicacao || '').slice(0, 10),
+    tipo: ({ '0': 'Ordinária', '1': 'Extra' } as Record<string, string>)[String(e.tpJornal)] || 'Suplemento', paginas: Number(e.vlNumeropaginas) || null,
+    pdf_url: DOE + '/repositorio' + e.dsArquivo,
+  }));
+}
+async function guardarEdicoes(db: DB, de: string, ate: string) {
+  const eds = await edicoesDoe(de, ate);
+  if (eds.length) { const { error } = await db.from('doe_edicoes').upsert(eds, { onConflict: 'cd_jornal' }); if (error) throw error; }
+  return eds.length;
+}
+
+/* ---------- contas (criadas pela Coordenação, Administrativo ou Administrador) ---------- */
+const USUARIO_OK = /^[a-z0-9][a-z0-9._-]{1,39}$/;
+const NIVEIS_OK = ['fiscal', 'administrativo', 'coordenacao', 'administrador'];
+const senhaFraca = (s: string) => s.length < 8 || !/[a-z]/i.test(s) || !/\d/.test(s);
+async function contaCriar(db: DB, perfil: Perfil, c: { nome?: string; usuario?: string; senha?: string; nivel?: string; equipe_id?: string | null }) {
+  if (!admin) throw new Error('Falta a chave de servidor (SUPABASE_SERVICE_ROLE_KEY) na função.');
+  const nome = String(c.nome || '').trim().slice(0, 80), usuario = String(c.usuario || '').trim().toLowerCase(), senha = String(c.senha || '');
+  const nivel = NIVEIS_OK.includes(String(c.nivel)) ? String(c.nivel) : 'fiscal';
+  if (nome.length < 3) throw new Error('Escreva o nome completo.');
+  if (!USUARIO_OK.test(usuario)) throw new Error('Usuário inválido: use letras minúsculas, números e ponto (ex.: guilherme.lv).');
+  if (senhaFraca(senha)) throw new Error('Senha fraca: use pelo menos 8 caracteres, com letras e números.');
+  if (nivel === 'administrador' && perfil.nivel !== 'administrador') throw new Error('Só o Administrador cria outro Administrador.');
+  if (nivel === 'fiscal' && !c.equipe_id) throw new Error('Escolha a equipe do Fiscal.');
+  const { data: ja } = await db.from('perfis').select('id').eq('usuario', usuario).maybeSingle();
+  if (ja) throw new Error('Já existe alguém com o usuário ' + usuario + '.');
+  const { data, error } = await admin.auth.admin.createUser({
+    email: usuario + '@fiscaliza.local', password: senha, email_confirm: true,
+    user_metadata: { nome, usuario }, app_metadata: { criado_pelo_app: 'sim' },
+  });
+  if (error || !data?.user) throw new Error(/already/i.test(error?.message || '') ? 'Já existe alguém com o usuário ' + usuario + '.' : 'Não consegui criar a conta (' + (error?.message || 'sem resposta') + ').');
+  // Libera com o login de quem criou: o histórico mostra quem fez e as regras do banco conferem o nível.
+  const { error: e2 } = await db.from('perfis').update({ nome, nivel, equipe_id: c.equipe_id || null, ativo: true }).eq('id', data.user.id);
+  if (e2) { await admin.auth.admin.deleteUser(data.user.id); throw new Error('Não consegui liberar a conta (' + e2.message + ').'); }
+  return { id: data.user.id, usuario };
+}
+async function contaSenha(db: DB, perfil: Perfil, id: string, senha: string) {
+  if (!admin) throw new Error('Falta a chave de servidor (SUPABASE_SERVICE_ROLE_KEY) na função.');
+  if (senhaFraca(senha)) throw new Error('Senha fraca: use pelo menos 8 caracteres, com letras e números.');
+  const { data: alvo } = await db.from('perfis').select('id,nivel').eq('id', id).maybeSingle();
+  if (!alvo) throw new Error('Pessoa não encontrada.');
+  if (alvo.nivel === 'administrador' && perfil.nivel !== 'administrador') throw new Error('Só o Administrador troca a senha de um Administrador.');
+  const { error } = await admin.auth.admin.updateUserById(id, { password: senha });
+  if (error) throw new Error('Não consegui trocar a senha (' + error.message + ').');
+  await db.from('perfis').update({ atualizado_em: new Date().toISOString() }).eq('id', id); // fica no histórico
+  return { ok: true };
+}
+
 async function coletar(db: DB, autor: string | null) {
-  const resumo: string[] = []; let novas = 0, atualizadas = 0, tentativas = 0, doeNovas = 0;
+  const resumo: string[] = [], avisosAlerta: string[] = []; let novas = 0, atualizadas = 0, tentativas = 0, doeNovas = 0;
   const { data: fontes } = await db.from('legis_fontes').select('*').eq('ativa', true);
   const ja = await conhecidas(db);
   for (const f of fontes || []) {
@@ -267,6 +322,17 @@ async function coletar(db: DB, autor: string | null) {
           doeNovas += r.novas;
           resumo.push(`${f.nome} (${t}): ${r.novas} publicação(ões) nova(s) de ${r.achadas} achada(s) entre ${r.de} e ${r.ate}.`);
         }
+        // Alertas: palavras procuradas no Diário Oficial inteiro.
+        const { data: alertas } = await db.from('doe_alertas').select('termo').eq('ativo', true);
+        for (const a of alertas || []) {
+          try {
+            const r = await coletarDoe(db, a.termo, null, null, 300);
+            if (r.novas) avisosAlerta.push(`"${a.termo}": ${r.novas} publicação(ões) nova(s)`);
+            resumo.push(`Alerta "${a.termo}": ${r.novas} nova(s) de ${r.achadas}.`);
+          } catch (e) { resumo.push(`Alerta "${a.termo}": erro (${(e as Error).message}).`); }
+        }
+        try { resumo.push(`Edições guardadas: ${await guardarEdicoes(db, somaDias(hojeBR(), -30), hojeBR())}.`); } catch (e) { resumo.push(`Edições: erro (${(e as Error).message}).`); }
+        await (admin ?? db).rpc('limpar_doe', { dias: 30 });
         continue;
       }
       if (f.leitor && f.leitor !== 'pagina') {
@@ -293,15 +359,10 @@ async function coletar(db: DB, autor: string | null) {
   // Confere o texto das normas guardadas há mais tempo sem conferência.
   const { data: velhas } = await db.from('normas').select('id').not('url', 'is', null).not('texto_hash', 'is', null).order('texto_conferido_em', { ascending: true, nullsFirst: true }).limit(10);
   for (const v of velhas || []) { try { if ((await atualizar(db, v.id, autor)).mudou) atualizadas++; } catch { /* fonte fora do ar */ } }
-  const validade = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
-  if (novas) {
-    await db.from('avisos').insert({ titulo: `${novas} norma(s) sanitária(s) nova(s) na aba Legislação`, texto: resumo.join('\n').slice(0, 4000), importancia: 'informativo',
-      validade, criado_por: autor, atualizado_por: autor });
-  }
-  if (doeNovas) {
-    await db.from('avisos').insert({ titulo: `${doeNovas} publicação(ões) nova(s) no Diário Oficial de SC`, texto: 'Veja na aba Diário Oficial.', importancia: 'informativo',
-      validade, criado_por: autor, atualizado_por: autor });
-  }
+  // Avisos da coleta vão para os Informes gerais da Visão geral (autor: Coleta automática).
+  if (novas) await db.from('informes').insert({ texto: `Coleta: ${novas} norma(s) sanitária(s) nova(s) na aba Legislação.\n` + resumo.filter((l) => / [1-9]\d* nova/.test(l) && !/Alerta|Diário/.test(l)).join('\n').slice(0, 3500) });
+  if (doeNovas) await db.from('informes').insert({ texto: `Diário Oficial de SC: ${doeNovas} publicação(ões) nova(s) de Indaial. Veja na aba Diário Oficial.` });
+  if (avisosAlerta.length) await db.from('informes').insert({ texto: ('Alertas do Diário Oficial de SC: ' + avisosAlerta.join('; ') + '. Veja na aba Diário Oficial.').slice(0, 4000) });
   await (admin ?? db).from('legis_coletas').insert({ quem: autor, novas: novas + doeNovas, atualizadas, resumo: resumo.join('\n').slice(0, 8000) });
   return { novas, atualizadas, doe: doeNovas, resumo };
 }
@@ -358,6 +419,15 @@ Deno.serve(async (req) => {
       return resp(await coletarDoe(db, termo, de, ate, 300));
     }
     if (corpo.acao === 'doe_texto') return resp(await textoDaPublicacao(db, Number(corpo.id)));
+    if (corpo.acao === 'doe_edicoes') {
+      const d = /^\d{4}-\d{2}-\d{2}$/.test(corpo.data) ? corpo.data : hojeBR();
+      if (d < '2011-10-03' || d > hojeBR()) return resp({ erro: 'O portal tem edições de 03/10/2011 até hoje.' }, 400);
+      return resp({ data: d, edicoes: await edicoesDoe(d, d) });
+    }
+    if (corpo.acao === 'conta_criar' || corpo.acao === 'conta_senha') {
+      if (!veTudo(perfil)) return resp({ erro: 'Só Coordenação, Administrativo ou Administrador criam contas e trocam senhas.' }, 403);
+      return resp(corpo.acao === 'conta_criar' ? await contaCriar(db, perfil!, corpo) : await contaSenha(db, perfil!, String(corpo.id || ''), String(corpo.senha || '')));
+    }
     return resp({ erro: 'Ação desconhecida.' }, 400);
   } catch (e) {
     return resp({ erro: (e as Error).message || 'Erro no servidor.' }, 400);

@@ -1,7 +1,7 @@
 /* Aba Retornos: a planilha de controle, com a Situação calculada todo dia. A linha fica vermelha só quando atrasa. */
 import { html, useState, S, q, carregarBase, tentar, confirmar, useDados, Autor, Janela, Campo, SeletorEquipe, Etiqueta, veTudo, equipesGravaveis,
-  hojeISO, somaDias, dataBR, nomePessoa } from './base.js?v=2';
-import { situacao, ordenarRetornos, lerPlanilha } from './regras.js?v=2';
+  hojeISO, somaDias, dataBR, nomePessoa, CampoEndereco, LinkMapa } from './base.js?v=3';
+import { situacao, ordenarRetornos, lerPlanilha } from './regras.js?v=3';
 
 const mudou = () => dispatchEvent(new Event('vs-retornos-mudou'));
 
@@ -32,7 +32,7 @@ function FormRetorno({ r, onFechar }) {
   return html`<${Janela} titulo=${r.id ? 'Retorno' : 'Novo retorno'} onFechar=${onFechar}>
     <form class="vs-form" onSubmit=${salvar}>
       <${Campo} rotulo="Estabelecimento"><input value=${f.estabelecimento} maxlength="200" required autofocus onInput=${(e) => set({ ...f, estabelecimento: e.target.value })} /><//>
-      <${Campo} rotulo="Endereço"><input value=${f.endereco} maxlength="300" onInput=${(e) => set({ ...f, endereco: e.target.value })} /><//>
+      <${CampoEndereco} rotulo="Endereço" valor=${f.endereco} onTroca=${(v) => set({ ...f, endereco: v })} />
       <div class="vs-2c">
         <${Campo} rotulo="Data da vistoria"><input type="date" required value=${f.data_vistoria} onInput=${(e) => set({ ...f, data_vistoria: e.target.value })} /><//>
         <${Campo} rotulo="Dias para retorno" dica=${retorno ? 'Retorno em ' + dataBR(retorno) : ''}><input type="number" min="0" max="3650" required value=${f.dias_retorno} onInput=${(e) => set({ ...f, dias_retorno: e.target.value })} /><//>
@@ -128,6 +128,9 @@ export function Retornos() {
   const lista = ordenarRetornos((dados || []).filter((r) => (!eq || r.equipe_id === eq) && casa(r)), hoje);
   const atrasados = lista.filter((r) => situacao(r, hoje).atraso).length;
   const semana = lista.filter((r) => { const s = situacao(r, hoje); return !s.feito && !s.atraso && s.dias >= -7; }).length;
+  const estado = async (r, contato) => {
+    await tentar(() => q(S.sb.from('retornos').update({ em_contato: contato }).eq('id', r.id)), contato ? 'Marcado como Em contato.' : 'Voltou para Atrasado.'); mudou();
+  };
   const reabrir = async (r) => { await tentar(() => q(S.sb.from('retornos').update({ concluido_em: null }).eq('id', r.id)), 'Retorno reaberto.'); mudou(); };
 
   return html`<div>
@@ -138,7 +141,7 @@ export function Retornos() {
     </div>
     <div class="panel">
       <div class="vs-cab">
-        <div><h2>Controle de retornos</h2><p class="note">A situação se atualiza sozinha todo dia. A linha fica vermelha quando o retorno atrasa.</p><${DiasExtra} /></div>
+        <div><h2>Controle de retornos</h2><p class="note">A situação se atualiza sozinha todo dia. A linha fica vermelha quando o retorno atrasa e amarela quando está "Em contato".</p><${DiasExtra} /></div>
         <div class="vs-linha">
           <input type="search" placeholder="Buscar estabelecimento, endereço…" value=${busca} onInput=${(e) => setBusca(e.target.value)} style="width:240px" />
           ${veTudo() ? html`<${SeletorEquipe} todas valor=${eq} vazio="Todas as equipes" onTroca=${(v) => setEq(v || '')} />` : ''}
@@ -152,12 +155,13 @@ export function Retornos() {
         <thead><tr><th>Estabelecimento</th><th>Endereço</th><th>Data vistoria</th><th>Dias p/ retorno</th><th>Data retorno</th><th>Situação</th><th>Equipe · Fiscal</th><th>Observação</th><th></th></tr></thead>
         <tbody>
           ${!dados ? html`<tr><td colspan="9" class="vs-vazio">Carregando…</td></tr>` : !lista.length ? html`<tr><td colspan="9" class="vs-vazio">Nenhum retorno${busca ? ' com essa busca' : ''}.</td></tr>` : ''}
-          ${lista.map((r) => { const s = situacao(r, hoje); return html`<tr class=${s.atraso ? 'atraso' : s.feito ? 'feito' : ''}>
+          ${lista.map((r) => { const s = situacao(r, hoje); return html`<tr class=${s.contato ? 'contato' : s.atraso ? 'atraso' : s.feito ? 'feito' : ''}>
             <td><a href="#" onClick=${(e) => { e.preventDefault(); setForm(r); }} style="color:inherit;font-weight:650">${r.estabelecimento}</a>${r.anterior_id ? html`<br /><small class="muted">novo prazo</small>` : ''}</td>
-            <td>${r.endereco}</td><td>${dataBR(r.data_vistoria)}</td><td>${r.dias_retorno}</td><td>${dataBR(r.data_retorno)}</td>
-            <td>${s.texto}</td>
+            <td><${LinkMapa} endereco=${r.endereco} /></td><td>${dataBR(r.data_vistoria)}</td><td>${r.dias_retorno}</td><td>${dataBR(r.data_retorno)}</td>
+            <td>${s.atraso ? html`<select class="vs-estado" value=${r.em_contato ? 'contato' : 'atrasado'} onChange=${(e) => estado(r, e.target.value === 'contato')} title="Mudar a situação">
+              <option value="atrasado">${'Atrasado há ' + s.dias + (s.dias === 1 ? ' dia' : ' dias')}</option><option value="contato">Em contato</option></select>` : s.texto}</td>
             <td><${Etiqueta} equipeId=${r.equipe_id} />${r.fiscal_id ? html`<br /><small>${nomePessoa(r.fiscal_id)}</small>` : ''}</td>
-            <td class="obs">${r.observacao}<br /><span class="vs-autor">por ${nomePessoa(r.criado_por)}${r.atualizado_por && r.atualizado_por !== r.criado_por ? ' · mudado por ' + nomePessoa(r.atualizado_por) : ''}</span></td>
+            <td class="obs"><div class="vs-obs" title=${r.observacao}>${r.observacao}</div><span class="vs-autor">por ${nomePessoa(r.criado_por)}${r.atualizado_por && r.atualizado_por !== r.criado_por ? ' · mudado por ' + nomePessoa(r.atualizado_por) : ''}</span></td>
             <td class="acoes">${s.feito ? html`<button onClick=${() => reabrir(r)}>Reabrir</button>` : html`<button onClick=${() => setConcluir(r)}>Concluir</button>`}</td>
           </tr>`; })}
         </tbody></table></div>

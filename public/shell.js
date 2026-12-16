@@ -207,7 +207,7 @@
   const val = (f, n) => (f.elements[n]?.value || '').trim();
   const msgOf = (e) => {
     const m = String(e?.message || e || '');
-    if (/invalid login credentials/i.test(m)) return 'E-mail ou senha incorretos.';
+    if (/invalid login credentials/i.test(m)) return 'Usuário ou senha incorretos.';
     if (/email not confirmed/i.test(m)) return 'Confirme seu e-mail pelo link que enviamos antes de entrar.';
     if (/already registered|already exists/i.test(m)) return 'Este e-mail já tem cadastro. Entre ou use "Esqueci a senha".';
     if (/password.*(least|short|weak)/i.test(m)) return 'Senha fraca: use pelo menos 8 caracteres, com letras e números.';
@@ -220,7 +220,9 @@
     try {
       const kind = f.dataset.form, email = val(f, 'email');
       if (kind === 'login') {
-        const { data, error } = await sb.auth.signInWithPassword({ email, password: f.elements.password.value }); if (error) throw error;
+        // Entra com o usuário (ex.: guilherme.lv → conta interna guilherme.lv@fiscaliza.local) ou com o e-mail.
+        const login = email.includes('@') ? email : email.toLowerCase() + '@fiscaliza.local';
+        const { data, error } = await sb.auth.signInWithPassword({ email: login, password: f.elements.password.value }); if (error) throw error;
         await enter(data.user);
       } else if (kind === 'signup') {
         const p = f.elements.password.value;

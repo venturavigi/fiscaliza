@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
-import { situacao, ordenarRetornos, lerPlanilha, trechoHTML } from '../public/app/regras.js';
+import { situacao, ordenarRetornos, lerPlanilha, trechoHTML, sugerirUsuario, linkMapa } from '../public/app/regras.js';
 import { lerNorma, htmlParaLinhas } from '../public/app/legis-texto.js';
 import { lerSenado, lerAlesc, lerAnvisa, lerDoe, pdfsDoe, textoDoe, enderecoPlanalto, doeBusca } from '../supabase/functions/legislacao/fontes.js';
 
@@ -16,6 +16,21 @@ test('situação do retorno junta status e dias em atraso', () => {
   assert.equal(situacao({ data_retorno: '2026-12-01', concluido_em: '2026-12-10' }, '2026-12-16').texto, 'Concluído em 10/12');
   const l = ordenarRetornos([{ id: 'a', data_retorno: '2027-01-01' }, { id: 'b', data_retorno: '2026-12-01' }, { id: 'c', data_retorno: '2026-11-01', concluido_em: '2026-11-02' }], '2026-12-16');
   assert.deepEqual(l.map((x) => x.id), ['b', 'a', 'c']);
+});
+
+test('usuário sugerido: primeiro nome e iniciais dos sobrenomes', () => {
+  assert.equal(sugerirUsuario('Guilherme Luiz Ventura'), 'guilherme.lv');
+  assert.equal(sugerirUsuario('  Maria da Conceição dos Santos '), 'maria.cs');
+  assert.equal(sugerirUsuario('Ângela'), 'angela');
+  assert.equal(sugerirUsuario('Guilherme Luiz Ventura', ['guilherme.lv', 'guilherme.lv2']), 'guilherme.lv3');
+  assert.equal(sugerirUsuario(''), '');
+});
+
+test('retorno em contato e link do mapa', () => {
+  const s = situacao({ data_retorno: '2026-12-11', em_contato: true }, '2026-12-16');
+  assert.equal(s.contato, true); assert.equal(s.texto, 'Em contato · atrasado há 5 dias');
+  assert.equal(situacao({ data_retorno: '2026-12-20', em_contato: true }, '2026-12-16').contato, undefined, 'só conta depois do atraso');
+  assert.equal(linkMapa('Rua das Flores, 100 - Indaial'), 'https://www.google.com/maps/search/?api=1&query=Rua%20das%20Flores%2C%20100%20-%20Indaial');
 });
 
 test('lê as linhas copiadas da planilha de retornos', () => {
@@ -113,6 +128,6 @@ test('regras de acesso e busca no banco', { skip: !process.env.PGTESTE && 'defin
   const [host, port] = process.env.PGTESTE.split(' ');
   const psql = (args) => execFileSync('psql', ['-h', host, '-p', port, '-U', 'postgres', '-v', 'ON_ERROR_STOP=1', '-q', ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
   psql(['-c', 'drop database if exists fiscaliza_teste', '-c', 'create database fiscaliza_teste']);
-  for (const f of ['tests/sql/supabase-simulado.sql', 'supabase/setup.sql', 'supabase/vigilancia.sql', 'supabase/vigilancia.sql', 'supabase/diario-oficial.sql', 'supabase/diario-oficial.sql']) psql(['-d', 'fiscaliza_teste', '-f', f]);
+  for (const f of ['tests/sql/supabase-simulado.sql', 'supabase/setup.sql', 'supabase/vigilancia.sql', 'supabase/vigilancia.sql', 'supabase/diario-oficial.sql', 'supabase/diario-oficial.sql', 'supabase/contas-agenda-retornos.sql', 'supabase/contas-agenda-retornos.sql']) psql(['-d', 'fiscaliza_teste', '-f', f]);
   assert.match(psql(['-d', 'fiscaliza_teste', '-f', 'tests/sql/regras.sql']), /regras ok/);
 });

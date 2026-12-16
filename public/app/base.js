@@ -27,7 +27,7 @@ export async function carregarBase() {
   const [p, e, ps, cfg] = await Promise.all([
     sb.from('perfis').select('*').eq('id', S.user.id).maybeSingle(),
     sb.from('equipes').select('*').order('nome'),
-    sb.from('perfis').select('id,nome,email,nivel,equipe_id,ativo,criado_em').order('nome'),
+    sb.from('perfis').select('*').order('nome'),
     sb.from('configuracoes').select('chave,valor'),
   ]);
   const extra = (cfg.data || []).find((c) => c.chave === 'retorno_dias_extra');
@@ -126,3 +126,18 @@ export function useDados(carregar, tabelas, deps = []) {
 }
 
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+/* Campo de endereço com o Google Maps: abre o mapa só quando a pessoa pede (o endereço vai para o Google nessa hora). */
+export function CampoEndereco({ valor, onTroca, rotulo = 'Endereço (opcional)' }) {
+  const [mapa, setMapa] = useState(false);
+  const tem = String(valor || '').trim().length > 3;
+  const busca = encodeURIComponent(String(valor || '').trim());
+  return html`<div class="vs-campo"><span>${rotulo}</span>
+    <div class="vs-linha"><input style="flex:1" value=${valor} maxlength="300" placeholder="Rua, número, bairro, cidade" onInput=${(e) => onTroca(e.target.value)} />
+      <button type="button" disabled=${!tem} onClick=${() => setMapa(!mapa)}>${mapa ? 'Esconder mapa' : 'Ver no mapa'}</button>
+      ${tem ? html`<a class="vs-btn" href=${'https://www.google.com/maps/search/?api=1&query=' + busca} target="_blank" rel="noopener noreferrer">Abrir no Google Maps</a>` : ''}</div>
+    ${mapa && tem ? html`<iframe class="vs-mapa" title="Mapa" loading="lazy" referrerpolicy="no-referrer" src=${'https://www.google.com/maps?q=' + busca + '&output=embed'}></iframe>` : ''}
+  </div>`;
+}
+export const LinkMapa = ({ endereco, children }) => String(endereco || '').trim()
+  ? html`<a href=${'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(endereco.trim())} target="_blank" rel="noopener noreferrer" title="Abrir no Google Maps" onClick=${(e) => e.stopPropagation()}>${children || endereco}</a>` : null;

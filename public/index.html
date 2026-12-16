@@ -11,7 +11,7 @@
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="stylesheet" href="/app.css?v=1">
 <link rel="stylesheet" href="/shell.css?v=1">
-<link rel="stylesheet" href="/vs.css?v=3">
+<link rel="stylesheet" href="/vs.css?v=4">
 <script src="/tema.js?v=1"></script>
 <script src="/config.js?v=3"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV" crossorigin="anonymous"></script>
@@ -22,21 +22,15 @@
   <div class="auth-card" id="authBox">
     <div class="auth-brand"><img src="/icon.svg" alt="" width="44" height="44"><div><h1 data-app-name>Fiscaliza</h1><p data-app-tagline></p></div></div>
     <form data-form="login" novalidate>
-      <label>E-mail<input name="email" type="email" autocomplete="email" required></label>
+      <label>Usuário<input name="email" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="ex.: guilherme.lv" required></label>
       <label>Senha<input name="password" type="password" autocomplete="current-password" required></label>
       <button type="submit" class="primary">Entrar</button>
-      <div class="auth-links"><a href="#" data-go="forgot">Esqueci a senha</a><a href="#" data-go="signup">Criar conta</a></div>
-    </form>
-    <form data-form="signup" novalidate hidden>
-      <label>E-mail<input name="email" type="email" autocomplete="email" required></label>
-      <label>Senha<input name="password" type="password" autocomplete="new-password" minlength="8" required></label>
-      <label>Repita a senha<input name="password2" type="password" autocomplete="new-password" minlength="8" required></label>
-      <label class="auth-check"><input name="terms" type="checkbox"> Li e aceito a <a href="/privacidade.html" target="_blank" rel="noopener">política de privacidade e os termos de uso</a>.</label>
-      <button type="submit" class="primary">Criar conta</button>
-      <div class="auth-links"><a href="#" data-go="login">Já tenho conta</a></div>
+      <div class="auth-links"><a href="#" data-go="forgot">Esqueci a senha</a></div>
+      <p class="auth-help">Não tem conta? Peça para a Coordenação, o Administrativo ou o Administrador criar a sua.</p>
     </form>
     <form data-form="forgot" novalidate hidden>
-      <p class="auth-help">Informe o e-mail da sua conta. Enviaremos um link para criar uma nova senha.</p>
+      <p class="auth-help">Peça uma senha nova para a Coordenação, o Administrativo ou o Administrador: eles trocam pela tela Usuários e equipes.</p>
+      <p class="auth-help">Só quem entra com e-mail pode receber um link: informe o e-mail abaixo.</p>
       <label>E-mail<input name="email" type="email" autocomplete="email" required></label>
       <button type="submit" class="primary">Enviar link</button>
       <div class="auth-links"><a href="#" data-go="login">Voltar</a></div>
@@ -59,8 +53,8 @@
 </div>
 <div id="toast" class="toast" role="status" hidden></div>
 
-<script src="/shell.js?v=2"></script>
+<script src="/shell.js?v=3"></script>
 <script src="/folha.js?v=1"></script>
-<script type="module" src="/app/main.js?v=3"></script>
+<script type="module" src="/app/main.js?v=4"></script>
 </body>
 </html>

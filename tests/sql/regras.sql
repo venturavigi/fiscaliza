@@ -20,14 +20,18 @@ begin
   if a is distinct from b then raise exception 'Falhou: % (veio %, esperado %)', msg, a, b; end if;
 end $$;
 
-insert into auth.users (id, email) values
-  ('00000000-0000-0000-0000-00000000000a', 'ana@exemplo.com'),
-  ('00000000-0000-0000-0000-00000000000b', 'bruno@exemplo.com'),
-  ('00000000-0000-0000-0000-00000000000c', 'carla@exemplo.com'),
-  ('00000000-0000-0000-0000-00000000000d', 'davi@exemplo.com');
+insert into auth.users (id, email) values ('00000000-0000-0000-0000-00000000000a', 'ana@exemplo.com');
+-- As outras contas são criadas pelo app (função do servidor), com nome e usuário.
+insert into auth.users (id, email, raw_app_meta_data, raw_user_meta_data) values
+  ('00000000-0000-0000-0000-00000000000b', 'bruno.s@fiscaliza.local', '{"criado_pelo_app":"sim"}', '{"nome":"Bruno Souza","usuario":"bruno.s"}'),
+  ('00000000-0000-0000-0000-00000000000c', 'carla@exemplo.com', '{"criado_pelo_app":"sim"}', '{}'),
+  ('00000000-0000-0000-0000-00000000000d', 'davi@exemplo.com', '{"criado_pelo_app":"sim"}', '{}');
+select teste.falha($$insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000000ee', 'intruso@exemplo.com')$$, 'cadastro pela tela do Supabase depois da primeira conta');
+select teste.igual((select usuario from perfis where id = '00000000-0000-0000-0000-00000000000b'), 'bruno.s', 'conta criada pelo app guarda o usuário');
+select teste.igual((select nome from perfis where id = '00000000-0000-0000-0000-00000000000b'), 'Bruno Souza', 'e o nome');
 
 select teste.igual((select nivel from perfis where email = 'ana@exemplo.com'), 'administrador', 'primeira conta vira Administrador');
-select teste.igual((select nivel from perfis where email = 'bruno@exemplo.com'), 'pendente', 'contas seguintes ficam pendentes');
+select teste.igual((select nivel from perfis where email = 'bruno.s@fiscaliza.local'), 'pendente', 'contas seguintes ficam pendentes');
 
 grant usage on schema teste to authenticated; grant execute on all functions in schema teste to authenticated;
 set role authenticated;
@@ -43,7 +47,7 @@ select teste.falha($$insert into doe_publicacoes (id, data) values (1, '2026-12-
 -- Administradora libera as contas.
 select teste.como('00000000-0000-0000-0000-00000000000a');
 update perfis set nome = 'Ana' where id = '00000000-0000-0000-0000-00000000000a';
-update perfis set nivel = 'fiscal', nome = 'Bruno', equipe_id = (select id from equipes where nome = 'Alimentos') where email = 'bruno@exemplo.com';
+update perfis set nivel = 'fiscal', nome = 'Bruno', equipe_id = (select id from equipes where nome = 'Alimentos') where email = 'bruno.s@fiscaliza.local';
 update perfis set nivel = 'fiscal', nome = 'Carla', equipe_id = (select id from equipes where nome = 'Saúde') where email = 'carla@exemplo.com';
 update perfis set nivel = 'administrativo', nome = 'Davi' where email = 'davi@exemplo.com';
 select teste.igual((select count(*) from perfis where nivel = 'fiscal'), 2::bigint, 'administradora liberou os fiscais');
@@ -62,7 +66,7 @@ insert into informes (texto, criado_por) values ('Reunião sexta', '00000000-000
 select teste.igual((select criado_por from informes where texto = 'Reunião sexta'), '00000000-0000-0000-0000-00000000000b'::uuid, 'autor vem do login, não do que foi enviado');
 update perfis set equipe_id = null where email = 'carla@exemplo.com';
 select teste.igual((select equipe_id is not null from perfis where email = 'carla@exemplo.com'), true, 'fiscal não muda a equipe de outra pessoa');
-select teste.falha($$update perfis set equipe_id = null where email = 'bruno@exemplo.com'$$, 'fiscal saindo da própria equipe');
+select teste.falha($$update perfis set equipe_id = null where email = 'bruno.s@fiscaliza.local'$$, 'fiscal saindo da própria equipe');
 update perfis set nome = 'Bruno S.' where id = '00000000-0000-0000-0000-00000000000b';
 
 select teste.como('00000000-0000-0000-0000-00000000000c');
@@ -141,6 +145,34 @@ delete from doe_publicacoes where id = 1254297;
 select teste.igual((select count(*) from doe_publicacoes), 2::bigint, 'fiscal não apaga');
 select teste.igual((select count(*) from legis_fontes where leitor = 'doe' and termos = 'Indaial'), 1::bigint, 'fonte do Diário Oficial cadastrada com Indaial');
 select teste.igual((select count(*) from legis_fontes where leitor in ('senado', 'alesc', 'anvisa')), 5::bigint, 'fontes recomendadas cadastradas uma vez só');
+
+-- Agenda com mais de uma equipe: Bruno (Alimentos) agenda junto com a Ambiental; Carla (Ambiental) passa a ver.
+select teste.como('00000000-0000-0000-0000-00000000000b');
+insert into agendamentos (titulo, dia, hora, equipes, endereco) values ('Vistoria conjunta', '2026-12-18', '09:00',
+  array[(select id from equipes where nome = 'Alimentos'), (select id from equipes where nome = 'Ambiental')], 'Rua das Flores, 100, Indaial');
+select teste.igual((select equipe_id from agendamentos where titulo = 'Vistoria conjunta'), (select id from equipes where nome = 'Alimentos'), 'primeira equipe vira a cor');
+select teste.falha($$insert into agendamentos (titulo, dia, hora, equipes) values ('Sem equipe', '2026-12-18', '09:00', '{}')$$, 'agendamento sem equipe');
+select teste.falha($$insert into agendamentos (titulo, dia, hora, equipes) values ('Só Saúde', '2026-12-18', '09:00', array[(select id from equipes where nome = 'Saúde')])$$, 'fiscal agendando só para outra equipe');
+select teste.igual((select equipes from agendamentos where titulo = 'Vistoria padaria'), array[(select id from equipes where nome = 'Alimentos')], 'agendamento antigo ganhou a lista de equipes');
+select teste.como('00000000-0000-0000-0000-00000000000c');
+select teste.igual((select count(*) from agendamentos), 1::bigint, 'Carla vê só o agendamento em que a equipe dela está');
+-- Retorno "Em contato".
+select teste.como('00000000-0000-0000-0000-00000000000b');
+update retornos set em_contato = true where estabelecimento = 'Mercado Exemplo';
+select teste.igual((select em_contato from retornos where estabelecimento = 'Mercado Exemplo'), true, 'fiscal marca o retorno como em contato');
+-- Usuário não muda pelo app.
+select teste.falha($$update perfis set usuario = 'outro.nome' where id = '00000000-0000-0000-0000-00000000000b'$$, 'mudar o próprio usuário pelo app');
+-- Alertas do Diário Oficial: qualquer liberado cria; só o autor ou quem vê tudo apaga.
+insert into doe_alertas (termo) values ('vigilância sanitária');
+select teste.falha($$insert into doe_alertas (termo) values ('Vigilância Sanitária ')$$, 'alerta repetido');
+select teste.como('00000000-0000-0000-0000-00000000000c');
+delete from doe_alertas;
+select teste.igual((select count(*) from doe_alertas), 1::bigint, 'outra fiscal não apaga o alerta');
+select teste.como('00000000-0000-0000-0000-00000000000d');
+insert into doe_edicoes (cd_jornal, numero, data, pdf_url) values (1, '1', current_date - 40, 'https://portal.doe.sea.sc.gov.br/repositorio/x.pdf'), (2, '2', current_date, 'https://portal.doe.sea.sc.gov.br/repositorio/y.pdf');
+insert into doe_publicacoes (id, data, termos) values (77, current_date - 40, '{Indaial}');
+select teste.igual(limpar_doe(30), 1, 'apaga as publicações com mais de 30 dias');
+select teste.igual((select count(*) from doe_edicoes), 1::bigint, 'e as edições antigas');
 
 reset role;
 select 'regras ok';

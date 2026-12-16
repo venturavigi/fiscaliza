@@ -7,6 +7,7 @@ export const difDias = (a, b) => Math.round((dia(a) - dia(b)) / 86400000);
 export function situacao(r, hoje) {
   if (r.concluido_em) return { atraso: false, feito: true, texto: 'Concluído em ' + r.concluido_em.slice(8, 10) + '/' + r.concluido_em.slice(5, 7) };
   const d = difDias(hoje, r.data_retorno);
+  if (d > 0 && r.em_contato) return { atraso: true, contato: true, dias: d, texto: 'Em contato · atrasado há ' + d + (d === 1 ? ' dia' : ' dias') };
   if (d > 0) return { atraso: true, dias: d, texto: 'Atrasado há ' + d + (d === 1 ? ' dia' : ' dias') };
   if (d === 0) return { atraso: false, dias: 0, texto: 'Retorno hoje' };
   return { atraso: false, dias: d, texto: 'Aguardando · faltam ' + -d + (d === -1 ? ' dia' : ' dias') };
@@ -80,3 +81,19 @@ export function trechoHTML(t) {
   const esc = String(t || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   return esc.replace(/\x01/g, '<mark>').replace(/\x02/g, '</mark>');
 }
+
+/* Usuário sugerido: primeiro nome + "." + a primeira letra de cada sobrenome (Guilherme Luiz Ventura → guilherme.lv).
+   Sem acento; "da", "de", "do", "dos", "das" e "e" não contam. */
+const LIGA = new Set(['da', 'de', 'do', 'das', 'dos', 'e', 'di', 'du', 'del']);
+export function sugerirUsuario(nome, usados = []) {
+  const partes = norm(nome).replace(/[^a-z\s]/g, ' ').split(/\s+/).filter(Boolean);
+  if (!partes.length) return '';
+  const resto = partes.slice(1).filter((p) => !LIGA.has(p)).map((p) => p[0]).join('');
+  const base = (partes[0] + (resto ? '.' + resto : '')).slice(0, 36);
+  const ja = new Set(usados.map((u) => String(u || '').toLowerCase()));
+  if (!ja.has(base)) return base;
+  for (let i = 2; ; i++) if (!ja.has(base + i)) return base + i;
+}
+
+/* Endereço → link do Google Maps (abre a busca do lugar; não precisa de chave). */
+export const linkMapa = (endereco) => 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(String(endereco || '').trim());
