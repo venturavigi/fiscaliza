@@ -19,7 +19,8 @@ const URL_SB = Deno.env.get('SUPABASE_URL')!;
 // Chave de servidor: só para a coleta automática (sem usuário). Ações de um usuário usam o login dele e as regras do banco.
 const CHAVE_SERVIDOR = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '';
 const admin = CHAVE_SERVIDOR ? createClient(URL_SB, CHAVE_SERVIDOR, { auth: { persistSession: false } }) : null;
-type DB = ReturnType<typeof createClient>;
+// deno-lint-ignore no-explicit-any
+type DB = any;
 
 const HOSTS_OK = /(^|\.)(gov\.br|leg\.br)$/i;
 const RELEVANTE = /sanit[aá]ri|vigil[aâ]ncia|anvisa|aliment|sa[uú]de|medicament|cosm[eé]tic|saneante|higien|zoonose|[aá]gua para consumo|agrot[oó]xic|farm[aá]cia|hospital|resíduos de servi/i;
