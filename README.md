@@ -18,7 +18,7 @@ Para trocar o nome: `public/config.js` (`name`), `public/manifest.webmanifest` e
 1. Crie a conta em supabase.com e um projeto novo (região São Paulo, `sa-east-1`). Guarde a senha do banco.
 2. **SQL Editor → New query**: cole todo o `supabase/setup.sql` e clique em **Run**.
 3. **Project Settings → API**: copie o **Project URL** e a chave **publishable** (ou `anon`) para `public/config.js`. Nunca use a chave `secret`/`service_role` no site.
-4. **Authentication → URL Configuration**: em **Site URL**, coloque o endereço do site (passo 2.4). Em **Redirect URLs**, adicione o mesmo endereço.
+4. **Authentication → URL Configuration**: em **Site URL**, coloque `https://fiscaliza-app.pages.dev`. Em **Redirect URLs**, adicione o mesmo endereço.
 5. **Authentication → Sign In / Providers → Email**: deixe **Confirm email** ligado (o app já avisa o usuário para confirmar).
 6. Os e-mails de confirmação saem do Supabase, com limite baixo de envios por hora. Para abrir ao público, configure um SMTP próprio em **Authentication → Emails → SMTP Settings**.
 
