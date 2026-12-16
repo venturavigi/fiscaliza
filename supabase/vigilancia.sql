@@ -236,7 +236,8 @@ language plpgsql security definer set search_path = '' as $$
 begin
   if new.chave = 'retorno_dias_extra' and new.valor is distinct from old.valor then
     perform set_config('app.recalculo', '1', true);
-    update public.retornos set data_retorno = data_vistoria + dias_retorno + (new.valor #>> '{}')::int;
+    update public.retornos set data_retorno = data_vistoria + dias_retorno + (new.valor #>> '{}')::int
+      where data_retorno is distinct from data_vistoria + dias_retorno + (new.valor #>> '{}')::int;
     perform set_config('app.recalculo', '', true);
   end if;
   return null;
@@ -541,6 +542,19 @@ create trigger guarda_perfil before update on public.perfis for each row execute
 drop trigger if exists historico on public.perfis;
 create trigger historico after update on public.perfis for each row execute function public.registrar_atividade();
 
+-- Regras de acesso (RLS) ligadas em todas as tabelas (o bloco acima já liga; repetido aqui por clareza).
+alter table public.equipes enable row level security;
+alter table public.perfis enable row level security;
+alter table public.informes enable row level security;
+alter table public.avisos enable row level security;
+alter table public.postits enable row level security;
+alter table public.agendamentos enable row level security;
+alter table public.retornos enable row level security;
+alter table public.configuracoes enable row level security;
+alter table public.normas enable row level security;
+alter table public.norma_eventos enable row level security;
+alter table public.sinonimos enable row level security;
+alter table public.legis_fontes enable row level security;
 alter table public.norma_dispositivos enable row level security;
 alter table public.atividades enable row level security;
 alter table public.legis_coletas enable row level security;
