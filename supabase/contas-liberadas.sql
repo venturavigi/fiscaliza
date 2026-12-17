@@ -9,6 +9,7 @@ create table if not exists public.contas_liberadas (
 );
 alter table public.contas_liberadas enable row level security; -- sem regras: só a chave do servidor lê e grava
 revoke all on public.contas_liberadas from anon, authenticated;
+grant select, insert, update, delete on public.contas_liberadas to service_role; -- a função do servidor grava aqui
 
 create or replace function public.novo_perfil() returns trigger
 language plpgsql security definer set search_path = '' as $$
