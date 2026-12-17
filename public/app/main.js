@@ -69,21 +69,19 @@ function Atrasados() {
   return n ? html`<span class="vs-badge" title=${n + ' retorno(s) em atraso'}>${n}</span>` : null;
 }
 
-/* Agendamentos novos (de outras pessoas) desde a última vez que a pessoa abriu a Agenda: número na aba e aviso na hora. */
+/* Agendamentos novos (de outras pessoas) desde a última vez que a pessoa abriu a Agenda: número ao lado da aba, no menu. */
 const chaveVisto = () => 'vs_agenda_visto_' + (S.user?.id || '');
 function AgendaNovos({ aberta }) {
   const [n, set] = useState(0);
   useEffect(() => {
     if (aberta) { try { localStorage.setItem(chaveVisto(), new Date().toISOString()); } catch (e) { /* sem espaço */ } set(0); return; }
-    let vivo = true, antes = null, canal = null;
+    let vivo = true, canal = null;
     const f = () => {
       let visto = null; try { visto = localStorage.getItem(chaveVisto()); } catch (e) { /* ignora */ }
       if (!visto) { visto = new Date().toISOString(); try { localStorage.setItem(chaveVisto(), visto); } catch (e) { /* ignora */ } }
       S.sb.from('agendamentos').select('id', { count: 'exact', head: true }).gt('criado_em', visto).neq('criado_por', S.user.id)
         .then(({ count }) => {
-          if (!vivo) return; const c = count || 0;
-          if (antes !== null && c > antes) toast(c - antes === 1 ? '📅 Novo agendamento na Agenda.' : `📅 ${c - antes} novos agendamentos na Agenda.`);
-          antes = c; set(c);
+          if (vivo) set(count || 0);
         });
     };
     f(); const t = setInterval(f, 60000);
