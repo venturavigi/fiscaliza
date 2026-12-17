@@ -293,6 +293,9 @@ async function contaCriar(db: DB, perfil: Perfil, c: { nome?: string; usuario?: 
   if (nivel === 'fiscal' && !c.equipe_id) throw new Error('Escolha a equipe do Fiscal.');
   const { data: ja } = await db.from('perfis').select('id').eq('usuario', usuario).maybeSingle();
   if (ja) throw new Error('Já existe alguém com o usuário ' + usuario + '.');
+  // O banco só aceita conta nova cujo e-mail o servidor liberou antes (cadastro fechado; ver supabase/contas-liberadas.sql).
+  const { error: eLib } = await admin.from('contas_liberadas').upsert({ email: usuario + '@fiscaliza.local', criado_em: new Date().toISOString() });
+  if (eLib) throw new Error(/contas_liberadas/.test(eLib.message) ? 'Falta rodar o arquivo supabase/contas-liberadas.sql no banco.' : 'Não consegui preparar a conta (' + eLib.message + ').');
   const { data, error } = await admin.auth.admin.createUser({
     email: usuario + '@fiscaliza.local', password: senha, email_confirm: true,
     user_metadata: { nome, usuario }, app_metadata: { criado_pelo_app: 'sim' },

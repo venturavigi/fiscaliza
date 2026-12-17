@@ -78,17 +78,17 @@ function Informes() {
   </div>`;
 }
 
-/* Previsão do tempo de Indaial para 5 dias (Open-Meteo, sem cadastro; só as coordenadas da cidade são enviadas). */
+/* Previsão do tempo de Indaial para 7 dias (Open-Meteo, sem cadastro; só as coordenadas da cidade são enviadas). */
 const TEMPO = { 0: ['☀️', 'Céu limpo'], 1: ['🌤️', 'Poucas nuvens'], 2: ['⛅', 'Parcialmente nublado'], 3: ['☁️', 'Nublado'], 45: ['🌫️', 'Neblina'], 48: ['🌫️', 'Neblina'],
   51: ['🌦️', 'Garoa fraca'], 53: ['🌦️', 'Garoa'], 55: ['🌧️', 'Garoa forte'], 61: ['🌦️', 'Chuva fraca'], 63: ['🌧️', 'Chuva'], 65: ['🌧️', 'Chuva forte'],
   80: ['🌦️', 'Pancadas de chuva'], 81: ['🌧️', 'Pancadas de chuva'], 82: ['⛈️', 'Pancadas fortes'], 95: ['⛈️', 'Trovoadas'], 96: ['⛈️', 'Trovoadas com granizo'], 99: ['⛈️', 'Trovoadas com granizo'] };
-const URL_TEMPO = 'https://api.open-meteo.com/v1/forecast?latitude=-26.8978&longitude=-49.2317&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=America%2FSao_Paulo&forecast_days=5';
+const URL_TEMPO = 'https://api.open-meteo.com/v1/forecast?latitude=-26.8978&longitude=-49.2317&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=America%2FSao_Paulo&forecast_days=7';
 async function previsao() {
-  try { const c = JSON.parse(sessionStorage.getItem('vs_tempo') || 'null'); if (c && Date.now() - c.t < 1800000) return c.d; } catch (e) { /* sem cache */ }
+  try { const c = JSON.parse(sessionStorage.getItem('vs_tempo7') || 'null'); if (c && Date.now() - c.t < 1800000) return c.d; } catch (e) { /* sem cache */ }
   const r = await fetch(URL_TEMPO); if (!r.ok) throw new Error('sem previsão');
   const j = await r.json(), d = j.daily;
   const dias = d.time.map((dia, i) => ({ dia, codigo: d.weather_code[i], max: Math.round(d.temperature_2m_max[i]), min: Math.round(d.temperature_2m_min[i]), chuva: d.precipitation_probability_max?.[i] }));
-  try { sessionStorage.setItem('vs_tempo', JSON.stringify({ t: Date.now(), d: dias })); } catch (e) { /* sem espaço */ }
+  try { sessionStorage.setItem('vs_tempo7', JSON.stringify({ t: Date.now(), d: dias })); } catch (e) { /* sem espaço */ }
   return dias;
 }
 /* Avisos meteorológicos do INMET para Indaial (lidos pela função do servidor; guardados 10 minutos nesta aba). */
@@ -116,17 +116,30 @@ function AlertasInmet() {
 }
 
 const CLIMATEMPO = 'https://www.climatempo.com.br/previsao-do-tempo/cidade/378/indaial-sc';
-/* Faixa pequena no fim do painel "Hoje". Clicar abre a previsão completa de Indaial no Climatempo (nova aba). */
+/* No fim do painel "Hoje": o dia de hoje em destaque e, menores, os outros dias da semana.
+   Clicar abre a previsão completa de Indaial no Climatempo (nova aba). */
 function Tempo() {
   const [dias, setDias] = useState(null), [erro, setErro] = useState(false);
   useEffect(() => { let vivo = true; previsao().then((d) => vivo && setDias(d)).catch(() => vivo && setErro(true)); return () => { vivo = false; }; }, []);
   const hoje = hojeISO();
+  const lista = (dias || []).filter((d) => d.dia >= hoje);
+  const [h, ...semana] = lista;
+  const [icH, txtH] = h ? TEMPO[h.codigo] || ['🌡️', ''] : [];
   return html`<a class="vs-clima" href=${CLIMATEMPO} target="_blank" rel="noopener noreferrer" title="Abrir a previsão completa de Indaial no Climatempo">
     <span class="vs-clima-rot">Tempo em Indaial ↗</span>
-    ${erro ? html`<small class="muted">Ver previsão no Climatempo</small>` : !dias ? html`<small class="muted">Carregando…</small>` : dias.map((d) => {
-      const [ic, txt] = TEMPO[d.codigo] || ['🌡️', '']; const eh = d.dia === hoje;
-      return html`<span class=${'vs-clima-dia' + (eh ? ' hoje' : '')} title=${txt + (d.chuva != null ? ' · chance de chuva ' + d.chuva + '%' : '')}>
-        <small>${eh ? 'Hoje' : DIAS_SEMANA[deISO(d.dia).getDay()].slice(0, 3)}</small><span>${ic}</span><small><b>${d.max}°</b> <span class="muted">${d.min}°</span></small></span>`; })}
+    ${erro ? html`<small class="muted">Ver previsão no Climatempo</small>` : !dias ? html`<small class="muted">Carregando…</small>` : !h ? '' : html`
+      <div class="vs-clima-hoje">
+        <span class="vs-clima-ic">${icH}</span>
+        <div class="vs-clima-info">
+          <small>${h.dia === hoje ? 'Hoje' : DIAS_SEMANA[deISO(h.dia).getDay()]}</small>
+          <b class="vs-clima-temp">${h.max}° <span class="muted">/ ${h.min}°</span></b>
+          <span>${txtH}${h.chuva != null ? html` · 💧 ${h.chuva}% de chuva` : ''}</span>
+        </div>
+      </div>
+      <div class="vs-clima-semana">${semana.map((d) => {
+        const [ic, txt] = TEMPO[d.codigo] || ['🌡️', ''];
+        return html`<span class="vs-clima-dia" title=${txt + (d.chuva != null ? ' · chance de chuva ' + d.chuva + '%' : '')}>
+          <small>${DIAS_SEMANA[deISO(d.dia).getDay()].slice(0, 3)}</small><span>${ic}</span><small>${d.max}° <span class="muted">${d.min}°</span></small></span>`; })}</div>`}
   </a>`;
 }
 

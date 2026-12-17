@@ -1,13 +1,13 @@
 /* Estrutura do app: barra lateral com as abas, barra do topo e a aba aberta.
    O login fica no shell.js, que avisa com o evento "app-user" quando alguém entra. */
 import { html, render, useState, useEffect, S, avisar, useSessao, carregarBase, carregarRuas, NIVEIS, veTudo, q, hojeISO, Janela, Campo, tentar, toast, msgErro, funcao } from './base.js?v=6';
-import { VisaoGeral } from './visao.js?v=7';
+import { VisaoGeral } from './visao.js?v=8';
 import { Agenda } from './agenda.js?v=6';
 import { Retornos } from './retornos.js?v=6';
-import { Legislacao } from './legislacao.js?v=8';
+import { Legislacao } from './legislacao.js?v=9';
 import { DiarioOficial } from './diario.js?v=5';
 import { Usuarios, SENHA_PADRAO } from './usuarios.js?v=7';
-import { Arquivos } from './arquivos.js?v=4';
+import { Arquivos } from './arquivos.js?v=5';
 import { Ruas, ehAdministrador, atualizarRuas } from './ruas.js?v=2';
 import { DocumentosRH } from './rh.js?v=4';
 import { Envelope } from './mensagens.js?v=2';

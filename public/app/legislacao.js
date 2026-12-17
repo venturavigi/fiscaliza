@@ -5,6 +5,7 @@ import { html, useState, useEffect, useRef, useMemo, S, q, tentar, confirmar, us
 import { trechoHTML } from './regras.js?v=4';
 import { lerNorma } from './legis-texto.js?v=1';
 import { AREAS } from './ler-arquivo.js?v=1';
+import { ArquivosLegislacao } from './legis-arquivos.js?v=1';
 
 const ESFERAS = { federal: 'Federal', sc: 'Santa Catarina', municipal: 'Municipal' };
 const SITUACOES = { vigente: 'Em vigor', alterada: 'Em vigor, com alterações', revogada: 'Revogada' };
@@ -120,7 +121,7 @@ function ListaNormas({ onIncluir }) {
   const areas = [...new Set([...AREAS, ...(dados || []).map((n) => n.area).filter(Boolean)])];
   const conta = (x) => (dados || []).filter((n) => n.area === x).length;
   return html`<div class="panel">
-    <div class="vs-cab"><div><h2>Normas guardadas</h2><p class="note">${dados ? dados.length + ' norma(s). ' : ''}Qualquer usuário pode incluir uma norma. A área pode ser ajustada na tabela. Para enviar vários arquivos de uma vez, use a aba Arquivos.</p></div>
+    <div class="vs-cab"><div><h2>Normas guardadas</h2><p class="note">${dados ? dados.length + ' norma(s). ' : ''}Qualquer usuário pode incluir uma norma. A área pode ser ajustada na tabela. Para enviar vários arquivos de uma vez, use "Arquivos de legislação" logo abaixo.</p></div>
       <div class="vs-linha">
         <input type="search" placeholder="Filtrar por número ou ementa" value=${filtro} onInput=${(e) => setFiltro(e.target.value)} style="width:220px" />
         <select value=${esfera} onChange=${(e) => setEsfera(e.target.value)}><option value="">Todas as esferas</option>${Object.entries(ESFERAS).map(([k, v]) => html`<option value=${k}>${v}</option>`)}</select>
@@ -496,6 +497,7 @@ export function Legislacao() {
   return html`<div>
     <${Busca} inicial=${r.q} key=${r.q} />
     <${ListaNormas} onIncluir=${() => setIncluir(true)} />
+    <${ArquivosLegislacao} />
     <div class="vs-grade vs-2"><${Sinonimos} /><${Coleta} /></div>
     ${incluir ? html`<${IncluirNorma} onFechar=${() => setIncluir(false)} />` : ''}
   </div>`;
