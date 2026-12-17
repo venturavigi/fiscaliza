@@ -224,6 +224,8 @@ select teste.igual((select count(*) from enderecos), 1::bigint, 'administrativo 
 select teste.como('00000000-0000-0000-0000-00000000000b');
 update arquivos set area = 'Alimentos', titulo = 'Roteiro de inspeção';
 select teste.igual((select area from arquivos limit 1), 'Alimentos', 'fiscal ajusta a área de um arquivo');
+select teste.igual((select aba from arquivos limit 1), 'arquivos', 'arquivo novo fica na aba Arquivos');
+select teste.falha($$update arquivos set aba = 'outra'$$, 'aba só arquivos ou legislacao');
 -- Modelos de Documentos RH: Fiscal usa, mas não inclui.
 select teste.falha($$insert into rh_modelos (nome, texto) values ('Modelo X', 'Eu {{Nome completo}}')$$, 'fiscal incluindo modelo de documento');
 select teste.como('00000000-0000-0000-0000-00000000000d');

@@ -4,10 +4,10 @@ import { html, render, useState, useEffect, S, avisar, useSessao, carregarBase, 
 import { VisaoGeral } from './visao.js?v=7';
 import { Agenda } from './agenda.js?v=6';
 import { Retornos } from './retornos.js?v=6';
-import { Legislacao } from './legislacao.js?v=8';
+import { Legislacao } from './legislacao.js?v=9';
 import { DiarioOficial } from './diario.js?v=5';
 import { Usuarios, SENHA_PADRAO } from './usuarios.js?v=7';
-import { Arquivos } from './arquivos.js?v=4';
+import { Arquivos } from './arquivos.js?v=5';
 import { Ruas, ehAdministrador, atualizarRuas } from './ruas.js?v=2';
 import { DocumentosRH } from './rh.js?v=4';
 import { Envelope } from './mensagens.js?v=2';
