@@ -5,7 +5,7 @@ import { html, useState, useEffect, useRef, useMemo, S, q, tentar, confirmar, us
 import { trechoHTML } from './regras.js?v=4';
 import { lerNorma } from './legis-texto.js?v=1';
 import { AREAS } from './ler-arquivo.js?v=1';
-import { ArquivosLegislacao } from './legis-arquivos.js?v=1';
+import { ArquivosLegislacao } from './legis-arquivos.js?v=2';
 
 const ESFERAS = { federal: 'Federal', sc: 'Santa Catarina', municipal: 'Municipal' };
 const SITUACOES = { vigente: 'Em vigor', alterada: 'Em vigor, com alterações', revogada: 'Revogada' };
@@ -492,13 +492,10 @@ function FormFonte({ f: fonte, onFechar }) {
 
 export function Legislacao() {
   const r = useRotaLegis();
-  const [incluir, setIncluir] = useState(false);
   if (r.norma) return html`<${Ficha} key=${r.norma} id=${r.norma} disp=${r.disp} busca=${r.q} />`;
   return html`<div>
     <${Busca} inicial=${r.q} key=${r.q} />
-    <${ListaNormas} onIncluir=${() => setIncluir(true)} />
     <${ArquivosLegislacao} />
-    <div class="vs-grade vs-2"><${Sinonimos} /><${Coleta} /></div>
-    ${incluir ? html`<${IncluirNorma} onFechar=${() => setIncluir(false)} />` : ''}
+    <${Sinonimos} />
   </div>`;
 }

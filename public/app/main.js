@@ -3,9 +3,9 @@
 import { html, render, useState, useEffect, S, avisar, useSessao, carregarBase, carregarRuas, NIVEIS, veTudo, q, hojeISO, Janela, Campo, tentar, toast, msgErro, funcao } from './base.js?v=6';
 import { VisaoGeral } from './visao.js?v=8';
 import { Agenda } from './agenda.js?v=6';
-import { Retornos } from './retornos.js?v=6';
-import { Legislacao } from './legislacao.js?v=9';
-import { DiarioOficial } from './diario.js?v=5';
+import { Retornos } from './retornos.js?v=7';
+import { Legislacao } from './legislacao.js?v=10';
+import { DiarioOficial } from './diario.js?v=6';
 import { Usuarios, SENHA_PADRAO } from './usuarios.js?v=7';
 import { Arquivos } from './arquivos.js?v=5';
 import { Ruas, ehAdministrador, atualizarRuas } from './ruas.js?v=2';
@@ -67,6 +67,30 @@ function Atrasados() {
     return () => { vivo = false; clearInterval(t); removeEventListener('vs-retornos-mudou', f); };
   }, []);
   return n ? html`<span class="vs-badge" title=${n + ' retorno(s) em atraso'}>${n}</span>` : null;
+}
+
+/* Agendamentos novos (de outras pessoas) desde a última vez que a pessoa abriu a Agenda: número na aba e aviso na hora. */
+const chaveVisto = () => 'vs_agenda_visto_' + (S.user?.id || '');
+function AgendaNovos({ aberta }) {
+  const [n, set] = useState(0);
+  useEffect(() => {
+    if (aberta) { try { localStorage.setItem(chaveVisto(), new Date().toISOString()); } catch (e) { /* sem espaço */ } set(0); return; }
+    let vivo = true, antes = null, canal = null;
+    const f = () => {
+      let visto = null; try { visto = localStorage.getItem(chaveVisto()); } catch (e) { /* ignora */ }
+      if (!visto) { visto = new Date().toISOString(); try { localStorage.setItem(chaveVisto(), visto); } catch (e) { /* ignora */ } }
+      S.sb.from('agendamentos').select('id', { count: 'exact', head: true }).gt('criado_em', visto).neq('criado_por', S.user.id)
+        .then(({ count }) => {
+          if (!vivo) return; const c = count || 0;
+          if (antes !== null && c > antes) toast(c - antes === 1 ? '📅 Novo agendamento na Agenda.' : `📅 ${c - antes} novos agendamentos na Agenda.`);
+          antes = c; set(c);
+        });
+    };
+    f(); const t = setInterval(f, 60000);
+    try { canal = S.sb.channel('vs-agenda-novos-' + Math.random().toString(36).slice(2)).on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'agendamentos' }, f).subscribe(); } catch (e) { /* sem tempo real: fica o intervalo */ }
+    return () => { vivo = false; clearInterval(t); if (canal) S.sb.removeChannel(canal); };
+  }, [aberta]);
+  return n ? html`<span class="vs-badge vs-badge-azul" title=${n + ' agendamento(s) novo(s)'}>${n}</span>` : null;
 }
 
 /* Troca da própria senha: obrigatória no primeiro acesso e depois de um reset (senha padrão). */
@@ -191,7 +215,7 @@ function App() {
   }, [atual.id, S.perfil?.trocar_senha]);
 
   const item = (a) => html`<a href=${'#/' + a.id} class=${'vs-nav-item' + (a.id === atual.id ? ' ativo' : '')} aria-current=${a.id === atual.id ? 'page' : null}>
-    ${I(ICONES[a.id])}<span>${a.nome}</span>${a.id === 'retornos' && !pend ? html`<${Atrasados} />` : ''}</a>`;
+    ${I(ICONES[a.id])}<span>${a.nome}</span>${a.id === 'retornos' && !pend ? html`<${Atrasados} />` : ''}${a.id === 'agenda' && !pend ? html`<${AgendaNovos} aberta=${atual.id === 'agenda'} />` : ''}</a>`;
 
   let corpo = null;
   if (S.perfil?.trocar_senha) corpo = html`<${NovaSenha} obrigatoria />`;
