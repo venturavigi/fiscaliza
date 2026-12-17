@@ -360,3 +360,26 @@ button.vs-ag-hora:hover{color:var(--accent);background:color-mix(in srgb,var(--a
 .vs-arq-legis{font-size:12px;display:inline-block;margin-top:2px}
 .vs-arq td.num{white-space:nowrap}
 .vs-area-sel{font-size:12.5px;padding:3px 6px;min-width:120px}
+
+/* Mensagens (envelope no topo) */
+.vs-env{position:relative;display:inline-flex}
+.vs-env-btn{position:relative;padding:6px 9px;display:inline-flex;align-items:center}
+.vs-env-btn svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round}
+.vs-env-num{position:absolute;top:-6px;right:-7px;min-width:19px;height:19px;padding:0 5px;border-radius:999px;background:#d32f2f;color:#fff;font-size:11px;font-weight:700;line-height:19px;text-align:center;box-shadow:0 0 0 2px var(--surface)}
+.vs-env-barra{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.vs-env-lista{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;max-height:62vh;overflow:auto}
+.vs-env-item{border:1px solid var(--line);border-radius:10px;background:var(--surface)}
+.vs-env-item.nova{border-left:4px solid #d32f2f}
+.vs-env-item.nova .vs-env-assunto{font-weight:700}
+.vs-env-cab{all:unset;box-sizing:border-box;cursor:pointer;width:100%;display:grid;grid-template-columns:minmax(120px,1fr) 2fr auto;gap:4px 12px;padding:9px 12px;align-items:center}
+.vs-env-cab:focus-visible{outline:2px solid var(--accent);border-radius:10px}
+.vs-env-de{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vs-env-assunto{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vs-env-quando{font-size:12px;white-space:nowrap}
+.vs-env-leram{grid-column:1/-1;font-size:12px;color:var(--muted)}
+.vs-env-corpo{padding:0 12px 12px;display:flex;flex-direction:column;gap:8px}
+.vs-env-corpo h4{margin:0}
+.vs-env-texto{white-space:pre-wrap;line-height:1.5}
+.vs-env-lidas{font-size:13px;line-height:2}
+.vs-rh-chip.apagado{opacity:.6}
+@media (max-width:640px){.vs-env-cab{grid-template-columns:1fr}}

@@ -10,6 +10,7 @@ import { Usuarios, SENHA_PADRAO } from './usuarios.js?v=6';
 import { Arquivos } from './arquivos.js?v=3';
 import { Ruas, ehAdministrador } from './ruas.js?v=1';
 import { DocumentosRH } from './rh.js?v=3';
+import { Envelope } from './mensagens.js?v=1';
 
 const I = (d) => html`<svg viewBox="0 0 24 24" aria-hidden="true"><path d=${d} /></svg>`;
 const ICONES = {
@@ -221,6 +222,7 @@ function App() {
       <div class="vs-top-dir">
         ${S.perfil?.equipe_id ? html`<span class="muted vs-top-equipe">Equipe ${S.equipes.find((e) => e.id === S.perfil.equipe_id)?.nome || ''}</span>` : ''}
         ${!pend && ehAdministrador() ? html`<${AtualizarSite} />` : ''}
+        ${!pend && !S.perfil?.trocar_senha ? html`<${Envelope} />` : ''}
         <${Conta} />
       </div>
     </header>

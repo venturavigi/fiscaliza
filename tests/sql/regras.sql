@@ -233,5 +233,29 @@ select teste.igual((select count(*) from rh_documentos), 1::bigint, 'a pessoa v�
 select teste.como('00000000-0000-0000-0000-00000000000a');
 select teste.igual((select count(*) from rh_documentos), 0::bigint, 'nem o administrador vê os documentos dos outros');
 
+-- Mensagens: para uma pessoa, uma equipe ou todos; quem enviou vê quem leu.
+select teste.como('00000000-0000-0000-0000-00000000000a');
+insert into mensagens (id, destino, para_pessoa, assunto, texto) values ('00000000-0000-0000-0000-0000000000f1', 'pessoa', '00000000-0000-0000-0000-00000000000b', 'Oi', 'só para o Bruno');
+insert into mensagens (destino, para_equipe, texto) values ('equipe', (select id from equipes where nome = 'Alimentos'), 'para Alimentos');
+insert into mensagens (destino, texto) values ('todos', 'para todos');
+select teste.falha($$insert into mensagens (remetente, destino, texto) values ('00000000-0000-0000-0000-00000000000b', 'todos', 'em nome de outro')$$, 'mensagem em nome de outra pessoa');
+select teste.falha($$insert into mensagens (destino, texto) values ('pessoa', 'sem destinatário')$$, 'mensagem para pessoa sem dizer quem');
+select teste.como('00000000-0000-0000-0000-00000000000b');
+select teste.igual((select count(*) from mensagens), 3::bigint, 'Bruno recebe a dele, a da equipe e a de todos');
+insert into mensagem_leituras (mensagem_id) select id from mensagens where destino = 'pessoa';
+select teste.falha($$insert into mensagem_leituras (mensagem_id, usuario_id) select id, '00000000-0000-0000-0000-00000000000c' from mensagens where destino = 'todos'$$, 'marcar leitura no nome de outra pessoa');
+delete from mensagens;
+select teste.igual((select count(*) from mensagens), 3::bigint, 'quem recebeu não apaga a mensagem dos outros');
+select teste.como('00000000-0000-0000-0000-00000000000c');
+select teste.igual((select count(*) from mensagens), 1::bigint, 'Carla, de outra equipe, só vê a de todos');
+select teste.falha($$insert into mensagem_leituras (mensagem_id) values ('00000000-0000-0000-0000-0000000000f1')$$, 'marcar como lida mensagem que não recebeu');
+insert into mensagem_leituras (mensagem_id) select id from mensagens;
+select teste.igual((select count(*) from mensagem_leituras), 1::bigint, 'Carla só vê a própria leitura');
+select teste.como('00000000-0000-0000-0000-00000000000a');
+select teste.igual((select count(*) from mensagem_leituras), 2::bigint, 'quem enviou vê quem leu');
+select teste.igual((select count(*) from mensagens), 3::bigint, 'quem enviou vê as próprias mensagens');
+delete from mensagens where destino = 'todos';
+select teste.igual((select count(*) from mensagens), 2::bigint, 'quem enviou apaga');
+
 reset role;
 select 'regras ok';
