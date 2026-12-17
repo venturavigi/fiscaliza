@@ -1,5 +1,5 @@
 /* Aba Arquivos: arquivos compartilhados com todos do app (armazenamento privado "arquivos" do Supabase, até 25 MB cada). */
-import { html, useState, useRef, S, q, tentar, confirmar, useDados, toast, msgErro, quandoBR, nomePessoa, souAutor, podeModerar } from './base.js?v=4';
+import { html, useState, useRef, S, q, tentar, confirmar, useDados, toast, msgErro, quandoBR, nomePessoa, souAutor, podeModerar } from './base.js?v=5';
 
 const LIMITE = 25 * 1024 * 1024;
 const tamanho = (b) => (b < 1024 ? b + ' B' : b < 1048576 ? Math.round(b / 1024) + ' KB' : (b / 1048576).toFixed(1).replace('.', ',') + ' MB');

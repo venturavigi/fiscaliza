@@ -1,7 +1,7 @@
 /* Aba Legislação: busca inteligente (sinônimos, sem acento, por radical), ficha visual da norma com linha do tempo
    de alterações e revogações, texto com o revogado riscado, inclusão de normas pelos usuários e coleta das novas. */
 import { html, useState, useEffect, useRef, useMemo, S, q, tentar, confirmar, useDados, Autor, Janela, Campo, veTudo, podeModerar, souAutor,
-  dataBR, quandoBR, nomePessoa, msgErro, toast } from './base.js?v=4';
+  dataBR, quandoBR, nomePessoa, msgErro, toast } from './base.js?v=5';
 import { trechoHTML } from './regras.js?v=4';
 import { lerNorma } from './legis-texto.js?v=1';
 

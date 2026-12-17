@@ -1,8 +1,8 @@
-/* Aba Configurações (só Administrativo, Coordenação e Administrador): pessoas, senhas, equipes, ruas de Indaial e histórico (só Administrador). */
-import { html, useState, S, q, tentar, confirmar, useDados, carregarBase, Janela, Campo, NIVEIS, podeModerar, quandoBR, dataBR, toast, msgErro, funcao } from './base.js?v=4';
+/* Aba Configurações (só Administrativo, Coordenação e Administrador): pessoas, senhas, equipes e histórico (só Administrador). As ruas ficam na aba Ruas. */
+import { html, useState, S, q, tentar, confirmar, useDados, carregarBase, Janela, Campo, NIVEIS, podeModerar, quandoBR, dataBR, toast, msgErro, funcao } from './base.js?v=5';
 import { sugerirUsuario } from './regras.js?v=4';
 
-export const SENHA_PADRAO = '123456';
+export const SENHA_PADRAO = '12345678';
 
 function NovaPessoa({ onFechar }) {
   const souAdmin = S.perfil?.nivel === 'administrador';
@@ -15,7 +15,7 @@ function NovaPessoa({ onFechar }) {
     setOcupado(true);
     try {
       const r = await funcao({ acao: 'conta_criar', nome: f.nome.trim(), usuario: f.usuario.trim(), nivel: f.nivel, equipe_id: f.equipe_id || null });
-      toast(`Conta criada. Usuário: ${r.usuario} · senha: ${r.senha || SENHA_PADRAO}`); await carregarBase(); onFechar();
+      toast(`Conta criada. Usuário: ${r.usuario}`); await carregarBase(); onFechar();
     } catch (err) { setErro(msgErro(err)); } finally { setOcupado(false); }
   };
   return html`<${Janela} titulo="Nova pessoa" onFechar=${onFechar}>
@@ -30,7 +30,6 @@ function NovaPessoa({ onFechar }) {
         <${Campo} rotulo="Equipe"><select value=${f.equipe_id} onChange=${(e) => set({ ...f, equipe_id: e.target.value })}>
           ${f.nivel !== 'fiscal' ? html`<option value="">— nenhuma —</option>` : ''}${S.equipes.map((e) => html`<option value=${e.id}>${e.nome}</option>`)}</select><//>
       </div>
-      <p class="note">A senha inicial é <b>${SENHA_PADRAO}</b>. Passe o usuário e essa senha para a pessoa: no primeiro acesso o app pede para ela criar a própria senha.</p>
       ${erro ? html`<p class="red">${erro}</p>` : ''}
       <div class="vs-acoes"><button type="button" onClick=${onFechar}>Cancelar</button><button class="primary" disabled=${ocupado}>${ocupado ? 'Criando…' : 'Criar conta'}</button></div>
     </form>
@@ -118,22 +117,6 @@ function Equipes() {
   </div>`;
 }
 
-/* Ruas de Indaial para as sugestões de endereço (vêm do OpenStreetMap, pela função do servidor). */
-function Ruas() {
-  const { dados, recarregar } = useDados(async () => { const { count } = await S.sb.from('enderecos').select('id', { count: 'exact', head: true }); return count || 0; }, []);
-  const [ocupado, setOcupado] = useState(false);
-  const carregar = async () => {
-    setOcupado(true);
-    try { const r = await funcao({ acao: 'enderecos_carregar' }); toast(`${r.ruas} ruas de Indaial conferidas, ${r.novas} nova(s).`); recarregar(); }
-    catch (err) { toast(msgErro(err)); } finally { setOcupado(false); }
-  };
-  return html`<div class="panel">
-    <div class="vs-cab"><div><h2>Ruas de Indaial</h2>
-      <p class="note">Sugestões do campo de endereço na Agenda e nos Retornos. ${dados == null ? '' : dados ? dados + ' ruas guardadas.' : 'Nenhuma rua guardada ainda.'} Fonte: OpenStreetMap.</p></div>
-      <button onClick=${carregar} disabled=${ocupado}>${ocupado ? 'Carregando (pode levar 1 minuto)…' : dados ? 'Atualizar ruas' : 'Carregar ruas de Indaial'}</button></div>
-  </div>`;
-}
-
 function FormEquipe({ e: eq, onFechar }) {
   const [nome, setNome] = useState(eq.nome || ''), [cor, setCor] = useState(eq.cor || '#2563eb');
   const salvar = async (ev) => {
@@ -171,5 +154,5 @@ function Historico() {
 }
 
 export function Usuarios() {
-  return html`<div><${Pessoas} /><${Equipes} /><${Ruas} />${S.perfil?.nivel === 'administrador' ? html`<${Historico} />` : ''}</div>`;
+  return html`<div><${Pessoas} /><${Equipes} />${S.perfil?.nivel === 'administrador' ? html`<${Historico} />` : ''}</div>`;
 }

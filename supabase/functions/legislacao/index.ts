@@ -277,7 +277,11 @@ async function guardarEdicoes(db: DB, de: string, ate: string) {
 const USUARIO_OK = /^[a-z0-9][a-z0-9._-]{1,39}$/;
 const NIVEIS_OK = ['fiscal', 'administrativo', 'coordenacao', 'administrador'];
 /* Senha de toda conta nova e de todo reset; a pessoa é obrigada a trocar no primeiro acesso. */
-const SENHA_PADRAO = '123456';
+const SENHA_PADRAO = '12345678';
+/* Erro de senha do Supabase Auth em português (as exigências ficam em Authentication → Sign In / Providers → Email). */
+const erroSenha = (m: string) => /password/i.test(m)
+  ? `o Supabase recusou a senha padrão ${SENHA_PADRAO}: em Authentication → Sign In / Providers → Email, deixe o tamanho mínimo em 8 e "Password Requirements" sem exigência de letras`
+  : m;
 async function contaCriar(db: DB, perfil: Perfil, c: { nome?: string; usuario?: string; senha?: string; nivel?: string; equipe_id?: string | null }) {
   if (!admin) throw new Error('Falta a chave de servidor (SUPABASE_SERVICE_ROLE_KEY) na função.');
   const nome = String(c.nome || '').trim().slice(0, 80), usuario = String(c.usuario || '').trim().toLowerCase(), senha = SENHA_PADRAO;
@@ -292,7 +296,7 @@ async function contaCriar(db: DB, perfil: Perfil, c: { nome?: string; usuario?: 
     email: usuario + '@fiscaliza.local', password: senha, email_confirm: true,
     user_metadata: { nome, usuario }, app_metadata: { criado_pelo_app: 'sim' },
   });
-  if (error || !data?.user) throw new Error(/already/i.test(error?.message || '') ? 'Já existe alguém com o usuário ' + usuario + '.' : 'Não consegui criar a conta (' + (error?.message || 'sem resposta') + ').');
+  if (error || !data?.user) throw new Error(/already/i.test(error?.message || '') ? 'Já existe alguém com o usuário ' + usuario + '.' : 'Não consegui criar a conta (' + erroSenha(error?.message || 'sem resposta') + ').');
   // Libera com o login de quem criou: o histórico mostra quem fez e as regras do banco conferem o nível.
   const { error: e2 } = await db.from('perfis').update({ nome, nivel, equipe_id: c.equipe_id || null, ativo: true }).eq('id', data.user.id);
   if (e2) { await admin.auth.admin.deleteUser(data.user.id); throw new Error('Não consegui liberar a conta (' + e2.message + ').'); }
@@ -305,7 +309,7 @@ async function contaSenha(db: DB, perfil: Perfil, id: string) {
   if (!alvo) throw new Error('Pessoa não encontrada.');
   if (alvo.nivel === 'administrador' && perfil.nivel !== 'administrador') throw new Error('Só o Administrador troca a senha de um Administrador.');
   const { error } = await admin.auth.admin.updateUserById(id, { password: SENHA_PADRAO });
-  if (error) throw new Error('Não consegui resetar a senha (' + error.message + ').');
+  if (error) throw new Error('Não consegui resetar a senha (' + erroSenha(error.message) + ').');
   await admin.from('perfis').update({ trocar_senha: true }).eq('id', id);
   await db.from('perfis').update({ atualizado_em: new Date().toISOString() }).eq('id', id); // fica no histórico
   return { ok: true, senha: SENHA_PADRAO };

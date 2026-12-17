@@ -249,14 +249,12 @@ button.vs-ag-cab:hover{filter:brightness(.97);text-decoration:underline}
 .vs-estilo{display:inline-grid!important;place-items:center;width:42px;height:42px;border-radius:12px;border:2px solid transparent;background:color-mix(in srgb,var(--ic) 18%,var(--surface));font-size:20px;cursor:pointer}
 .vs-estilo input{position:absolute;opacity:0;pointer-events:none}
 .vs-estilo.ativo{border-color:var(--ic)}
-.vs-clima{margin-bottom:16px}
-.vs-clima-dias{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-top:8px}
-.vs-clima-dia{display:flex;flex-direction:column;align-items:center;gap:2px;padding:10px 6px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2)}
-.vs-clima-dia.hoje{border:2px solid var(--accent);background:color-mix(in srgb,var(--accent) 12%,var(--surface));transform:scale(1.04);box-shadow:0 4px 14px color-mix(in srgb,var(--accent) 20%,transparent)}
-.vs-clima-dia.hoje small:first-child{color:var(--accent);font-weight:800}
-.vs-clima-ic{font-size:30px;line-height:1.2}
-.vs-clima-dia.hoje .vs-clima-ic{font-size:40px}
-.vs-clima-txt{font-size:12px;font-weight:600;text-align:center}
+.vs-clima{display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-top:16px;padding:8px 10px;border-top:1px solid var(--line);border-radius:10px;color:var(--text);text-decoration:none;font-size:12px}
+.vs-clima:hover{background:var(--surface-2)}
+.vs-clima-rot{flex-basis:100%;font-size:12px;color:var(--muted);font-weight:600}
+.vs-clima-dia{flex:1;display:flex;flex-direction:column;align-items:center;min-width:40px;line-height:1.25}
+.vs-clima-dia>span{font-size:16px}
+.vs-clima-dia.hoje small:first-child{color:var(--accent);font-weight:700}
 .vs-postit .vs-pi-eq{position:static;display:inline-block;margin-bottom:2px;padding:1px 7px;border-radius:999px;background:rgba(255,255,255,.55)}
 .vs-botoes-eq{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 12px}
 .vs-botoes-eq button{border-radius:999px;padding:5px 14px;box-shadow:none;font-size:13px}
@@ -290,9 +288,43 @@ button.vs-ag-hora:hover{color:var(--accent);background:color-mix(in srgb,var(--a
 .vs-doc-folha{background:#fff;color:#111;padding:48px 56px;border:1px solid var(--line);border-radius:6px;font-family:Georgia,'Times New Roman',serif;font-size:15px;line-height:1.7;min-height:600px}
 .vs-doc-folha p{white-space:pre-wrap;text-align:justify}
 .vs-doc-titulo{text-align:center;font-size:18px;text-transform:uppercase;margin-bottom:28px}
-@media (max-width:900px){.vs-clima-dias{grid-template-columns:repeat(3,1fr)}.vs .vs-3c,.vs-rh-doc{grid-template-columns:1fr}}
+.vs-doc-folha{font-family:Arial,Helvetica,sans-serif;font-size:13.5px;line-height:1.55;padding:28px 44px 24px;display:flex;flex-direction:column;position:relative}
+.vs-doc-folha p{margin:0 0 10px}
+.vs-doc-folha p.recuo{text-indent:3em}
+.vs-doc-folha p.ital{font-style:italic}
+.vs-doc-topo{display:block;width:calc(100% + 30px);margin:0 -15px 18px;height:auto}
+.vs-doc-topo.prefeitura{width:150px;margin:0 auto 16px}
+.vs-doc-esq{margin:4px 0 18px}
+.vs-doc-tit{margin:10px 0 18px;font-size:15px;font-weight:700}
+.vs-doc-tit.centro{text-align:center}
+.vs-doc-tit.sub{text-decoration:underline}
+.vs-doc-nota{font-size:12px;color:#444;border-top:1px solid #ccc;padding-top:8px;margin-top:14px}
+.vs-doc-ass{margin:46px auto 12px;text-align:center;min-width:260px;font-size:13px}
+.vs-doc-ass span{display:block;border-top:1px solid #111;margin-bottom:4px}
+.vs-doc-tab{width:100%;border-collapse:collapse;margin:8px 0 16px;font-size:12.5px}
+.vs-doc-tab th,.vs-doc-tab td{border:1px solid #333;padding:4px 6px;text-align:left;color:#111;background:#fff}
+.vs-doc-tab th{background:#e6e6e6;font-weight:700}
+.vs-doc-rodape{width:190px;margin:auto 0 0 auto;padding-top:20px}
+.vs-rh-linhas{display:grid;gap:8px}
+.vs-rh-linha{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap;padding:8px;border:1px solid var(--line);border-radius:10px;background:var(--surface-2)}
+.vs-rh-linha .vs-campo{flex:1 1 120px;margin:0}
+.vs-rh-linha .vs-campo small{color:var(--muted);font-size:11.5px}
+.vs-rh-mais{justify-self:start}
+@media (max-width:900px){.vs .vs-3c,.vs-rh-doc{grid-template-columns:1fr}}
 @media print{
   body *{visibility:hidden}
   .vs-doc-folha,.vs-doc-folha *{visibility:visible}
   .vs-doc-folha{position:absolute;inset:0;border:0;padding:0;min-height:0}
 }
+
+/* Sugestão de ruas no campo de endereço */
+.vs-sug-caixa{position:relative;flex:1;min-width:200px}
+.vs-sug-caixa input{width:100%}
+.vs-sug{position:absolute;z-index:40;left:0;right:0;top:calc(100% + 4px);margin:0;padding:4px;list-style:none;max-height:260px;overflow:auto;background:var(--surface);border:1px solid var(--line);border-radius:10px;box-shadow:0 10px 28px rgba(0,0,0,.18)}
+.vs-sug li{display:flex;justify-content:space-between;gap:10px;padding:7px 10px;border-radius:7px;cursor:pointer;font-size:13.5px}
+.vs-sug li small{color:var(--muted)}
+.vs-sug li:hover,.vs-sug li.sel{background:color-mix(in srgb,var(--accent) 12%,var(--surface))}
+/* Aba Ruas e botão Atualizar o site */
+.vs-ruas-busca{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:10px 0}
+.vs-ruas-busca input{flex:1;min-width:220px}
+.vs-atualizar{white-space:nowrap}

@@ -1,6 +1,6 @@
 /* Aba Visão Geral: previsão do tempo, informes gerais (com curtidas), o resumo do dia e os post-its (meus e da equipe). */
 import { html, useState, useEffect, S, q, tentar, confirmar, useDados, Autor, Janela, Campo, Etiqueta, equipesGravaveis, souAutor, podeModerar,
-  hojeISO, dataBR, deISO, DIAS_SEMANA, nomePessoa, nomeEquipe } from './base.js?v=4';
+  hojeISO, dataBR, deISO, DIAS_SEMANA, nomePessoa, nomeEquipe } from './base.js?v=5';
 
 const CORES = { amarelo: '#fde68a', verde: '#bbf7d0', azul: '#bfdbfe', rosa: '#fbcfe8', laranja: '#fed7aa' };
 const podeMexer = (r) => souAutor(r) || podeModerar();
@@ -91,22 +91,19 @@ async function previsao() {
   try { sessionStorage.setItem('vs_tempo', JSON.stringify({ t: Date.now(), d: dias })); } catch (e) { /* sem espaço */ }
   return dias;
 }
+const CLIMATEMPO = 'https://www.climatempo.com.br/previsao-do-tempo/cidade/378/indaial-sc';
+/* Faixa pequena no fim do painel "Hoje". Clicar abre a previsão completa de Indaial no Climatempo (nova aba). */
 function Tempo() {
   const [dias, setDias] = useState(null), [erro, setErro] = useState(false);
   useEffect(() => { let vivo = true; previsao().then((d) => vivo && setDias(d)).catch(() => vivo && setErro(true)); return () => { vivo = false; }; }, []);
   const hoje = hojeISO();
-  return html`<div class="panel vs-clima">
-    <div class="vs-cab"><h2>Previsão do tempo · Indaial</h2><small class="muted">Open-Meteo</small></div>
-    ${erro ? html`<p class="vs-vazio">Não consegui carregar a previsão agora.</p>` : !dias ? html`<p class="vs-vazio">Carregando…</p>` : html`<div class="vs-clima-dias">
-      ${dias.map((d) => { const [ic, txt] = TEMPO[d.codigo] || ['🌡️', '']; const eh = d.dia === hoje;
-        return html`<div class=${'vs-clima-dia' + (eh ? ' hoje' : '')}>
-          <small>${eh ? 'HOJE' : DIAS_SEMANA[deISO(d.dia).getDay()]}</small><small class="muted">${dataBR(d.dia).slice(0, 5)}</small>
-          <span class="vs-clima-ic" title=${txt}>${ic}</span>${eh ? html`<span class="vs-clima-txt">${txt}</span>` : ''}
-          <span><b>${d.max}°</b> <span class="muted">${d.min}°</span></span>
-          ${d.chuva != null ? html`<small title="Chance de chuva">💧 ${d.chuva}%</small>` : ''}
-        </div>`; })}
-    </div>`}
-  </div>`;
+  return html`<a class="vs-clima" href=${CLIMATEMPO} target="_blank" rel="noopener noreferrer" title="Abrir a previsão completa de Indaial no Climatempo">
+    <span class="vs-clima-rot">Tempo em Indaial ↗</span>
+    ${erro ? html`<small class="muted">Ver previsão no Climatempo</small>` : !dias ? html`<small class="muted">Carregando…</small>` : dias.map((d) => {
+      const [ic, txt] = TEMPO[d.codigo] || ['🌡️', '']; const eh = d.dia === hoje;
+      return html`<span class=${'vs-clima-dia' + (eh ? ' hoje' : '')} title=${txt + (d.chuva != null ? ' · chance de chuva ' + d.chuva + '%' : '')}>
+        <small>${eh ? 'Hoje' : DIAS_SEMANA[deISO(d.dia).getDay()].slice(0, 3)}</small><span>${ic}</span><small><b>${d.max}°</b> <span class="muted">${d.min}°</span></small></span>`; })}
+  </a>`;
 }
 
 function FormPostit({ postit, equipePadrao, onFechar }) {
@@ -188,9 +185,10 @@ function ResumoDia() {
       ${dados.at.length ? dados.at.map((r) => html`<div class="vs-dia"><b class="red">${dataBR(r.data_retorno).slice(0, 5)}</b><span style="flex:1">${r.estabelecimento}</span><${Etiqueta} equipeId=${r.equipe_id} /></div>`)
         : html`<p class="vs-vazio">Nenhum retorno atrasado.</p>`}
       ${dados.at.length ? html`<p><a href="#/retornos" class="link-btn">Ver todos os retornos</a></p>` : ''}`}
+    <${Tempo} />
   </div>`;
 }
 
 export function VisaoGeral() {
-  return html`<${Tempo} /><div class="vs-grade vs-visao"><${Informes} /><${ResumoDia} /></div><${Postits} />`;
+  return html`<div class="vs-grade vs-visao"><${Informes} /><${ResumoDia} /></div><${Postits} />`;
 }
