@@ -3,9 +3,9 @@
    A tabela é editável (área, tipo e título) e aceita apagar vários de uma vez. As normas (leis, decretos, RDC…)
    viram também normas da Legislação, com a busca por artigo. */
 import { html, useState, useEffect, useRef, S, q, tentar, confirmar, useDados, toast, msgErro, quandoBR, nomePessoa, souAutor, podeModerar, semAcento } from './base.js?v=6';
-import { lerArquivo, classificar, ehNorma, AREAS, TIPOS_DOC } from './ler-arquivo.js?v=1';
+import { lerArquivo, classificar, ehNorma, AREAS, TIPOS_DOC } from './ler-arquivo.js?v=2';
 import { lerNorma } from './legis-texto.js?v=1';
-import { gravarNorma } from './legislacao.js?v=10';
+import { gravarNorma } from './legislacao.js?v=11';
 
 const LIMITE = 25 * 1024 * 1024;
 const COLUNAS = 'id,nome,pasta,caminho,tamanho,tipo,criado_por,criado_em,area,tipo_doc,titulo,norma_id';

@@ -7,7 +7,7 @@ import { html, useState, useEffect, useMemo, S, q, tentar, confirmar, Campo, Jan
 import { MODELOS, CAMPOS_PERFIL, valoresIniciais, partes } from './rh-modelos.js?v=2';
 import { IMAGENS, baixarPDF } from './rh-pdf.js?v=2';
 import { textoDoModelo, modeloDeTexto } from './rh-importar.js?v=1';
-import { lerArquivo, extensao } from './ler-arquivo.js?v=1';
+import { lerArquivo, extensao } from './ler-arquivo.js?v=2';
 
 const mascaraCPF = (v) => v.replace(/\D/g, '').slice(0, 11).replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d{1,2})$/, '$1-$2');
 const mascaraTel = (v) => { const d = v.replace(/\D/g, '').slice(0, 11); return d.length <= 2 ? d : d.length <= 6 ? `(${d.slice(0, 2)}) ${d.slice(2)}` : d.length <= 10 ? `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}` : `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`; };

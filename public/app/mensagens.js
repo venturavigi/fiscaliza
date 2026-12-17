@@ -4,7 +4,7 @@ import { html, useState, useMemo, S, q, useDados, Janela, Campo, nomePessoa, nom
 
 const ENVELOPE = 'M3 6h18v12H3zM3 7l9 7 9-7';
 /* Cores do aviso que aparece na Visão Geral de quem recebe (as mesmas dos post-its). */
-export const CORES_MSG = { amarelo: '#fde68a', verde: '#bbf7d0', azul: '#bfdbfe', rosa: '#fbcfe8', laranja: '#fed7aa' };
+export const CORES_MSG = { amarelo: '#fde68a', verde: '#bbf7d0', azul: '#bfdbfe', rosa: '#fbcfe8', laranja: '#fed7aa', vermelho: '#fca5a5' };
 /* Marca como lida: quem enviou passa a ver que esta pessoa leu. */
 export const marcarLida = (m) => S.sb.from('mensagem_leituras').upsert({ mensagem_id: m.id, usuario_id: S.user.id }, { onConflict: 'mensagem_id,usuario_id', ignoreDuplicates: true })
   .then(({ error }) => { if (error) throw error; dispatchEvent(new Event('vs-mudou')); });

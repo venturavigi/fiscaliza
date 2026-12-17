@@ -4,8 +4,8 @@ import { html, useState, useEffect, useRef, useMemo, S, q, tentar, confirmar, us
   dataBR, quandoBR, nomePessoa, msgErro, toast } from './base.js?v=6';
 import { trechoHTML } from './regras.js?v=4';
 import { lerNorma } from './legis-texto.js?v=1';
-import { AREAS } from './ler-arquivo.js?v=1';
-import { ArquivosLegislacao } from './legis-arquivos.js?v=2';
+import { AREAS } from './ler-arquivo.js?v=2';
+import { ArquivosLegislacao } from './legis-arquivos.js?v=3';
 
 const ESFERAS = { federal: 'Federal', sc: 'Santa Catarina', municipal: 'Municipal' };
 const SITUACOES = { vigente: 'Em vigor', alterada: 'Em vigor, com alterações', revogada: 'Revogada' };

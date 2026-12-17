@@ -1,5 +1,6 @@
 /* Leitura de arquivos no navegador (nada é enviado para fora): PDF (pdf.js), Word .docx, LibreOffice .odt, Word antigo .doc
-   (só o texto, por aproximação), .txt, .html e .rtf. Também classifica o documento por área e tipo a partir do texto.
+   (só o texto, por aproximação), planilhas .xlsx e .ods (uma linha por linha da planilha, células separadas por " | "),
+   Excel antigo .xls (aproximado), apresentações .pptx, .txt, .csv, .html e .rtf. Também classifica o documento por área e tipo a partir do texto.
    Funções sem tela: testadas em tests/arquivos.test.mjs. */
 
 /* ---------------------------------------------------------------- ZIP (docx e odt são arquivos zip) */
@@ -74,6 +75,67 @@ export function paragrafosOdt(xml) {
   return out;
 }
 
+/* Planilha do Excel (.xlsx): cada linha da planilha vira uma linha de texto, com as células separadas por " | ".
+   Antes de cada aba vem "### Nome da aba". */
+export function textosCompartilhados(xml) {
+  return (String(xml || '').match(/<si\b[\s\S]*?<\/si>/g) || []).map((si) => desc((si.replace(/<rPh\b[\s\S]*?<\/rPh>/g, '').match(/<t\b[^>]*>[^<]*<\/t>/g) || []).map((t) => t.replace(/<[^>]+>/g, '')).join('')));
+}
+export function linhasPlanilhaXlsx(xml, comp = []) {
+  const out = [];
+  for (const row of String(xml || '').match(/<row\b[\s\S]*?<\/row>/g) || []) {
+    const cel = [];
+    for (const c of row.match(/<c\b[^>]*\/>|<c\b[\s\S]*?<\/c>/g) || []) {
+      const t = (c.match(/^<c\b[^>]*\bt="(\w+)"/) || [])[1];
+      const v = (c.match(/<v>([^<]*)<\/v>/) || [])[1];
+      let x = '';
+      if (t === 's') x = comp[Number(v)] ?? '';
+      else if (t === 'inlineStr') x = desc((c.match(/<t\b[^>]*>[^<]*<\/t>/g) || []).map((y) => y.replace(/<[^>]+>/g, '')).join(''));
+      else if (v != null) x = desc(v);
+      x = x.replace(/\s+/g, ' ').trim();
+      if (x) cel.push(x);
+    }
+    if (cel.length) out.push(cel.join(' | '));
+  }
+  return out;
+}
+async function textoXlsx(zip) {
+  const comp = textosCompartilhados(await texto(zip, 'xl/sharedStrings.xml'));
+  const nomes = [...(await texto(zip, 'xl/workbook.xml')).matchAll(/<sheet\b[^>]*\bname="([^"]*)"/g)].map((m) => desc(m[1]));
+  const abas = Object.keys(zip).filter((n) => /^xl\/worksheets\/sheet\d+\.xml$/.test(n)).sort((a, b) => Number(a.match(/\d+/)[0]) - Number(b.match(/\d+/)[0]));
+  const out = [];
+  for (let i = 0; i < abas.length; i++) {
+    const ls = linhasPlanilhaXlsx(await texto(zip, abas[i]), comp);
+    if (ls.length) out.push((abas.length > 1 ? '### ' + (nomes[i] || 'Aba ' + (i + 1)) + '\n' : '') + ls.join('\n'));
+  }
+  return out.join('\n');
+}
+/* Planilha do LibreOffice (.ods). */
+export function linhasOds(xml) {
+  const out = [];
+  for (const tab of String(xml || '').match(/<table:table(?=[\s>])[\s\S]*?<\/table:table>/g) || []) {
+    const nome = desc((tab.match(/^<table:table\b[^>]*table:name="([^"]*)"/) || [])[1] || '');
+    const ls = [];
+    for (const tr of tab.match(/<table:table-row\b[\s\S]*?<\/table:table-row>/g) || []) {
+      const cel = (tr.match(/<table:table-cell\b[\s\S]*?<\/table:table-cell>/g) || [])
+        .map((tc) => limpar(desc((tc.match(/<text:p\b[\s\S]*?<\/text:p>/g) || []).map((x) => x.replace(/<text:(s|tab)\b[^>]*\/>/g, ' ').replace(/<[^>]+>/g, '')).join(' '))).replace(/\n/g, ' '))
+        .filter(Boolean);
+      if (cel.length) ls.push(cel.join(' | '));
+    }
+    if (ls.length) out.push((nome ? '### ' + nome + '\n' : '') + ls.join('\n'));
+  }
+  return out.join('\n');
+}
+/* Apresentação do PowerPoint (.pptx): o texto de cada slide. */
+async function textoPptx(zip) {
+  const slides = Object.keys(zip).filter((n) => /^ppt\/slides\/slide\d+\.xml$/.test(n)).sort((a, b) => Number(a.match(/\d+/)[0]) - Number(b.match(/\d+/)[0]));
+  const out = [];
+  for (let i = 0; i < slides.length; i++) {
+    const ps = ((await texto(zip, slides[i])).match(/<a:p\b[\s\S]*?<\/a:p>/g) || []).map((p) => desc((p.match(/<a:t>[^<]*<\/a:t>/g) || []).map((t) => t.replace(/<[^>]+>/g, '')).join('')).trim()).filter(Boolean);
+    if (ps.length) out.push('### Slide ' + (i + 1) + '\n' + ps.join('\n'));
+  }
+  return out.join('\n');
+}
+
 /* Word antigo (.doc, formato binário): junta os trechos de texto legíveis. Aproximado, mas basta para ler e classificar. */
 export function textoDoc(buf) {
   const b = new Uint8Array(buf);
@@ -137,7 +199,7 @@ export async function textoDoPDF(arquivo) {
 
 export const extensao = (nome) => String(nome || '').split('.').pop().toLowerCase();
 
-/* Arquivo → { texto, paragrafos (docx/odt), cabecalhoImagem }. Formatos sem texto (imagem, planilha…) devolvem texto vazio. */
+/* Arquivo → { texto, paragrafos (docx/odt), cabecalhoImagem }. Formatos sem texto (imagem, zip…) devolvem texto vazio. */
 /* Tira caracteres que o banco não aceita (\u0000, metades de emoji soltas) e os de controle. */
 export const limparTexto = (t) => String(t || '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, ' ').replace(/[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g, '');
 export async function lerArquivo(arquivo) {
@@ -161,7 +223,14 @@ async function lerArquivoBruto(arquivo) {
     const t = paragrafos.map((p) => (p.tabela ? p.tabela.map((l) => l.join(' | ')).join('\n') : p.texto)).join('\n');
     return { texto: t, paragrafos, cabecalhoImagem };
   }
-  if (ext === 'doc') return { texto: textoDoc(await arquivo.arrayBuffer()) };
+  if (['xlsx', 'xlsm', 'ods', 'pptx'].includes(ext)) {
+    const zip = await lerZip(await arquivo.arrayBuffer());
+    if (zip['xl/workbook.xml']) return { texto: await textoXlsx(zip) };
+    if (zip['content.xml']) return { texto: linhasOds(await texto(zip, 'content.xml')) };
+    if (zip['ppt/presentation.xml']) return { texto: await textoPptx(zip) };
+    return { texto: '' };
+  }
+  if (ext === 'doc' || ext === 'xls') return { texto: textoDoc(await arquivo.arrayBuffer()) };
   if (ext === 'rtf') return { texto: textoRtf(await arquivo.text()) };
   if (['txt', 'csv', 'md'].includes(ext) || /^text\/plain/.test(arquivo.type)) return { texto: await arquivo.text() };
   if (['html', 'htm'].includes(ext)) return { texto: desc((await arquivo.text()).replace(/<(script|style)[\s\S]*?<\/\1>/gi, ' ').replace(/<br\s*\/?>|<\/p>/gi, '\n').replace(/<[^>]+>/g, ' ')) };

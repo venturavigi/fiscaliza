@@ -85,3 +85,54 @@ test('texto do modelo: blocos especiais', () => {
   const { blocos } = analisarTexto('# TÍTULO\n\n>> Indaial, {{hoje}}.\n\n[nota: só com carimbo]\n\n[assinatura: Servidor]');
   assert.deepEqual(blocos.map((b) => b.t), ['titulo', 'direita', 'nota', 'espaco', 'assinatura']);
 });
+
+test('planilhas (.xlsx e .ods) viram uma linha por linha da planilha', async () => {
+  const { textosCompartilhados, linhasPlanilhaXlsx, linhasOds } = await import('../public/app/ler-arquivo.js');
+  const comp = textosCompartilhados('<sst><si><t>CNAE</t></si><si><r><t>Padaria </t></r><r><t>e confeitaria</t></r></si></sst>');
+  assert.deepEqual(comp, ['CNAE', 'Padaria e confeitaria']);
+  const xml = '<sheetData><row r="1"><c r="A1" t="s"><v>0</v></c></row><row r="2"><c r="A2"><v>4721102</v></c><c r="B2" t="s"><v>1</v></c><c r="C2"/></row>'
+    + '<row r="3"><c r="A3" t="inlineStr"><is><t>Só &amp; texto</t></is></c></row><row r="4"/></sheetData>';
+  assert.deepEqual(linhasPlanilhaXlsx(xml, comp), ['CNAE', '4721102 | Padaria e confeitaria', 'Só & texto']);
+  const ods = '<office:spreadsheet><table:table table:name="Atividades"><table:table-row><table:table-cell><text:p>4723-7/00</text:p></table:table-cell>'
+    + '<table:table-cell table:number-columns-repeated="1000"/><table:table-cell><text:p>Bebidas</text:p></table:table-cell></table:table-row>'
+    + '<table:table-row table:number-rows-repeated="100"><table:table-cell/></table:table-row></table:table></office:spreadsheet>';
+  assert.equal(linhasOds(ods), '### Atividades\n4723-7/00 | Bebidas');
+});
+
+test('busca de vários itens (códigos CNAE) mostra as linhas de cada um', async () => {
+  const { itensDaBusca, buscarItens, destacar } = await import('../public/app/busca-itens.js');
+  const itens = itensDaBusca(`4721.1/02.00 - PADARIA E CONFEITARIA COM PREDOMINÂNCIA DE REVENDA
+4729.6/99.00 - COMÉRCIO VAREJISTA DE PRODUTOS ALIMENTÍCIOS EM GERAL OU ESPECIALIZADO EM PRODUTOS
+ALIMENTÍCIOS NÃO ESPECIFICADOS ANTERIORMENTE
+4723.7/00.00 - COMÉRCIO VAREJISTA DE BEBIDAS
+licença sanitária`);
+  assert.equal(itens.length, 4);
+  assert.deepEqual(itens[0].codigo, ['4721', '1', '02', '00']);
+  assert.match(itens[1].descricao, /ESPECIFICADOS ANTERIORMENTE$/);
+  assert.deepEqual(itens[3].palavras, ['licenca', 'sanitaria']);
+  const linhas = [
+    'Código | Atividade | Risco',
+    '4721-1/02 | Padaria e confeitaria com predominância de revenda | Médio',
+    '4721102 | outra tabela',
+    '47211020 | não é o mesmo número',
+    '14721-1/02 | também não',
+    'Comércio varejista de bebidas | sem código',
+    '4723-7/00 | Bebidas | Baixo',
+    '4729.6/99.00 | Alimentos em geral',
+    'Precisa de Licença Sanitária para funcionar',
+  ];
+  const r = buscarItens(linhas, itens);
+  assert.deepEqual(r[0].achados.map((a) => a.n), [1, 2]);
+  assert.deepEqual(r[1].achados.map((a) => a.n), [7]);
+  assert.deepEqual(r[2].achados.map((a) => a.n), [5, 6]);
+  assert.deepEqual(r[3].achados.map((a) => a.n), [8]);
+  assert.deepEqual(destacar(linhas[1], itens[0])[0], { t: '4721-1/02', marca: true });
+  assert.equal(destacar(linhas[8], itens[3]).find((x) => x.marca).t, 'Licença');
+});
+
+test('linha da busca colorida pelo nível de risco', async () => {
+  const { riscoDasLinhas } = await import('../public/app/busca-itens.js');
+  const r = riscoDasLinhas(['Código | Atividade | Nível de risco', '4721-1/02 | Padaria | ALTO', '4723-7/00 | Bebidas | Médio', '4772-5/00 | Cosméticos | medio',
+    '9602-5/01 | Alto da Glória | Baixo', '### Outra aba', 'Lista com risco alto no texto', 'Código;Descrição;Grau de risco', '4729699;Alimentos;Medio']);
+  assert.deepEqual([1, 2, 3, 4, 6, 8].map(r), ['alto', 'medio', 'medio', '', 'alto', 'medio']);
+});
