@@ -63,7 +63,7 @@ function Baixar({ ultima }) {
 }
 
 /* Alertas: palavras procuradas no Diário Oficial inteiro a cada coleta (avisam nos Informes gerais). */
-function Alertas({ onVer }) {
+function Alertas({ onVer, contagem }) {
   const [termo, setTermo] = useState(''), [ocupado, setOcupado] = useState(false);
   const { dados } = useDados(() => q(S.sb.from('doe_alertas').select('*').order('termo')), ['doe_alertas']);
   const criar = async (e) => {
@@ -76,11 +76,11 @@ function Alertas({ onVer }) {
     } catch (err) { /* tentar já avisou */ } finally { setOcupado(false); }
   };
   const apagar = async (a) => { if (await confirmar(`Apagar o alerta "${a.termo}"?`, { ok: 'Apagar', danger: true })) await tentar(() => q(S.sb.from('doe_alertas').delete().eq('id', a.id)), 'Alerta apagado.'); };
-  return html`<div class="vs-doe-item-topo vs-doe-alertas"><span class="vs-doe-rot" title="A cada coleta o app procura estas palavras no Diário Oficial inteiro e avisa nos Informes gerais.">🔔 Alertas</span>
+  return html`<div class="vs-doe-item-topo vs-doe-alertas"><span class="vs-doe-rot" title="A cada coleta o app procura estas palavras no Diário Oficial inteiro. Só você vê os seus alertas.">🔔 Meus alertas <small class="muted">(só você vê)</small></span>
     <div class="vs-linha">
       ${(dados || []).map((a) => html`<span class="vs-doe-alerta">
-        <a href="#" onClick=${(e) => { e.preventDefault(); onVer(a.termo); }}>${a.termo}</a>
-        ${souAutor(a) || veTudo() ? html`<button type="button" class="link-btn" title="Apagar alerta" onClick=${() => apagar(a)}>✕</button>` : ''}</span>`)}
+        <a href="#" onClick=${(e) => { e.preventDefault(); onVer(a.termo); }}>${a.termo}${contagem?.[a.termo.toLowerCase()] ? html` <b class="vs-doe-num">${contagem[a.termo.toLowerCase()]}</b>` : ''}</a>
+        ${souAutor(a) ? html`<button type="button" class="link-btn" title="Apagar alerta" onClick=${() => apagar(a)}>✕</button>` : ''}</span>`)}
       <form class="vs-linha" onSubmit=${criar}><input placeholder="Nova palavra" value=${termo} maxlength="80" onInput=${(e) => setTermo(e.target.value)} style="width:170px" />
         <button disabled=${ocupado}>${ocupado ? 'Criando…' : '+ Alerta'}</button></form>
     </div>
@@ -102,7 +102,9 @@ export function DiarioOficial() {
       S.sb.from('doe_alertas').select('termo').then((r) => r.data || []),
     ]).then(([a, b, c, d]) => { alertas = d; return [a, b, c]; });
     const ult = ed[0] || (pubs[0] ? { numero: pubs[0].edicao, data: pubs[0].data } : null);
-    return { termos: [...new Set([PADRAO, ...alertas.map((a) => a.termo), ...pubs.flatMap((p) => p.termos || [])])].sort((a, b) => a.localeCompare(b)), ultima: col[0], edicao: ult };
+    // Na lista de cidades entram só Indaial e os alertas da própria pessoa (os alertas dos outros são deles).
+    const contagem = {}; for (const p of pubs) for (const t of p.termos || []) contagem[t.toLowerCase()] = (contagem[t.toLowerCase()] || 0) + 1;
+    return { termos: [...new Set([PADRAO, ...alertas.map((a) => a.termo)])].sort((a, b) => a.localeCompare(b)), contagem, ultima: col[0], edicao: ult };
   }, ['doe_publicacoes', 'legis_coletas', 'doe_edicoes', 'doe_alertas']).dados;
   const coletar = async () => {
     setOcupado(true);
@@ -119,7 +121,7 @@ export function DiarioOficial() {
           ${veTudo() ? html`<button class="primary" onClick=${coletar} disabled=${ocupado}>${ocupado ? 'Coletando…' : 'Coletar agora'}</button>` : ''}
         </div></div>
       <div class="vs-doe-grade">
-        <${Alertas} onVer=${setTermo} />
+        <${Alertas} onVer=${setTermo} contagem=${extra?.contagem} />
         <div class="vs-doe-item-topo"><span class="vs-doe-rot">Cidade</span>
           <select value=${termo} onChange=${(e) => setTermo(e.target.value)} style="width:auto">
             ${(extra?.termos || [PADRAO]).map((t) => html`<option value=${t}>${t}${t === PADRAO ? ' (padrão)' : ''}</option>`)}

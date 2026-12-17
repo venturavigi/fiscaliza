@@ -413,3 +413,30 @@ button.vs-ag-hora:hover{color:var(--accent);background:color-mix(in srgb,var(--a
 .vs-arq-trecho{font-size:12px;color:var(--muted);margin:4px 0 2px;line-height:1.4;max-width:560px}
 .vs-arq-trecho mark{background:#fde68a;color:inherit;border-radius:3px;padding:0 1px}
 .vs-badge-azul{background:var(--accent)}
+/* Agenda em grade de calendário: cada agendamento é um bloco que ocupa todos os seus horários. */
+.vs-ag{grid-template-rows:auto repeat(8,minmax(36px,auto)) 8px repeat(8,minmax(36px,auto));user-select:none}
+.vs-ag-almoco{grid-column:1/-1}
+.vs-ag-cel.marcada{background:color-mix(in srgb,var(--accent) 22%,var(--surface))!important;outline:1px solid var(--accent);outline-offset:-1px}
+.vs .vs-ag-item{justify-self:start;align-self:stretch;margin:2px 0;z-index:3;display:flex;flex-direction:column;gap:1px;min-width:0;box-sizing:border-box;padding:4px 7px;font-weight:500}
+.vs-ag-item b{font-size:12.5px;font-weight:700;overflow:hidden;text-overflow:ellipsis}
+.vs-ag-item small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vs-ag-item.longo{background:color-mix(in srgb,var(--tag) 24%,var(--surface))}
+.vs-ag-end{white-space:normal!important}
+/* Equipes (Configurações): nomes longos não passam do quadro */
+.vs-equipe{min-width:0;overflow:hidden}
+.vs-equipe li{min-width:0}
+.vs-equipe li>span:not(.vs-ini){min-width:0;flex:1;overflow-wrap:anywhere}
+.vs-equipe li small{flex-shrink:0;margin-left:6px}
+.vs-equipe .vs-ini{flex-shrink:0}
+.vs-doe-num{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:var(--accent);color:#fff;font-size:11px;margin-left:3px}
+/* Mensagem nova na Visão Geral: aviso como post-it, vibrando até a pessoa clicar */
+.vs-msg-novas{display:flex;flex-wrap:wrap;gap:14px;margin-bottom:16px}
+.vs .vs-msg-nova{display:flex;flex-direction:column;align-items:flex-start;gap:4px;width:250px;min-height:110px;padding:14px;border:0;border-radius:4px 4px 14px 4px;background:var(--pc);color:#1f2937;text-align:left;cursor:pointer;
+  box-shadow:0 6px 16px rgba(2,6,23,.18);animation:vs-vibra 1.6s ease-in-out infinite;transform-origin:50% 0}
+.vs-msg-nova:hover{animation-play-state:paused;filter:brightness(.98)}
+.vs-msg-de{font-size:13px}
+.vs-msg-assunto{font-weight:700;font-size:14px;line-height:1.35;overflow-wrap:anywhere}
+.vs-msg-nova small{margin-top:auto;font-size:11px;color:#4b5563}
+.vs-msg-texto{white-space:pre-wrap;background:var(--pc);color:#1f2937;padding:14px;border-radius:8px;font-size:14px;line-height:1.5}
+@keyframes vs-vibra{0%,62%,100%{transform:rotate(0)}66%{transform:rotate(-2.5deg)}70%{transform:rotate(2.5deg)}74%{transform:rotate(-2deg)}78%{transform:rotate(2deg)}82%{transform:rotate(-1deg)}86%{transform:rotate(0)}}
+@media (prefers-reduced-motion:reduce){.vs .vs-msg-nova{animation:none;outline:3px solid #f59e0b}}

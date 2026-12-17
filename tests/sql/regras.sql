@@ -198,12 +198,27 @@ update retornos set em_contato = true where estabelecimento = 'Mercado Exemplo';
 select teste.igual((select em_contato from retornos where estabelecimento = 'Mercado Exemplo'), true, 'fiscal marca o retorno como em contato');
 -- Usuário não muda pelo app.
 select teste.falha($$update perfis set usuario = 'outro.nome' where id = '00000000-0000-0000-0000-00000000000b'$$, 'mudar o próprio usuário pelo app');
--- Alertas do Diário Oficial: qualquer liberado cria; só o autor ou quem vê tudo apaga.
+-- Alertas do Diário Oficial: cada pessoa vê e apaga só os próprios; a mesma palavra pode ser alerta de outra pessoa.
 insert into doe_alertas (termo) values ('vigilância sanitária');
-select teste.falha($$insert into doe_alertas (termo) values ('Vigilância Sanitária ')$$, 'alerta repetido');
+select teste.falha($$insert into doe_alertas (termo) values ('Vigilância Sanitária ')$$, 'alerta repetido da mesma pessoa');
 select teste.como('00000000-0000-0000-0000-00000000000c');
+select teste.igual((select count(*) from doe_alertas), 0::bigint, 'outra fiscal não vê o alerta');
 delete from doe_alertas;
-select teste.igual((select count(*) from doe_alertas), 1::bigint, 'outra fiscal não apaga o alerta');
+insert into doe_alertas (termo) values ('vigilância sanitária');
+select teste.igual((select count(*) from doe_alertas), 1::bigint, 'outra fiscal cria o mesmo alerta para ela');
+select teste.como('00000000-0000-0000-0000-00000000000d');
+select teste.igual((select count(*) from doe_alertas), 0::bigint, 'nem quem vê tudo vê o alerta dos outros');
+delete from doe_alertas;
+set role postgres;
+select teste.igual((select count(*) from doe_alertas), 2::bigint, 'ninguém apagou o alerta dos outros');
+set role authenticated;
+select teste.como('00000000-0000-0000-0000-00000000000b');
+insert into mensagens (destino, para_pessoa, texto, cor) values ('pessoa', '00000000-0000-0000-0000-00000000000c', 'Oi Carla', 'verde');
+select teste.falha($$insert into mensagens (destino, para_pessoa, texto, cor) values ('pessoa', '00000000-0000-0000-0000-00000000000c', 'x', 'preto')$$, 'cor de mensagem fora da lista');
+select teste.como('00000000-0000-0000-0000-00000000000c');
+select teste.igual((select cor from mensagens where texto = 'Oi Carla'), 'verde', 'quem recebe vê a cor escolhida');
+select teste.como('00000000-0000-0000-0000-00000000000b');
+delete from mensagens where texto = 'Oi Carla';
 select teste.como('00000000-0000-0000-0000-00000000000d');
 insert into doe_edicoes (cd_jornal, numero, data, pdf_url) values (1, '1', current_date - 40, 'https://portal.doe.sea.sc.gov.br/repositorio/x.pdf'), (2, '2', current_date, 'https://portal.doe.sea.sc.gov.br/repositorio/y.pdf');
 insert into doe_publicacoes (id, data, termos) values (77, current_date - 40, '{Indaial}');

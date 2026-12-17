@@ -1,5 +1,7 @@
-/* Aba Agenda: semana de segunda a domingo, de 30 em 30 minutos (08:00–11:30 e 13:00–16:30), como a planilha. */
-import { html, useState, useRef, S, q, tentar, confirmar, useDados, Autor, Janela, Campo, SeletorEquipe, Etiqueta, equipe, veTudo, equipesGravaveis,
+/* Aba Agenda: semana de segunda a domingo, de 30 em 30 minutos (08:00–11:30 e 13:00–16:30), como a planilha.
+   Clicar e arrastar nos horários de um dia marca o período inteiro. Cada agendamento é um bloco que ocupa todos os
+   horários dele (como numa agenda de calendário); agendamentos no mesmo horário ficam lado a lado. */
+import { html, useState, useRef, useEffect, S, q, tentar, confirmar, useDados, Autor, Janela, Campo, SeletorEquipe, Etiqueta, equipe, veTudo, equipesGravaveis,
   hojeISO, iso, deISO, somaDias, dataBR, DIAS_SEMANA, CampoEndereco, LinkMapa, BotoesEquipe } from './base.js?v=6';
 
 const manha = ['08:00', '08:30', '09:00', '09:30', '10:00', '10:30', '11:00', '11:30'];
@@ -15,7 +17,7 @@ function FormAgendamento({ ag, onFechar }) {
   const minhas = equipesGravaveis();
   const [f, set] = useState({
     titulo: ag.titulo || '', dia: ag.dia, hora: (ag.hora || '08:00').slice(0, 5), duracao_min: ag.duracao_min || 30,
-    equipes: ag.equipes?.length ? ag.equipes : ag.equipe_id ? [ag.equipe_id] : [S.perfil?.equipe_id || minhas[0]?.id].filter(Boolean),
+    equipes: !veTudo() ? [minhas[0]?.id].filter(Boolean) : ag.equipes?.length ? ag.equipes : ag.equipe_id ? [ag.equipe_id] : [S.perfil?.equipe_id || minhas[0]?.id].filter(Boolean),
     endereco: ag.endereco || '', observacao: ag.observacao || '',
   });
   const [erro, setErro] = useState('');
@@ -40,12 +42,12 @@ function FormAgendamento({ ag, onFechar }) {
         <${Campo} rotulo="Dia"><input type="date" required value=${f.dia} onInput=${(e) => set({ ...f, dia: e.target.value })} /><//>
         <${Campo} rotulo="Horário"><select value=${f.hora} onChange=${(e) => set({ ...f, hora: e.target.value })}>${HORARIOS.map((h) => html`<option value=${h} selected=${h === f.hora}>${h}</option>`)}</select><//>
         <${Campo} rotulo="Duração"><select value=${f.duracao_min} onChange=${(e) => set({ ...f, duracao_min: e.target.value })}>
-          ${[30, 60, 90, 120, 150, 180, 210, 240, 300, 360, 480].map((m) => html`<option value=${m}>${m < 60 ? m + ' min' : (m / 60).toString().replace('.', ',') + ' h'}</option>`)}</select><//>
+          ${[...new Set([30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330, 360, 390, 420, 450, 480, 510, 540, Number(f.duracao_min)])].sort((a, b) => a - b).map((m) => html`<option value=${m}>${m < 60 ? m + ' min' : (m / 60).toString().replace('.', ',') + ' h'}</option>`)}</select><//>
       </div>
-      <div class="vs-campo"><span>Equipes (uma ou mais)</span><div class="vs-escolha">
-        ${(veTudo() ? S.equipes : minhas).map((e) => html`<label><input type="checkbox" checked=${f.equipes.includes(e.id)} onChange=${(ev) => marcar(e.id, ev.target.checked)} />
+      ${veTudo() ? html`<div class="vs-campo"><span>Equipes (uma ou mais)</span><div class="vs-escolha">
+        ${S.equipes.map((e) => html`<label><input type="checkbox" checked=${f.equipes.includes(e.id)} onChange=${(ev) => marcar(e.id, ev.target.checked)} />
           <span class="vs-tag" style=${'--tag:' + e.cor}>${e.nome}</span></label>`)}
-      </div></div>
+      </div></div>` : minhas.length ? html`<div class="vs-campo"><span>Equipe</span><div><${Etiqueta} equipeId=${minhas[0].id} /></div></div>` : ''}
       <${CampoEndereco} valor=${f.endereco} onTroca=${(v) => set({ ...f, endereco: v })} />
       <${Campo} rotulo="Observação (opcional)"><textarea rows="3" maxlength="2000" value=${f.observacao} onInput=${(e) => set({ ...f, observacao: e.target.value })}></textarea><//>
       ${erro ? html`<p class="red">${erro}</p>` : ''}
@@ -68,33 +70,63 @@ export function Agenda() {
   const escolherDia = () => { const i = seletor.current; if (!i) return; try { i.showPicker(); } catch (e) { i.focus(); i.click(); } };
   const cores = (a) => (a.equipes?.length ? a.equipes : [a.equipe_id]).map((id) => equipe(id)?.cor || '#2563eb');
 
-  const naCelula = (dia, h) => {
-    const out = [];
-    for (const a of lista) {
-      if (a.dia !== dia) continue;
-      const comeca = vaga(a.hora), m0 = min(a.hora.slice(0, 5)), m1 = m0 + a.duracao_min;
-      if (comeca === h) out.push({ a, cont: false });
-      else if (min(h) > m0 && min(h) < m1) out.push({ a, cont: true });
-    }
-    return out;
+  // Linha da grade de cada horário: 1 = cabeçalho, 2–9 manhã, 10 = almoço, 11–18 tarde.
+  const linhaDe = (h) => { const i = HORARIOS.indexOf(h); return i < manha.length ? i + 2 : i + 3; };
+  const FIM = min(HORARIOS[HORARIOS.length - 1]) + 30;
+  // Blocos de cada dia, com a linha de início e de fim; os que se cruzam ganham colunas lado a lado.
+  const blocos = (dia) => {
+    const bs = lista.filter((a) => a.dia === dia).map((a) => {
+      const m0 = min(a.hora.slice(0, 5)), m1 = Math.min(m0 + Number(a.duracao_min || 30), FIM);
+      const ini = vaga(a.hora);
+      let ult = ini; for (const h of HORARIOS) if (min(h) < m1 && min(h) >= min(ini)) ult = h;
+      return { a, m0, m1, r0: linhaDe(ini), r1: linhaDe(ult) + 1 };
+    }).sort((x, y) => x.m0 - y.m0 || y.m1 - x.m1);
+    const fins = []; // fim de cada coluna
+    for (const b of bs) { let c = fins.findIndex((f) => f <= b.m0); if (c < 0) { c = fins.length; fins.push(0); } fins[c] = b.m1; b.col = c; }
+    for (const b of bs) b.cols = Math.max(1, ...bs.filter((o) => o.m0 < b.m1 && o.m1 > b.m0).map((o) => o.col + 1));
+    return bs;
   };
-  const cel = (dia, h, i) => {
-    const fds = i >= 5;
-    return html`<div class=${'vs-ag-cel' + (fds ? ' fds' : '')} onClick=${(e) => { if (!e.target.closest('.vs-ag-item')) novo(dia, h); }}
-      title=${'Agendar em ' + dataBR(dia) + ' às ' + h}>
-      ${naCelula(dia, h).map(({ a, cont }) => html`<div class="vs-ag-item" style=${'--tag:' + cores(a)[0] + (cores(a).length > 1 ? ';--tag2:' + cores(a)[1] : '') + (cont ? ';opacity:.55' : '')}
-        onClick=${() => setForm(a)} title=${a.titulo + (a.endereco ? '\n' + a.endereco : '') + (a.observacao ? '\n' + a.observacao : '')}>
-        ${cont ? '↳ ' : ''}${a.titulo}
-        ${cont ? '' : html`<small>${a.hora.slice(0, 5)}–${hm(min(a.hora.slice(0, 5)) + a.duracao_min)}${(a.equipes || []).length > 1 ? ' · ' + a.equipes.map((id) => equipe(id)?.nome).filter(Boolean).join(' + ') : ''}${a.endereco ? html` · <${LinkMapa} endereco=${a.endereco}>📍<//>` : ''} · por ${S.pessoas.find((p) => p.id === a.criado_por)?.nome || '—'}</small>`}
-      </div>`)}
+
+  // Arrastar: aperta num horário, arrasta pelo mesmo dia e solta; o agendamento já vem com o período escolhido.
+  const [arrasto, setArrasto] = useState(null);
+  const arrastoRef = useRef(null); arrastoRef.current = arrasto;
+  useEffect(() => {
+    const solta = () => {
+      const g = arrastoRef.current; if (!g) return;
+      setArrasto(null);
+      const [h0, h1] = [g.de, g.ate].sort((x, y) => min(x) - min(y));
+      setForm({ dia: g.dia, hora: h0, duracao_min: min(h1) + 30 - min(h0), equipes: filtro ? [filtro] : undefined });
+    };
+    addEventListener('pointerup', solta);
+    return () => removeEventListener('pointerup', solta);
+  }, [filtro]);
+  const marcado = (dia, h) => {
+    if (!arrasto || arrasto.dia !== dia) return false;
+    const [x, y] = [min(arrasto.de), min(arrasto.ate)].sort((p, q2) => p - q2);
+    return min(h) >= x && min(h) <= y;
+  };
+  const cel = (dia, h, i) => html`<div class=${'vs-ag-cel' + (i >= 5 ? ' fds' : '') + (marcado(dia, h) ? ' marcada' : '')}
+      style=${`grid-column:${i + 2};grid-row:${linhaDe(h)}`} title=${'Agendar em ' + dataBR(dia) + ' às ' + h + ' (arraste para marcar mais horários)'}
+      onPointerDown=${(e) => { if (e.button !== 0) return; e.preventDefault(); setArrasto({ dia, de: h, ate: h }); }}
+      onPointerEnter=${() => { const g = arrastoRef.current; if (g && g.dia === dia && g.ate !== h) setArrasto({ ...g, ate: h }); }}></div>`;
+  const bloco = (b, i) => {
+    const a = b.a, cs = cores(a);
+    return html`<div class=${'vs-ag-item' + (b.r1 - b.r0 > 1 ? ' longo' : '')} key=${a.id}
+      style=${`grid-column:${i + 2};grid-row:${b.r0}/${b.r1};--tag:${cs[0]}${cs.length > 1 ? ';--tag2:' + cs[1] : ''};width:calc(${100 / b.cols}% - 4px);margin-left:calc(${(100 * b.col) / b.cols}% + 2px)`}
+      onPointerDown=${(e) => e.stopPropagation()} onClick=${() => setForm(a)}
+      title=${a.titulo + '\n' + a.hora.slice(0, 5) + '–' + hm(b.m0 + Number(a.duracao_min || 30)) + (a.endereco ? '\n' + a.endereco : '') + (a.observacao ? '\n' + a.observacao : '')}>
+      <b>${a.titulo}</b>
+      <small>${a.hora.slice(0, 5)}–${hm(b.m0 + Number(a.duracao_min || 30))}${(a.equipes || []).length > 1 ? ' · ' + a.equipes.map((id) => equipe(id)?.nome).filter(Boolean).join(' + ') : ''}</small>
+      ${a.endereco ? html`<small class="vs-ag-end"><${LinkMapa} endereco=${a.endereco}>📍<//> ${a.endereco}</small>` : ''}
+      <small>por ${S.pessoas.find((p) => p.id === a.criado_por)?.nome || '—'}</small>
     </div>`;
   };
   const novo = (dia, hora) => setForm({ dia, hora, equipes: filtro ? [filtro] : undefined });
-  const linha = (h) => html`<button type="button" class="vs-ag-hora" title=${'Agendar às ' + h} onClick=${() => novo(dias.includes(hoje) ? hoje : ini, h)}>${h}</button>${dias.map((d, i) => cel(d, h, i))}`;
+  const horas = HORARIOS.map((h) => html`<button type="button" class="vs-ag-hora" style=${`grid-column:1;grid-row:${linhaDe(h)}`} title=${'Agendar às ' + h} onClick=${() => novo(dias.includes(hoje) ? hoje : ini, h)}>${h}</button>`);
   return html`<div class="panel">
     <div class="vs-cab">
       <div><h2><button type="button" class="vs-semana-btn" onClick=${escolherDia} title="Escolher um dia">Semana de ${dataBR(ini)} a ${dataBR(fim)} ▾</button></h2>
-        <p class="note">Clique na data para escolher um dia e ver a semana dele. Clique num horário para agendar já com a hora escolhida. ${veTudo() ? 'Você vê todas as equipes.' : 'Você vê a agenda da sua equipe.'}</p></div>
+        <p class="note">Clique na data para escolher um dia e ver a semana dele. Clique num horário para agendar, ou clique e arraste para marcar vários horários de uma vez. ${veTudo() ? 'Você vê todas as equipes.' : 'Você vê a agenda da sua equipe.'}</p></div>
       <div class="vs-linha">
         <button onClick=${() => setIni(somaDias(ini, -7))} aria-label="Semana anterior">◀</button>
         <button onClick=${() => setIni(segunda(hoje))}>Hoje</button>
@@ -106,11 +138,12 @@ export function Agenda() {
     ${veTudo() ? html`<${BotoesEquipe} valor=${filtro} onTroca=${setFiltro} />` : ''}
     ${erro ? html`<p class="red">${erro}</p>` : ''}
     <div class="vs-ag-wrap"><div class="vs-ag">
-      <div class="vs-ag-cab"></div>
-      ${dias.map((d) => html`<button type="button" class=${'vs-ag-cab' + (d === hoje ? ' hoje' : '')} onClick=${escolherDia} title="Escolher outro dia">${dataBR(d)}<small>${DIAS_SEMANA[deISO(d).getDay()]}</small></button>`)}
-      ${manha.map(linha)}
-      <div class="vs-ag-almoco"></div>
-      ${tarde.map(linha)}
+      <div class="vs-ag-cab" style="grid-column:1;grid-row:1"></div>
+      ${dias.map((d, i) => html`<button type="button" class=${'vs-ag-cab' + (d === hoje ? ' hoje' : '')} style=${`grid-column:${i + 2};grid-row:1`} onClick=${escolherDia} title="Escolher outro dia">${dataBR(d)}<small>${DIAS_SEMANA[deISO(d).getDay()]}</small></button>`)}
+      ${horas}
+      ${dias.map((d, i) => HORARIOS.map((h) => cel(d, h, i)))}
+      <div class="vs-ag-almoco" style=${`grid-row:${manha.length + 2}`}></div>
+      ${dias.map((d, i) => blocos(d).map((b) => bloco(b, i)))}
     </div></div>
     <div class="vs-linha" style="margin-top:10px">${S.equipes.map((e) => html`<${Etiqueta} equipeId=${e.id} />`)}</div>
     ${form ? html`<${FormAgendamento} ag=${form} onFechar=${() => setForm(null)} />` : ''}

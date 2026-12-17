@@ -1,16 +1,16 @@
 /* Estrutura do app: barra lateral com as abas, barra do topo e a aba aberta.
    O login fica no shell.js, que avisa com o evento "app-user" quando alguém entra. */
 import { html, render, useState, useEffect, S, avisar, useSessao, carregarBase, carregarRuas, NIVEIS, veTudo, q, hojeISO, Janela, Campo, tentar, toast, msgErro, funcao } from './base.js?v=6';
-import { VisaoGeral } from './visao.js?v=8';
-import { Agenda } from './agenda.js?v=7';
-import { Retornos } from './retornos.js?v=7';
+import { VisaoGeral } from './visao.js?v=9';
+import { Agenda } from './agenda.js?v=8';
+import { Retornos } from './retornos.js?v=8';
 import { Legislacao } from './legislacao.js?v=10';
-import { DiarioOficial } from './diario.js?v=6';
+import { DiarioOficial } from './diario.js?v=7';
 import { Usuarios, SENHA_PADRAO } from './usuarios.js?v=8';
 import { Arquivos } from './arquivos.js?v=5';
-import { Ruas, ehAdministrador, atualizarRuas } from './ruas.js?v=2';
+import { Ruas, ehAdministrador, atualizarRuas } from './ruas.js?v=3';
 import { DocumentosRH } from './rh.js?v=4';
-import { Envelope } from './mensagens.js?v=2';
+import { Envelope } from './mensagens.js?v=3';
 
 const I = (d) => html`<svg viewBox="0 0 24 24" aria-hidden="true"><path d=${d} /></svg>`;
 const ICONES = {
@@ -36,10 +36,11 @@ const ABAS = [
   { id: 'arquivos', nome: 'Arquivos' },
   { id: 'legislacao', nome: 'Legislação' },
   { id: 'diario', nome: 'Diário Oficial' },
+  { id: 'ruas', nome: 'Ruas' },
   { id: 'folha', nome: 'Folha de Pagamento' },
 ];
 const ADMIN = [{ id: 'usuarios', nome: 'Configurações' }];
-const SO_ADMINISTRADOR = [{ id: 'ruas', nome: 'Ruas' }];
+const SO_ADMINISTRADOR = [];
 const senhaFraca = (s) => s.length < 8;
 
 const rota = () => (location.hash.replace(/^#\/?/, '').split('/')[0] || 'visao');

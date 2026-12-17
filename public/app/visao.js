@@ -1,6 +1,7 @@
 /* Aba Visão Geral: previsão do tempo, informes gerais (com curtidas), o resumo do dia e os post-its (meus e da equipe). */
 import { html, useState, useEffect, S, q, tentar, confirmar, useDados, Autor, Janela, Campo, Etiqueta, equipesGravaveis, souAutor, podeModerar,
-  hojeISO, dataBR, deISO, DIAS_SEMANA, nomePessoa, nomeEquipe, funcao, msgErro } from './base.js?v=6';
+  hojeISO, dataBR, deISO, DIAS_SEMANA, nomePessoa, nomeEquipe, funcao, msgErro, toast, quandoBR } from './base.js?v=6';
+import { carregar as carregarMensagens, marcarLida, CORES_MSG } from './mensagens.js?v=3';
 
 const CORES = { amarelo: '#fde68a', verde: '#bbf7d0', azul: '#bfdbfe', rosa: '#fbcfe8', laranja: '#fed7aa' };
 const podeMexer = (r) => souAutor(r) || podeModerar();
@@ -207,6 +208,29 @@ function ResumoDia() {
   </div>`;
 }
 
+/* Mensagens que chegaram e ainda não foram lidas: um aviso como post-it, vibrando até a pessoa clicar.
+   Ao clicar, abre a mensagem e marca como lida (quem enviou vê que ela leu). A cor é a que quem enviou escolheu. */
+function MensagensNovas() {
+  const { dados } = useDados(carregarMensagens, ['mensagens', 'mensagem_leituras']);
+  const [aberta, setAberta] = useState(null);
+  const novas = (dados?.recebidas || []).filter((m) => !m.lida);
+  const abrir = (m) => { setAberta(m); marcarLida(m).catch((e) => toast(msgErro(e))); };
+  if (!novas.length && !aberta) return null;
+  return html`<div class="vs-msg-novas">
+    ${novas.map((m) => html`<button type="button" key=${m.id} class="vs-msg-nova" style=${'--pc:' + (CORES_MSG[m.cor] || CORES_MSG.amarelo)} onClick=${() => abrir(m)}
+      title="Clique para ler a mensagem">
+      <span class="vs-msg-de">✉️ Mensagem de <b>${nomePessoa(m.remetente)}</b></span>
+      <span class="vs-msg-assunto">${m.assunto || m.texto.slice(0, 90)}</span>
+      <small>${quandoBR(m.criado_em)} · clique para ler</small>
+    </button>`)}
+    ${aberta ? html`<${Janela} titulo=${aberta.assunto || 'Mensagem de ' + nomePessoa(aberta.remetente)} onFechar=${() => setAberta(null)}>
+      <p class="muted">De <b>${nomePessoa(aberta.remetente)}</b>, ${quandoBR(aberta.criado_em)}</p>
+      <div class="vs-msg-texto" style=${'--pc:' + (CORES_MSG[aberta.cor] || CORES_MSG.amarelo)}>${aberta.texto}</div>
+      <p class="note">${nomePessoa(aberta.remetente)} já pode ver que você leu. Para responder, use o envelope no alto da tela.</p>
+    <//>` : ''}
+  </div>`;
+}
+
 export function VisaoGeral() {
-  return html`<div class="vs-grade vs-visao"><${Informes} /><${ResumoDia} /></div><${Postits} />`;
+  return html`<${MensagensNovas} /><div class="vs-grade vs-visao"><${Informes} /><${ResumoDia} /></div><${Postits} />`;
 }
