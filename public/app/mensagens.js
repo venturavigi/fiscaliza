@@ -3,8 +3,13 @@
 import { html, useState, useMemo, S, q, useDados, Janela, Campo, nomePessoa, nomeEquipe, quandoBR, toast, msgErro, confirmar, tentar } from './base.js?v=6';
 
 const ENVELOPE = 'M3 6h18v12H3zM3 7l9 7 9-7';
+/* Cores do aviso que aparece na Visão Geral de quem recebe (as mesmas dos post-its). */
+export const CORES_MSG = { amarelo: '#fde68a', verde: '#bbf7d0', azul: '#bfdbfe', rosa: '#fbcfe8', laranja: '#fed7aa' };
+/* Marca como lida: quem enviou passa a ver que esta pessoa leu. */
+export const marcarLida = (m) => S.sb.from('mensagem_leituras').upsert({ mensagem_id: m.id, usuario_id: S.user.id }, { onConflict: 'mensagem_id,usuario_id', ignoreDuplicates: true })
+  .then(({ error }) => { if (error) throw error; dispatchEvent(new Event('vs-mudou')); });
 
-async function carregar() {
+export async function carregar() {
   const uid = S.user?.id;
   const msgs = await q(S.sb.from('mensagens').select('*').order('criado_em', { ascending: false }).limit(300));
   const lei = await q(S.sb.from('mensagem_leituras').select('*').limit(5000));
@@ -116,7 +121,7 @@ function Caixa({ dados, erro, recarregar, onFechar }) {
 function NovaMensagem({ inicial, onFechar, onEnviada }) {
   const [destino, setDestino] = useState(inicial.destino || 'pessoa');
   const [pessoaId, setPessoaId] = useState(inicial.para_pessoa || ''), [equipeId, setEquipeId] = useState(S.perfil?.equipe_id || S.equipes[0]?.id || '');
-  const [assunto, setAssunto] = useState(inicial.assunto || ''), [texto, setTexto] = useState(''), [enviando, setEnviando] = useState(false);
+  const [assunto, setAssunto] = useState(inicial.assunto || ''), [texto, setTexto] = useState(''), [enviando, setEnviando] = useState(false), [cor, setCor] = useState('amarelo');
   const pessoas = useMemo(() => ativos().filter((p) => p.id !== S.user?.id).sort((a, b) => nomePessoa(a.id).localeCompare(nomePessoa(b.id), 'pt-BR')), []);
   const enviar = async (e) => {
     e.preventDefault();
@@ -125,7 +130,7 @@ function NovaMensagem({ inicial, onFechar, onEnviada }) {
     if (destino === 'equipe' && !equipeId) return toast('Escolha a equipe.');
     setEnviando(true);
     try {
-      await q(S.sb.from('mensagens').insert({ destino, para_pessoa: destino === 'pessoa' ? pessoaId : null, para_equipe: destino === 'equipe' ? equipeId : null, assunto: assunto.trim(), texto: texto.trim() }));
+      await q(S.sb.from('mensagens').insert({ destino, para_pessoa: destino === 'pessoa' ? pessoaId : null, para_equipe: destino === 'equipe' ? equipeId : null, assunto: assunto.trim(), texto: texto.trim(), cor }));
       toast('Mensagem enviada.'); onEnviada();
     } catch (err) { toast(msgErro(err)); } finally { setEnviando(false); }
   };
@@ -141,7 +146,10 @@ function NovaMensagem({ inicial, onFechar, onEnviada }) {
           ${S.equipes.map((x) => html`<option value=${x.id}>${x.nome}</option>`)}</select></${Campo}>` : ''}
       ${destino === 'todos' ? html`<p class="muted">Vai para todas as pessoas do app.</p>` : ''}
       <${Campo} rotulo="Assunto (opcional)"><input value=${assunto} maxlength="150" onInput=${(e) => setAssunto(e.target.value)} /></${Campo}>
-      <${Campo} rotulo="Mensagem"><textarea rows="6" maxlength="5000" value=${texto} onInput=${(e) => setTexto(e.target.value)} required></textarea></${Campo}>
+      <${Campo} rotulo="Mensagem"><textarea rows="6" maxlength="5000" value=${texto} onInput=${(e) => setTexto(e.target.value)} required style=${'background:' + CORES_MSG[cor] + ';color:#1f2937'}></textarea></${Campo}>
+      <div class="vs-campo"><span>Cor do aviso na Visão Geral de quem recebe</span><div class="vs-cores">
+        ${Object.entries(CORES_MSG).map(([k, c]) => html`<label style=${'--pc:' + c} title=${k}><input type="radio" name="cor-msg" checked=${cor === k} onChange=${() => setCor(k)} /></label>`)}
+      </div></div>
       <div class="vs-linha"><button type="submit" class="primary" disabled=${enviando}>${enviando ? 'Enviando…' : 'Enviar'}</button><button type="button" onClick=${onFechar}>Cancelar</button></div>
     </form>
   </${Janela}>`;

@@ -36,7 +36,7 @@ function FormRetorno({ r, onFechar }) {
       <div class="vs-2c">
         <${Campo} rotulo="Data da vistoria"><input type="date" required value=${f.data_vistoria} onInput=${(e) => set({ ...f, data_vistoria: e.target.value })} /><//>
         <${Campo} rotulo="Dias para retorno" dica=${retorno ? 'Retorno em ' + dataBR(retorno) : ''}><input type="number" min="0" max="3650" required value=${f.dias_retorno} onInput=${(e) => set({ ...f, dias_retorno: e.target.value })} /><//>
-        <${Campo} rotulo="Equipe"><${SeletorEquipe} valor=${f.equipe_id} onTroca=${(v) => set({ ...f, equipe_id: v })} /><//>
+        <${Campo} rotulo="Equipe">${veTudo() ? html`<${SeletorEquipe} valor=${f.equipe_id} onTroca=${(v) => set({ ...f, equipe_id: v })} />` : html`<div><${Etiqueta} equipeId=${f.equipe_id} /></div>`}<//>
         <${Campo} rotulo="Fiscal responsável"><${Fiscais} equipeId=${f.equipe_id} valor=${f.fiscal_id} onTroca=${(v) => set({ ...f, fiscal_id: v })} /><//>
       </div>
       <${Campo} rotulo="Observação"><textarea rows="3" maxlength="2000" value=${f.observacao} onInput=${(e) => set({ ...f, observacao: e.target.value })}></textarea><//>
@@ -85,7 +85,7 @@ function Importar({ onFechar }) {
         Colunas esperadas, nesta ordem: Estabelecimento, Endereço, Data vistoria, Dias para retorno, Data retorno, Status, Dias em atraso, Observação.
         Status e Dias em atraso são recalculados pelo app.</p>
       <textarea rows="10" placeholder="Cole aqui…" value=${txt} onInput=${(e) => setTxt(e.target.value)}></textarea>
-      <div class="vs-linha"><span>Equipe dos retornos:</span><${SeletorEquipe} valor=${eq} onTroca=${setEq} /></div>
+      <div class="vs-linha"><span>Equipe dos retornos:</span>${veTudo() ? html`<${SeletorEquipe} valor=${eq} onTroca=${setEq} />` : html`<${Etiqueta} equipeId=${eq} />`}</div>
       ${txt.trim() ? html`<p class=${lido.itens.length ? 'green' : 'red'}>${lido.itens.length} linha(s) prontas para importar${lido.ignoradas ? ` · ${lido.ignoradas} ignorada(s) (sem estabelecimento, data ou prazo)` : ''}.</p>` : ''}
       ${lido.itens.length ? html`<div class="scroll" style="max-height:220px"><table class="vs-tab"><thead><tr><th>Estabelecimento</th><th>Vistoria</th><th>Dias</th><th>Observação</th></tr></thead>
         <tbody>${lido.itens.slice(0, 50).map((i) => html`<tr><td>${i.estabelecimento}</td><td>${dataBR(i.data_vistoria)}</td><td>${i.dias_retorno}</td><td>${i.observacao}</td></tr>`)}</tbody></table></div>` : ''}

@@ -38,7 +38,10 @@ export function Ruas() {
       tudo('endereco_numeros', 'id,osm_id,rua,numero,cep,complemento,bairro,nome,lat,lon', 'rua'),
       tudo('bairros', 'id,osm_id,nome,tipo,limites,area_km2,lat,lon,ruas', 'nome'),
     ]);
-    return { ruas, numeros, bairros };
+    // CEPs de cada rua, tirados dos endereços com número que têm CEP no mapa.
+    const ceps = new Map();
+    for (const n of numeros) if (n.cep) { const k = semAcento(n.rua); if (!ceps.has(k)) ceps.set(k, []); if (!ceps.get(k).includes(n.cep)) ceps.get(k).push(n.cep); }
+    return { ruas, numeros, bairros, ceps };
   }, ['enderecos']);
   const faltaSql = /column|exist|schema cache|relation/i.test(erro || '');
   const buscar = async () => {
@@ -51,9 +54,10 @@ export function Ruas() {
   let linhas = [], cab = [], linha = null;
   if (dados) {
     if (aba === 'ruas') {
-      linhas = dados.ruas.filter((r) => casa(r.logradouro, r.bairro, (r.bairros || []).join(' '), r.tipo, r.ref));
-      cab = ['Rua', 'Tipo', 'Bairro(s)', 'Extensão', 'Mapa'];
+      linhas = dados.ruas.filter((r) => casa(r.logradouro, r.bairro, (r.bairros || []).join(' '), r.tipo, r.ref, (dados.ceps.get(semAcento(r.logradouro)) || []).join(' ')));
+      cab = ['Rua', 'Tipo', 'CEP', 'Bairro(s)', 'Extensão', 'Mapa'];
       linha = (r) => html`<tr><td>${r.logradouro}${r.ref && r.ref !== r.logradouro ? html` <small class="muted">${r.ref}</small>` : ''}</td><td>${r.tipo || '—'}</td>
+        <td>${(dados.ceps.get(semAcento(r.logradouro)) || []).join(', ') || '—'}</td>
         <td>${(r.bairros?.length ? r.bairros : r.bairro ? [r.bairro] : []).join(', ') || '—'}</td><td class="num">${km(r.extensao_m)}</td><td><${Mapa} href=${r.osm_ids?.length ? 'https://www.openstreetmap.org/way/' + r.osm_ids[0] : null} /></td></tr>`;
     } else if (aba === 'numeros') {
       linhas = dados.numeros.filter((n) => casa(n.rua, n.numero, n.cep, n.bairro, n.complemento, n.nome));
@@ -78,13 +82,13 @@ export function Ruas() {
     <div class="vs-cab"><div><h2>Indaial no OpenStreetMap</h2>
       <p class="note">${dados ? `${conta.ruas} ruas, ${conta.rodovias} rodovias, ${conta.numeros} endereços com número e ${conta.bairros} bairros guardados no banco.${ultima ? ' Última busca: ' + quandoBR(ultima) + '.' : ''} ` : 'Carregando… '}
         Eles aparecem como sugestão nos campos de endereço (primeiro a rua; depois da vírgula, o número com CEP e bairro, quando o mapa tem).</p></div>
-      <button type="button" class="primary" disabled=${!!passo || faltaSql} onClick=${buscar}>${passo ? '⏳ ' + passo : 'Buscar no OpenStreetMap agora'}</button></div>
+      ${ehAdministrador() ? html`<button type="button" class="primary" disabled=${!!passo || faltaSql} onClick=${buscar}>${passo ? '⏳ ' + passo : 'Buscar no OpenStreetMap agora'}</button>` : ''}</div>
     ${faltaSql ? html`<p class="red">Falta rodar o arquivo supabase/ruas-postits.sql no SQL Editor do Supabase.</p>` : erro ? html`<p class="red">${erro}</p>` : ''}
     <div class="vs-botoes-eq" role="tablist">${ABAS.map(([id, nome]) => html`<button type="button" role="tab" aria-selected=${aba === id} class=${aba === id ? 'ativo' : ''}
       onClick=${() => { setAba(id); setLimite(200); }}>${nome}${dados ? ` (${conta[id]})` : ''}</button>`)}</div>
     <div class="vs-ruas-busca"><input type="search" placeholder="Procurar…" value=${busca} onInput=${(e) => { setBusca(e.target.value); setLimite(200); }} />
       ${dados ? html`<small class="muted">${linhas.length} encontrado(s)</small>` : ''}</div>
-    ${dados && !linhas.length ? html`<p class="vs-vazio">${busca ? 'Nada com essa busca.' : 'A lista está vazia. Clique em "Buscar no OpenStreetMap agora".'}</p>` : ''}
+    ${dados && !linhas.length ? html`<p class="vs-vazio">${busca ? 'Nada com essa busca.' : (ehAdministrador() ? 'A lista está vazia. Clique em "Buscar no OpenStreetMap agora".' : 'A lista ainda está vazia.')}</p>` : ''}
     ${linhas.length ? html`<div class="scroll" style="max-height:none"><table class="vs-tab vs-ruas"><thead><tr>${cab.map((c) => html`<th>${c}</th>`)}</tr></thead>
       <tbody>${linhas.slice(0, limite).map(linha)}</tbody></table></div>
       ${linhas.length > limite ? html`<p><button type="button" onClick=${() => setLimite(limite + 500)}>Mostrar mais (${linhas.length - limite} restantes)</button></p>` : ''}` : ''}

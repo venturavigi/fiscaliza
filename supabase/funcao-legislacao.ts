@@ -645,7 +645,7 @@ async function carregarEnderecos(db: DB) {
 }
 
 async function coletar(db: DB, autor: string | null) {
-  const resumo: string[] = [], avisosAlerta: string[] = []; let novas = 0, atualizadas = 0, tentativas = 0, doeNovas = 0;
+  const resumo: string[] = []; let novas = 0, atualizadas = 0, tentativas = 0, doeNovas = 0;
   const { data: fontes } = await db.from('legis_fontes').select('*').eq('ativa', true);
   const ja = await conhecidas(db);
   for (const f of fontes || []) {
@@ -658,13 +658,14 @@ async function coletar(db: DB, autor: string | null) {
           resumo.push(`${f.nome} (${t}): ${r.novas} publicação(ões) nova(s) de ${r.achadas} achada(s) entre ${r.de} e ${r.ate}.`);
         }
         // Alertas: palavras procuradas no Diário Oficial inteiro.
-        const { data: alertas } = await db.from('doe_alertas').select('termo').eq('ativo', true);
-        for (const a of alertas || []) {
+        // Os alertas são de cada pessoa (só quem criou vê): lidos com a chave do servidor, sem repetir a mesma palavra.
+        const { data: alertas } = await (admin ?? db).from('doe_alertas').select('termo').eq('ativo', true);
+        const termosAlerta = [...new Set((alertas || []).map((a: { termo: string }) => a.termo.trim()).filter(Boolean))];
+        for (const a of termosAlerta.map((termo) => ({ termo }))) {
           try {
             const r = await coletarDoe(db, a.termo, null, null, 300);
-            if (r.novas) avisosAlerta.push(`"${a.termo}": ${r.novas} publicação(ões) nova(s)`);
-            resumo.push(`Alerta "${a.termo}": ${r.novas} nova(s) de ${r.achadas}.`);
-          } catch (e) { resumo.push(`Alerta "${a.termo}": erro (${(e as Error).message}).`); }
+            resumo.push(`Alerta pessoal: ${r.novas} nova(s) de ${r.achadas}.`);
+          } catch (e) { resumo.push(`Alerta pessoal: erro (${(e as Error).message}).`); }
         }
         try { resumo.push(`Edições guardadas: ${await guardarEdicoes(db, somaDias(hojeBR(), -30), hojeBR())}.`); } catch (e) { resumo.push(`Edições: erro (${(e as Error).message}).`); }
         await (admin ?? db).rpc('limpar_doe', { dias: 30 });
@@ -697,7 +698,7 @@ async function coletar(db: DB, autor: string | null) {
   // Avisos da coleta vão para os Informes gerais da Visão geral (autor: Coleta automática).
   if (novas) await db.from('informes').insert({ texto: `Coleta: ${novas} norma(s) sanitária(s) nova(s) na aba Legislação.\n` + resumo.filter((l) => / [1-9]\d* nova/.test(l) && !/Alerta|Diário/.test(l)).join('\n').slice(0, 3500) });
   if (doeNovas) await db.from('informes').insert({ texto: `Diário Oficial de SC: ${doeNovas} publicação(ões) nova(s) de Indaial. Veja na aba Diário Oficial.` });
-  if (avisosAlerta.length) await db.from('informes').insert({ texto: ('Alertas do Diário Oficial de SC: ' + avisosAlerta.join('; ') + '. Veja na aba Diário Oficial.').slice(0, 4000) });
+  // Os achados dos alertas não vão para os Informes gerais: cada pessoa vê os próprios na aba Diário Oficial.
   await (admin ?? db).from('legis_coletas').insert({ quem: autor, novas: novas + doeNovas, atualizadas, resumo: resumo.join('\n').slice(0, 8000) });
   return { novas, atualizadas, doe: doeNovas, resumo };
 }

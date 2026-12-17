@@ -66,6 +66,8 @@ select teste.igual((select data_retorno from retornos where estabelecimento = 'M
 select teste.falha($$insert into retornos (estabelecimento, data_vistoria, dias_retorno, equipe_id)
   values ('Clínica Exemplo', '2026-11-01', 30, (select id from equipes where nome = 'Saúde'))$$, 'fiscal gravando em outra equipe');
 insert into agendamentos (titulo, dia, hora, equipe_id) values ('Vistoria padaria', '2026-12-17', '08:30', (select id from equipes where nome = 'Alimentos'));
+select teste.falha($$insert into agendamentos (titulo, dia, hora, equipe_id, equipes) values ('Conjunta', '2026-12-17', '09:00', (select id from equipes where nome = 'Alimentos'), array[(select id from equipes where nome = 'Alimentos'), (select id from equipes where nome = 'Saúde')])$$, 'fiscal agendando junto com outra equipe');
+select teste.falha($$insert into agendamentos (titulo, dia, hora, equipe_id, equipes) values ('Outra', '2026-12-17', '09:00', (select id from equipes where nome = 'Saúde'), array[(select id from equipes where nome = 'Saúde')])$$, 'fiscal agendando para outra equipe');
 insert into postits (texto) values ('lembrete pessoal do Bruno');
 insert into postits (texto, equipe_id) values ('recado para Alimentos', (select id from equipes where nome = 'Alimentos'));
 insert into informes (texto, criado_por) values ('Reunião sexta', '00000000-0000-0000-0000-00000000000c');
@@ -106,6 +108,24 @@ select teste.igual((select count(*) from postits), 0::bigint, 'administrativo fo
 insert into equipes (nome) values ('Ambiental');
 select teste.falha($$update perfis set nivel = 'administrador' where email = 'carla@exemplo.com'$$, 'administrativo dando nível de Administrador');
 update perfis set equipe_id = (select id from equipes where nome = 'Ambiental') where email = 'carla@exemplo.com';
+
+-- Administrativo (e Coordenação) dentro de uma equipe continua vendo e gravando em todas.
+select teste.como('00000000-0000-0000-0000-00000000000a');
+update perfis set equipe_id = (select id from equipes where nome = 'Saúde') where email = 'davi@exemplo.com';
+select teste.como('00000000-0000-0000-0000-00000000000d');
+select teste.igual((select count(*) from retornos where equipe_id = (select id from equipes where nome = 'Alimentos')), 1::bigint, 'administrativo numa equipe vê retornos de outra');
+select teste.igual((select count(*) from agendamentos), 1::bigint, 'administrativo numa equipe vê agenda de outra');
+insert into agendamentos (titulo, dia, hora, equipe_id, equipes) values ('Reunião Alimentos', '2026-12-18', '09:00', (select id from equipes where nome = 'Alimentos'), array[(select id from equipes where nome = 'Alimentos')]);
+insert into retornos (estabelecimento, data_vistoria, dias_retorno, equipe_id) values ('Incluído pelo Davi', '2026-11-01', 30, (select id from equipes where nome = 'Alimentos'));
+select teste.como('00000000-0000-0000-0000-00000000000b');
+select teste.igual((select count(*) from agendamentos where titulo = 'Reunião Alimentos'), 1::bigint, 'fiscal vê o que o administrativo incluiu para a equipe dele');
+select teste.igual((select count(*) from retornos where estabelecimento = 'Incluído pelo Davi'), 1::bigint, 'fiscal vê o retorno incluído para a equipe dele');
+select teste.como('00000000-0000-0000-0000-00000000000d');
+delete from agendamentos where titulo = 'Reunião Alimentos';
+delete from retornos where estabelecimento = 'Incluído pelo Davi';
+select teste.como('00000000-0000-0000-0000-00000000000a');
+update perfis set equipe_id = null where email = 'davi@exemplo.com';
+select teste.como('00000000-0000-0000-0000-00000000000d');
 
 -- Folha de pagamento continua só do dono.
 select teste.como('00000000-0000-0000-0000-00000000000b');
@@ -156,11 +176,17 @@ select teste.igual((select count(*) from doe_publicacoes), 2::bigint, 'fiscal n�
 select teste.igual((select count(*) from legis_fontes where leitor = 'doe' and termos = 'Indaial'), 1::bigint, 'fonte do Diário Oficial cadastrada com Indaial');
 select teste.igual((select count(*) from legis_fontes where leitor in ('senado', 'alesc', 'anvisa')), 5::bigint, 'fontes recomendadas cadastradas uma vez só');
 
--- Agenda com mais de uma equipe: Bruno (Alimentos) agenda junto com a Ambiental; Carla (Ambiental) passa a ver.
+-- Agenda com mais de uma equipe: só quem vê tudo marca várias equipes (Davi agenda Alimentos com a Ambiental); Carla (Ambiental) passa a ver.
 select teste.como('00000000-0000-0000-0000-00000000000b');
+select teste.falha($$insert into agendamentos (titulo, dia, hora, equipes) values ('Conjunta do Bruno', '2026-12-18', '09:00', array[(select id from equipes where nome = 'Alimentos'), (select id from equipes where nome = 'Ambiental')])$$, 'fiscal agendando junto com outra equipe');
+select teste.como('00000000-0000-0000-0000-00000000000d');
 insert into agendamentos (titulo, dia, hora, equipes, endereco) values ('Vistoria conjunta', '2026-12-18', '09:00',
   array[(select id from equipes where nome = 'Alimentos'), (select id from equipes where nome = 'Ambiental')], 'Rua das Flores, 100, Indaial');
 select teste.igual((select equipe_id from agendamentos where titulo = 'Vistoria conjunta'), (select id from equipes where nome = 'Alimentos'), 'primeira equipe vira a cor');
+select teste.como('00000000-0000-0000-0000-00000000000b');
+select teste.igual((select count(*) from agendamentos where titulo = 'Vistoria conjunta'), 1::bigint, 'fiscal vê o agendamento conjunto que inclui a equipe dele');
+update agendamentos set titulo = 'mudado' where titulo = 'Vistoria conjunta';
+select teste.igual((select count(*) from agendamentos where titulo = 'Vistoria conjunta'), 1::bigint, 'fiscal não muda agendamento conjunto com outra equipe');
 select teste.falha($$insert into agendamentos (titulo, dia, hora, equipes) values ('Sem equipe', '2026-12-18', '09:00', '{}')$$, 'agendamento sem equipe');
 select teste.falha($$insert into agendamentos (titulo, dia, hora, equipes) values ('Só Saúde', '2026-12-18', '09:00', array[(select id from equipes where nome = 'Saúde')])$$, 'fiscal agendando só para outra equipe');
 select teste.igual((select equipes from agendamentos where titulo = 'Vistoria padaria'), array[(select id from equipes where nome = 'Alimentos')], 'agendamento antigo ganhou a lista de equipes');
@@ -172,12 +198,27 @@ update retornos set em_contato = true where estabelecimento = 'Mercado Exemplo';
 select teste.igual((select em_contato from retornos where estabelecimento = 'Mercado Exemplo'), true, 'fiscal marca o retorno como em contato');
 -- Usuário não muda pelo app.
 select teste.falha($$update perfis set usuario = 'outro.nome' where id = '00000000-0000-0000-0000-00000000000b'$$, 'mudar o próprio usuário pelo app');
--- Alertas do Diário Oficial: qualquer liberado cria; só o autor ou quem vê tudo apaga.
+-- Alertas do Diário Oficial: cada pessoa vê e apaga só os próprios; a mesma palavra pode ser alerta de outra pessoa.
 insert into doe_alertas (termo) values ('vigilância sanitária');
-select teste.falha($$insert into doe_alertas (termo) values ('Vigilância Sanitária ')$$, 'alerta repetido');
+select teste.falha($$insert into doe_alertas (termo) values ('Vigilância Sanitária ')$$, 'alerta repetido da mesma pessoa');
 select teste.como('00000000-0000-0000-0000-00000000000c');
+select teste.igual((select count(*) from doe_alertas), 0::bigint, 'outra fiscal não vê o alerta');
 delete from doe_alertas;
-select teste.igual((select count(*) from doe_alertas), 1::bigint, 'outra fiscal não apaga o alerta');
+insert into doe_alertas (termo) values ('vigilância sanitária');
+select teste.igual((select count(*) from doe_alertas), 1::bigint, 'outra fiscal cria o mesmo alerta para ela');
+select teste.como('00000000-0000-0000-0000-00000000000d');
+select teste.igual((select count(*) from doe_alertas), 0::bigint, 'nem quem vê tudo vê o alerta dos outros');
+delete from doe_alertas;
+set role postgres;
+select teste.igual((select count(*) from doe_alertas), 2::bigint, 'ninguém apagou o alerta dos outros');
+set role authenticated;
+select teste.como('00000000-0000-0000-0000-00000000000b');
+insert into mensagens (destino, para_pessoa, texto, cor) values ('pessoa', '00000000-0000-0000-0000-00000000000c', 'Oi Carla', 'verde');
+select teste.falha($$insert into mensagens (destino, para_pessoa, texto, cor) values ('pessoa', '00000000-0000-0000-0000-00000000000c', 'x', 'preto')$$, 'cor de mensagem fora da lista');
+select teste.como('00000000-0000-0000-0000-00000000000c');
+select teste.igual((select cor from mensagens where texto = 'Oi Carla'), 'verde', 'quem recebe vê a cor escolhida');
+select teste.como('00000000-0000-0000-0000-00000000000b');
+delete from mensagens where texto = 'Oi Carla';
 select teste.como('00000000-0000-0000-0000-00000000000d');
 insert into doe_edicoes (cd_jornal, numero, data, pdf_url) values (1, '1', current_date - 40, 'https://portal.doe.sea.sc.gov.br/repositorio/x.pdf'), (2, '2', current_date, 'https://portal.doe.sea.sc.gov.br/repositorio/y.pdf');
 insert into doe_publicacoes (id, data, termos) values (77, current_date - 40, '{Indaial}');
