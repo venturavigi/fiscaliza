@@ -213,10 +213,10 @@ set role postgres;
 select teste.igual((select count(*) from doe_alertas), 2::bigint, 'ninguém apagou o alerta dos outros');
 set role authenticated;
 select teste.como('00000000-0000-0000-0000-00000000000b');
-insert into mensagens (destino, para_pessoa, texto, cor) values ('pessoa', '00000000-0000-0000-0000-00000000000c', 'Oi Carla', 'verde');
+insert into mensagens (destino, para_pessoa, texto, cor) values ('pessoa', '00000000-0000-0000-0000-00000000000c', 'Oi Carla', 'vermelho');
 select teste.falha($$insert into mensagens (destino, para_pessoa, texto, cor) values ('pessoa', '00000000-0000-0000-0000-00000000000c', 'x', 'preto')$$, 'cor de mensagem fora da lista');
 select teste.como('00000000-0000-0000-0000-00000000000c');
-select teste.igual((select cor from mensagens where texto = 'Oi Carla'), 'verde', 'quem recebe vê a cor escolhida');
+select teste.igual((select cor from mensagens where texto = 'Oi Carla'), 'vermelho', 'quem recebe vê a cor escolhida (vermelha também)');
 select teste.como('00000000-0000-0000-0000-00000000000b');
 delete from mensagens where texto = 'Oi Carla';
 select teste.como('00000000-0000-0000-0000-00000000000d');
@@ -261,18 +261,32 @@ select teste.falha($$insert into enderecos (logradouro) values ('Rua Teste')$$, 
 select teste.como('00000000-0000-0000-0000-00000000000d');
 insert into enderecos (logradouro) values ('Rua Tiradentes');
 select teste.igual((select count(*) from enderecos), 1::bigint, 'administrativo cadastra rua');
--- Arquivos: qualquer liberado ajusta área e título (tabela editável).
+-- Aba Arquivos: só quem não é Fiscal muda nome e descrição; o texto de arquivo antigo qualquer liberado guarda uma vez.
+select teste.como('00000000-0000-0000-0000-00000000000b');
+update arquivos set nome = 'mudado.pdf', descricao = 'tentativa';
+select teste.igual((select nome from arquivos limit 1), 'roteiro.pdf', 'fiscal não muda o nome na aba Arquivos');
+select arquivo_guardar_texto((select id from arquivos limit 1), '4721-1/02 | Padaria');
+select arquivo_guardar_texto((select id from arquivos limit 1), 'outro texto');
+select teste.igual((select texto from arquivos limit 1), '4721-1/02 | Padaria', 'texto guardado só quando estava vazio');
+select teste.como('00000000-0000-0000-0000-00000000000d');
+update arquivos set nome = 'Roteiro de padarias.pdf', descricao = 'Usado nas vistorias de padaria';
+select teste.igual((select descricao from arquivos limit 1), 'Usado nas vistorias de padaria', 'administrativo muda nome e descrição');
+select teste.falha($$update arquivos set descricao = repeat('x', 2001)$$, 'descrição até 2000 letras');
+update arquivos set aba = 'legislacao';
+-- Arquivos da Legislação: qualquer liberado ajusta área e título (tabela editável).
 select teste.como('00000000-0000-0000-0000-00000000000b');
 update arquivos set area = 'Alimentos', titulo = 'Roteiro de inspeção';
 select teste.igual((select area from arquivos limit 1), 'Alimentos', 'fiscal ajusta a área de um arquivo');
-select teste.igual((select aba from arquivos limit 1), 'arquivos', 'arquivo novo fica na aba Arquivos');
 select teste.falha($$update arquivos set aba = 'outra'$$, 'aba só arquivos ou legislacao');
-update arquivos set aba = 'legislacao', texto = 'Art. 5º A área de manipulação deve ter lavatório exclusivo.';
+update arquivos set texto = 'Art. 5º A área de manipulação deve ter lavatório exclusivo.';
 select teste.igual((select count(*) from buscar_arquivos('MANIPULACAO lavatorio', 'legislacao')), 1::bigint, 'busca dentro do arquivo sem acento');
 select teste.igual((select count(*) from buscar_arquivos('manipulação geladeira', 'legislacao')), 0::bigint, 'busca exige todas as palavras');
 select teste.igual((select count(*) from buscar_arquivos('lavatório', 'arquivos')), 0::bigint, 'busca só na aba pedida');
 select teste.igual((select trecho like '%manipulação%' from buscar_arquivos('manipulacao', 'legislacao')), true, 'trecho do achado');
+select teste.falha($$update arquivos set aba = 'arquivos'$$, 'fiscal não traz arquivo para a aba Arquivos');
+select teste.como('00000000-0000-0000-0000-00000000000d');
 update arquivos set aba = 'arquivos';
+select teste.como('00000000-0000-0000-0000-00000000000b');
 -- Modelos de Documentos RH: Fiscal usa, mas não inclui.
 select teste.falha($$insert into rh_modelos (nome, texto) values ('Modelo X', 'Eu {{Nome completo}}')$$, 'fiscal incluindo modelo de documento');
 select teste.como('00000000-0000-0000-0000-00000000000d');
@@ -315,7 +329,7 @@ select teste.igual((select count(*) from mensagens), 2::bigint, 'quem enviou apa
 -- Post-its: quem vê todas as equipes não cria nem vê post-it de equipe que não é a dele.
 select teste.como('00000000-0000-0000-0000-00000000000a');
 select teste.falha($$insert into postits (texto, equipe_id) values ('recado', (select id from equipes where nome = 'Alimentos'))$$, 'administrador criando post-it de equipe que não é a dele');
-insert into postits (texto) values ('lembrete da Ana');
+insert into postits (texto, cor) values ('lembrete da Ana', 'vermelho');
 select teste.igual((select count(*) from postits), 1::bigint, 'administrador só vê o próprio post-it');
 select teste.como('00000000-0000-0000-0000-00000000000b');
 select teste.igual((select count(*) from postits where texto = 'lembrete da Ana'), 0::bigint, 'post-it pessoal só para quem criou');

@@ -440,3 +440,55 @@ button.vs-ag-hora:hover{color:var(--accent);background:color-mix(in srgb,var(--a
 .vs-msg-texto{white-space:pre-wrap;background:var(--pc);color:#1f2937;padding:14px;border-radius:8px;font-size:14px;line-height:1.5}
 @keyframes vs-vibra{0%,62%,100%{transform:rotate(0)}66%{transform:rotate(-2.5deg)}70%{transform:rotate(2.5deg)}74%{transform:rotate(-2deg)}78%{transform:rotate(2deg)}82%{transform:rotate(-1deg)}86%{transform:rotate(0)}}
 @media (prefers-reduced-motion:reduce){.vs .vs-msg-nova{animation:none;outline:3px solid #f59e0b}}
+
+/* Aba Arquivos: cartões, envio e visualizador com busca de vários itens */
+.vs-arq-numeros{display:flex;gap:8px;flex-wrap:wrap}
+.vs-arq-numeros span{padding:6px 12px;border-radius:999px;background:var(--surface-2);border:1px solid var(--line);font-size:12.5px;color:var(--muted)}
+.vs-arq-numeros b{color:var(--text)}
+.vs-arq-envio{padding:18px 20px;border-radius:16px}
+.vs-arq-envio-emoji{font-size:34px;line-height:1}
+.vs-arq-envio-txt{display:flex;flex-direction:column;gap:2px;flex:1;min-width:200px}
+.vs-arq-filtros{margin:14px 0 4px;align-items:flex-start}
+.vs-arq-filtros input[type=search]{flex:1;min-width:240px;max-width:520px}
+.vs-arq-filtros .vs-botoes-eq{margin:0}
+.vs-arq-grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px;margin-top:10px}
+.vs-arq-card{position:relative;display:flex;flex-direction:column;border:1px solid var(--line);border-radius:14px;background:var(--surface);overflow:hidden;transition:transform .15s,box-shadow .15s,border-color .15s}
+.vs-arq-card::before{content:"";height:5px;background:var(--tc)}
+.vs-arq-card:hover{transform:translateY(-3px);box-shadow:0 10px 24px rgba(2,6,23,.12);border-color:color-mix(in srgb,var(--tc) 45%,var(--line))}
+.vs .vs-arq-abrir{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;gap:5px;padding:14px 14px 8px;flex:1}
+.vs-arq-abrir:focus-visible{outline:3px solid var(--accent-soft)}
+.vs-arq-emoji{font-size:34px;line-height:1;width:54px;height:54px;display:grid;place-items:center;border-radius:14px;background:color-mix(in srgb,var(--tc) 12%,transparent);transition:transform .2s}
+.vs-arq-card:hover .vs-arq-emoji{transform:rotate(-6deg) scale(1.08)}
+.vs-arq-tipo{font-size:11px;font-weight:700;letter-spacing:.03em;text-transform:uppercase;color:var(--tc)}
+.vs-arq-titulo{font-weight:700;font-size:14.5px;line-height:1.3;overflow-wrap:anywhere}
+.vs-arq-desc{font-size:12.5px;color:var(--muted);line-height:1.4;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;white-space:pre-wrap}
+.vs-arq-trecho{font-size:12px;font-style:italic;background:color-mix(in srgb,#facc15 18%,transparent);border-radius:8px;padding:5px 7px;overflow-wrap:anywhere}
+.vs-arq-rodape{display:flex;justify-content:space-between;align-items:center;gap:6px;padding:8px 10px 10px 14px;border-top:1px dashed var(--line);font-size:11.5px}
+.vs-arq-rodape .muted{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.vs-arq-botoes{display:flex;gap:4px;flex-shrink:0}
+.vs .vs-arq-botoes button{padding:4px 8px;font-size:13px;box-shadow:none;border-radius:8px}
+.vs-arq-nada{text-align:center;padding:30px 10px;color:var(--muted)}
+.vs-arq-nada div{font-size:46px}
+.vs-arq-vis-desc{margin:-4px 0 10px;color:var(--muted);white-space:pre-wrap}
+.vs-arq-busca{padding:12px 14px;border-radius:12px;background:var(--surface-2);border:1px solid var(--line);margin-bottom:10px}
+.vs-arq-busca textarea{font-family:ui-monospace,Consolas,monospace;font-size:12.5px}
+.vs-abas-mini{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:10px}
+.vs .vs-abas-mini button,.vs-dlg .vs-abas-mini button{border:0;border-bottom:3px solid transparent;border-radius:0;background:transparent;box-shadow:none;padding:7px 12px;font-weight:600;color:var(--muted)}
+.vs-abas-mini button.ativo{color:var(--accent);border-bottom-color:var(--accent)}
+.vs-arq-res,.vs-arq-doc{max-height:52vh;overflow:auto}
+.vs-arq-item{border:1px solid var(--line);border-left:4px solid #16a34a;border-radius:10px;padding:8px 12px;margin:8px 0}
+.vs-arq-item.vazio{border-left-color:#dc2626;opacity:.85}
+.vs-arq-item h4{margin:0 0 4px;font-size:13.5px;display:flex;gap:8px;align-items:flex-start}
+.vs-arq-badge{flex-shrink:0;min-width:24px;padding:1px 7px;border-radius:999px;background:#16a34a;color:#fff;font-size:12px;text-align:center}
+.vs-arq-item.vazio .vs-arq-badge{background:#dc2626}
+.vs-arq-item ul{margin:0;padding:0;list-style:none}
+.vs-arq-item li{border-top:1px dashed var(--line)}
+.vs-arq-item li button{display:block;width:100%;text-align:left;padding:5px 2px;font-size:12.5px;line-height:1.45;color:var(--text);overflow-wrap:anywhere}
+.vs-arq-item li button:hover{background:var(--surface-2)}
+.vs-arq-item mark,.vs-arq-doc .alvo{background:#fde047;color:#1f2937;border-radius:3px}
+.vs-arq-doc{font-size:12.5px;line-height:1.5;border:1px solid var(--line);border-radius:10px;padding:6px 10px;background:var(--surface-2)}
+.vs-arq-doc div{display:flex;gap:10px;white-space:pre-wrap;overflow-wrap:anywhere;content-visibility:auto;contain-intrinsic-size:auto 19px}
+.vs-arq-doc div small{flex-shrink:0;width:42px;text-align:right;color:var(--muted);user-select:none}
+.vs-arq-doc h4{margin:10px 0 4px;color:var(--accent)}
+.vs-arq-doc .alvo{padding:2px 0}
+@media (max-width:640px){.vs-arq-grade{grid-template-columns:1fr 1fr}.vs-arq-emoji{width:44px;height:44px;font-size:28px}}
