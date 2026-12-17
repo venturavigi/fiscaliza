@@ -44,7 +44,7 @@ async function resetarSenha(p) {
   catch (err) { toast(msgErro(err)); }
 }
 
-const TABELAS = { informes: 'Informe', avisos: 'Aviso', postits: 'Post-it', agendamentos: 'Agenda', retornos: 'Retorno', normas: 'Norma',
+const TABELAS = { rh_modelos: 'Modelo RH', arquivos: 'Arquivo', informes: 'Informe', avisos: 'Aviso', postits: 'Post-it', agendamentos: 'Agenda', retornos: 'Retorno', normas: 'Norma',
   norma_eventos: 'Linha do tempo', sinonimos: 'Sinônimos', legis_fontes: 'Fonte da coleta', doe_alertas: 'Alerta do Diário Oficial', arquivos: 'Arquivo', equipes: 'Equipe', perfis: 'Usuário' };
 
 function Pessoas() {

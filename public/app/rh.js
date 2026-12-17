@@ -1,14 +1,20 @@
 /* Aba Documentos RH: a pessoa escolhe o documento, confere os campos (já preenchidos com os dados dela) e baixa o PDF pronto.
    Os dados pessoais (CPF, endereço, cargo…) ficam na tabela dados_pessoais, que só a própria pessoa vê.
-   O que a pessoa escrever num documento e ainda não estava nos dados dela é guardado para os próximos. */
-import { html, useState, useEffect, S, q, tentar, Campo, hojeISO, useDados, toast, msgErro } from './base.js?v=5';
+   O que a pessoa escrever num documento e ainda não estava nos dados dela é guardado para os próximos.
+   Cada PDF gerado fica em "Meus documentos" (tabela rh_documentos, só a pessoa vê): baixar de novo, editar ou excluir.
+   Administrativo, Coordenação e Administrador incluem modelos novos a partir de um arquivo Word/LibreOffice (rh_modelos). */
+import { html, useState, useEffect, useMemo, S, q, tentar, confirmar, Campo, Janela, hojeISO, useDados, toast, msgErro, veTudo, quandoBR } from './base.js?v=5';
 import { MODELOS, CAMPOS_PERFIL, valoresIniciais, partes } from './rh-modelos.js?v=2';
-import { IMAGENS, baixarPDF } from './rh-pdf.js?v=1';
+import { IMAGENS, baixarPDF } from './rh-pdf.js?v=2';
+import { textoDoModelo, modeloDeTexto } from './rh-importar.js?v=1';
+import { lerArquivo, extensao } from './ler-arquivo.js?v=1';
 
 const mascaraCPF = (v) => v.replace(/\D/g, '').slice(0, 11).replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d{1,2})$/, '$1-$2');
 const mascaraTel = (v) => { const d = v.replace(/\D/g, '').slice(0, 11); return d.length <= 2 ? d : d.length <= 6 ? `(${d.slice(0, 2)}) ${d.slice(2)}` : d.length <= 10 ? `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}` : `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`; };
 const mascara = (k, v) => (k === 'cpf' ? mascaraCPF(v) : k === 'telefone' ? mascaraTel(v) : v);
 const tipoInput = (c) => (c.tipo === 'data' ? 'date' : c.tipo === 'hora' ? 'time' : c.tipo === 'numero' ? 'number' : 'text');
+const CABECALHOS = { saude: 'Secretaria de Saúde (com rodapé da Vigilância)', prefeitura: 'Prefeitura de Indaial (brasão)', nenhum: 'Sem cabeçalho' };
+const nomeArquivo = (modelo, v) => (modelo.nome + ' - ' + (v.nome_completo || 'documento')).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w -]+/g, '').replace(/\s+/g, ' ').trim() + '.pdf';
 
 function useMeusDados() {
   return useDados(async () => {
@@ -20,6 +26,16 @@ async function guardarDados(novos) {
   const limpo = Object.fromEntries(Object.entries(novos).map(([k, v]) => [k, String(v ?? '').trim().slice(0, 200)]).filter(([, v]) => v));
   const { error } = await S.sb.from('dados_pessoais').upsert({ id: S.user.id, dados: limpo });
   if (error) throw error;
+}
+
+/* Modelos prontos + os enviados pela equipe. Se a tabela rh_modelos ainda não existir, ficam só os prontos. */
+function useModelos() {
+  const { dados, recarregar } = useDados(async () => {
+    const { data, error } = await S.sb.from('rh_modelos').select('*').order('nome');
+    return error ? [] : data;
+  }, ['rh_modelos']);
+  const extras = useMemo(() => (dados || []).map((r) => { try { return { ...modeloDeTexto(r), registro: r }; } catch (e) { return null; } }).filter(Boolean), [dados]);
+  return { modelos: [...MODELOS, ...extras], extras, recarregar };
 }
 
 function MeusDados({ dados, onSalvo }) {
@@ -39,31 +55,32 @@ function MeusDados({ dados, onSalvo }) {
 /* Tabela editável (horas extras, dias de folga, horários). */
 function Linhas({ campo, valor, onTroca }) {
   const vazia = () => Object.fromEntries(campo.colunas.map((c) => [c.k, c.padrao || '']));
-  const mudar = (i, k, x) => onTroca(valor.map((l, j) => (j === i ? { ...l, [k]: x } : l)));
+  const lista = Array.isArray(valor) && valor.length ? valor : [vazia()];
+  const mudar = (i, k, x) => onTroca(lista.map((l, j) => (j === i ? { ...l, [k]: x } : l)));
   return html`<div class="vs-campo"><span>${campo.rotulo}</span>
     <div class="vs-rh-linhas">
-      ${valor.map((l, i) => html`<div class="vs-rh-linha">
+      ${lista.map((l, i) => html`<div class="vs-rh-linha">
         ${campo.colunas.map((c) => html`<label class="vs-campo"><small>${c.rotulo}</small>${c.opcoes
           ? html`<select value=${l[c.k] || ''} onChange=${(e) => mudar(i, c.k, e.target.value)}>${c.opcoes.map((o) => html`<option value=${o} selected=${l[c.k] === o}>${o}</option>`)}</select>`
           : html`<input type=${tipoInput(c)} value=${l[c.k] || ''} placeholder=${c.dica || ''} onInput=${(e) => mudar(i, c.k, e.target.value)} />`}</label>`)}
-        <button type="button" class="link-btn danger-btn" title="Tirar esta linha" disabled=${valor.length < 2} onClick=${() => onTroca(valor.filter((_, j) => j !== i))}>✕</button>
+        <button type="button" class="link-btn danger-btn" title="Tirar esta linha" disabled=${lista.length < 2} onClick=${() => onTroca(lista.filter((_, j) => j !== i))}>✕</button>
       </div>`)}
-      <button type="button" class="vs-rh-mais" onClick=${() => onTroca([...valor, vazia()])}>+ Mais uma linha</button>
+      <button type="button" class="vs-rh-mais" onClick=${() => onTroca([...lista, vazia()])}>+ Mais uma linha</button>
     </div></div>`;
 }
 
 /* Prévia na tela, com os mesmos blocos do PDF. */
 const Rico = ({ texto }) => partes(texto).map((p) => (p.negrito ? html`<b>${p.texto}</b>` : p.texto));
-function Previa({ modelo, blocos }) {
-  const img = IMAGENS[modelo.cabecalho] || IMAGENS.saude;
+function Previa({ cabecalho, blocos }) {
+  const img = IMAGENS[cabecalho] || IMAGENS.saude;
   return html`<div class="vs-doc-folha" aria-label="Prévia do documento">
-    ${img.topo ? html`<img class=${'vs-doc-topo ' + modelo.cabecalho} src=${img.topo} alt="" />` : ''}
+    ${img.topo ? html`<img class=${'vs-doc-topo ' + cabecalho} src=${img.topo} alt="" />` : ''}
     ${blocos.map((b) => {
       if (b.t === 'espaco') return html`<div style=${'height:' + b.h + 'px'}></div>`;
       if (b.t === 'esq') return html`<div class="vs-doc-esq">${b.linhas.map((l) => html`<div><${Rico} texto=${l} /></div>`)}</div>`;
       if (b.t === 'titulo') return html`<h3 class=${'vs-doc-tit' + (b.centro ? ' centro' : '') + (b.sublinhado ? ' sub' : '')}>${b.texto}</h3>`;
       if (b.t === 'p') return html`<p class=${(b.recuo ? 'recuo ' : '') + (b.italico ? 'ital' : '')}><${Rico} texto=${b.texto} /></p>`;
-      if (b.t === 'direita') return html`<p style="text-align:right">${b.texto}</p>`;
+      if (b.t === 'direita') return html`<p style="text-align:right"><${Rico} texto=${b.texto} /></p>`;
       if (b.t === 'opcoes') return html`<p style="text-align:center;white-space:pre">${b.texto}</p>`;
       if (b.t === 'nota') return html`<p class="vs-doc-nota">${b.texto}</p>`;
       if (b.t === 'assinatura') return html`<div class="vs-doc-ass"><span></span>${b.texto}</div>`;
@@ -75,50 +92,157 @@ function Previa({ modelo, blocos }) {
   </div>`;
 }
 
-function Documento({ modelo, dados, onVoltar, onDadosMudaram }) {
-  const [v, set] = useState(() => valoresIniciais(modelo, dados, hojeISO()));
-  const [ocupado, setOcupado] = useState(false);
-  const blocos = modelo.montar(v);
+function Formulario({ modelo, v, set }) {
   const campos = modelo.campos.filter((c) => !c.se || c.se(v));
+  return html`<div class="vs-form">
+    ${campos.map((c) => c.tipo === 'linhas' ? html`<${Linhas} campo=${c} valor=${v[c.k]} onTroca=${(x) => set({ ...v, [c.k]: x })} />`
+      : html`<${Campo} rotulo=${(c.perfil ? '👤 ' : '') + c.rotulo} dica=${c.dica}>${c.opcoes
+        ? html`<select value=${v[c.k] || ''} onChange=${(e) => set({ ...v, [c.k]: e.target.value })}>${c.opcoes.map((o) => html`<option value=${o} selected=${v[c.k] === o}>${o || '—'}</option>`)}</select>`
+        : html`<input type=${tipoInput(c)} min=${c.tipo === 'numero' ? 0 : undefined} value=${v[c.k] || ''} onInput=${(e) => set({ ...v, [c.k]: mascara(c.k, e.target.value) })} />`}<//>`)}
+  </div>`;
+}
+
+/* Preencher um documento (novo ou do histórico) e gerar o PDF. */
+function Documento({ modelo, dados, salvo, onVoltar, onDadosMudaram }) {
+  const [v, set] = useState(() => (salvo ? { ...valoresIniciais(modelo, dados, hojeISO()), ...salvo.valores } : valoresIniciais(modelo, dados, hojeISO())));
+  const [ocupado, setOcupado] = useState(false), [docId, setDocId] = useState(salvo?.id || null);
+  const blocos = modelo.montar(v);
   const gerar = async () => {
     setOcupado(true);
     try {
-      const nome = (modelo.nome + ' - ' + (v.nome_completo || 'documento')).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w -]+/g, '').replace(/\s+/g, ' ').trim() + '.pdf';
-      await baixarPDF(modelo, blocos, nome);
+      await baixarPDF(modelo, blocos, nomeArquivo(modelo, v));
+      // Fica no histórico ("Meus documentos").
+      const reg = { modelo: String(modelo.id), modelo_nome: modelo.nome, cabecalho: modelo.cabecalho, valores: v, blocos };
+      const r = docId ? await S.sb.from('rh_documentos').update(reg).eq('id', docId).select('id').single() : await S.sb.from('rh_documentos').insert(reg).select('id').single();
+      if (!r.error) setDocId(r.data.id);
       // Guarda nos dados da pessoa o que foi escrito e ainda não estava lá (CPF, cargo, telefone…).
       const novos = {};
       for (const c of modelo.campos) if (c.perfil && String(v[c.k] || '').trim() && !String(dados[c.k] || '').trim()) novos[c.k] = v[c.k];
-      if (Object.keys(novos).length) { await guardarDados({ ...dados, ...novos }); onDadosMudaram?.(); toast('PDF gerado. Os dados novos foram guardados para os próximos documentos.'); }
-      else toast('PDF gerado.');
+      if (Object.keys(novos).length) { await guardarDados({ ...dados, ...novos }); onDadosMudaram?.(); }
+      toast('PDF gerado' + (r.error ? '.' : docId ? ' e documento atualizado em Meus documentos.' : ' e guardado em Meus documentos.') + (Object.keys(novos).length ? ' Os dados novos foram guardados para os próximos documentos.' : ''));
+      dispatchEvent(new Event('vs-mudou'));
     } catch (e) { toast(msgErro(e)); } finally { setOcupado(false); }
   };
   return html`<div class="vs-grade vs-rh-doc">
     <div class="panel">
       <div class="vs-cab"><h2>${modelo.icone} ${modelo.nome}</h2><button class="link-btn" onClick=${onVoltar}>← Outros documentos</button></div>
-      <p class="note">Os campos com 👤 vêm dos seus dados. Confira, complete e clique em Gerar PDF.</p>
-      <div class="vs-form">
-        ${campos.map((c) => c.tipo === 'linhas' ? html`<${Linhas} campo=${c} valor=${v[c.k]} onTroca=${(x) => set({ ...v, [c.k]: x })} />`
-          : html`<${Campo} rotulo=${(c.perfil ? '👤 ' : '') + c.rotulo} dica=${c.dica}>${c.opcoes
-            ? html`<select value=${v[c.k] || ''} onChange=${(e) => set({ ...v, [c.k]: e.target.value })}>${c.opcoes.map((o) => html`<option value=${o} selected=${v[c.k] === o}>${o}</option>`)}</select>`
-            : html`<input type=${tipoInput(c)} min=${c.tipo === 'numero' ? 1 : undefined} value=${v[c.k] || ''} onInput=${(e) => set({ ...v, [c.k]: mascara(c.k, e.target.value) })} />`}<//>`)}
-      </div>
-      <div class="vs-acoes"><button class="primary" disabled=${ocupado} onClick=${gerar}>${ocupado ? 'Gerando…' : '📄 Gerar PDF'}</button></div>
+      <p class="note">${docId ? 'Editando um documento de Meus documentos. ' : ''}Os campos com 👤 vêm dos seus dados. Confira, complete e clique em Gerar PDF.</p>
+      <${Formulario} modelo=${modelo} v=${v} set=${set} />
+      <div class="vs-acoes"><button class="primary" disabled=${ocupado} onClick=${gerar}>${ocupado ? 'Gerando…' : docId ? '📄 Gerar PDF de novo' : '📄 Gerar PDF'}</button></div>
     </div>
-    <${Previa} modelo=${modelo} blocos=${blocos} />
+    <${Previa} cabecalho=${modelo.cabecalho} blocos=${blocos} />
+  </div>`;
+}
+
+/* Novo modelo a partir de um arquivo (ou edição de um modelo enviado antes). */
+const AJUDA = `Como funciona o texto do modelo: cada parágrafo fica separado por uma linha em branco. {{Nome do campo}} é o que será preenchido
+(os campos com o mesmo nome de "Meus dados", como {{Nome completo}}, {{CPF}} e {{Cargo}}, vêm sozinhos). Tipos: {{Início:data}}, {{Horário:hora}},
+{{Dias:numero}} e {{Dias:extenso}} (o número por extenso). {{hoje}} é a data do documento. # TÍTULO, ## TÍTULO CENTRALIZADO, >> texto à direita,
+[assinatura: Chefia Imediata], [tabela: Data | Horário | Motivo] e [nota: texto pequeno].`;
+function ParagrafosDeTexto(t) { return String(t || '').split('\n').map((texto) => ({ texto, alinhar: '' })); }
+
+function ImportarModelo({ registro, onFechar }) {
+  const [f, set] = useState(() => (registro ? { nome: registro.nome, icone: registro.icone, descricao: registro.descricao, cabecalho: registro.cabecalho, texto: registro.texto, arquivo_nome: registro.arquivo_nome }
+    : { nome: '', icone: '📝', descricao: '', cabecalho: 'saude', texto: '', arquivo_nome: '' }));
+  const [lendo, setLendo] = useState(''), [ocupado, setOcupado] = useState(false);
+  const modelo = useMemo(() => { try { return modeloDeTexto({ id: 'previa', ...f }); } catch (e) { return null; } }, [f.texto, f.cabecalho, f.nome]);
+  const [v, setV] = useState({});
+  useEffect(() => { if (modelo) setV((x) => ({ ...valoresIniciais(modelo, {}, hojeISO()), ...x })); }, [modelo]);
+  const arquivo = async (e) => {
+    const a = e.target.files?.[0]; if (!a) return;
+    setLendo('Lendo ' + a.name + '…');
+    try {
+      const r = await lerArquivo(a);
+      const ps = r.paragrafos || ParagrafosDeTexto(r.texto);
+      const texto = textoDoModelo(ps);
+      if (!texto.trim()) throw new Error('Não achei texto neste arquivo. Salve como .docx, .odt ou PDF com texto e tente de novo.');
+      const primeiro = (texto.match(/^#{1,2}\s+(.+)$/m) || [])[1];
+      set({ ...f, texto, arquivo_nome: a.name, cabecalho: r.cabecalhoImagem === false && extensao(a.name) !== 'pdf' ? 'nenhum' : f.cabecalho,
+        nome: f.nome || (primeiro ? primeiro.charAt(0) + primeiro.slice(1).toLowerCase() : a.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim()).slice(0, 120) });
+      toast('Arquivo lido. Confira os campos achados e o texto do modelo.');
+    } catch (err) { toast(msgErro(err)); } finally { setLendo(''); e.target.value = ''; }
+  };
+  const salvar = async (e) => {
+    e.preventDefault(); setOcupado(true);
+    try {
+      const reg = { nome: f.nome.trim(), icone: (f.icone || '📝').slice(0, 8), descricao: f.descricao.trim().slice(0, 300), cabecalho: f.cabecalho, texto: f.texto.trim(), arquivo_nome: f.arquivo_nome || '' };
+      await q(registro ? S.sb.from('rh_modelos').update(reg).eq('id', registro.id) : S.sb.from('rh_modelos').insert(reg));
+      toast(registro ? 'Modelo salvo.' : 'Modelo incluído. Todos já podem usar.'); dispatchEvent(new Event('vs-mudou')); onFechar();
+    } catch (err) { toast(/rh_modelos/.test(msgErro(err)) ? 'Falta rodar o arquivo supabase/rh-arquivos-areas.sql no SQL Editor do Supabase.' : msgErro(err)); } finally { setOcupado(false); }
+  };
+  const campos = modelo?.campos || [];
+  return html`<${Janela} larga titulo=${registro ? 'Editar modelo' : 'Novo modelo de documento'} onFechar=${onFechar}>
+    <form class="vs-form" onSubmit=${salvar}>
+      <${Campo} rotulo="Arquivo do modelo (Word .docx, LibreOffice .odt, .doc, PDF ou texto)" dica="O app lê o arquivo e troca as linhas em branco (____) por campos, como nos modelos que já existem. Confira e corrija abaixo.">
+        <input type="file" accept=".docx,.odt,.doc,.pdf,.txt,.rtf" onChange=${arquivo} /><//>
+      ${lendo ? html`<p class="muted">${lendo}</p>` : ''}
+      <div class="vs-2c">
+        <${Campo} rotulo="Nome do documento"><input required minlength="2" maxlength="120" value=${f.nome} onInput=${(e) => set({ ...f, nome: e.target.value })} /><//>
+        <${Campo} rotulo="Cabeçalho do PDF"><select value=${f.cabecalho} onChange=${(e) => set({ ...f, cabecalho: e.target.value })}>
+          ${Object.entries(CABECALHOS).map(([k, t]) => html`<option value=${k} selected=${f.cabecalho === k}>${t}</option>`)}</select><//>
+        <${Campo} rotulo="Ícone"><input maxlength="8" value=${f.icone} onInput=${(e) => set({ ...f, icone: e.target.value })} style="width:80px" /><//>
+        <${Campo} rotulo="Descrição curta (opcional)"><input maxlength="300" value=${f.descricao} onInput=${(e) => set({ ...f, descricao: e.target.value })} /><//>
+      </div>
+      ${campos.length ? html`<div class="vs-campo"><span>Campos achados (${campos.length})</span><div class="vs-rh-chips">
+        ${campos.map((c) => html`<span class=${'vs-rh-chip' + (c.perfil ? ' perfil' : '')} title=${c.perfil ? 'Vem de Meus dados' : 'A pessoa preenche'}>${c.perfil ? '👤 ' : ''}${c.rotulo}${c.tipo && c.tipo !== 'linhas' ? ' · ' + c.tipo : ''}</span>`)}
+      </div></div>` : ''}
+      <div class="vs-grade vs-rh-imp">
+        <${Campo} rotulo="Texto do modelo" dica=${AJUDA}><textarea rows="22" required value=${f.texto} onInput=${(e) => set({ ...f, texto: e.target.value })} class="vs-rh-texto"></textarea><//>
+        <div>${modelo ? html`<${Formulario} modelo=${modelo} v=${v} set=${setV} /><${Previa} cabecalho=${f.cabecalho} blocos=${modelo.montar(v)} />` : ''}</div>
+      </div>
+      <div class="vs-acoes"><button type="button" onClick=${onFechar}>Cancelar</button><button class="primary" disabled=${ocupado || !f.texto.trim()}>${ocupado ? 'Salvando…' : 'Salvar modelo'}</button></div>
+    </form>
+  <//>`;
+}
+
+/* Histórico: documentos que a pessoa gerou. */
+function MeusDocumentos({ modelos, onEditar }) {
+  const { dados, erro } = useDados(() => q(S.sb.from('rh_documentos').select('*').order('atualizado_em', { ascending: false }).limit(300)), ['rh_documentos']);
+  const [filtro, setFiltro] = useState('');
+  if (erro) return html`<p class="note">${/rh_documentos/.test(erro) ? 'O histórico aparece depois que o arquivo supabase/rh-arquivos-areas.sql for rodado no Supabase.' : erro}</p>`;
+  if (!dados) return html`<p class="vs-vazio">Carregando…</p>`;
+  if (!dados.length) return html`<p class="vs-vazio">Nenhum documento gerado ainda. Os PDFs que você gerar ficam aqui.</p>`;
+  const lista = dados.filter((d) => !filtro || d.modelo === filtro);
+  const baixar = (d) => baixarPDF({ nome: d.modelo_nome, cabecalho: d.cabecalho }, d.blocos, nomeArquivo({ nome: d.modelo_nome }, d.valores || {})).catch((e) => toast(msgErro(e)));
+  const apagar = async (d) => { if (await confirmar(`Excluir "${d.modelo_nome}" de ${quandoBR(d.criado_em)} do seu histórico?`, { ok: 'Excluir', danger: true })) await tentar(() => q(S.sb.from('rh_documentos').delete().eq('id', d.id)), 'Documento excluído.').catch(() => {}); };
+  const resumo = (d) => { const x = d.valores || {}; return [x.c_inicio || x.inicio || x.dia, x.dias ? x.dias + ' dias' : '', x.motivo || x.c_motivo].filter(Boolean).map(String).join(' · '); };
+  const usados = [...new Set(dados.map((d) => d.modelo))];
+  return html`<div>
+    ${usados.length > 1 ? html`<div class="vs-botoes-eq" style="margin-bottom:10px"><button type="button" class=${!filtro ? 'ativo' : ''} onClick=${() => setFiltro('')}>Todos (${dados.length})</button>
+      ${usados.map((m) => html`<button type="button" class=${filtro === m ? 'ativo' : ''} onClick=${() => setFiltro(m)}>${dados.find((d) => d.modelo === m).modelo_nome}</button>`)}</div>` : ''}
+    <table class="vs-tab vs-rh-hist"><thead><tr><th>Documento</th><th>Detalhes</th><th>Gerado</th><th></th></tr></thead>
+    <tbody>${lista.map((d) => { const m = modelos.find((x) => String(x.id) === d.modelo);
+      return html`<tr><td><b>${m?.icone || '📄'} ${d.modelo_nome}</b></td><td class="muted">${resumo(d) || '—'}</td>
+        <td>${quandoBR(d.criado_em)}${d.atualizado_em && d.atualizado_em.slice(0, 16) !== d.criado_em.slice(0, 16) ? html`<br /><small class="muted">mudado ${quandoBR(d.atualizado_em)}</small>` : ''}</td>
+        <td class="acoes"><button onClick=${() => baixar(d)}>⬇ Baixar</button>
+          <button disabled=${!m} title=${m ? 'Abrir para mudar e gerar de novo' : 'O modelo deste documento foi apagado'} onClick=${() => onEditar(m, d)}>✏️ Editar</button>
+          <button class="danger-btn" onClick=${() => apagar(d)}>Excluir</button></td></tr>`; })}</tbody></table>
   </div>`;
 }
 
 export function DocumentosRH() {
   const { dados, recarregar } = useMeusDados();
-  const [modelo, setModelo] = useState(null), [editar, setEditar] = useState(false);
+  const { modelos, extras } = useModelos();
+  const [aberto, setAberto] = useState(null), [editar, setEditar] = useState(false), [importar, setImportar] = useState(null);
   if (!dados) return html`<div class="panel"><p class="vs-vazio">Carregando…</p></div>`;
-  if (modelo) return html`<${Documento} modelo=${modelo} dados=${dados} onVoltar=${() => setModelo(null)} onDadosMudaram=${recarregar} />`;
+  if (aberto) return html`<${Documento} key=${aberto.salvo?.id || aberto.modelo.id} modelo=${aberto.modelo} salvo=${aberto.salvo} dados=${dados} onVoltar=${() => setAberto(null)} onDadosMudaram=${recarregar} />`;
   const faltam = CAMPOS_PERFIL.filter(([k]) => !dados[k]).length;
+  const apagarModelo = async (m) => { if (await confirmar(`Apagar o modelo "${m.nome}"? Os documentos já gerados continuam em Meus documentos de cada pessoa.`, { ok: 'Apagar', danger: true })) await tentar(() => q(S.sb.from('rh_modelos').delete().eq('id', m.id)), 'Modelo apagado.').catch(() => {}); };
   return html`<div>
     <div class="panel">
-      <div class="vs-cab"><div><h2>Documentos RH</h2><p class="note">Escolha o documento. O app preenche com os seus dados e gera o PDF com o cabeçalho oficial, pronto para assinar.</p></div></div>
-      <div class="vs-rh-lista">${MODELOS.map((m) => html`<button type="button" class="vs-rh-card" onClick=${() => setModelo(m)}>
-        <span class="vs-rh-ic">${m.icone}</span><b>${m.nome}</b><small class="muted">${m.descricao}</small></button>`)}</div>
+      <div class="vs-cab"><div><h2>Documentos RH</h2><p class="note">Escolha o documento. O app preenche com os seus dados e gera o PDF com o cabeçalho oficial, pronto para assinar.</p></div>
+        ${veTudo() ? html`<button class="primary" onClick=${() => setImportar({})}>+ Novo modelo a partir de arquivo</button>` : ''}</div>
+      <div class="vs-rh-lista">${modelos.map((m) => html`<div class="vs-rh-card-caixa">
+        <button type="button" class="vs-rh-card" onClick=${() => setAberto({ modelo: m })}>
+          <span class="vs-rh-ic">${m.icone}</span><b>${m.nome}</b><small class="muted">${m.descricao || (m.personalizado ? 'Modelo enviado pela equipe.' : '')}</small></button>
+        ${m.personalizado && veTudo() ? html`<div class="vs-rh-card-acoes"><button type="button" class="link-btn" onClick=${() => setImportar({ registro: m.registro })}>Editar</button>
+          <button type="button" class="link-btn danger-btn" onClick=${() => apagarModelo(m)}>Apagar</button></div>` : ''}
+      </div>`)}</div>
+      ${extras.length ? '' : veTudo() ? html`<p class="note">Para incluir outro documento que hoje é feito no Word, clique em "+ Novo modelo a partir de arquivo" e escolha o arquivo.</p>` : ''}
+    </div>
+    <div class="panel">
+      <div class="vs-cab"><div><h2>Meus documentos</h2><p class="note">🔒 Só você vê. Baixe de novo, edite ou exclua os documentos que já gerou.</p></div></div>
+      <${MeusDocumentos} modelos=${modelos} onEditar=${(m, d) => setAberto({ modelo: m, salvo: d })} />
     </div>
     <div class="panel">
       <div class="vs-cab"><div><h2>Meus dados para documentos</h2>
@@ -126,5 +250,6 @@ export function DocumentosRH() {
         <button onClick=${() => setEditar(!editar)}>${editar ? 'Fechar' : 'Preencher meus dados'}</button></div>
       ${editar ? html`<${MeusDados} dados=${dados} onSalvo=${() => { recarregar(); setEditar(false); }} />` : ''}
     </div>
+    ${importar ? html`<${ImportarModelo} registro=${importar.registro} onFechar=${() => setImportar(null)} />` : ''}
   </div>`;
 }

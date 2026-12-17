@@ -328,3 +328,35 @@ button.vs-ag-hora:hover{color:var(--accent);background:color-mix(in srgb,var(--a
 .vs-ruas-busca{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:10px 0}
 .vs-ruas-busca input{flex:1;min-width:220px}
 .vs-atualizar{white-space:nowrap}
+/* Alertas do INMET no painel Hoje */
+.vs-inmet{margin-top:16px;padding-top:10px;border-top:1px solid var(--line);display:grid;gap:6px}
+.vs-inmet-cab{display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:600;color:var(--muted)}
+.vs-inmet-item{border-left:5px solid var(--ac);border-radius:8px;background:color-mix(in srgb,var(--ac) 14%,var(--surface))}
+.vs-inmet-tit{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:baseline;width:100%;text-align:left;background:none!important;border:0!important;box-shadow:none!important;padding:7px 10px!important;color:var(--text)}
+.vs-inmet-sev{font-size:11.5px;font-weight:700;padding:1px 7px;border-radius:999px;background:var(--ac);color:#1f2937}
+.vs-inmet-tit small{flex-basis:100%}
+.vs-inmet-det{padding:0 12px 10px;font-size:12.5px}
+.vs-inmet-det p{margin:0 0 6px}.vs-inmet-det ul{margin:0;padding-left:18px}
+/* Documentos RH: modelos enviados, histórico */
+.vs-rh-card-caixa{display:flex;flex-direction:column}
+.vs-rh-card-caixa .vs-rh-card{flex:1}
+.vs-rh-card-acoes{display:flex;gap:10px;justify-content:flex-end;padding:4px 6px 0}
+.vs-rh-chips{display:flex;flex-wrap:wrap;gap:6px}
+.vs-rh-chip{font-size:12px;padding:3px 9px;border-radius:999px;border:1px solid var(--line);background:var(--surface-2)}
+.vs-rh-chip.perfil{border-color:color-mix(in srgb,var(--accent) 45%,var(--line));background:color-mix(in srgb,var(--accent) 10%,var(--surface))}
+.vs-rh-imp{grid-template-columns:1fr 1fr;align-items:start}
+.vs-rh-imp .vs-doc-folha{transform:scale(.82);transform-origin:top left;width:122%;margin-top:10px}
+.vs-rh-texto{font-family:ui-monospace,Consolas,monospace;font-size:12.5px;line-height:1.5;font-weight:400!important}
+.vs-rh-hist td.acoes{white-space:nowrap}
+@media (max-width:900px){.vs-rh-imp{grid-template-columns:1fr}.vs-rh-imp .vs-doc-folha{transform:none;width:auto}}
+/* Arquivos: áreas, tabela editável, seleção */
+.vs-arq-areas{margin-top:14px;flex-wrap:wrap}
+.vs-arq-dica{flex-basis:100%}
+.vs-arq th.sel,.vs-arq td.sel{width:28px;text-align:center}
+.vs-arq tr.marcado td{background:color-mix(in srgb,var(--accent) 8%,var(--surface))}
+.vs-arq td select{min-width:130px;font-size:13px;padding:4px 6px}
+.vs-arq-titulo{display:block;width:100%;margin-top:4px;font-size:12.5px;padding:3px 6px!important;border-color:transparent!important;background:transparent!important}
+.vs-arq-titulo:hover,.vs-arq-titulo:focus{border-color:var(--line)!important;background:var(--surface)!important}
+.vs-arq-legis{font-size:12px;display:inline-block;margin-top:2px}
+.vs-arq td.num{white-space:nowrap}
+.vs-area-sel{font-size:12.5px;padding:3px 6px;min-width:120px}

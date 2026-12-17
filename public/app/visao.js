@@ -1,6 +1,6 @@
 /* Aba Visão Geral: previsão do tempo, informes gerais (com curtidas), o resumo do dia e os post-its (meus e da equipe). */
 import { html, useState, useEffect, S, q, tentar, confirmar, useDados, Autor, Janela, Campo, Etiqueta, equipesGravaveis, souAutor, podeModerar,
-  hojeISO, dataBR, deISO, DIAS_SEMANA, nomePessoa, nomeEquipe } from './base.js?v=5';
+  hojeISO, dataBR, deISO, DIAS_SEMANA, nomePessoa, nomeEquipe, funcao, msgErro } from './base.js?v=5';
 
 const CORES = { amarelo: '#fde68a', verde: '#bbf7d0', azul: '#bfdbfe', rosa: '#fbcfe8', laranja: '#fed7aa' };
 const podeMexer = (r) => souAutor(r) || podeModerar();
@@ -91,6 +91,30 @@ async function previsao() {
   try { sessionStorage.setItem('vs_tempo', JSON.stringify({ t: Date.now(), d: dias })); } catch (e) { /* sem espaço */ }
   return dias;
 }
+/* Avisos meteorológicos do INMET para Indaial (lidos pela função do servidor; guardados 10 minutos nesta aba). */
+async function alertasInmet() {
+  try { const c = JSON.parse(sessionStorage.getItem('vs_inmet') || 'null'); if (c && Date.now() - c.t < 600000) return c.d; } catch (e) { /* sem cache */ }
+  const d = await funcao({ acao: 'inmet_alertas' });
+  try { sessionStorage.setItem('vs_inmet', JSON.stringify({ t: Date.now(), d })); } catch (e) { /* sem espaço */ }
+  return d;
+}
+const quandoAviso = (s) => { const m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}:\d{2})/); return m ? `${m[3]}/${m[2]} ${m[4]}` : s || ''; };
+function AlertasInmet() {
+  const [d, setD] = useState(null), [erro, setErro] = useState(''), [aberto, setAberto] = useState(null);
+  useEffect(() => { let vivo = true; alertasInmet().then((x) => vivo && setD(x)).catch((e) => vivo && setErro(msgErro(e))); return () => { vivo = false; }; }, []);
+  const lista = d?.alertas || [];
+  return html`<div class="vs-inmet">
+    <div class="vs-inmet-cab"><span>⚠️ Alertas do INMET · Indaial</span><a href="https://alertas2.inmet.gov.br/" target="_blank" rel="noopener noreferrer" class="link-btn">Ver no INMET ↗</a></div>
+    ${erro ? html`<small class="muted">Não consegui ler os alertas agora.</small>` : !d ? html`<small class="muted">Carregando…</small>`
+      : !lista.length ? html`<small class="muted">Nenhum alerta para Indaial agora.</small>`
+      : lista.map((a) => html`<div class="vs-inmet-item" style=${'--ac:' + (a.cor || '#f59e0b')}>
+        <button type="button" class="vs-inmet-tit" onClick=${() => setAberto(aberto === a.id ? null : a.id)} aria-expanded=${aberto === a.id}>
+          <b>${a.descricao}</b> <span class="vs-inmet-sev">${a.severidade}</span><small class="muted">${a.quando === 'hoje' ? 'Agora' : 'Próximos dias'} · ${quandoAviso(a.inicio)} até ${quandoAviso(a.fim)}</small></button>
+        ${aberto === a.id ? html`<div class="vs-inmet-det">${a.riscos.map((r) => html`<p>${r}</p>`)}${a.instrucoes.length ? html`<ul>${a.instrucoes.map((i) => html`<li>${i}</li>`)}</ul>` : ''}</div>` : ''}
+      </div>`)}
+  </div>`;
+}
+
 const CLIMATEMPO = 'https://www.climatempo.com.br/previsao-do-tempo/cidade/378/indaial-sc';
 /* Faixa pequena no fim do painel "Hoje". Clicar abre a previsão completa de Indaial no Climatempo (nova aba). */
 function Tempo() {
@@ -185,6 +209,7 @@ function ResumoDia() {
       ${dados.at.length ? dados.at.map((r) => html`<div class="vs-dia"><b class="red">${dataBR(r.data_retorno).slice(0, 5)}</b><span style="flex:1">${r.estabelecimento}</span><${Etiqueta} equipeId=${r.equipe_id} /></div>`)
         : html`<p class="vs-vazio">Nenhum retorno atrasado.</p>`}
       ${dados.at.length ? html`<p><a href="#/retornos" class="link-btn">Ver todos os retornos</a></p>` : ''}`}
+    <${AlertasInmet} />
     <${Tempo} />
   </div>`;
 }

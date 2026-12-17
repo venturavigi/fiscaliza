@@ -214,6 +214,24 @@ select teste.falha($$insert into enderecos (logradouro) values ('Rua Teste')$$, 
 select teste.como('00000000-0000-0000-0000-00000000000d');
 insert into enderecos (logradouro) values ('Rua Tiradentes');
 select teste.igual((select count(*) from enderecos), 1::bigint, 'administrativo cadastra rua');
+-- Arquivos: qualquer liberado ajusta área e título (tabela editável).
+select teste.como('00000000-0000-0000-0000-00000000000b');
+update arquivos set area = 'Alimentos', titulo = 'Roteiro de inspeção';
+select teste.igual((select area from arquivos limit 1), 'Alimentos', 'fiscal ajusta a área de um arquivo');
+-- Modelos de Documentos RH: Fiscal usa, mas não inclui.
+select teste.falha($$insert into rh_modelos (nome, texto) values ('Modelo X', 'Eu {{Nome completo}}')$$, 'fiscal incluindo modelo de documento');
+select teste.como('00000000-0000-0000-0000-00000000000d');
+insert into rh_modelos (nome, texto) values ('Modelo X', 'Eu {{Nome completo}}');
+select teste.como('00000000-0000-0000-0000-00000000000b');
+select teste.igual((select count(*) from rh_modelos), 1::bigint, 'fiscal vê os modelos');
+delete from rh_modelos;
+select teste.igual((select count(*) from rh_modelos), 1::bigint, 'fiscal não apaga modelo');
+-- Histórico de documentos gerados: só a própria pessoa vê.
+insert into rh_documentos (modelo, modelo_nome, valores) values ('ferias', 'Férias', '{"cpf":"000.000.000-00"}');
+select teste.falha($$insert into rh_documentos (usuario_id, modelo) values ('00000000-0000-0000-0000-00000000000c', 'ferias')$$, 'documento no nome de outra pessoa');
+select teste.igual((select count(*) from rh_documentos), 1::bigint, 'a pessoa vê os próprios documentos');
+select teste.como('00000000-0000-0000-0000-00000000000a');
+select teste.igual((select count(*) from rh_documentos), 0::bigint, 'nem o administrador vê os documentos dos outros');
 
 reset role;
 select 'regras ok';

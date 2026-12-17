@@ -4,6 +4,7 @@ import { html, useState, useEffect, useRef, useMemo, S, q, tentar, confirmar, us
   dataBR, quandoBR, nomePessoa, msgErro, toast } from './base.js?v=5';
 import { trechoHTML } from './regras.js?v=4';
 import { lerNorma } from './legis-texto.js?v=1';
+import { AREAS } from './ler-arquivo.js?v=1';
 
 const ESFERAS = { federal: 'Federal', sc: 'Santa Catarina', municipal: 'Municipal' };
 const SITUACOES = { vigente: 'Em vigor', alterada: 'Em vigor, com alterações', revogada: 'Revogada' };
@@ -104,21 +105,36 @@ function Busca({ inicial }) {
 }
 
 /* ------------------------------------------------------------------ lista */
+function AreaNorma({ n }) {
+  const pode = souAutor(n) || veTudo();
+  const mudar = (e) => tentar(() => q(S.sb.from('normas').update({ area: e.target.value }).eq('id', n.id))).catch(() => {});
+  if (!pode) return n.area || html`<span class="muted">—</span>`;
+  return html`<select value=${n.area || ''} onChange=${mudar} class="vs-area-sel"><option value="" selected=${!n.area}>—</option>
+    ${[...new Set([...AREAS, n.area].filter(Boolean))].map((x) => html`<option value=${x} selected=${n.area === x}>${x}</option>`)}</select>`;
+}
 function ListaNormas({ onIncluir }) {
-  const [esfera, setEsfera] = useState(''), [filtro, setFiltro] = useState('');
-  const { dados } = useDados(() => q(S.sb.from('normas').select('id,tipo,numero,ano,data,esfera,situacao,ementa,criado_por,criado_em,atualizado_em').order('ano', { ascending: false, nullsFirst: false }).limit(1000)), ['normas']);
+  const [esfera, setEsfera] = useState(''), [filtro, setFiltro] = useState(''), [area, setArea] = useState('');
+  const { dados, erro } = useDados(() => q(S.sb.from('normas').select('id,tipo,numero,ano,data,esfera,situacao,ementa,area,criado_por,criado_em,atualizado_em').order('ano', { ascending: false, nullsFirst: false }).limit(2000)), ['normas']);
   const f = filtro.toLowerCase();
-  const lista = (dados || []).filter((n) => (!esfera || n.esfera === esfera) && (!f || (tituloNorma(n) + ' ' + n.ementa).toLowerCase().includes(f)));
+  const lista = (dados || []).filter((n) => (!esfera || n.esfera === esfera) && (!area || (area === '_' ? !n.area : n.area === area)) && (!f || (tituloNorma(n) + ' ' + n.ementa).toLowerCase().includes(f)));
+  const areas = [...new Set([...AREAS, ...(dados || []).map((n) => n.area).filter(Boolean)])];
+  const conta = (x) => (dados || []).filter((n) => n.area === x).length;
   return html`<div class="panel">
-    <div class="vs-cab"><div><h2>Normas guardadas</h2><p class="note">${dados ? dados.length + ' norma(s). ' : ''}Qualquer usuário pode incluir uma norma.</p></div>
+    <div class="vs-cab"><div><h2>Normas guardadas</h2><p class="note">${dados ? dados.length + ' norma(s). ' : ''}Qualquer usuário pode incluir uma norma. A área pode ser ajustada na tabela. Para enviar vários arquivos de uma vez, use a aba Arquivos.</p></div>
       <div class="vs-linha">
         <input type="search" placeholder="Filtrar por número ou ementa" value=${filtro} onInput=${(e) => setFiltro(e.target.value)} style="width:220px" />
-        <select value=${esfera} onChange=${(e) => setEsfera(e.target.value)}><option value="">Todas</option>${Object.entries(ESFERAS).map(([k, v]) => html`<option value=${k}>${v}</option>`)}</select>
+        <select value=${esfera} onChange=${(e) => setEsfera(e.target.value)}><option value="">Todas as esferas</option>${Object.entries(ESFERAS).map(([k, v]) => html`<option value=${k}>${v}</option>`)}</select>
         <button class="primary" onClick=${onIncluir}>+ Incluir norma</button></div></div>
+    <div class="vs-botoes-eq vs-arq-areas">
+      <button type="button" class=${!area ? 'ativo' : ''} onClick=${() => setArea('')}>Todas as áreas</button>
+      ${areas.map((x) => html`<button type="button" class=${area === x ? 'ativo' : ''} onClick=${() => setArea(x)}>${x} (${conta(x)})</button>`)}
+      ${(dados || []).some((n) => !n.area) ? html`<button type="button" class=${area === '_' ? 'ativo' : ''} onClick=${() => setArea('_')}>Sem área</button>` : ''}
+    </div>
+    ${erro ? html`<p class="red">${/area/.test(erro) ? 'Falta rodar o arquivo supabase/rh-arquivos-areas.sql no SQL Editor do Supabase.' : erro}</p>` : ''}
     <div class="scroll" style="max-height:520px"><table class="vs-tab vs-lista-normas">
-      <thead><tr><th>Norma</th><th>Esfera</th><th>Situação</th><th>Ementa</th><th>Incluída por</th></tr></thead>
-      <tbody>${!dados ? html`<tr><td colspan="5">Carregando…</td></tr>` : !lista.length ? html`<tr><td colspan="5" class="vs-vazio">Nenhuma norma ainda. Use "+ Incluir norma".</td></tr>` : ''}
-        ${lista.map((n) => html`<tr><td><a href=${'#/legislacao/' + n.id}>${tituloNorma(n)}</a></td><td>${ESFERAS[n.esfera]}</td>
+      <thead><tr><th>Norma</th><th>Área</th><th>Esfera</th><th>Situação</th><th>Ementa</th><th>Incluída por</th></tr></thead>
+      <tbody>${!dados ? html`<tr><td colspan="6">Carregando…</td></tr>` : !lista.length ? html`<tr><td colspan="6" class="vs-vazio">Nenhuma norma aqui. Use "+ Incluir norma".</td></tr>` : ''}
+        ${lista.map((n) => html`<tr key=${n.id}><td><a href=${'#/legislacao/' + n.id}>${tituloNorma(n)}</a></td><td><${AreaNorma} n=${n} /></td><td>${ESFERAS[n.esfera]}</td>
           <td><span class=${'vs-sit ' + n.situacao}>${SITUACOES[n.situacao]}</span></td><td style="max-width:460px">${n.ementa}</td><td class="vs-autor">${nomePessoa(n.criado_por)}</td></tr>`)}</tbody>
     </table></div>
   </div>`;
@@ -168,7 +184,7 @@ async function gravarTexto(id, lido) {
 
 function IncluirNorma({ onFechar }) {
   const [modo, setModo] = useState('url'), [url, setUrl] = useState(''), [texto, setTexto] = useState(''), [lido, setLido] = useState(null);
-  const [meta, setMeta] = useState({ tipo: 'Lei', numero: '', ano: '', data: '', esfera: 'federal', orgao: '', ementa: '', situacao: 'vigente', url: '' });
+  const [meta, setMeta] = useState({ tipo: 'Lei', numero: '', ano: '', data: '', esfera: 'federal', orgao: '', ementa: '', situacao: 'vigente', url: '', area: '' });
   const [ocupado, setOcupado] = useState('');
   const analisar = (t) => {
     const r = lerNorma(t); setLido(r);
@@ -219,6 +235,7 @@ function IncluirNorma({ onFechar }) {
         <${Campo} rotulo="Situação"><select value=${meta.situacao} onChange=${M('situacao')}>${Object.entries(SITUACOES).map(([k, v]) => html`<option value=${k}>${v}</option>`)}</select><//>
         <${Campo} rotulo="Órgão (opcional)"><input value=${meta.orgao} maxlength="120" placeholder="Ex.: Anvisa, Presidência, Governo de SC" onInput=${M('orgao')} /><//>
         <${Campo} rotulo="Endereço original (opcional)"><input type="url" value=${meta.url} onInput=${M('url')} /><//>
+        <${Campo} rotulo="Área"><select value=${meta.area} onChange=${M('area')}><option value="">—</option>${AREAS.map((x) => html`<option value=${x}>${x}</option>`)}</select><//>
       </div>
       <${Campo} rotulo="Ementa"><textarea rows="3" maxlength="4000" value=${meta.ementa} onInput=${M('ementa')}></textarea><//>
       <div class="vs-acoes"><span class="muted esq">${ocupado}</span><button type="button" onClick=${onFechar}>Cancelar</button>

@@ -17,6 +17,7 @@ const bytes = async (url) => new Uint8Array(await (await fetch(url)).arrayBuffer
 export const IMAGENS = {
   saude: { topo: '/rh/cabecalho-saude.png', rodape: '/rh/rodape-saude.png' },
   prefeitura: { topo: '/rh/cabecalho-prefeitura.png' },
+  nenhum: {},
 };
 
 export async function gerarPDF(modelo, blocos) {
@@ -28,7 +29,7 @@ export async function gerarPDF(modelo, blocos) {
     i: await doc.embedFont(StandardFonts.HelveticaOblique), bi: await doc.embedFont(StandardFonts.HelveticaBoldOblique),
   };
   const W = 595.28, H = 841.89, ME = 62, MD = 62, LARG = W - ME - MD, preto = rgb(0, 0, 0);
-  const img = IMAGENS[modelo.cabecalho] || IMAGENS.saude;
+  const img = IMAGENS[modelo.cabecalho] || IMAGENS.saude; // "nenhum": sem imagens
   const topo = img.topo ? await doc.embedPng(await bytes(img.topo)) : null;
   const rodape = img.rodape ? await doc.embedPng(await bytes(img.rodape)) : null;
   let pag, y;
@@ -116,6 +117,7 @@ export async function gerarPDF(modelo, blocos) {
     if (b.t === 'esq') { for (const l of b.linhas) paragrafo(l, { alinhar: 'esq' }); y -= 4; continue; }
     if (b.t === 'titulo') {
       const tam = b.tamanho || 11.5, f = F.b, tw = f.widthOfTextAtSize(b.texto, tam);
+      if (tw > LARG) { paragrafo('**' + b.texto.replace(/\*/g, '\\*') + '**', { tam, alinhar: b.centro ? 'centro' : 'esq' }); continue; }
       precisa(tam * 2); y -= tam * 1.6;
       const x = b.centro ? (W - tw) / 2 : ME;
       pag.drawText(b.texto, { x, y, size: tam, font: f, color: preto });
