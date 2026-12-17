@@ -1,6 +1,6 @@
 /* Aba Visão Geral: previsão do tempo, informes gerais (com curtidas), o resumo do dia e os post-its (meus e da equipe). */
 import { html, useState, useEffect, S, q, tentar, confirmar, useDados, Autor, Janela, Campo, Etiqueta, equipesGravaveis, souAutor, podeModerar,
-  hojeISO, dataBR, deISO, DIAS_SEMANA, nomePessoa, nomeEquipe } from './base.js?v=4';
+  hojeISO, dataBR, deISO, DIAS_SEMANA, nomePessoa, nomeEquipe, funcao, msgErro } from './base.js?v=6';
 
 const CORES = { amarelo: '#fde68a', verde: '#bbf7d0', azul: '#bfdbfe', rosa: '#fbcfe8', laranja: '#fed7aa' };
 const podeMexer = (r) => souAutor(r) || podeModerar();
@@ -91,44 +91,62 @@ async function previsao() {
   try { sessionStorage.setItem('vs_tempo', JSON.stringify({ t: Date.now(), d: dias })); } catch (e) { /* sem espaço */ }
   return dias;
 }
+/* Avisos meteorológicos do INMET para Indaial (lidos pela função do servidor; guardados 10 minutos nesta aba). */
+async function alertasInmet() {
+  try { const c = JSON.parse(sessionStorage.getItem('vs_inmet') || 'null'); if (c && Date.now() - c.t < 600000) return c.d; } catch (e) { /* sem cache */ }
+  const d = await funcao({ acao: 'inmet_alertas' });
+  try { sessionStorage.setItem('vs_inmet', JSON.stringify({ t: Date.now(), d })); } catch (e) { /* sem espaço */ }
+  return d;
+}
+const quandoAviso = (s) => { const m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}:\d{2})/); return m ? `${m[3]}/${m[2]} ${m[4]}` : s || ''; };
+function AlertasInmet() {
+  const [d, setD] = useState(null), [erro, setErro] = useState(''), [aberto, setAberto] = useState(null);
+  useEffect(() => { let vivo = true; alertasInmet().then((x) => vivo && setD(x)).catch((e) => vivo && setErro(msgErro(e))); return () => { vivo = false; }; }, []);
+  const lista = d?.alertas || [];
+  return html`<div class="vs-inmet">
+    <div class="vs-inmet-cab"><span>⚠️ Alertas do INMET · Indaial</span><a href="https://alertas2.inmet.gov.br/" target="_blank" rel="noopener noreferrer" class="link-btn">Ver no INMET ↗</a></div>
+    ${erro ? html`<small class="muted">Não consegui ler os alertas agora.</small>` : !d ? html`<small class="muted">Carregando…</small>`
+      : !lista.length ? html`<small class="muted">Nenhum alerta para Indaial agora.</small>`
+      : lista.map((a) => html`<div class="vs-inmet-item" style=${'--ac:' + (a.cor || '#f59e0b')}>
+        <button type="button" class="vs-inmet-tit" onClick=${() => setAberto(aberto === a.id ? null : a.id)} aria-expanded=${aberto === a.id}>
+          <b>${a.descricao}</b> <span class="vs-inmet-sev">${a.severidade}</span><small class="muted">${a.quando === 'hoje' ? 'Agora' : 'Próximos dias'} · ${quandoAviso(a.inicio)} até ${quandoAviso(a.fim)}</small></button>
+        ${aberto === a.id ? html`<div class="vs-inmet-det">${a.riscos.map((r) => html`<p>${r}</p>`)}${a.instrucoes.length ? html`<ul>${a.instrucoes.map((i) => html`<li>${i}</li>`)}</ul>` : ''}</div>` : ''}
+      </div>`)}
+  </div>`;
+}
+
+const CLIMATEMPO = 'https://www.climatempo.com.br/previsao-do-tempo/cidade/378/indaial-sc';
+/* Faixa pequena no fim do painel "Hoje". Clicar abre a previsão completa de Indaial no Climatempo (nova aba). */
 function Tempo() {
   const [dias, setDias] = useState(null), [erro, setErro] = useState(false);
   useEffect(() => { let vivo = true; previsao().then((d) => vivo && setDias(d)).catch(() => vivo && setErro(true)); return () => { vivo = false; }; }, []);
   const hoje = hojeISO();
-  return html`<div class="panel vs-clima">
-    <div class="vs-cab"><h2>Previsão do tempo · Indaial</h2><small class="muted">Open-Meteo</small></div>
-    ${erro ? html`<p class="vs-vazio">Não consegui carregar a previsão agora.</p>` : !dias ? html`<p class="vs-vazio">Carregando…</p>` : html`<div class="vs-clima-dias">
-      ${dias.map((d) => { const [ic, txt] = TEMPO[d.codigo] || ['🌡️', '']; const eh = d.dia === hoje;
-        return html`<div class=${'vs-clima-dia' + (eh ? ' hoje' : '')}>
-          <small>${eh ? 'HOJE' : DIAS_SEMANA[deISO(d.dia).getDay()]}</small><small class="muted">${dataBR(d.dia).slice(0, 5)}</small>
-          <span class="vs-clima-ic" title=${txt}>${ic}</span>${eh ? html`<span class="vs-clima-txt">${txt}</span>` : ''}
-          <span><b>${d.max}°</b> <span class="muted">${d.min}°</span></span>
-          ${d.chuva != null ? html`<small title="Chance de chuva">💧 ${d.chuva}%</small>` : ''}
-        </div>`; })}
-    </div>`}
-  </div>`;
+  return html`<a class="vs-clima" href=${CLIMATEMPO} target="_blank" rel="noopener noreferrer" title="Abrir a previsão completa de Indaial no Climatempo">
+    <span class="vs-clima-rot">Tempo em Indaial ↗</span>
+    ${erro ? html`<small class="muted">Ver previsão no Climatempo</small>` : !dias ? html`<small class="muted">Carregando…</small>` : dias.map((d) => {
+      const [ic, txt] = TEMPO[d.codigo] || ['🌡️', '']; const eh = d.dia === hoje;
+      return html`<span class=${'vs-clima-dia' + (eh ? ' hoje' : '')} title=${txt + (d.chuva != null ? ' · chance de chuva ' + d.chuva + '%' : '')}>
+        <small>${eh ? 'Hoje' : DIAS_SEMANA[deISO(d.dia).getDay()].slice(0, 3)}</small><span>${ic}</span><small><b>${d.max}°</b> <span class="muted">${d.min}°</span></small></span>`; })}
+  </a>`;
 }
 
 function FormPostit({ postit, equipePadrao, onFechar }) {
-  const minhas = equipesGravaveis();
-  const [f, set] = useState({ texto: postit?.texto || '', cor: postit?.cor || 'amarelo', equipe_id: postit?.id ? postit.equipe_id : (equipePadrao ?? null) });
+  const [f, set] = useState({ texto: postit?.texto || '', cor: postit?.cor || 'amarelo' });
+  const equipeId = postit?.id ? postit.equipe_id : (equipePadrao ?? null); // Meus post-its: sem equipe; da equipe: a minha equipe
   const salvar = async (e) => {
     e.preventDefault();
-    const dados = { texto: f.texto.trim(), cor: f.cor, equipe_id: f.equipe_id || null };
-    await tentar(() => q(postit ? S.sb.from('postits').update(dados).eq('id', postit.id) : S.sb.from('postits').insert(dados)), 'Post-it salvo.');
+    const dados = { texto: f.texto.trim(), cor: f.cor };
+    await tentar(() => q(postit ? S.sb.from('postits').update(dados).eq('id', postit.id) : S.sb.from('postits').insert({ ...dados, equipe_id: equipeId })), 'Post-it salvo.');
     onFechar();
   };
-  return html`<${Janela} titulo=${postit ? 'Editar post-it' : 'Novo post-it'} onFechar=${onFechar}>
+  return html`<${Janela} titulo=${(postit ? 'Editar post-it' : 'Novo post-it') + (equipeId ? ' da equipe ' + nomeEquipe(equipeId) : ' (só você vê)')} onFechar=${onFechar}>
     <form class="vs-form" onSubmit=${salvar}>
       <textarea rows="5" maxlength="1000" required autofocus placeholder="Anotação…" value=${f.texto} onInput=${(e) => set({ ...f, texto: e.target.value })}
         style=${'background:' + CORES[f.cor] + ';color:#1f2937'}></textarea>
       <div class="vs-campo"><span>Cor</span><div class="vs-cores">
         ${Object.entries(CORES).map(([k, c]) => html`<label style=${'--pc:' + c} title=${k}><input type="radio" name="cor" checked=${f.cor === k} onChange=${() => set({ ...f, cor: k })} /></label>`)}
       </div></div>
-      <div class="vs-campo"><span>Quem vê</span><div class="vs-escolha">
-        <label><input type="radio" name="vis" checked=${!f.equipe_id} onChange=${() => set({ ...f, equipe_id: null })} /> 🔒 Só eu</label>
-        ${minhas.map((e) => html`<label><input type="radio" name="vis" checked=${f.equipe_id === e.id} onChange=${() => set({ ...f, equipe_id: e.id })} /> 👥 Equipe ${e.nome}</label>`)}
-      </div></div>
+      <p class="note">${equipeId ? '👥 Só quem é da equipe ' + nomeEquipe(equipeId) + ' vê.' : '🔒 Só você vê.'}</p>
       <div class="vs-acoes"><button type="button" onClick=${onFechar}>Cancelar</button><button class="primary">Salvar</button></div>
     </form>
   <//>`;
@@ -145,14 +163,13 @@ function Postit({ p, onEditar }) {
   </div>`;
 }
 
-/* Post-its em duas colunas: os meus (só eu vejo) e os da equipe (todos da equipe veem). */
+/* Post-its em duas colunas: os meus (só eu vejo) e os da minha equipe (só quem é da equipe vê). */
 function Postits() {
-  const [form, setForm] = useState(null), [filtro, setFiltro] = useState('');
+  const [form, setForm] = useState(null);
   const { dados } = useDados(() => q(S.sb.from('postits').select('*').eq('arquivado', false).order('criado_em', { ascending: false })), ['postits']);
+  const minhaEquipe = S.perfil?.equipe_id || null;
   const meus = (dados || []).filter((p) => !p.equipe_id && p.criado_por === S.user.id);
-  const daEquipe = (dados || []).filter((p) => p.equipe_id && (!filtro || p.equipe_id === filtro));
-  const equipesVistas = [...new Set((dados || []).map((p) => p.equipe_id).filter(Boolean))];
-  const minhaEquipe = S.perfil?.equipe_id || equipesGravaveis()[0]?.id || null;
+  const daEquipe = (dados || []).filter((p) => p.equipe_id && p.equipe_id === minhaEquipe);
   const novo = (equipe) => html`<div class="vs-postit novo" role="button" tabindex="0" onClick=${() => setForm({ equipePadrao: equipe })}
     onKeyDown=${(e) => e.key === 'Enter' && setForm({ equipePadrao: equipe })}>+ Novo post-it</div>`;
   return html`<div class="vs-grade vs-2 vs-postits-col">
@@ -161,36 +178,22 @@ function Postits() {
       <div class="vs-postits">${novo(null)}${meus.map((p) => html`<${Postit} key=${p.id} p=${p} onEditar=${setForm} />`)}</div>
     </div>
     <div class="panel">
-      <div class="vs-cab"><div><h2>Post-its da equipe</h2><p class="note">👥 ${S.perfil?.equipe_id ? 'Só a equipe ' + nomeEquipe(S.perfil.equipe_id) + ' vê.' : 'Cada post-it só aparece para a equipe dele.'}</p></div>
-        ${equipesVistas.length > 1 ? html`<select value=${filtro} onChange=${(e) => setFiltro(e.target.value)} style="width:auto">
-          <option value="">Todas as equipes</option>${equipesVistas.map((id) => html`<option value=${id}>${nomeEquipe(id)}</option>`)}</select>` : ''}</div>
+      <h2>Post-its da equipe</h2><p class="note">👥 ${minhaEquipe ? 'Só quem é da equipe ' + nomeEquipe(minhaEquipe) + ' vê.' : 'Você não está em nenhuma equipe, por isso não há post-its de equipe.'}</p>
       <div class="vs-postits">${minhaEquipe ? novo(minhaEquipe) : ''}${daEquipe.map((p) => html`<${Postit} key=${p.id} p=${p} onEditar=${setForm} />`)}</div>
     </div>
     ${form ? html`<${FormPostit} postit=${form.id ? form : null} equipePadrao=${form.equipePadrao} onFechar=${() => setForm(null)} />` : ''}
   </div>`;
 }
 
+/* Painel Hoje: alertas do INMET e a previsão do tempo (a agenda e os retornos ficam nas abas deles). */
 function ResumoDia() {
-  const hoje = hojeISO();
-  const { dados } = useDados(async () => {
-    const [ag, at] = await Promise.all([
-      q(S.sb.from('agendamentos').select('*').eq('dia', hoje).order('hora')),
-      q(S.sb.from('retornos').select('id,estabelecimento,data_retorno,equipe_id').is('concluido_em', null).lt('data_retorno', hoje).order('data_retorno').limit(8)),
-    ]);
-    return { ag, at };
-  }, ['agendamentos', 'retornos']);
   return html`<div class="panel">
-    <div class="vs-cab"><h2>Hoje, ${dataBR(hoje)}</h2><a href="#/agenda" class="link-btn">Abrir agenda</a></div>
-    ${!dados ? html`<p class="vs-vazio">Carregando…</p>` : html`
-      ${dados.ag.length ? dados.ag.map((a) => html`<div class="vs-dia"><b>${a.hora.slice(0, 5)}</b><span style="flex:1">${a.titulo}</span><${Etiqueta} equipeId=${a.equipe_id} /></div>`)
-        : html`<p class="vs-vazio">Nada na agenda hoje.</p>`}
-      <h3 style="margin-top:16px">Retornos em atraso</h3>
-      ${dados.at.length ? dados.at.map((r) => html`<div class="vs-dia"><b class="red">${dataBR(r.data_retorno).slice(0, 5)}</b><span style="flex:1">${r.estabelecimento}</span><${Etiqueta} equipeId=${r.equipe_id} /></div>`)
-        : html`<p class="vs-vazio">Nenhum retorno atrasado.</p>`}
-      ${dados.at.length ? html`<p><a href="#/retornos" class="link-btn">Ver todos os retornos</a></p>` : ''}`}
+    <div class="vs-cab"><h2>Hoje, ${dataBR(hojeISO())}</h2></div>
+    <${AlertasInmet} />
+    <${Tempo} />
   </div>`;
 }
 
 export function VisaoGeral() {
-  return html`<${Tempo} /><div class="vs-grade vs-visao"><${Informes} /><${ResumoDia} /></div><${Postits} />`;
+  return html`<div class="vs-grade vs-visao"><${Informes} /><${ResumoDia} /></div><${Postits} />`;
 }

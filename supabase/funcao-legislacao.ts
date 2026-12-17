@@ -13,7 +13,9 @@
 //   { acao: "conta_criar", nome, usuario, nivel, equipe_id } → cria a conta com a senha padrão (Coordenação, Administrativo, Administrador).
 //   { acao: "conta_senha", id } → volta a senha da pessoa para a padrão (mesmos níveis); ela troca no próximo acesso.
 //   { acao: "enderecos_carregar" } → guarda as ruas de Indaial (OpenStreetMap) para sugerir endereços.
+//   { acao: "inmet_alertas" } → avisos meteorológicos do INMET ativos para Indaial (hoje e próximos dias).
 // Quem chama: um usuário logado (pelo app) ou o agendamento do banco (cabeçalho x-coleta-segredo = segredo COLETA_SEGREDO).
+// Só baixa de endereços oficiais (*.gov.br, *.leg.br e o AnvisaLegis da Anvisa). Nada dos recibos passa por aqui.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 
 // ---------- leitura de normas (legis-texto.js) ----------
@@ -327,7 +329,6 @@ function ruasOverpass(j) {
 }
 
 // ---------- função ----------
-// Só baixa de endereços oficiais (*.gov.br, *.leg.br e o AnvisaLegis da Anvisa). Nada dos recibos passa por aqui.
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -589,7 +590,11 @@ async function guardarEdicoes(db: DB, de: string, ate: string) {
 const USUARIO_OK = /^[a-z0-9][a-z0-9._-]{1,39}$/;
 const NIVEIS_OK = ['fiscal', 'administrativo', 'coordenacao', 'administrador'];
 /* Senha de toda conta nova e de todo reset; a pessoa é obrigada a trocar no primeiro acesso. */
-const SENHA_PADRAO = '123456';
+const SENHA_PADRAO = '12345678';
+/* Erro de senha do Supabase Auth em português (as exigências ficam em Authentication → Sign In / Providers → Email). */
+const erroSenha = (m: string) => /password/i.test(m)
+  ? `o Supabase recusou a senha padrão ${SENHA_PADRAO}: em Authentication → Sign In / Providers → Email, deixe o tamanho mínimo em 8 e "Password Requirements" sem exigência de letras`
+  : m;
 async function contaCriar(db: DB, perfil: Perfil, c: { nome?: string; usuario?: string; senha?: string; nivel?: string; equipe_id?: string | null }) {
   if (!admin) throw new Error('Falta a chave de servidor (SUPABASE_SERVICE_ROLE_KEY) na função.');
   const nome = String(c.nome || '').trim().slice(0, 80), usuario = String(c.usuario || '').trim().toLowerCase(), senha = SENHA_PADRAO;
@@ -604,7 +609,7 @@ async function contaCriar(db: DB, perfil: Perfil, c: { nome?: string; usuario?: 
     email: usuario + '@fiscaliza.local', password: senha, email_confirm: true,
     user_metadata: { nome, usuario }, app_metadata: { criado_pelo_app: 'sim' },
   });
-  if (error || !data?.user) throw new Error(/already/i.test(error?.message || '') ? 'Já existe alguém com o usuário ' + usuario + '.' : 'Não consegui criar a conta (' + (error?.message || 'sem resposta') + ').');
+  if (error || !data?.user) throw new Error(/already/i.test(error?.message || '') ? 'Já existe alguém com o usuário ' + usuario + '.' : 'Não consegui criar a conta (' + erroSenha(error?.message || 'sem resposta') + ').');
   // Libera com o login de quem criou: o histórico mostra quem fez e as regras do banco conferem o nível.
   const { error: e2 } = await db.from('perfis').update({ nome, nivel, equipe_id: c.equipe_id || null, ativo: true }).eq('id', data.user.id);
   if (e2) { await admin.auth.admin.deleteUser(data.user.id); throw new Error('Não consegui liberar a conta (' + e2.message + ').'); }
@@ -617,7 +622,7 @@ async function contaSenha(db: DB, perfil: Perfil, id: string) {
   if (!alvo) throw new Error('Pessoa não encontrada.');
   if (alvo.nivel === 'administrador' && perfil.nivel !== 'administrador') throw new Error('Só o Administrador troca a senha de um Administrador.');
   const { error } = await admin.auth.admin.updateUserById(id, { password: SENHA_PADRAO });
-  if (error) throw new Error('Não consegui resetar a senha (' + error.message + ').');
+  if (error) throw new Error('Não consegui resetar a senha (' + erroSenha(error.message) + ').');
   await admin.from('perfis').update({ trocar_senha: true }).eq('id', id);
   await db.from('perfis').update({ atualizado_em: new Date().toISOString() }).eq('id', id); // fica no histórico
   return { ok: true, senha: SENHA_PADRAO };
@@ -700,6 +705,34 @@ async function coletar(db: DB, autor: string | null) {
   return { novas, atualizadas, doe: doeNovas, resumo };
 }
 
+/* Avisos meteorológicos do INMET (apiprevmet3.inmet.gov.br/avisos/ativos) que incluem Indaial (código IBGE 4207502).
+   A resposta do INMET tem o Brasil inteiro (centenas de KB, sem liberação para o navegador): aqui sobra só o que é de Indaial. */
+const IBGE_INDAIAL = '4207502';
+let cacheInmet: { t: number; d: unknown } | null = null;
+async function alertasInmet() {
+  if (cacheInmet && Date.now() - cacheInmet.t < 10 * 60 * 1000) return cacheInmet.d;
+  const ctl = new AbortController(); const tempo = setTimeout(() => ctl.abort(), 20000);
+  let j: Record<string, unknown>;
+  try {
+    const r = await fetch('https://apiprevmet3.inmet.gov.br/avisos/ativos', { signal: ctl.signal, headers: { 'User-Agent': 'Mozilla/5.0 (Fiscaliza; Vigilância Sanitária de Indaial)', Accept: 'application/json' } });
+    if (!r.ok) throw new Error('INMET respondeu ' + r.status);
+    j = await r.json();
+  } catch (e) { throw new Error((e as Error).name === 'AbortError' ? 'O INMET demorou demais para responder.' : 'Não consegui ler os avisos do INMET (' + (e as Error).message + ').'); }
+  finally { clearTimeout(tempo); }
+  const out: unknown[] = [];
+  for (const quando of ['hoje', 'futuro']) {
+    for (const a of (j[quando] as Record<string, unknown>[]) || []) {
+      const geos = String(a.geocodes || '').split(',').map((x) => x.trim());
+      if (!geos.includes(IBGE_INDAIAL) && !/Indaial - SC/.test(String(a.municipios || ''))) continue;
+      out.push({ id: a.id, quando, descricao: a.descricao, severidade: a.severidade, cor: a.aviso_cor, inicio: a.inicio, fim: a.fim,
+        riscos: a.riscos || [], instrucoes: a.instrucoes || [], codigo: a.codigo || '' });
+    }
+  }
+  const d = { alertas: out, lido_em: new Date().toISOString() };
+  cacheInmet = { t: Date.now(), d };
+  return d;
+}
+
 /* Abre cada fonte uma vez e diz se o servidor consegue ler. */
 async function testar(db: DB) {
   const { data: fontes } = await db.from('legis_fontes').select('*').order('nome');
@@ -757,6 +790,7 @@ Deno.serve(async (req) => {
       if (d < '2011-10-03' || d > hojeBR()) return resp({ erro: 'O portal tem edições de 03/10/2011 até hoje.' }, 400);
       return resp({ data: d, edicoes: await edicoesDoe(d, d) });
     }
+    if (corpo.acao === 'inmet_alertas') return resp(await alertasInmet());
     if (corpo.acao === 'enderecos_carregar') {
       if (!veTudo(perfil)) return negado();
       return resp(await carregarEnderecos(db));

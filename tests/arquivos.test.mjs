@@ -1,0 +1,87 @@
+// Leitura de arquivos (zip do Word/LibreOffice, .doc antigo) e classificação por área; modelos RH a partir de arquivo.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { paragrafosDocx, paragrafosOdt, textoDoc, classificar, lerZip, ehNorma } from '../public/app/ler-arquivo.js';
+import { textoDoModelo, modeloDeTexto, analisarTexto } from '../public/app/rh-importar.js';
+import { valoresIniciais } from '../public/app/rh-modelos.js';
+
+test('parágrafos e tabelas do Word (.docx)', () => {
+  const xml = '<w:document><w:body><w:p><w:pPr><w:jc w:val="center"/></w:pPr><w:r><w:t>TÍTULO</w:t></w:r></w:p>'
+    + '<w:p><w:r><w:t xml:space="preserve">Eu </w:t></w:r><w:r><w:t>______, CPF</w:t></w:r><w:r><w:br/><w:t>linha 2</w:t></w:r></w:p>'
+    + '<w:tbl><w:tr><w:tc><w:p><w:r><w:t>DATA</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>Motivo</w:t></w:r></w:p></w:tc></w:tr></w:tbl></w:body></w:document>';
+  const ps = paragrafosDocx(xml);
+  assert.deepEqual(ps[0], { texto: 'TÍTULO', alinhar: 'centro' });
+  assert.equal(ps[1].texto, 'Eu ______, CPF'); assert.equal(ps[2].texto, 'linha 2');
+  assert.deepEqual(ps[3].tabela, [['DATA', 'Motivo']]);
+});
+
+test('parágrafos do LibreOffice (.odt)', () => {
+  const xml = '<office:text><text:p text:style-name="P1">Exmo.<text:s/>Sr.</text:p><text:p/><text:h>Seção</text:h>'
+    + '<table:table><table:table-row><table:table-cell><text:p>A</text:p></table:table-cell><table:table-cell/></table:table-row></table:table></office:text>';
+  const ps = paragrafosOdt(xml);
+  assert.equal(ps[0].texto, 'Exmo. Sr.'); assert.equal(ps[1].texto, ''); assert.equal(ps[2].texto, 'Seção');
+  assert.deepEqual(ps[3].tabela, [['A', '']]);
+});
+
+test('zip com arquivo guardado sem compressão', async () => {
+  // zip mínimo com "a.txt" = "oi" (método 0)
+  const nome = new TextEncoder().encode('a.txt'), dados = new TextEncoder().encode('oi');
+  const local = new Uint8Array(30 + nome.length + dados.length), dv = new DataView(local.buffer);
+  dv.setUint32(0, 0x04034b50, true); dv.setUint16(26, nome.length, true); local.set(nome, 30); local.set(dados, 30 + nome.length);
+  const central = new Uint8Array(46 + nome.length), dc = new DataView(central.buffer);
+  dc.setUint32(0, 0x02014b50, true); dc.setUint32(20, dados.length, true); dc.setUint16(28, nome.length, true); dc.setUint32(42, 0, true); central.set(nome, 46);
+  const fim = new Uint8Array(22), df = new DataView(fim.buffer);
+  df.setUint32(0, 0x06054b50, true); df.setUint16(10, 1, true); df.setUint32(16, local.length, true);
+  const zip = await lerZip(new Uint8Array([...local, ...central, ...fim]).buffer);
+  assert.equal(new TextDecoder().decode(await zip['a.txt']()), 'oi');
+});
+
+test('Word antigo (.doc): texto legível em 8 bits', () => {
+  const t = 'Legislação sobre alimentos e outros\rCarteira de saúde: art. 87\r';
+  const bytes = new Uint8Array([0, 1, 2, ...[...t].map((c) => c.charCodeAt(0)), 0, 0, 3]);
+  const r = textoDoc(bytes.buffer);
+  assert.match(r, /Legislação sobre alimentos/); assert.match(r, /Carteira de saúde: art\. 87/);
+});
+
+test('classificação por área e tipo', () => {
+  assert.deepEqual(classificar('RESOLUÇÃO-RDC Nº 216, DE 15 DE SETEMBRO DE 2004\nDispõe sobre Regulamento Técnico de Boas Práticas para Serviços de Alimentação.', 'RDC_216.pdf'),
+    { titulo: 'RESOLUÇÃO-RDC Nº 216, DE 15 DE SETEMBRO DE 2004', tipo: 'RDC', area: 'Alimentos' });
+  assert.equal(classificar('NR 24 - NORMA REGULAMENTADORA 24\nCONDIÇÕES SANITÁRIAS E DE CONFORTO NOS LOCAIS DE TRABALHO', 'NR 24.pdf').area, 'Saúde do Trabalhador');
+  assert.equal(classificar('LEI COMPLEMENTAR Nº 121 DE 21 DE DEZEMBRO DE 2011\nINSTITUI O CÓDIGO SANITÁRIO DO MUNICÍPIO DE INDAIAL. habitação esgoto', 'x.pdf').area, 'Geral');
+  assert.equal(classificar('DECRETO Nº 24.980 REGULAMENTA ... QUE DISPÕEM SOBRE HABITAÇÃO URBANA E RURAL.', 'd.pdf').area, 'Habitação e Saneamento');
+  const c = classificar('Lei complementar 121/11\nCarteira de saúde: art. 87', 'colinha Legislação de alimentos.doc');
+  assert.equal(c.tipo, 'Resumo / colinha'); assert.equal(c.area, 'Alimentos');
+  assert.ok(ehNorma('RDC')); assert.ok(!ehNorma('Resumo / colinha'));
+});
+
+test('modelo RH a partir de arquivo: campos adivinhados', () => {
+  const ps = [{ texto: 'NOTIFICAÇÃO DE FOLGAS', alinhar: '' },
+    { texto: 'Informamos que o(a) servidor(a)_______________, ocupante do cargo de ___________, tem direito a ______ (____) dias, com início em ________.', alinhar: '' },
+    { tabela: [['DATA', 'Horário', 'Motivo'], ['', '', '']] },
+    { texto: 'Indaial, ____________ de 2026.', alinhar: '' },
+    { texto: '_______________________', alinhar: '' }, { texto: 'Chefe Imediato', alinhar: '' },
+    { texto: 'Nome: NOME COMPLETO DO(A) ESTAGIÁRIO(A)', alinhar: '' }, { texto: 'Telefone:', alinhar: '' }];
+  const t = textoDoModelo(ps);
+  assert.match(t, /^## NOTIFICAÇÃO DE FOLGAS/);
+  assert.match(t, /servidor\(a\) \{\{Nome completo\}\}, ocupante do cargo de \{\{Cargo\}\}/);
+  assert.match(t, /\{\{Quantidade:numero\}\} \(\{\{Quantidade:extenso\}\}\) dias, com início em \{\{Início:data\}\}/);
+  assert.match(t, /\[tabela: DATA \| Horário \| Motivo\]/);
+  assert.match(t, /Indaial, \{\{hoje\}\}\./);
+  assert.match(t, /\[assinatura: Chefe Imediato\]/);
+  assert.match(t, /Nome: \{\{Nome completo\}\}/);
+  assert.match(t, /Telefone: \{\{Telefone\}\}/);
+  const m = modeloDeTexto({ id: 'u1', nome: 'Folgas', texto: t });
+  const ks = m.campos.map((c) => c.k);
+  assert.deepEqual(ks.filter((k) => ['nome_completo', 'cargo', 'telefone', 'data_doc', 'tabela'].includes(k)).sort(), ['cargo', 'data_doc', 'nome_completo', 'tabela', 'telefone']);
+  const v = valoresIniciais(m, { nome_completo: 'Ana Teste', cargo: 'Fiscal' }, '2026-12-17');
+  v.c_quantidade = '3'; v.tabela = [{ c0: '2026-12-20', c1: '08:00', c2: 'Plantão' }];
+  const blocos = m.montar(v), j = JSON.stringify(blocos);
+  assert.match(j, /\*\*Ana Teste\*\*/); assert.match(j, /\*\*3\*\* \(três\) dias/); assert.match(j, /17 de dezembro de 2026/);
+  assert.deepEqual(blocos.find((b) => b.t === 'tabela').linhas, [['20/12/2026', '08:00', 'Plantão']]);
+  assert.ok(!/undefined|NaN/.test(j));
+});
+
+test('texto do modelo: blocos especiais', () => {
+  const { blocos } = analisarTexto('# TÍTULO\n\n>> Indaial, {{hoje}}.\n\n[nota: só com carimbo]\n\n[assinatura: Servidor]');
+  assert.deepEqual(blocos.map((b) => b.t), ['titulo', 'direita', 'nota', 'espaco', 'assinatura']);
+});

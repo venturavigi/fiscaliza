@@ -210,7 +210,7 @@
     if (/invalid login credentials/i.test(m)) return 'Usuário ou senha incorretos.';
     if (/email not confirmed/i.test(m)) return 'Confirme seu e-mail pelo link que enviamos antes de entrar.';
     if (/already registered|already exists/i.test(m)) return 'Este e-mail já tem cadastro. Entre ou use "Esqueci a senha".';
-    if (/password.*(least|short|weak)/i.test(m)) return 'Senha fraca: use pelo menos 8 caracteres, com letras e números.';
+    if (/password.*(least|short|weak)/i.test(m)) return 'Senha fraca: use pelo menos 8 caracteres' + (/character|lower|upper|digit/i.test(m) ? ', com letras e números' : '') + '.';
     if (/rate limit|too many/i.test(m)) return 'Muitas tentativas. Espere alguns minutos e tente de novo.';
     return m || 'Algo deu errado. Tente de novo.';
   };
@@ -226,7 +226,7 @@
         await enter(data.user);
       } else if (kind === 'signup') {
         const p = f.elements.password.value;
-        if (p.length < 8 || !/[a-z]/i.test(p) || !/\d/.test(p)) throw new Error('Senha fraca: use pelo menos 8 caracteres, com letras e números.');
+        if (p.length < 8) throw new Error('Senha fraca: use pelo menos 8 caracteres.');
         if (p !== f.elements.password2.value) throw new Error('As duas senhas não são iguais.');
         if (!f.elements.terms.checked) throw new Error('Para criar a conta, aceite os termos de uso e a política de privacidade.');
         const { data, error } = await sb.auth.signUp({ email, password: p, options: { emailRedirectTo: location.origin + location.pathname } }); if (error) throw error;
@@ -237,7 +237,7 @@
         form('login'); status('Se houver uma conta com ' + email + ', enviamos um link para criar uma nova senha.');
       } else if (kind === 'reset') {
         const p = f.elements.password.value;
-        if (p.length < 8 || !/[a-z]/i.test(p) || !/\d/.test(p)) throw new Error('Senha fraca: use pelo menos 8 caracteres, com letras e números.');
+        if (p.length < 8) throw new Error('Senha fraca: use pelo menos 8 caracteres.');
         if (p !== f.elements.password2.value) throw new Error('As duas senhas não são iguais.');
         const { data, error } = await sb.auth.updateUser({ password: p }); if (error) throw error;
         history.replaceState(null, '', location.pathname);

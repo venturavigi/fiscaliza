@@ -1,14 +1,16 @@
 /* Estrutura do app: barra lateral com as abas, barra do topo e a aba aberta.
    O login fica no shell.js, que avisa com o evento "app-user" quando alguém entra. */
-import { html, render, useState, useEffect, S, avisar, useSessao, carregarBase, NIVEIS, veTudo, q, hojeISO, Janela, Campo, tentar, toast, msgErro } from './base.js?v=4';
-import { VisaoGeral } from './visao.js?v=4';
-import { Agenda } from './agenda.js?v=4';
-import { Retornos } from './retornos.js?v=4';
-import { Legislacao } from './legislacao.js?v=5';
-import { DiarioOficial } from './diario.js?v=3';
-import { Usuarios } from './usuarios.js?v=4';
-import { Arquivos } from './arquivos.js?v=1';
-import { DocumentosRH } from './rh.js?v=1';
+import { html, render, useState, useEffect, S, avisar, useSessao, carregarBase, carregarRuas, NIVEIS, veTudo, q, hojeISO, Janela, Campo, tentar, toast, msgErro, funcao } from './base.js?v=6';
+import { VisaoGeral } from './visao.js?v=7';
+import { Agenda } from './agenda.js?v=6';
+import { Retornos } from './retornos.js?v=6';
+import { Legislacao } from './legislacao.js?v=8';
+import { DiarioOficial } from './diario.js?v=5';
+import { Usuarios, SENHA_PADRAO } from './usuarios.js?v=7';
+import { Arquivos } from './arquivos.js?v=4';
+import { Ruas, ehAdministrador, atualizarRuas } from './ruas.js?v=2';
+import { DocumentosRH } from './rh.js?v=4';
+import { Envelope } from './mensagens.js?v=2';
 
 const I = (d) => html`<svg viewBox="0 0 24 24" aria-hidden="true"><path d=${d} /></svg>`;
 const ICONES = {
@@ -20,6 +22,8 @@ const ICONES = {
   diario: 'M4 5h11v14H6a2 2 0 0 1-2-2zM15 8h4v9a2 2 0 0 1-2 2h-2M7 9h5M7 12h5M7 15h3',
   arquivos: 'M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z',
   rh: 'M8 3h8v4H8zM6 5H5v16h14V5h-1M9 12h6M9 16h4',
+  ruas: 'M7 3 4 21M17 3l3 18M12 4v3M12 10v4M12 17v3',
+  atualizar: 'M20 11a8 8 0 0 0-14.6-4.5M4 4v3h3M4 13a8 8 0 0 0 14.6 4.5M20 20v-3h-3',
   usuarios: 'M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 20a6 6 0 0 1 12 0M16 5a3 3 0 0 1 0 6M18 14a5 5 0 0 1 3 6',
   tema: 'M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9z',
   menu: 'M4 7h16M4 12h16M4 17h16',
@@ -28,14 +32,15 @@ const ABAS = [
   { id: 'visao', nome: 'Visão Geral' },
   { id: 'agenda', nome: 'Agenda' },
   { id: 'retornos', nome: 'Retornos' },
-  { id: 'folha', nome: 'Folha de Pagamento' },
   { id: 'rh', nome: 'Documentos RH' },
   { id: 'arquivos', nome: 'Arquivos' },
   { id: 'legislacao', nome: 'Legislação' },
   { id: 'diario', nome: 'Diário Oficial' },
+  { id: 'folha', nome: 'Folha de Pagamento' },
 ];
 const ADMIN = [{ id: 'usuarios', nome: 'Configurações' }];
-const senhaFraca = (s) => s.length < 8 || !/[a-z]/i.test(s) || !/\d/.test(s);
+const SO_ADMINISTRADOR = [{ id: 'ruas', nome: 'Ruas' }];
+const senhaFraca = (s) => s.length < 8;
 
 const rota = () => (location.hash.replace(/^#\/?/, '').split('/')[0] || 'visao');
 
@@ -69,8 +74,8 @@ function NovaSenha({ obrigatoria, onFechar }) {
   const [s1, set1] = useState(''), [s2, set2] = useState(''), [erro, setErro] = useState(''), [ocupado, setOcupado] = useState(false);
   const salvar = async (e) => {
     e.preventDefault(); setErro('');
-    if (senhaFraca(s1)) return setErro('Use pelo menos 8 caracteres, com letras e números.');
-    if (s1 === '123456') return setErro('Escolha uma senha diferente da senha padrão.');
+    if (senhaFraca(s1)) return setErro('Use pelo menos 8 caracteres.');
+    if (s1 === SENHA_PADRAO || /^(\d)\1+$/.test(s1) || '1234567890'.includes(s1)) return setErro('Essa senha é fácil de adivinhar. Escolha outra, diferente da senha padrão.');
     if (s1 !== s2) return setErro('As duas senhas não são iguais.');
     setOcupado(true);
     try {
@@ -82,7 +87,7 @@ function NovaSenha({ obrigatoria, onFechar }) {
     finally { setOcupado(false); }
   };
   const form = html`<form class="vs-form" onSubmit=${salvar}>
-    <${Campo} rotulo="Senha nova" dica="Pelo menos 8 caracteres, com letras e números."><input type="password" autocomplete="new-password" required minlength="8" autofocus value=${s1} onInput=${(e) => set1(e.target.value)} /><//>
+    <${Campo} rotulo="Senha nova" dica="Pelo menos 8 caracteres. Misturar letras e números deixa a senha mais segura."><input type="password" autocomplete="new-password" required minlength="8" autofocus value=${s1} onInput=${(e) => set1(e.target.value)} /><//>
     <${Campo} rotulo="Repita a senha nova"><input type="password" autocomplete="new-password" required minlength="8" value=${s2} onInput=${(e) => set2(e.target.value)} /><//>
     ${erro ? html`<p class="red">${erro}</p>` : ''}
     <div class="vs-acoes">${obrigatoria ? html`<button type="button" onClick=${() => window.APP_SAIR?.()}>Sair</button>` : html`<button type="button" onClick=${onFechar}>Cancelar</button>`}
@@ -135,6 +140,29 @@ function Conta() {
   </div>`;
 }
 
+/* Botão do Administrador no topo: roda todas as buscas do site (normas novas, Diário Oficial de SC, ruas de Indaial) e recarrega as telas. */
+function AtualizarSite() {
+  const [passo, setPasso] = useState('');
+  const rodar = async () => {
+    const falhas = [], feito = [];
+    try {
+      setPasso('Buscando normas e Diário Oficial…');
+      try { const r = await funcao({ acao: 'coletar' }); feito.push(`${r.novas || 0} norma(s) nova(s), ${r.doe || 0} publicação(ões) nova(s) no Diário Oficial`); }
+      catch (e) { falhas.push('coleta: ' + msgErro(e)); }
+      setPasso('Buscando ruas de Indaial…');
+      try { const r = await atualizarRuas((m) => setPasso(m)); feito.push(`${r.ruas} ruas, ${r.rodovias} rodovias, ${r.numeros} endereços e ${r.bairros} bairros de Indaial`); }
+      catch (e) { falhas.push('ruas: ' + msgErro(e)); }
+      setPasso('Recarregando…');
+      try { sessionStorage.removeItem('vs_tempo'); } catch (e) { /* sem cache */ }
+      await carregarBase().catch(() => {}); await carregarRuas(true).catch(() => {});
+      dispatchEvent(new Event('vs-mudou')); dispatchEvent(new Event('vs-retornos-mudou'));
+      toast((feito.length ? 'Site atualizado: ' + feito.join('; ') + '.' : '') + (falhas.length ? ' Não deu certo: ' + falhas.join('; ') : ''));
+    } finally { setPasso(''); }
+  };
+  return html`<button type="button" class="vs-atualizar" disabled=${!!passo} onClick=${rodar}
+    title="Busca normas novas, o Diário Oficial de SC e as ruas, endereços, bairros e rodovias de Indaial (OpenStreetMap), e recarrega as telas">${I(ICONES.atualizar)} ${passo || 'Atualizar o site'}</button>`;
+}
+
 function Pendente() {
   return html`<div class="panel vs-pendente">
     <h2>Conta aguardando liberação</h2>
@@ -150,7 +178,7 @@ function App() {
   const [menu, setMenu] = useState(false);
   const pend = !S.perfil || S.perfil.nivel === 'pendente' || !S.perfil.ativo;
   const abas = pend ? ABAS.filter((a) => a.id === 'folha' || a.id === 'visao') : ABAS;
-  const admin = !pend && veTudo() ? ADMIN : [];
+  const admin = pend ? [] : [...(veTudo() ? ADMIN : []), ...(ehAdministrador() ? SO_ADMINISTRADOR : [])];
   const atual = [...abas, ...admin].find((a) => a.id === r) || abas[0];
 
   useEffect(() => {
@@ -177,6 +205,7 @@ function App() {
   else if (atual.id === 'usuarios') corpo = html`<${Usuarios} />`;
   else if (atual.id === 'arquivos') corpo = html`<${Arquivos} />`;
   else if (atual.id === 'rh') corpo = html`<${DocumentosRH} />`;
+  else if (atual.id === 'ruas') corpo = html`<${Ruas} />`;
 
   return html`
     <aside class=${'vs-side' + (menu ? ' aberto' : '')}>
@@ -192,6 +221,8 @@ function App() {
       <h1>${atual.nome}</h1>
       <div class="vs-top-dir">
         ${S.perfil?.equipe_id ? html`<span class="muted vs-top-equipe">Equipe ${S.equipes.find((e) => e.id === S.perfil.equipe_id)?.nome || ''}</span>` : ''}
+        ${!pend && ehAdministrador() ? html`<${AtualizarSite} />` : ''}
+        ${!pend && !S.perfil?.trocar_senha ? html`<${Envelope} />` : ''}
         <${Conta} />
       </div>
     </header>

@@ -1,6 +1,6 @@
 -- Dados de TESTE (fictícios): 2 fiscais em cada equipe, com agenda, retornos, informes e post-its.
 -- Rodar no SQL Editor depois do configuracoes-arquivos-informes.sql. Pode rodar de novo: o que já existe é mantido.
--- Todos os nomes têm "Teste" e os estabelecimentos são inventados. Senha de todos: 123456 (troca obrigatória ao entrar).
+-- Todos os nomes têm "Teste" e os estabelecimentos são inventados. Senha de todos: 12345678 (troca obrigatória ao entrar).
 -- Para tirar tudo depois: apagar-dados-teste.sql.
 
 do $$
@@ -27,7 +27,7 @@ begin
                               raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
                               confirmation_token, email_change, email_change_token_new, recovery_token)
       values ('00000000-0000-0000-0000-000000000000', uid, 'authenticated', 'authenticated', p.usuario || '@fiscaliza.local',
-              extensions.crypt('123456', extensions.gen_salt('bf')), now(),
+              extensions.crypt('12345678', extensions.gen_salt('bf')), now(),
               jsonb_build_object('provider', 'email', 'providers', jsonb_build_array('email'), 'criado_pelo_app', 'sim', 'teste', 'sim'),
               jsonb_build_object('nome', p.nome, 'usuario', p.usuario), now(), now(), '', '', '', '');
       insert into auth.identities (id, user_id, provider_id, identity_data, provider, last_sign_in_at, created_at, updated_at)

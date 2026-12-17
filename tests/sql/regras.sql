@@ -214,6 +214,70 @@ select teste.falha($$insert into enderecos (logradouro) values ('Rua Teste')$$, 
 select teste.como('00000000-0000-0000-0000-00000000000d');
 insert into enderecos (logradouro) values ('Rua Tiradentes');
 select teste.igual((select count(*) from enderecos), 1::bigint, 'administrativo cadastra rua');
+-- Arquivos: qualquer liberado ajusta área e título (tabela editável).
+select teste.como('00000000-0000-0000-0000-00000000000b');
+update arquivos set area = 'Alimentos', titulo = 'Roteiro de inspeção';
+select teste.igual((select area from arquivos limit 1), 'Alimentos', 'fiscal ajusta a área de um arquivo');
+-- Modelos de Documentos RH: Fiscal usa, mas não inclui.
+select teste.falha($$insert into rh_modelos (nome, texto) values ('Modelo X', 'Eu {{Nome completo}}')$$, 'fiscal incluindo modelo de documento');
+select teste.como('00000000-0000-0000-0000-00000000000d');
+insert into rh_modelos (nome, texto) values ('Modelo X', 'Eu {{Nome completo}}');
+select teste.como('00000000-0000-0000-0000-00000000000b');
+select teste.igual((select count(*) from rh_modelos), 1::bigint, 'fiscal vê os modelos');
+delete from rh_modelos;
+select teste.igual((select count(*) from rh_modelos), 1::bigint, 'fiscal não apaga modelo');
+-- Histórico de documentos gerados: só a própria pessoa vê.
+insert into rh_documentos (modelo, modelo_nome, valores) values ('ferias', 'Férias', '{"cpf":"000.000.000-00"}');
+select teste.falha($$insert into rh_documentos (usuario_id, modelo) values ('00000000-0000-0000-0000-00000000000c', 'ferias')$$, 'documento no nome de outra pessoa');
+select teste.igual((select count(*) from rh_documentos), 1::bigint, 'a pessoa vê os próprios documentos');
+select teste.como('00000000-0000-0000-0000-00000000000a');
+select teste.igual((select count(*) from rh_documentos), 0::bigint, 'nem o administrador vê os documentos dos outros');
+
+-- Mensagens: para uma pessoa, uma equipe ou todos; quem enviou vê quem leu.
+select teste.como('00000000-0000-0000-0000-00000000000a');
+insert into mensagens (id, destino, para_pessoa, assunto, texto) values ('00000000-0000-0000-0000-0000000000f1', 'pessoa', '00000000-0000-0000-0000-00000000000b', 'Oi', 'só para o Bruno');
+insert into mensagens (destino, para_equipe, texto) values ('equipe', (select id from equipes where nome = 'Alimentos'), 'para Alimentos');
+insert into mensagens (destino, texto) values ('todos', 'para todos');
+select teste.falha($$insert into mensagens (remetente, destino, texto) values ('00000000-0000-0000-0000-00000000000b', 'todos', 'em nome de outro')$$, 'mensagem em nome de outra pessoa');
+select teste.falha($$insert into mensagens (destino, texto) values ('pessoa', 'sem destinatário')$$, 'mensagem para pessoa sem dizer quem');
+select teste.como('00000000-0000-0000-0000-00000000000b');
+select teste.igual((select count(*) from mensagens), 3::bigint, 'Bruno recebe a dele, a da equipe e a de todos');
+insert into mensagem_leituras (mensagem_id) select id from mensagens where destino = 'pessoa';
+select teste.falha($$insert into mensagem_leituras (mensagem_id, usuario_id) select id, '00000000-0000-0000-0000-00000000000c' from mensagens where destino = 'todos'$$, 'marcar leitura no nome de outra pessoa');
+delete from mensagens;
+select teste.igual((select count(*) from mensagens), 3::bigint, 'quem recebeu não apaga a mensagem dos outros');
+select teste.como('00000000-0000-0000-0000-00000000000c');
+select teste.igual((select count(*) from mensagens), 1::bigint, 'Carla, de outra equipe, só vê a de todos');
+select teste.falha($$insert into mensagem_leituras (mensagem_id) values ('00000000-0000-0000-0000-0000000000f1')$$, 'marcar como lida mensagem que não recebeu');
+insert into mensagem_leituras (mensagem_id) select id from mensagens;
+select teste.igual((select count(*) from mensagem_leituras), 1::bigint, 'Carla só vê a própria leitura');
+select teste.como('00000000-0000-0000-0000-00000000000a');
+select teste.igual((select count(*) from mensagem_leituras), 2::bigint, 'quem enviou vê quem leu');
+select teste.igual((select count(*) from mensagens), 3::bigint, 'quem enviou vê as próprias mensagens');
+delete from mensagens where destino = 'todos';
+select teste.igual((select count(*) from mensagens), 2::bigint, 'quem enviou apaga');
+
+-- Post-its: quem vê todas as equipes não cria nem vê post-it de equipe que não é a dele.
+select teste.como('00000000-0000-0000-0000-00000000000a');
+select teste.falha($$insert into postits (texto, equipe_id) values ('recado', (select id from equipes where nome = 'Alimentos'))$$, 'administrador criando post-it de equipe que não é a dele');
+insert into postits (texto) values ('lembrete da Ana');
+select teste.igual((select count(*) from postits), 1::bigint, 'administrador só vê o próprio post-it');
+select teste.como('00000000-0000-0000-0000-00000000000b');
+select teste.igual((select count(*) from postits where texto = 'lembrete da Ana'), 0::bigint, 'post-it pessoal só para quem criou');
+-- Ruas de Indaial (OpenStreetMap): só o Administrador grava; todos os liberados leem.
+select teste.falha($$select osm_gravar('ruas', '[{"logradouro":"Rua X"}]', gen_random_uuid())$$, 'fiscal gravando ruas');
+select teste.como('00000000-0000-0000-0000-00000000000a');
+select osm_gravar('ruas', '[{"logradouro":"Rua Tiradentes","bairro":"Centro","tipo":"Residencial","extensao_m":1990,"bairros":["Centro"],"osm_ids":[10,11],"geometria":{"type":"MultiLineString","coordinates":[]}},{"logradouro":"BR-470","ref":"BR-470","rodovia":"Federal"}]', '00000000-0000-0000-0000-0000000000c1');
+select osm_gravar('numeros', '[{"osm_id":"n100","rua":"Rua Tiradentes","numero":"120","cep":"89082-000","complemento":"Sala 2","bairro":"Centro","lat":-26.93,"lon":-49.23}]', '00000000-0000-0000-0000-0000000000c1');
+select osm_gravar('bairros', '[{"osm_id":"r500","nome":"Centro","tipo":"Bairro","limites":true,"area_km2":27.5,"ruas":1}]', '00000000-0000-0000-0000-0000000000c1');
+select teste.igual((osm_finalizar('00000000-0000-0000-0000-0000000000c1')->>'rodovias'), '1', 'rodovia guardada');
+select teste.igual((select count(*) from enderecos), 2::bigint, 'ruas antigas apagadas, novas guardadas');
+select teste.igual((select bairros from enderecos where logradouro = 'Rua Tiradentes'), array['Centro'], 'bairros da rua');
+select teste.falha($$select osm_finalizar(gen_random_uuid())$$, 'finalizar sem ter gravado nada não apaga tudo');
+select teste.como('00000000-0000-0000-0000-00000000000b');
+select teste.igual((select cep from endereco_numeros where rua = 'Rua Tiradentes'), '89082-000', 'fiscal lê os endereços');
+select teste.igual((select count(*) from bairros), 1::bigint, 'fiscal lê os bairros');
+select teste.falha($$insert into bairros (osm_id, nome) values ('x', 'y')$$, 'fiscal gravando bairro direto');
 
 reset role;
 select 'regras ok';
