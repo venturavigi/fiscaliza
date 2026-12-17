@@ -1,16 +1,16 @@
 /* Estrutura do app: barra lateral com as abas, barra do topo e a aba aberta.
    O login fica no shell.js, que avisa com o evento "app-user" quando alguém entra. */
-import { html, render, useState, useEffect, S, avisar, useSessao, carregarBase, carregarRuas, NIVEIS, veTudo, q, hojeISO, Janela, Campo, tentar, toast, msgErro, funcao } from './base.js?v=5';
-import { VisaoGeral } from './visao.js?v=6';
-import { Agenda } from './agenda.js?v=5';
-import { Retornos } from './retornos.js?v=5';
-import { Legislacao } from './legislacao.js?v=7';
-import { DiarioOficial } from './diario.js?v=4';
-import { Usuarios, SENHA_PADRAO } from './usuarios.js?v=6';
-import { Arquivos } from './arquivos.js?v=3';
-import { Ruas, ehAdministrador } from './ruas.js?v=1';
-import { DocumentosRH } from './rh.js?v=3';
-import { Envelope } from './mensagens.js?v=1';
+import { html, render, useState, useEffect, S, avisar, useSessao, carregarBase, carregarRuas, NIVEIS, veTudo, q, hojeISO, Janela, Campo, tentar, toast, msgErro, funcao } from './base.js?v=6';
+import { VisaoGeral } from './visao.js?v=7';
+import { Agenda } from './agenda.js?v=6';
+import { Retornos } from './retornos.js?v=6';
+import { Legislacao } from './legislacao.js?v=8';
+import { DiarioOficial } from './diario.js?v=5';
+import { Usuarios, SENHA_PADRAO } from './usuarios.js?v=7';
+import { Arquivos } from './arquivos.js?v=4';
+import { Ruas, ehAdministrador, atualizarRuas } from './ruas.js?v=2';
+import { DocumentosRH } from './rh.js?v=4';
+import { Envelope } from './mensagens.js?v=2';
 
 const I = (d) => html`<svg viewBox="0 0 24 24" aria-hidden="true"><path d=${d} /></svg>`;
 const ICONES = {
@@ -32,11 +32,11 @@ const ABAS = [
   { id: 'visao', nome: 'Visão Geral' },
   { id: 'agenda', nome: 'Agenda' },
   { id: 'retornos', nome: 'Retornos' },
-  { id: 'folha', nome: 'Folha de Pagamento' },
   { id: 'rh', nome: 'Documentos RH' },
   { id: 'arquivos', nome: 'Arquivos' },
   { id: 'legislacao', nome: 'Legislação' },
   { id: 'diario', nome: 'Diário Oficial' },
+  { id: 'folha', nome: 'Folha de Pagamento' },
 ];
 const ADMIN = [{ id: 'usuarios', nome: 'Configurações' }];
 const SO_ADMINISTRADOR = [{ id: 'ruas', nome: 'Ruas' }];
@@ -150,7 +150,7 @@ function AtualizarSite() {
       try { const r = await funcao({ acao: 'coletar' }); feito.push(`${r.novas || 0} norma(s) nova(s), ${r.doe || 0} publicação(ões) nova(s) no Diário Oficial`); }
       catch (e) { falhas.push('coleta: ' + msgErro(e)); }
       setPasso('Buscando ruas de Indaial…');
-      try { const r = await funcao({ acao: 'enderecos_carregar' }); feito.push(`${r.ruas} ruas conferidas (${r.novas} nova(s))`); }
+      try { const r = await atualizarRuas((m) => setPasso(m)); feito.push(`${r.ruas} ruas, ${r.rodovias} rodovias, ${r.numeros} endereços e ${r.bairros} bairros de Indaial`); }
       catch (e) { falhas.push('ruas: ' + msgErro(e)); }
       setPasso('Recarregando…');
       try { sessionStorage.removeItem('vs_tempo'); } catch (e) { /* sem cache */ }
@@ -160,7 +160,7 @@ function AtualizarSite() {
     } finally { setPasso(''); }
   };
   return html`<button type="button" class="vs-atualizar" disabled=${!!passo} onClick=${rodar}
-    title="Busca normas novas, o Diário Oficial de SC e as ruas de Indaial, e recarrega as telas">${I(ICONES.atualizar)} ${passo || 'Atualizar o site'}</button>`;
+    title="Busca normas novas, o Diário Oficial de SC e as ruas, endereços, bairros e rodovias de Indaial (OpenStreetMap), e recarrega as telas">${I(ICONES.atualizar)} ${passo || 'Atualizar o site'}</button>`;
 }
 
 function Pendente() {

@@ -1,6 +1,6 @@
 /* Aba Retornos: a planilha de controle, com a Situação calculada todo dia. A linha fica vermelha só quando atrasa. */
 import { html, useState, S, q, carregarBase, tentar, confirmar, useDados, Autor, Janela, Campo, SeletorEquipe, Etiqueta, veTudo, equipesGravaveis,
-  hojeISO, somaDias, dataBR, nomePessoa, CampoEndereco, LinkMapa, BotoesEquipe } from './base.js?v=5';
+  hojeISO, somaDias, dataBR, nomePessoa, CampoEndereco, LinkMapa, BotoesEquipe } from './base.js?v=6';
 import { situacao, ordenarRetornos, lerPlanilha } from './regras.js?v=4';
 
 const mudou = () => dispatchEvent(new Event('vs-retornos-mudou'));
@@ -115,15 +115,50 @@ function DiasExtra() {
   </form>`;
 }
 
+/* Histórico: retornos já concluídos, no fim da aba. Dá para abrir, reabrir e excluir (um ou vários). */
+function Historico({ eq, busca, onAbrir }) {
+  const [sel, setSel] = useState(new Set()), [limite, setLimite] = useState(100);
+  const { dados, erro } = useDados(() => q(S.sb.from('retornos').select('*').not('concluido_em', 'is', null).order('concluido_em', { ascending: false }).limit(3000)), ['retornos']);
+  const casa = (r) => !busca || (r.estabelecimento + ' ' + r.endereco + ' ' + r.observacao).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().includes(busca);
+  const lista = (dados || []).filter((r) => (!eq || r.equipe_id === eq) && casa(r));
+  const marcar = (id, v) => { const n = new Set(sel); v ? n.add(id) : n.delete(id); setSel(n); };
+  const todos = lista.length > 0 && lista.every((r) => sel.has(r.id));
+  const apagar = async (ids) => {
+    if (!ids.length) return;
+    const nome = ids.length === 1 ? '"' + (lista.find((r) => r.id === ids[0])?.estabelecimento || '') + '"' : ids.length + ' retornos';
+    if (!(await confirmar('Excluir ' + nome + ' do histórico? Não dá para desfazer.', { ok: 'Excluir', danger: true }))) return;
+    await tentar(async () => { for (let i = 0; i < ids.length; i += 100) await q(S.sb.from('retornos').delete().in('id', ids.slice(i, i + 100))); },
+      ids.length === 1 ? 'Retorno excluído.' : ids.length + ' retornos excluídos.').catch(() => {});
+    setSel(new Set()); mudou();
+  };
+  const reabrir = async (r) => { await tentar(() => q(S.sb.from('retornos').update({ concluido_em: null }).eq('id', r.id)), 'Retorno reaberto.'); mudou(); };
+  return html`<div class="panel vs-ret-hist">
+    <div class="vs-cab"><div><h2>Histórico de retornos</h2><p class="note">Retornos já concluídos${dados ? ' · ' + lista.length : ''}. Clique numa linha para abrir.</p></div>
+      ${sel.size ? html`<button type="button" class="danger-btn" onClick=${() => apagar([...sel])}>Excluir ${sel.size} selecionado(s)</button>` : ''}</div>
+    ${erro ? html`<p class="red">${erro}</p>` : ''}
+    <div class="scroll" style="max-height:none"><table class="vs-tab vs-ret">
+      <thead><tr><th class="sel"><input type="checkbox" title="Marcar todos" checked=${todos} onChange=${(e) => setSel(e.target.checked ? new Set(lista.map((r) => r.id)) : new Set())} /></th>
+        <th>Estabelecimento</th><th>Endereço</th><th>Data vistoria</th><th>Data retorno</th><th>Concluído em</th><th>Equipe · Fiscal</th><th>Observação</th><th></th></tr></thead>
+      <tbody>
+        ${!dados ? html`<tr><td colspan="9" class="vs-vazio">Carregando…</td></tr>` : !lista.length ? html`<tr><td colspan="9" class="vs-vazio">Nenhum retorno concluído${busca ? ' com essa busca' : ''}.</td></tr>` : ''}
+        ${lista.slice(0, limite).map((r) => html`<tr class=${'feito clicavel' + (sel.has(r.id) ? ' marcado' : '')} onClick=${(e) => { if (!e.target.closest('a,button,input')) onAbrir(r); }}>
+          <td class="sel"><input type="checkbox" checked=${sel.has(r.id)} onChange=${(e) => marcar(r.id, e.target.checked)} /></td>
+          <td class="est">${r.estabelecimento}</td><td><${LinkMapa} endereco=${r.endereco} /></td>
+          <td class="c">${dataBR(r.data_vistoria)}</td><td class="c">${dataBR(r.data_retorno)}</td><td class="c">${dataBR(r.concluido_em)}</td>
+          <td><${Etiqueta} equipeId=${r.equipe_id} />${r.fiscal_id ? html`<br /><small>${nomePessoa(r.fiscal_id)}</small>` : ''}</td>
+          <td class="obs"><div class="vs-obs" title=${r.observacao}>${r.observacao}</div></td>
+          <td class="acoes"><button onClick=${() => reabrir(r)}>Reabrir</button> <button class="danger-btn" onClick=${() => apagar([r.id])}>Excluir</button></td>
+        </tr>`)}
+      </tbody></table></div>
+    ${lista.length > limite ? html`<p><button type="button" onClick=${() => setLimite(limite + 300)}>Mostrar mais (${lista.length - limite} restantes)</button></p>` : ''}
+  </div>`;
+}
+
 export function Retornos() {
   const hoje = hojeISO();
-  const [busca, setBusca] = useState(''), [eq, setEq] = useState(''), [feitos, setFeitos] = useState(false);
+  const [busca, setBusca] = useState(''), [eq, setEq] = useState('');
   const [form, setForm] = useState(null), [concluir, setConcluir] = useState(null), [imp, setImp] = useState(false);
-  const { dados, erro } = useDados(async () => {
-    let c = S.sb.from('retornos').select('*').order('data_retorno');
-    if (!feitos) c = c.is('concluido_em', null);
-    return q(c.limit(2000));
-  }, ['retornos'], [feitos]);
+  const { dados, erro } = useDados(() => q(S.sb.from('retornos').select('*').is('concluido_em', null).order('data_retorno').limit(2000)), ['retornos']);
   const t = busca.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
   const casa = (r) => !t || (r.estabelecimento + ' ' + r.endereco + ' ' + r.observacao).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().includes(t);
   const lista = ordenarRetornos((dados || []).filter((r) => (!eq || r.equipe_id === eq) && casa(r)), hoje);
@@ -145,7 +180,6 @@ export function Retornos() {
         <div><h2>Controle de retornos</h2><p class="note">A situação se atualiza sozinha todo dia. A linha fica vermelha quando o retorno atrasa e amarela quando está "Em contato". Clique numa linha para abrir.</p></div>
         <div class="vs-linha">
           <input type="search" placeholder="Buscar estabelecimento, endereço…" value=${busca} onInput=${(e) => setBusca(e.target.value)} style="width:240px" />
-          <label class="vs-linha" style="font-size:13px"><input type="checkbox" style="width:auto" checked=${feitos} onChange=${(e) => setFeitos(e.target.checked)} /> Mostrar concluídos</label>
           <button onClick=${() => setImp(true)}>Importar planilha</button>
           <button class="primary" onClick=${() => setForm({})}>+ Novo retorno</button>
         </div>
@@ -169,6 +203,7 @@ export function Retornos() {
         </tbody></table></div>
       <${DiasExtra} />
     </div>
+    <${Historico} eq=${eq} busca=${t} onAbrir=${setForm} />
     ${form ? html`<${FormRetorno} r=${form} onFechar=${() => setForm(null)} />` : ''}
     ${concluir ? html`<${Concluir} r=${concluir} onFechar=${() => setConcluir(null)} />` : ''}
     ${imp ? html`<${Importar} onFechar=${() => setImp(false)} />` : ''}

@@ -2,7 +2,7 @@
    dá para ver todas, procurar outra cidade ou assunto no portal, abrir o documento inteiro, criar alertas de palavras
    e baixar o PDF de qualquer edição desde 03/10/2011 (o PDF fica no site oficial). */
 export const PRIMEIRA_EDICAO = '2011-10-03';
-import { html, useState, useEffect, S, q, useDados, veTudo, toast, msgErro, dataBR, hojeISO, somaDias, Janela, quandoBR, nomePessoa, esc, souAutor, confirmar, tentar } from './base.js?v=5';
+import { html, useState, useEffect, S, q, useDados, veTudo, toast, msgErro, dataBR, hojeISO, somaDias, Janela, quandoBR, nomePessoa, esc, souAutor, confirmar, tentar } from './base.js?v=6';
 
 export const PADRAO = 'Indaial';
 const funcao = async (body) => {

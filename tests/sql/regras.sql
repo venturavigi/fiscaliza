@@ -257,5 +257,27 @@ select teste.igual((select count(*) from mensagens), 3::bigint, 'quem enviou vê
 delete from mensagens where destino = 'todos';
 select teste.igual((select count(*) from mensagens), 2::bigint, 'quem enviou apaga');
 
+-- Post-its: quem vê todas as equipes não cria nem vê post-it de equipe que não é a dele.
+select teste.como('00000000-0000-0000-0000-00000000000a');
+select teste.falha($$insert into postits (texto, equipe_id) values ('recado', (select id from equipes where nome = 'Alimentos'))$$, 'administrador criando post-it de equipe que não é a dele');
+insert into postits (texto) values ('lembrete da Ana');
+select teste.igual((select count(*) from postits), 1::bigint, 'administrador só vê o próprio post-it');
+select teste.como('00000000-0000-0000-0000-00000000000b');
+select teste.igual((select count(*) from postits where texto = 'lembrete da Ana'), 0::bigint, 'post-it pessoal só para quem criou');
+-- Ruas de Indaial (OpenStreetMap): só o Administrador grava; todos os liberados leem.
+select teste.falha($$select osm_gravar('ruas', '[{"logradouro":"Rua X"}]', gen_random_uuid())$$, 'fiscal gravando ruas');
+select teste.como('00000000-0000-0000-0000-00000000000a');
+select osm_gravar('ruas', '[{"logradouro":"Rua Tiradentes","bairro":"Centro","tipo":"Residencial","extensao_m":1990,"bairros":["Centro"],"osm_ids":[10,11],"geometria":{"type":"MultiLineString","coordinates":[]}},{"logradouro":"BR-470","ref":"BR-470","rodovia":"Federal"}]', '00000000-0000-0000-0000-0000000000c1');
+select osm_gravar('numeros', '[{"osm_id":"n100","rua":"Rua Tiradentes","numero":"120","cep":"89082-000","complemento":"Sala 2","bairro":"Centro","lat":-26.93,"lon":-49.23}]', '00000000-0000-0000-0000-0000000000c1');
+select osm_gravar('bairros', '[{"osm_id":"r500","nome":"Centro","tipo":"Bairro","limites":true,"area_km2":27.5,"ruas":1}]', '00000000-0000-0000-0000-0000000000c1');
+select teste.igual((osm_finalizar('00000000-0000-0000-0000-0000000000c1')->>'rodovias'), '1', 'rodovia guardada');
+select teste.igual((select count(*) from enderecos), 2::bigint, 'ruas antigas apagadas, novas guardadas');
+select teste.igual((select bairros from enderecos where logradouro = 'Rua Tiradentes'), array['Centro'], 'bairros da rua');
+select teste.falha($$select osm_finalizar(gen_random_uuid())$$, 'finalizar sem ter gravado nada não apaga tudo');
+select teste.como('00000000-0000-0000-0000-00000000000b');
+select teste.igual((select cep from endereco_numeros where rua = 'Rua Tiradentes'), '89082-000', 'fiscal lê os endereços');
+select teste.igual((select count(*) from bairros), 1::bigint, 'fiscal lê os bairros');
+select teste.falha($$insert into bairros (osm_id, nome) values ('x', 'y')$$, 'fiscal gravando bairro direto');
+
 reset role;
 select 'regras ok';

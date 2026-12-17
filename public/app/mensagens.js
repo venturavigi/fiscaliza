@@ -1,6 +1,6 @@
 /* Mensagens entre usuários: envelope no topo com o número de não lidas, caixa de recebidas e enviadas e nova mensagem
    (para uma pessoa, uma equipe ou todos). Não é conversa: para responder, envia outra mensagem. */
-import { html, useState, useMemo, S, q, useDados, Janela, Campo, nomePessoa, nomeEquipe, quandoBR, toast, msgErro, confirmar, tentar } from './base.js?v=5';
+import { html, useState, useMemo, S, q, useDados, Janela, Campo, nomePessoa, nomeEquipe, quandoBR, toast, msgErro, confirmar, tentar } from './base.js?v=6';
 
 const ENVELOPE = 'M3 6h18v12H3zM3 7l9 7 9-7';
 

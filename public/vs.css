@@ -383,3 +383,14 @@ button.vs-ag-hora:hover{color:var(--accent);background:color-mix(in srgb,var(--a
 .vs-env-lidas{font-size:13px;line-height:2}
 .vs-rh-chip.apagado{opacity:.6}
 @media (max-width:640px){.vs-env-cab{grid-template-columns:1fr}}
+
+/* Histórico de retornos */
+.vs-ret-hist{margin-top:16px}
+.vs-ret-hist th.sel,.vs-ret-hist td.sel{width:28px;text-align:center}
+.vs-ret-hist td.sel input,.vs-ret-hist th.sel input{width:auto}
+.vs-ret-hist tr.marcado td{background:color-mix(in srgb,var(--accent) 8%,var(--surface))}
+.vs-ret-hist td.acoes{white-space:nowrap}
+
+/* Aba Ruas */
+.vs-ruas td.num{white-space:nowrap;text-align:right}
+.vs-atualizar:disabled{max-width:360px;overflow:hidden;text-overflow:ellipsis}

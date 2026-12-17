@@ -134,32 +134,61 @@ let ruas = null;
 export async function carregarRuas(forcar) {
   if (ruas?.length && !forcar) return ruas;
   const tudo = [];
-  for (let i = 0; i < 20; i++) {
-    const { data, error } = await S.sb.from('enderecos').select('logradouro,bairro').order('logradouro').range(i * 1000, i * 1000 + 999);
-    if (error) throw error;
-    tudo.push(...(data || [])); if (!data || data.length < 1000) break;
+  for (let i = 0; i < 30; i++) {
+    let r = await S.sb.from('enderecos').select('logradouro,bairro,bairros,tipo').order('logradouro').range(i * 1000, i * 1000 + 999);
+    if (r.error && /bairros|tipo/.test(r.error.message || '')) r = await S.sb.from('enderecos').select('logradouro,bairro').order('logradouro').range(i * 1000, i * 1000 + 999);
+    if (r.error) throw r.error;
+    tudo.push(...(r.data || [])); if (!r.data || r.data.length < 1000) break;
   }
-  ruas = tudo; return ruas;
+  ruas = tudo; numerosCache.clear(); return ruas;
 }
+/* Números cadastrados de uma rua (com CEP, complemento e bairro), lidos só quando a pessoa já escolheu a rua. */
+const numerosCache = new Map();
+export async function numerosDaRua(rua) {
+  if (numerosCache.has(rua)) return numerosCache.get(rua);
+  const { data, error } = await S.sb.from('endereco_numeros').select('numero,cep,complemento,bairro').eq('rua', rua).limit(3000);
+  const lista = error ? [] : (data || []).sort((a, b) => (parseInt(a.numero) || 0) - (parseInt(b.numero) || 0) || a.numero.localeCompare(b.numero));
+  numerosCache.set(rua, lista); return lista;
+}
+export const enderecoCompleto = (rua, n) => `${rua}, ${n.numero}${n.complemento ? ' (' + n.complemento + ')' : ''}${n.bairro ? ' - ' + n.bairro : ''}${n.cep ? ', CEP ' + n.cep : ''}`;
 export const semAcento = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
 /* Campo de endereço com sugestões das ruas de Indaial (a partir da 2ª letra) e o Google Maps (o endereço só vai para o Google quando a pessoa pede).
    Sem cidade escrita, o mapa procura em Indaial. */
 export function CampoEndereco({ valor, onTroca, rotulo = 'Endereço (opcional)' }) {
-  const [mapa, setMapa] = useState(false), [lista, setLista] = useState([]), [aberto, setAberto] = useState(false), [sel, setSel] = useState(-1);
+  const [mapa, setMapa] = useState(false), [lista, setLista] = useState([]), [aberto, setAberto] = useState(false), [sel, setSel] = useState(-1), [nums, setNums] = useState({ rua: '', lista: [] });
   const campo = useRef(null);
   useEffect(() => { let vivo = true; carregarRuas().then((r) => vivo && setLista(r)).catch(() => {}); return () => { vivo = false; }; }, []);
   const v = String(valor || '');
   const tem = v.trim().length > 3;
   const t = semAcento(v.trim());
+  // 1º passo: a rua (a partir da 2ª letra). 2º passo, depois da vírgula: o número, com CEP e bairro quando o mapa tem.
+  const virg = v.indexOf(',');
+  const ruaEscrita = virg > 0 ? v.slice(0, virg).trim() : '';
+  const rua = ruaEscrita ? lista.find((r) => semAcento(r.logradouro) === semAcento(ruaEscrita)) : null;
+  const resto = virg > 0 ? v.slice(virg + 1).trim() : '';
+  useEffect(() => {
+    if (!rua || nums.rua === rua.logradouro) return;
+    let vivo = true; numerosDaRua(rua.logradouro).then((l) => vivo && setNums({ rua: rua.logradouro, lista: l })).catch(() => {});
+    return () => { vivo = false; };
+  }, [rua?.logradouro]);
   let sugestoes = [];
-  if (t.length >= 2 && !v.includes(',')) {
+  if (t.length >= 2 && virg < 0) {
     const comeca = [], contem = [];
     for (const r of lista) { const n = semAcento(r.logradouro); if (n.startsWith(t) || n.split(' ').some((w) => w.startsWith(t))) comeca.push(r); else if (n.includes(t)) contem.push(r); }
-    sugestoes = comeca.concat(contem).slice(0, 12);
+    sugestoes = comeca.concat(contem).slice(0, 12).map((r) => ({ texto: r.logradouro + ', ', b: r.logradouro, s: (r.bairros?.length ? r.bairros.slice(0, 3).join(', ') : r.bairro) || r.tipo || 'Indaial', foco: true }));
+  } else if (rua && !/ - |CEP/.test(resto)) {
+    const n = resto.replace(/\s+/g, '');
+    const daRua = nums.rua === rua.logradouro ? nums.lista : [];
+    sugestoes = daRua.filter((x) => !n || semAcento(x.numero).startsWith(semAcento(n))).slice(0, 12)
+      .map((x) => ({ texto: enderecoCompleto(rua.logradouro, x), b: rua.logradouro + ', ' + x.numero + (x.complemento ? ' (' + x.complemento + ')' : ''), s: [x.bairro, x.cep && 'CEP ' + x.cep].filter(Boolean).join(' · ') || 'Indaial' }));
+    if (!sugestoes.length && /^\d+[a-z]?$/i.test(n)) {
+      const bs = rua.bairros?.length ? rua.bairros : rua.bairro ? [rua.bairro] : [];
+      sugestoes = bs.slice(0, 6).map((b) => ({ texto: `${rua.logradouro}, ${n} - ${b}`, b: `${rua.logradouro}, ${n}`, s: b }));
+    }
   }
   const mostrar = aberto && sugestoes.length > 0;
-  const escolher = (r) => { onTroca(r.logradouro + ', '); setAberto(false); setSel(-1); setTimeout(() => campo.current?.focus(), 0); };
+  const escolher = (x) => { onTroca(x.texto); setAberto(!!x.foco); setSel(-1); setTimeout(() => campo.current?.focus(), 0); };
   const tecla = (e) => {
     if (!mostrar) return;
     if (e.key === 'ArrowDown') { e.preventDefault(); setSel((sel + 1) % sugestoes.length); }
@@ -171,8 +200,8 @@ export function CampoEndereco({ valor, onTroca, rotulo = 'Endereço (opcional)' 
     <div class="vs-linha"><div class="vs-sug-caixa">
         <input ref=${campo} value=${valor} maxlength="300" placeholder="Comece a digitar a rua; depois, o número" autocomplete="off" role="combobox" aria-expanded=${mostrar}
           onInput=${(e) => { onTroca(e.target.value); setAberto(true); setSel(-1); }} onFocus=${() => setAberto(true)} onBlur=${() => setTimeout(() => setAberto(false), 150)} onKeyDown=${tecla} />
-        ${mostrar ? html`<ul class="vs-sug" role="listbox">${sugestoes.map((r, i) => html`<li role="option" aria-selected=${i === sel} class=${i === sel ? 'sel' : ''}
-          onMouseDown=${(e) => { e.preventDefault(); escolher(r); }}><b>${r.logradouro}</b><small>${r.bairro || 'Indaial'}</small></li>`)}</ul>` : ''}
+        ${mostrar ? html`<ul class="vs-sug" role="listbox">${sugestoes.map((x, i) => html`<li role="option" aria-selected=${i === sel} class=${i === sel ? 'sel' : ''}
+          onMouseDown=${(e) => { e.preventDefault(); escolher(x); }}><b>${x.b}</b><small>${x.s}</small></li>`)}</ul>` : ''}
       </div>
       <button type="button" disabled=${!tem} onClick=${() => setMapa(!mapa)}>${mapa ? 'Esconder mapa' : 'Ver no mapa'}</button>
       ${tem ? html`<a class="vs-btn" href=${linkMapa(v)} target="_blank" rel="noopener noreferrer">Abrir no Google Maps</a>` : ''}</div>
