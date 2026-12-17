@@ -23,6 +23,7 @@ function FormAgendamento({ ag, onFechar }) {
   const salvar = async (e) => {
     e.preventDefault(); setErro('');
     if (!f.equipes.length) return setErro('Escolha pelo menos uma equipe.');
+    if (!veTudo() && f.equipes.some((id) => id !== S.perfil?.equipe_id)) return setErro('Fiscal só agenda para a própria equipe.');
     if (!veTudo() && !f.equipes.includes(S.perfil?.equipe_id)) return setErro('Inclua a sua equipe no agendamento.');
     const d = { ...f, titulo: f.titulo.trim(), endereco: f.endereco.trim(), duracao_min: Number(f.duracao_min), equipe_id: f.equipes[0] };
     await tentar(() => q(ag.id ? S.sb.from('agendamentos').update(d).eq('id', ag.id) : S.sb.from('agendamentos').insert(d)), 'Agendamento salvo.');
@@ -42,7 +43,7 @@ function FormAgendamento({ ag, onFechar }) {
           ${[30, 60, 90, 120, 150, 180, 210, 240, 300, 360, 480].map((m) => html`<option value=${m}>${m < 60 ? m + ' min' : (m / 60).toString().replace('.', ',') + ' h'}</option>`)}</select><//>
       </div>
       <div class="vs-campo"><span>Equipes (uma ou mais)</span><div class="vs-escolha">
-        ${S.equipes.map((e) => html`<label><input type="checkbox" checked=${f.equipes.includes(e.id)} onChange=${(ev) => marcar(e.id, ev.target.checked)} />
+        ${(veTudo() ? S.equipes : minhas).map((e) => html`<label><input type="checkbox" checked=${f.equipes.includes(e.id)} onChange=${(ev) => marcar(e.id, ev.target.checked)} />
           <span class="vs-tag" style=${'--tag:' + e.cor}>${e.nome}</span></label>`)}
       </div></div>
       <${CampoEndereco} valor=${f.endereco} onTroca=${(v) => set({ ...f, endereco: v })} />

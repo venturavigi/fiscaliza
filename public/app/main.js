@@ -2,7 +2,7 @@
    O login fica no shell.js, que avisa com o evento "app-user" quando alguém entra. */
 import { html, render, useState, useEffect, S, avisar, useSessao, carregarBase, carregarRuas, NIVEIS, veTudo, q, hojeISO, Janela, Campo, tentar, toast, msgErro, funcao } from './base.js?v=6';
 import { VisaoGeral } from './visao.js?v=8';
-import { Agenda } from './agenda.js?v=6';
+import { Agenda } from './agenda.js?v=7';
 import { Retornos } from './retornos.js?v=7';
 import { Legislacao } from './legislacao.js?v=10';
 import { DiarioOficial } from './diario.js?v=6';

@@ -66,6 +66,8 @@ select teste.igual((select data_retorno from retornos where estabelecimento = 'M
 select teste.falha($$insert into retornos (estabelecimento, data_vistoria, dias_retorno, equipe_id)
   values ('Clínica Exemplo', '2026-11-01', 30, (select id from equipes where nome = 'Saúde'))$$, 'fiscal gravando em outra equipe');
 insert into agendamentos (titulo, dia, hora, equipe_id) values ('Vistoria padaria', '2026-12-17', '08:30', (select id from equipes where nome = 'Alimentos'));
+select teste.falha($$insert into agendamentos (titulo, dia, hora, equipe_id, equipes) values ('Conjunta', '2026-12-17', '09:00', (select id from equipes where nome = 'Alimentos'), array[(select id from equipes where nome = 'Alimentos'), (select id from equipes where nome = 'Saúde')])$$, 'fiscal agendando junto com outra equipe');
+select teste.falha($$insert into agendamentos (titulo, dia, hora, equipe_id, equipes) values ('Outra', '2026-12-17', '09:00', (select id from equipes where nome = 'Saúde'), array[(select id from equipes where nome = 'Saúde')])$$, 'fiscal agendando para outra equipe');
 insert into postits (texto) values ('lembrete pessoal do Bruno');
 insert into postits (texto, equipe_id) values ('recado para Alimentos', (select id from equipes where nome = 'Alimentos'));
 insert into informes (texto, criado_por) values ('Reunião sexta', '00000000-0000-0000-0000-00000000000c');
@@ -174,11 +176,17 @@ select teste.igual((select count(*) from doe_publicacoes), 2::bigint, 'fiscal n�
 select teste.igual((select count(*) from legis_fontes where leitor = 'doe' and termos = 'Indaial'), 1::bigint, 'fonte do Diário Oficial cadastrada com Indaial');
 select teste.igual((select count(*) from legis_fontes where leitor in ('senado', 'alesc', 'anvisa')), 5::bigint, 'fontes recomendadas cadastradas uma vez só');
 
--- Agenda com mais de uma equipe: Bruno (Alimentos) agenda junto com a Ambiental; Carla (Ambiental) passa a ver.
+-- Agenda com mais de uma equipe: só quem vê tudo marca várias equipes (Davi agenda Alimentos com a Ambiental); Carla (Ambiental) passa a ver.
 select teste.como('00000000-0000-0000-0000-00000000000b');
+select teste.falha($$insert into agendamentos (titulo, dia, hora, equipes) values ('Conjunta do Bruno', '2026-12-18', '09:00', array[(select id from equipes where nome = 'Alimentos'), (select id from equipes where nome = 'Ambiental')])$$, 'fiscal agendando junto com outra equipe');
+select teste.como('00000000-0000-0000-0000-00000000000d');
 insert into agendamentos (titulo, dia, hora, equipes, endereco) values ('Vistoria conjunta', '2026-12-18', '09:00',
   array[(select id from equipes where nome = 'Alimentos'), (select id from equipes where nome = 'Ambiental')], 'Rua das Flores, 100, Indaial');
 select teste.igual((select equipe_id from agendamentos where titulo = 'Vistoria conjunta'), (select id from equipes where nome = 'Alimentos'), 'primeira equipe vira a cor');
+select teste.como('00000000-0000-0000-0000-00000000000b');
+select teste.igual((select count(*) from agendamentos where titulo = 'Vistoria conjunta'), 1::bigint, 'fiscal vê o agendamento conjunto que inclui a equipe dele');
+update agendamentos set titulo = 'mudado' where titulo = 'Vistoria conjunta';
+select teste.igual((select count(*) from agendamentos where titulo = 'Vistoria conjunta'), 1::bigint, 'fiscal não muda agendamento conjunto com outra equipe');
 select teste.falha($$insert into agendamentos (titulo, dia, hora, equipes) values ('Sem equipe', '2026-12-18', '09:00', '{}')$$, 'agendamento sem equipe');
 select teste.falha($$insert into agendamentos (titulo, dia, hora, equipes) values ('Só Saúde', '2026-12-18', '09:00', array[(select id from equipes where nome = 'Saúde')])$$, 'fiscal agendando só para outra equipe');
 select teste.igual((select equipes from agendamentos where titulo = 'Vistoria padaria'), array[(select id from equipes where nome = 'Alimentos')], 'agendamento antigo ganhou a lista de equipes');
