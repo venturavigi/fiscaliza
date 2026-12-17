@@ -2,10 +2,10 @@
    Ficam na tabela "arquivos" com aba = 'legislacao' (armazenamento privado "arquivos", até 25 MB cada). Ao enviar, o app lê o texto do arquivo no navegador (PDF, Word, LibreOffice, texto) e sugere área, tipo e título.
    A tabela é editável (área, tipo e título) e aceita apagar vários de uma vez. As normas (leis, decretos, RDC…)
    viram também normas da Legislação, com a busca por artigo. */
-import { html, useState, useRef, S, q, tentar, confirmar, useDados, toast, msgErro, quandoBR, nomePessoa, souAutor, podeModerar, semAcento } from './base.js?v=6';
+import { html, useState, useEffect, useRef, S, q, tentar, confirmar, useDados, toast, msgErro, quandoBR, nomePessoa, souAutor, podeModerar, semAcento } from './base.js?v=6';
 import { lerArquivo, classificar, ehNorma, AREAS, TIPOS_DOC } from './ler-arquivo.js?v=1';
 import { lerNorma } from './legis-texto.js?v=1';
-import { gravarNorma } from './legislacao.js?v=9';
+import { gravarNorma } from './legislacao.js?v=10';
 
 const LIMITE = 25 * 1024 * 1024;
 const COLUNAS = 'id,nome,pasta,caminho,tamanho,tipo,criado_por,criado_em,area,tipo_doc,titulo,norma_id';
@@ -22,6 +22,17 @@ const icone = (nome, tipo) => {
 };
 /* Nome guardado no armazenamento: sem acentos nem símbolos (o nome original fica na tabela). */
 const nomeSeguro = (n) => String(n).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w.-]+/g, '_').slice(-120) || 'arquivo';
+/* Trecho achado, com as palavras procuradas marcadas (sem acento; HTML seguro). */
+const escHTML = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function marcarTrecho(trecho, palavras) {
+  const ws = semAcento(palavras || '').split(/\s+/).filter((w) => w.length >= 2);
+  const base = semAcento(trecho);
+  const marca = new Array(trecho.length).fill(false);
+  for (const w of ws) { let i = base.indexOf(w); while (i >= 0) { for (let k = i; k < i + w.length; k++) marca[k] = true; i = base.indexOf(w, i + w.length); } }
+  let out = '', dentro = false;
+  for (let i = 0; i < trecho.length; i++) { if (marca[i] !== dentro) { out += marca[i] ? '<mark>' : '</mark>'; dentro = marca[i]; } out += escHTML(trecho[i]); }
+  return out + (dentro ? '</mark>' : '');
+}
 const areaDe = (a) => a.area || a.pasta || '';
 const esferaDe = (t) => (/anvisa|minist[eé]rio|diretoria colegiada|presid[eê]ncia da rep|uni[aã]o\b|norma regulamentadora/i.test(t) ? 'federal'
   : /prefeit[oa] (municipal )?de indaial|munic[ií]pio de indaial|c[aâ]mara de vereadores/i.test(t) ? 'municipal'
@@ -44,7 +55,7 @@ async function guardarNaLegislacao(texto, c) {
   return gravarNorma(meta, lido);
 }
 
-function Linha({ a, marcado, onMarcar, onAbrir, onBaixar, onApagar }) {
+function Linha({ a, trecho, palavras, marcado, onMarcar, onAbrir, onBaixar, onApagar }) {
   const [titulo, setTitulo] = useState(a.titulo || '');
   const mudar = (campo, valor) => tentar(() => q(S.sb.from('arquivos').update({ [campo]: valor }).eq('id', a.id))).catch(() => {});
   const pode = souAutor(a) || podeModerar();
@@ -54,6 +65,7 @@ function Linha({ a, marcado, onMarcar, onAbrir, onBaixar, onApagar }) {
     <td><button type="button" class="link-btn vs-arq-nome" onClick=${onAbrir} title="Abrir">${icone(a.nome, a.tipo)} ${a.nome}</button>
       <input class="vs-arq-titulo" value=${titulo} maxlength="200" placeholder="Título (para achar mais fácil)" onInput=${(e) => setTitulo(e.target.value)}
         onBlur=${() => titulo !== (a.titulo || '') && mudar('titulo', titulo.trim())} onKeyDown=${(e) => e.key === 'Enter' && e.target.blur()} />
+      ${trecho ? html`<div class="vs-arq-trecho" dangerouslySetInnerHTML=${{ __html: marcarTrecho(trecho, palavras) }}></div>` : ''}
       ${a.norma_id ? html`<a class="vs-arq-legis" href=${'#/legislacao/' + a.norma_id}>⚖️ Ver a norma</a>` : ''}</td>
     <td><select value=${area} onChange=${(e) => mudar('area', e.target.value)}>
       <option value="" selected=${!area}>—</option>${[...new Set([...AREAS, area].filter(Boolean))].map((x) => html`<option value=${x} selected=${area === x}>${x}</option>`)}</select></td>
@@ -79,12 +91,16 @@ export function ArquivosLegislacao() {
   const total = (dados || []).reduce((s, a) => s + Number(a.tamanho || 0), 0);
   const apagaveis = lista.filter((a) => souAutor(a) || podeModerar());
 
-  // Procura também dentro do texto dos arquivos (no banco), a partir de 3 letras.
-  const procurarNoTexto = async () => {
-    const b = busca.trim(); if (b.length < 3) return;
-    try { const r = await q(S.sb.from('arquivos').select('id').eq('aba', 'legislacao').ilike('texto', '%' + b.replace(/[%_]/g, ' ') + '%').limit(500)); setNoTexto({ termo: b, ids: new Set(r.map((x) => x.id)) }); }
-    catch (e) { toast(msgErro(e)); }
-  };
+  // Procura também dentro do texto dos arquivos (no banco, sem acento), a partir de 3 letras, enquanto a pessoa escreve.
+  useEffect(() => {
+    const b = busca.trim(); if (b.length < 3) { setNoTexto(null); return; }
+    let vivo = true;
+    const tm = setTimeout(async () => {
+      try { const r = await q(S.sb.rpc('buscar_arquivos', { termo: b, p_aba: 'legislacao' })); if (vivo) setNoTexto({ termo: b, ids: new Set(r.map((x) => x.id)), trechos: Object.fromEntries(r.map((x) => [x.id, x.trecho])) }); }
+      catch (e) { if (vivo) { setNoTexto(null); toast(msgErro(e)); } }
+    }, 350);
+    return () => { vivo = false; clearTimeout(tm); };
+  }, [busca]);
 
   const enviar = async (arquivos) => {
     let feitos = 0, normas = 0;
@@ -109,13 +125,13 @@ export function ArquivosLegislacao() {
         if (legis && ehNorma(c.tipo) && texto.length > 400) {
           setEnviando(passo + 'separando os artigos de ' + f.name);
           try { const id = await guardarNaLegislacao(texto, c); if (id) { normas++; await S.sb.from('arquivos').update({ norma_id: id }).eq('id', r.data.id); } }
-          catch (e) { toast(`"${f.name}" foi guardado, mas não entrou na lista de normas: ${msgErro(e)}`); }
+          catch (e) { toast(`"${f.name}" foi guardado, mas não entrou na busca da legislação: ${msgErro(e)}`); }
         }
       } catch (e) { toast(`Não consegui enviar "${f.name}": ${msgErro(e)}`); }
     }
     setEnviando(''); dispatchEvent(new Event('vs-mudou'));
     if (entrada.current) entrada.current.value = '';
-    if (feitos) toast(`${feitos} arquivo(s) enviado(s)${normas ? `, ${normas} também na lista de normas` : ''}. Confira a área e o tipo na tabela.`);
+    if (feitos) toast(`${feitos} arquivo(s) enviado(s)${normas ? `, ${normas} também na busca da legislação` : ''}. Confira a área e o tipo na tabela.`);
   };
   const baixar = async (a) => {
     const { data, error } = await S.sb.storage.from('arquivos').createSignedUrl(a.caminho, 120, { download: a.nome });
@@ -129,7 +145,7 @@ export function ArquivosLegislacao() {
   };
   const apagarLista = async (itens) => {
     const msg = itens.length === 1 ? `Apagar "${itens[0].nome}"? Ele some para todos.` : `Apagar ${itens.length} arquivos? Eles somem para todos.`;
-    if (!(await confirmar(msg + ' As normas que já entraram na lista de normas continuam lá.', { ok: 'Apagar', danger: true }))) return;
+    if (!(await confirmar(msg + ' As normas que já entraram na busca da legislação continuam lá.', { ok: 'Apagar', danger: true }))) return;
     await tentar(async () => {
       const ids = itens.map((a) => a.id);
       for (let i = 0; i < ids.length; i += 100) await q(S.sb.from('arquivos').delete().in('id', ids.slice(i, i + 100)));
@@ -149,7 +165,7 @@ export function ArquivosLegislacao() {
       <span>📤 Arraste vários arquivos para cá ou</span>
       <button class="primary" type="button" disabled=${!!enviando} onClick=${() => entrada.current?.click()}>${enviando ? 'Arquivo ' + enviando + '…' : '+ Incluir arquivos'}</button>
       <input ref=${entrada} type="file" multiple hidden onChange=${(e) => enviar([...e.target.files])} />
-      <label class="vs-linha"><input type="checkbox" checked=${legis} onChange=${(e) => setLegis(e.target.checked)} /> Leis, decretos, RDC e portarias também na lista de normas acima (busca por artigo)</label>
+      <label class="vs-linha"><input type="checkbox" checked=${legis} onChange=${(e) => setLegis(e.target.checked)} /> Leis, decretos, RDC e portarias também na busca da legislação, artigo por artigo</label>
       <small class="muted vs-arq-dica">O app lê o texto (PDF, Word, LibreOffice, texto) e sugere a área, o tipo e o título. Depois é só ajustar na tabela.</small>
     </div>
     <div class="vs-botoes-eq vs-arq-areas vs-legis-arq-areas">
@@ -158,11 +174,9 @@ export function ArquivosLegislacao() {
       ${(dados || []).some((a) => !areaDe(a)) ? html`<button type="button" class=${area === '_' ? 'ativo' : ''} onClick=${() => setArea('_')}>Sem área (${(dados || []).filter((a) => !areaDe(a)).length})</button>` : ''}
     </div>
     <div class="vs-linha" style="margin:12px 0;flex-wrap:wrap">
-      <input type="search" placeholder="Procurar pelo nome ou título" value=${busca} onInput=${(e) => { setBusca(e.target.value); setNoTexto(null); }}
-        onKeyDown=${(e) => e.key === 'Enter' && procurarNoTexto()} style="width:260px" />
-      <button type="button" disabled=${busca.trim().length < 3} onClick=${procurarNoTexto}>Procurar também dentro dos arquivos</button>
+      <input type="search" placeholder="Procurar no nome, no título e dentro dos arquivos" value=${busca} onInput=${(e) => setBusca(e.target.value)} style="width:340px" />
       <select value=${tipo} onChange=${(e) => setTipo(e.target.value)} style="width:auto"><option value="">Todos os tipos</option>${TIPOS_DOC.map((x) => html`<option value=${x} selected=${tipo === x}>${x}</option>`)}</select>
-      ${noTexto ? html`<small class="muted">${noTexto.ids.size} arquivo(s) com "${noTexto.termo}" no texto.</small>` : ''}
+      ${noTexto && noTexto.termo === busca.trim() ? html`<small class="muted">${lista.length} arquivo(s) com "${noTexto.termo}".</small>` : ''}
       ${selecionados.length ? html`<button class="danger-btn esq" onClick=${() => apagarLista(selecionados)}>🗑 Apagar ${selecionados.length} selecionado(s)</button>` : ''}
     </div>
     ${erro ? html`<p class="red">${/area|titulo|tipo_doc|norma_id|column/i.test(erro) ? 'Falta rodar o arquivo supabase/rh-arquivos-areas.sql no SQL Editor do Supabase.' : erro}</p>` : ''}
@@ -172,7 +186,7 @@ export function ArquivosLegislacao() {
         <th>Arquivo e título</th><th>Área</th><th>Tipo</th><th>Tamanho</th><th>Enviado por</th><th></th></tr></thead>
       <tbody>
         ${!dados ? html`<tr><td colspan="7" class="vs-vazio">Carregando…</td></tr>` : !lista.length ? html`<tr><td colspan="7" class="vs-vazio">Nenhum arquivo${busca || area || tipo ? ' aqui' : ' ainda'}.</td></tr>` : ''}
-        ${lista.map((a) => html`<${Linha} key=${a.id} a=${a} marcado=${marcados.has(a.id)} onMarcar=${(s) => marcar(a.id, s)}
+        ${lista.map((a) => html`<${Linha} key=${a.id} a=${a} trecho=${noTexto?.trechos[a.id]} palavras=${busca} marcado=${marcados.has(a.id)} onMarcar=${(s) => marcar(a.id, s)}
           onAbrir=${() => abrir(a)} onBaixar=${() => baixar(a)} onApagar=${() => apagarLista([a])} />`)}
       </tbody></table></div>
   </div>`;

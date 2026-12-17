@@ -138,12 +138,12 @@ function Historico({ eq, busca, onAbrir }) {
     ${erro ? html`<p class="red">${erro}</p>` : ''}
     <div class="scroll" style="max-height:none"><table class="vs-tab vs-ret">
       <thead><tr><th class="sel"><input type="checkbox" title="Marcar todos" checked=${todos} onChange=${(e) => setSel(e.target.checked ? new Set(lista.map((r) => r.id)) : new Set())} /></th>
-        <th>Estabelecimento</th><th>Endereço</th><th>Data vistoria</th><th>Data retorno</th><th>Concluído em</th><th>Equipe · Fiscal</th><th>Observação</th><th></th></tr></thead>
+        <th class="esq">Estabelecimento</th><th class="esq">Endereço</th><th>Data vistoria</th><th>Data retorno</th><th>Concluído em</th><th>Equipe · Fiscal</th><th class="esq">Observação</th><th></th></tr></thead>
       <tbody>
         ${!dados ? html`<tr><td colspan="9" class="vs-vazio">Carregando…</td></tr>` : !lista.length ? html`<tr><td colspan="9" class="vs-vazio">Nenhum retorno concluído${busca ? ' com essa busca' : ''}.</td></tr>` : ''}
         ${lista.slice(0, limite).map((r) => html`<tr class=${'feito clicavel' + (sel.has(r.id) ? ' marcado' : '')} onClick=${(e) => { if (!e.target.closest('a,button,input')) onAbrir(r); }}>
           <td class="sel"><input type="checkbox" checked=${sel.has(r.id)} onChange=${(e) => marcar(r.id, e.target.checked)} /></td>
-          <td class="est">${r.estabelecimento}</td><td><${LinkMapa} endereco=${r.endereco} /></td>
+          <td class="est">${r.estabelecimento}</td><td class="end"><${LinkMapa} endereco=${r.endereco} /></td>
           <td class="c">${dataBR(r.data_vistoria)}</td><td class="c">${dataBR(r.data_retorno)}</td><td class="c">${dataBR(r.concluido_em)}</td>
           <td><${Etiqueta} equipeId=${r.equipe_id} />${r.fiscal_id ? html`<br /><small>${nomePessoa(r.fiscal_id)}</small>` : ''}</td>
           <td class="obs"><div class="vs-obs" title=${r.observacao}>${r.observacao}</div></td>
@@ -187,13 +187,13 @@ export function Retornos() {
       ${veTudo() ? html`<${BotoesEquipe} valor=${eq} onTroca=${setEq} />` : ''}
       ${erro ? html`<p class="red">${erro}</p>` : ''}
       <div class="scroll" style="max-height:none"><table class="vs-tab vs-ret">
-        <thead><tr><th>Estabelecimento</th><th>Endereço</th><th>Data vistoria</th><th>Dias p/ retorno</th><th>Data retorno</th><th>Situação</th><th>Equipe · Fiscal</th><th>Observação</th><th></th></tr></thead>
+        <thead><tr><th class="esq">Estabelecimento</th><th class="esq">Endereço</th><th>Data vistoria</th><th>Dias p/ retorno</th><th>Data retorno</th><th>Situação</th><th>Equipe · Fiscal</th><th class="esq">Observação</th><th></th></tr></thead>
         <tbody>
           ${!dados ? html`<tr><td colspan="9" class="vs-vazio">Carregando…</td></tr>` : !lista.length ? html`<tr><td colspan="9" class="vs-vazio">Nenhum retorno${busca ? ' com essa busca' : ''}.</td></tr>` : ''}
           ${lista.map((r) => { const s = situacao(r, hoje); return html`<tr class=${(s.contato ? 'contato' : s.atraso ? 'atraso' : s.feito ? 'feito' : '') + ' clicavel'}
             onClick=${(e) => { if (!e.target.closest('a,button,select')) setForm(r); }} title="Clique para abrir">
             <td class="est">${r.estabelecimento}${r.anterior_id ? html`<br /><small class="muted">novo prazo</small>` : ''}</td>
-            <td><${LinkMapa} endereco=${r.endereco} /></td><td class="c">${dataBR(r.data_vistoria)}</td><td class="c">${r.dias_retorno}</td><td class="c">${dataBR(r.data_retorno)}</td>
+            <td class="end"><${LinkMapa} endereco=${r.endereco} /></td><td class="c">${dataBR(r.data_vistoria)}</td><td class="c">${r.dias_retorno}</td><td class="c">${dataBR(r.data_retorno)}</td>
             <td>${s.atraso ? html`<select class="vs-estado" value=${r.em_contato ? 'contato' : 'atrasado'} onChange=${(e) => estado(r, e.target.value === 'contato')} title="Mudar a situação">
               <option value="atrasado">${'Atrasado há ' + s.dias + (s.dias === 1 ? ' dia' : ' dias')}</option><option value="contato">Em contato</option></select>` : s.texto}</td>
             <td><${Etiqueta} equipeId=${r.equipe_id} />${r.fiscal_id ? html`<br /><small>${nomePessoa(r.fiscal_id)}</small>` : ''}</td>
