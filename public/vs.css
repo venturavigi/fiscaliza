@@ -492,3 +492,10 @@ button.vs-ag-hora:hover{color:var(--accent);background:color-mix(in srgb,var(--a
 .vs-arq-doc h4{margin:10px 0 4px;color:var(--accent)}
 .vs-arq-doc .alvo{padding:2px 0}
 @media (max-width:640px){.vs-arq-grade{grid-template-columns:1fr 1fr}.vs-arq-emoji{width:44px;height:44px;font-size:28px}}
+.vs-arq-item li.risco-alto{background:color-mix(in srgb,#dc2626 16%,transparent);border-radius:6px}
+.vs-arq-item li.risco-medio{background:color-mix(in srgb,#eab308 22%,transparent);border-radius:6px}
+.vs-arq-item li.risco-alto button:hover,.vs-arq-item li.risco-medio button:hover{background:rgba(0,0,0,.05)}
+.vs-arq-legenda{display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--muted)}
+.vs-arq-legenda i{display:inline-block;width:14px;height:14px;border-radius:4px;margin-left:6px}
+.vs-arq-legenda i.risco-alto{background:color-mix(in srgb,#dc2626 35%,transparent)}
+.vs-arq-legenda i.risco-medio{background:color-mix(in srgb,#eab308 45%,transparent)}

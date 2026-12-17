@@ -129,3 +129,10 @@ licença sanitária`);
   assert.deepEqual(destacar(linhas[1], itens[0])[0], { t: '4721-1/02', marca: true });
   assert.equal(destacar(linhas[8], itens[3]).find((x) => x.marca).t, 'Licença');
 });
+
+test('linha da busca colorida pelo nível de risco', async () => {
+  const { riscoDasLinhas } = await import('../public/app/busca-itens.js');
+  const r = riscoDasLinhas(['Código | Atividade | Nível de risco', '4721-1/02 | Padaria | ALTO', '4723-7/00 | Bebidas | Médio', '4772-5/00 | Cosméticos | medio',
+    '9602-5/01 | Alto da Glória | Baixo', '### Outra aba', 'Lista com risco alto no texto', 'Código;Descrição;Grau de risco', '4729699;Alimentos;Medio']);
+  assert.deepEqual([1, 2, 3, 4, 6, 8].map(r), ['alto', 'medio', 'medio', '', 'alto', 'medio']);
+});

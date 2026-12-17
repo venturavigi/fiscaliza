@@ -4,7 +4,7 @@
    Os arquivos de legislação ficam na aba Legislação (aba = 'legislacao'). */
 import { html, useState, useRef, useEffect, useMemo, S, q, tentar, confirmar, useDados, toast, msgErro, quandoBR, nomePessoa, souAutor, podeModerar, veTudo, Janela, Campo } from './base.js?v=6';
 import { lerArquivo, extensao } from './ler-arquivo.js?v=2';
-import { itensDaBusca, buscarItens, destacar } from './busca-itens.js?v=1';
+import { itensDaBusca, buscarItens, destacar, riscoDasLinhas } from './busca-itens.js?v=2';
 
 const LIMITE = 25 * 1024 * 1024, MAX_TEXTO = 200000;
 const tamanho = (b) => (b < 1024 ? b + ' B' : b < 1048576 ? Math.round(b / 1024) + ' KB' : (b / 1048576).toFixed(1).replace('.', ',') + ' MB');
@@ -189,6 +189,7 @@ function Visualizador({ a, onFechar, onBaixar }) {
   }, [a.id]);
 
   const linhas = useMemo(() => (texto ? texto.split('\n') : []), [texto]);
+  const risco = useMemo(() => riscoDasLinhas(linhas), [linhas]);
   const resultados = useMemo(() => (feito && linhas.length ? buscarItens(linhas, itensDaBusca(feito)) : null), [feito, linhas]);
   useEffect(() => { if (texto && pedido.trim() && !feito) setFeito(pedido); }, [texto]);
   useEffect(() => {
@@ -240,10 +241,10 @@ function Visualizador({ a, onFechar, onBaixar }) {
       </div>
       ${aba === 'busca' ? html`<div class="vs-arq-res">
         ${!resultados ? html`<p class="muted">Escreva acima o que procurar e clique em Buscar. Cada item mostra todas as linhas do documento em que aparece.</p>`
-          : html`<div class="vs-linha"><b>${comAchado} de ${resultados.length} item(ns) encontrados · ${achadas} linha(s)</b><button type="button" onClick=${copiar}>📋 Copiar resultado</button></div>
+          : html`<div class="vs-linha"><b>${comAchado} de ${resultados.length} item(ns) encontrados · ${achadas} linha(s)</b><span class="vs-arq-legenda"><i class="risco-alto"></i>risco alto <i class="risco-medio"></i>risco médio</span><button type="button" onClick=${copiar}>📋 Copiar resultado</button></div>
           ${resultados.map((r, i) => html`<section class=${'vs-arq-item' + (r.achados.length ? '' : ' vazio')} key=${i}>
             <h4><span class="vs-arq-badge">${r.achados.length ? r.achados.length : '0'}</span>${r.achados.length ? '✅' : '❌'} ${r.item.rotulo}</h4>
-            ${r.achados.length ? html`<ul>${r.achados.map((x) => html`<li key=${x.n}><button type="button" class="link-btn" title="Ver no documento" onClick=${() => verNoDoc(x.n)}>
+            ${r.achados.length ? html`<ul>${r.achados.map((x) => html`<li key=${x.n} class=${risco(x.n) ? 'risco-' + risco(x.n) : ''}><button type="button" class="link-btn" title="Ver no documento" onClick=${() => verNoDoc(x.n)}>
               <small class="muted">linha ${x.n + 1}</small> ${destacar(x.linha, r.item).map((p) => (p.marca ? html`<mark>${p.t}</mark>` : p.t))}</button></li>`)}</ul>`
               : html`<p class="muted">Nada encontrado para este item.</p>`}
           </section>`)}`}

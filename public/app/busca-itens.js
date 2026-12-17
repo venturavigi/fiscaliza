@@ -58,3 +58,25 @@ export function destacar(linha, item) {
   }
   return ini < 0 ? [{ t: s, marca: false }] : [{ t: s.slice(0, ini), marca: false }, { t: s.slice(ini, fim), marca: true }, { t: s.slice(fim), marca: false }].filter((x) => x.t);
 }
+
+/* Nível de risco de cada linha: acha a coluna de risco pelo cabeçalho ("Risco", "Nível de risco", "Grau de risco"…)
+   e lê o valor dela; sem cabeçalho de risco, olha se a linha tem "alto" ou "médio" como palavra.
+   Devolve uma função n → 'alto' | 'medio' | ''. Vale "médio" com ou sem acento, maiúsculas ou minúsculas. */
+const celulas = (l) => (l.includes(' | ') ? l.split(' | ') : l.includes(';') ? l.split(';') : l.includes('\t') ? l.split('\t') : [l]);
+const nivelDe = (t) => { const n = soLetras(t); return /(^| )(muito )?alto( |$)/.test(n) ? 'alto' : /(^| )medio( |$)/.test(n) ? 'medio' : ''; };
+export function riscoDasLinhas(linhas) {
+  const coluna = new Array(linhas.length).fill(-1);
+  let atual = -1;
+  linhas.forEach((l, i) => {
+    if (String(l).startsWith('### ')) { atual = -1; return; } // outra aba da planilha
+    const cs = celulas(String(l));
+    const k = cs.findIndex((c) => c.length < 40 && /risco/.test(soLetras(c)) && !nivelDe(c));
+    if (cs.length > 1 && k >= 0) atual = k;
+    coluna[i] = atual;
+  });
+  return (n) => {
+    const l = String(linhas[n] ?? '');
+    if (coluna[n] >= 0) { const cs = celulas(l); return cs.length > coluna[n] ? nivelDe(cs[coluna[n]]) : ''; }
+    return nivelDe(l);
+  };
+}
