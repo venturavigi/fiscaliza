@@ -107,6 +107,24 @@ insert into equipes (nome) values ('Ambiental');
 select teste.falha($$update perfis set nivel = 'administrador' where email = 'carla@exemplo.com'$$, 'administrativo dando nível de Administrador');
 update perfis set equipe_id = (select id from equipes where nome = 'Ambiental') where email = 'carla@exemplo.com';
 
+-- Administrativo (e Coordenação) dentro de uma equipe continua vendo e gravando em todas.
+select teste.como('00000000-0000-0000-0000-00000000000a');
+update perfis set equipe_id = (select id from equipes where nome = 'Saúde') where email = 'davi@exemplo.com';
+select teste.como('00000000-0000-0000-0000-00000000000d');
+select teste.igual((select count(*) from retornos where equipe_id = (select id from equipes where nome = 'Alimentos')), 1::bigint, 'administrativo numa equipe vê retornos de outra');
+select teste.igual((select count(*) from agendamentos), 1::bigint, 'administrativo numa equipe vê agenda de outra');
+insert into agendamentos (titulo, dia, hora, equipe_id, equipes) values ('Reunião Alimentos', '2026-12-18', '09:00', (select id from equipes where nome = 'Alimentos'), array[(select id from equipes where nome = 'Alimentos')]);
+insert into retornos (estabelecimento, data_vistoria, dias_retorno, equipe_id) values ('Incluído pelo Davi', '2026-11-01', 30, (select id from equipes where nome = 'Alimentos'));
+select teste.como('00000000-0000-0000-0000-00000000000b');
+select teste.igual((select count(*) from agendamentos where titulo = 'Reunião Alimentos'), 1::bigint, 'fiscal vê o que o administrativo incluiu para a equipe dele');
+select teste.igual((select count(*) from retornos where estabelecimento = 'Incluído pelo Davi'), 1::bigint, 'fiscal vê o retorno incluído para a equipe dele');
+select teste.como('00000000-0000-0000-0000-00000000000d');
+delete from agendamentos where titulo = 'Reunião Alimentos';
+delete from retornos where estabelecimento = 'Incluído pelo Davi';
+select teste.como('00000000-0000-0000-0000-00000000000a');
+update perfis set equipe_id = null where email = 'davi@exemplo.com';
+select teste.como('00000000-0000-0000-0000-00000000000d');
+
 -- Folha de pagamento continua só do dono.
 select teste.como('00000000-0000-0000-0000-00000000000b');
 insert into recibos (name, size_bytes, object_path) values ('r.pdf', 10, '00000000-0000-0000-0000-00000000000b/x.pdf');

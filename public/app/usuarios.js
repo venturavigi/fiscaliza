@@ -75,7 +75,7 @@ function Pessoas() {
       </tbody></table></div>` : ''}
     <div class="panel">
       <div class="vs-cab"><div><h2>Usuários</h2>
-        <p class="note">Fiscal fica em uma equipe e vê só o que é dela. Administrativo, Coordenação e Administrador veem todas as equipes. Só o Administrador dá o nível de Administrador.</p></div>
+        <p class="note">Fiscal fica em uma equipe e vê só o que é dela. Administrativo, Coordenação e Administrador podem estar em qualquer equipe (ou em nenhuma) e continuam vendo e incluindo em todas; a equipe deles só decide os post-its da equipe. Só o Administrador dá o nível de Administrador.</p></div>
         <button class="primary" onClick=${() => setNova(true)}>+ Nova pessoa</button></div>
       <div class="scroll" style="max-height:none;margin-top:10px"><table class="vs-tab"><thead><tr><th>Nome</th><th>Usuário</th><th>Nível</th><th>Equipe</th><th>Senha</th><th>Situação</th></tr></thead><tbody>
         ${outros.map((p) => {
