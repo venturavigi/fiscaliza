@@ -1,5 +1,5 @@
 // @ts-nocheck
-// Função "legislacao" do Fiscaliza em um arquivo só (para colar no painel do Supabase: Edge Functions → legislacao → Code).
+// Função "legislacao" em um arquivo só (gerada de functions/legislacao/index.ts, fontes.js e legis-texto.js) para colar no painel do Supabase.
 // Função do servidor (Supabase Edge Function "legislacao"): baixa normas das páginas oficiais e confere as novas.
 // Ações (corpo JSON):
 //   { acao: "importar", url, esfera }  → baixa a página, separa os artigos, acha alterações/revogações e guarda.
@@ -17,8 +17,6 @@
 // Quem chama: um usuário logado (pelo app) ou o agendamento do banco (cabeçalho x-coleta-segredo = segredo COLETA_SEGREDO).
 // Só baixa de endereços oficiais (*.gov.br, *.leg.br e o AnvisaLegis da Anvisa). Nada dos recibos passa por aqui.
 import { createClient } from 'npm:@supabase/supabase-js@2';
-
-// ---------- leitura de normas (legis-texto.js) ----------
 /* Leitura do texto de uma norma: transforma a página (HTML do Planalto, por exemplo), um texto colado ou o texto
    de um PDF em partes (títulos, capítulos, seções, artigos, itens de anexo), marca o que está revogado (riscado)
    e acha as alterações citadas no próprio texto ("Redação dada pela Lei nº ...", "Revogado pelo Decreto nº ...").
@@ -184,8 +182,6 @@ function resumo(t) {
   for (let i = 0; i < t.length; i++) { const c = t.charCodeAt(i); h1 = Math.imul(h1 ^ c, 16777619) >>> 0; h2 = Math.imul(h2 + c, 2246822519) >>> 0; }
   return h1.toString(16).padStart(8, '0') + h2.toString(16).padStart(8, '0') + t.length.toString(16);
 }
-
-// ---------- leitores das fontes (fontes.js) ----------
 /* Leitores das fontes oficiais usadas pela coleta. Só transformam o que a fonte devolve em listas simples;
    quem baixa e grava é o index.ts. Funções puras, testadas em tests/vigilancia.test.mjs.
    - Senado (Dados Abertos): lista JSON de leis e decretos federais do ano, com ementa.
@@ -327,8 +323,6 @@ function ruasOverpass(j) {
   }
   return [...vistos.values()].sort((a, b) => a.logradouro.localeCompare(b.logradouro, 'pt-BR'));
 }
-
-// ---------- função ----------
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -605,6 +599,9 @@ async function contaCriar(db: DB, perfil: Perfil, c: { nome?: string; usuario?: 
   if (nivel === 'fiscal' && !c.equipe_id) throw new Error('Escolha a equipe do Fiscal.');
   const { data: ja } = await db.from('perfis').select('id').eq('usuario', usuario).maybeSingle();
   if (ja) throw new Error('Já existe alguém com o usuário ' + usuario + '.');
+  // O banco só aceita conta nova cujo e-mail o servidor liberou antes (cadastro fechado; ver supabase/contas-liberadas.sql).
+  const { error: eLib } = await admin.from('contas_liberadas').upsert({ email: usuario + '@fiscaliza.local', criado_em: new Date().toISOString() });
+  if (eLib) throw new Error(/contas_liberadas/.test(eLib.message) ? 'Falta rodar o arquivo supabase/contas-liberadas.sql no banco.' : 'Não consegui preparar a conta (' + eLib.message + ').');
   const { data, error } = await admin.auth.admin.createUser({
     email: usuario + '@fiscaliza.local', password: senha, email_confirm: true,
     user_metadata: { nome, usuario }, app_metadata: { criado_pelo_app: 'sim' },

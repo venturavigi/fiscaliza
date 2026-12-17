@@ -27,6 +27,12 @@ insert into auth.users (id, email, raw_app_meta_data, raw_user_meta_data) values
   ('00000000-0000-0000-0000-00000000000c', 'carla@exemplo.com', '{"criado_pelo_app":"sim"}', '{}'),
   ('00000000-0000-0000-0000-00000000000d', 'davi@exemplo.com', '{"criado_pelo_app":"sim"}', '{}');
 select teste.falha($$insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000000ee', 'intruso@exemplo.com')$$, 'cadastro pela tela do Supabase depois da primeira conta');
+-- O servidor libera o e-mail antes de criar (o Supabase só marca criado_pelo_app depois de gravar a conta).
+insert into contas_liberadas (email) values ('eva.l@fiscaliza.local');
+insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000000e1', 'eva.l@fiscaliza.local');
+select teste.igual((select count(*) from contas_liberadas), 0::bigint, 'a liberação vale uma vez só');
+select teste.falha($$insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000000e2', 'eva.l@fiscaliza.local')$$, 'mesmo e-mail de novo sem liberar');
+delete from auth.users where id = '00000000-0000-0000-0000-0000000000e1';
 select teste.igual((select usuario from perfis where id = '00000000-0000-0000-0000-00000000000b'), 'bruno.s', 'conta criada pelo app guarda o usuário');
 select teste.igual((select nome from perfis where id = '00000000-0000-0000-0000-00000000000b'), 'Bruno Souza', 'e o nome');
 
