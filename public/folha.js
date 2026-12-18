@@ -964,7 +964,7 @@
 
   // Favorito "Enviar ao Fiscaliza": roda no portal da Prefeitura (Atende.Net/IPM, já logado), baixa os recibos
   // (public/ipm/favorito.js) e abre esta página, que recebe os PDFs por postMessage. A senha do portal nunca passa por aqui.
-  const favoritoJS = () => `javascript:(function(){if(!/(^|\\.)atende\\.net$/.test(location.hostname)){alert('Abra o portal da Prefeitura (atende.net), entre com o seu login e clique de novo neste favorito.');return}var s=document.createElement('script');s.src='${location.origin}/ipm/favorito.js?t='+Date.now();document.body.appendChild(s)})()`;
+  const favoritoJS = () => `javascript:(function(){if(!/(^|\\.)atende\\.net$/.test(location.hostname)){alert('Abra o portal da Prefeitura (atende.net), entre com o seu login e clique de novo neste favorito.');return}var s=document.createElement('script');s.charset='utf-8';s.src='${location.origin}/ipm/favorito.js?t='+Date.now();document.body.appendChild(s)})()`;
   function portalHTML() {
     return `<div class="fp-portal"><h3>Buscar os recibos no portal da Prefeitura</h3>
       <p><b>1. Instale o botão uma vez:</b> arraste o botão abaixo para a barra de favoritos do navegador (se a barra não aparece, aperte Ctrl+Shift+B).</p>
