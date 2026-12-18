@@ -69,8 +69,8 @@ function Pessoas() {
   const marcarAniversario = async (p, valor) => {
     await mudar(p, 'aniversario', valor);
     recarregarAniv();
-    // Se hoje já é o aniversário, o informe sai na hora (a função não repete o mesmo aviso no ano).
-    if (valor) S.sb.rpc('postar_aniversarios').then(({ data }) => { if (data) { toast('Hoje é o aniversário! O informe já está na Visão Geral.'); dispatchEvent(new Event('vs-mudou')); } });
+    // Se hoje já é o aniversário, o banco posta os parabéns na hora (gatilho aniversario_na_hora).
+    dispatchEvent(new Event('vs-mudou'));
   };
   const liberar = async (p, equipe_id) => {
     await tentar(() => q(S.sb.from('perfis').update({ nivel: 'fiscal', equipe_id: equipe_id || null }).eq('id', p.id)), (p.nome || p.email) + ' liberado como Fiscal.').catch(() => {});
