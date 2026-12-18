@@ -150,7 +150,8 @@ function DiarioEstado() {
 }
 
 /* ---------- Diário Oficial dos Municípios (DOM/SC): Indaial ---------- */
-const SITE_DOM = 'https://diariomunicipal.sc.gov.br/?r=site/portal&q=cod_entidade%3A118&id=&categoria=&dataInicial=&dataFinal=&excluiTermos=&codigoEntidade=118';
+/* Página do Município de Indaial no Diário dos Municípios, sempre no dia de hoje. */
+const siteDom = (d = hojeISO()) => `https://diariomunicipal.sc.gov.br/?r=pesquisa/municipio&data=${d}&id=170`;
 export const ENTIDADES_DOM = ['Prefeitura Municipal de Indaial', 'Câmara de Vereadores de Indaial', 'INDAPREV', 'Convênio de Trânsito'];
 const nomeEntidade = (e) => /^INDAPREV/i.test(e) ? 'INDAPREV' : /^Indaial$/i.test(e) ? 'Convênio de Trânsito' : e;
 
@@ -177,20 +178,24 @@ function DocumentoDom({ p, palavras, onFechar }) {
 
 /* Tipos escondidos pelas caixas de seleção (guardado neste aparelho; tipo novo aparece marcado). */
 const lerOcultos = () => { try { return JSON.parse(localStorage.getItem('vs_dom_ocultos') || '[]'); } catch { return []; } };
-const LONGO_DOM = 2500;
-function TextoDom({ p, palavras }) {
-  const texto = String(p.texto || p.resumo || '').replace(/\n{3,}/g, '\n\n').trim();
-  const [todo, setTodo] = useState(false);
-  const longo = texto.length > LONGO_DOM;
-  const mostra = longo && !todo ? texto.slice(0, LONGO_DOM).replace(/\s+\S*$/, '') + '…' : texto;
-  return html`<div class="vs-dom-texto" dangerouslySetInnerHTML=${{ __html: marcar(mostra, palavras) }}></div>
-    ${longo ? html`<button class="link-btn" onClick=${() => setTodo(!todo)}>${todo ? 'Mostrar menos' : 'Mostrar o texto todo'}</button>` : ''}
-    ${!p.texto && /\.\.\.$/.test(p.resumo || '') ? html`<small class="muted">Texto inteiro ainda não lido: aparece depois da próxima busca, ou em "Ver documento".</small>` : ''}`;
+const dataCurta = (d) => d.split('-').reverse().join('/');
+/* Uma publicação na lista, como no site do Diário: título, número, data, tipo e órgão, e o começo do texto. */
+function LinhaDom({ p, palavras, onAbrir }) {
+  const inicio = curto(p.texto || p.resumo, 520).replace(/…$/, ' ...');
+  const abrir = (e) => { if (e.target.closest('a')) return; onAbrir(p); };
+  return html`<article class="vs-dom-linha" role="button" tabindex="0" onClick=${abrir}
+      onKeyDown=${(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onAbrir(p); } }}>
+    <h3 dangerouslySetInnerHTML=${{ __html: marcar(p.titulo || 'Publicação', palavras) }}></h3>
+    <div class="vs-dom-meta">N.º ${p.id} - ${dataCurta(p.data)} - ${p.categoria} - ${p.entidade}</div>
+    ${p.original_url || p.pdf_url ? html`<div class="vs-dom-links"><a href=${p.original_url || p.pdf_url} target="_blank" rel="noopener noreferrer">[Abrir/Salvar Original]</a></div>` : ''}
+    <p dangerouslySetInnerHTML=${{ __html: marcar(inicio, palavras) }}></p>
+  </article>`;
 }
 
 function DiarioMunicipal() {
   const [escrito, setEscrito] = useState(''), [busca, setBusca] = useState(''), [entidade, setEntidade] = useState('');
   const [aberta, setAberta] = useState(null), [ocupado, setOcupado] = useState(false);
+  const [dia, setDia] = useState(hojeISO()); // '' = todas as datas
   const [ocultos, setOcultosEst] = useState(lerOcultos), [verTipos, setVerTipos] = useState(false);
   const setOcultos = (l) => { setOcultosEst(l); try { localStorage.setItem('vs_dom_ocultos', JSON.stringify(l)); } catch { /* sem localStorage */ } };
   useEffect(() => { const t = setTimeout(() => setBusca(escrito.trim()), 350); return () => clearTimeout(t); }, [escrito]);
@@ -199,15 +204,15 @@ function DiarioMunicipal() {
   const filtrando = tipos.length > 0 && visiveis.length < tipos.length;
   const chave = filtrando ? 'só:' + visiveis.join('|') : 'todos';
   const { dados, erro } = useDados(() => filtrando && !visiveis.length ? Promise.resolve([])
-    : q(S.sb.rpc('buscar_dom', { q: busca || null, de: null, ate: null, limite: 300, categorias: filtrando ? visiveis : null })),
-  ['dom_publicacoes'], [busca, chave]);
+    : q(S.sb.rpc('buscar_dom', { q: busca || null, de: dia || null, ate: dia || null, limite: 300, categorias: filtrando ? visiveis : null })),
+  ['dom_publicacoes'], [busca, chave, dia]);
   const extra = useDados(async () => {
     const [pubs, dia] = await Promise.all([
-      q(S.sb.from('dom_publicacoes').select('termos,data').order('data', { ascending: false }).limit(3000)),
+      q(S.sb.from('dom_publicacoes').select('termos,data').lte('data', hojeISO()).order('data', { ascending: false }).limit(3000)),
       q(S.sb.from('dom_dias').select('conferido_em').order('conferido_em', { ascending: false }).limit(1)),
     ]);
     const contagem = {}; for (const p of pubs) for (const t of p.termos || []) contagem[t.toLowerCase()] = (contagem[t.toLowerCase()] || 0) + 1;
-    return { contagem, total: pubs.length, ultimaData: pubs[0]?.data, ultima: dia[0]?.conferido_em };
+    return { contagem, total: pubs.length, ultimaData: pubs[0]?.data, ultima: dia[0]?.conferido_em, datas: [...new Set(pubs.map((p) => p.data))] };
   }, ['dom_publicacoes', 'dom_dias']).dados;
   const buscar = async () => {
     setOcupado(true);
@@ -220,18 +225,27 @@ function DiarioMunicipal() {
   };
   const alternar = (c) => setOcultos(ocultos.includes(c) ? ocultos.filter((x) => x !== c) : [...ocultos, c]);
   const lista = (dados || []).filter((p) => !entidade || nomeEntidade(p.entidade) === entidade);
+  const anterior = dia ? (extra?.datas || []).find((d) => d < dia) : null;
   const palavras = busca.split(/\s+/);
   return html`<div>
     <div class="panel vs-doe-topo">
       <div class="vs-cab"><h2>Diário Oficial dos Municípios · Indaial</h2>
         <div class="vs-linha">
-          <a class="vs-btn" href=${SITE_DOM} target="_blank" rel="noopener noreferrer">Abrir o site do Diário ↗</a>
+          <a class="vs-btn" href=${siteDom()} target="_blank" rel="noopener noreferrer" title="Abre o Diário dos Municípios em Indaial, no dia de hoje">Abrir o site do Diário ↗</a>
           <button class="primary" onClick=${buscar} disabled=${ocupado} title="Procura agora no site do Diário dos Municípios as publicações novas de Indaial">${ocupado ? 'Buscando… (até 2 minutos)' : 'Buscar'}</button>
         </div></div>
       <div class="vs-doe-grade">
         <${Alertas} onVer=${(t) => { setEscrito(t); setBusca(t); }} contagem=${extra?.contagem} />
+        <div class="vs-doe-item-topo"><span class="vs-doe-rot">Data</span>
+          <div class="vs-linha vs-dom-data">
+            <button type="button" title="Dia anterior" aria-label="Dia anterior" onClick=${() => setDia(somaDias(dia || hojeISO(), -1))}>‹</button>
+            <input type="date" max=${hojeISO()} value=${dia} onChange=${(e) => setDia(e.target.value)} aria-label="Data das publicações" />
+            <button type="button" title="Dia seguinte" aria-label="Dia seguinte" disabled=${!dia || dia >= hojeISO()} onClick=${() => setDia(somaDias(dia, 1))}>›</button>
+          </div>
+          <span class="vs-linha"><button type="button" class="link-btn" onClick=${() => setDia(hojeISO())} disabled=${dia === hojeISO()}>Hoje</button>
+            <button type="button" class="link-btn" onClick=${() => setDia('')} disabled=${!dia}>Todas as datas</button></span></div>
         <div class="vs-doe-item-topo"><span class="vs-doe-rot">Buscar no texto</span>
-          <input type="search" placeholder="Ex.: alvará, vigilância" value=${escrito} onInput=${(e) => setEscrito(e.target.value)} style="width:200px" /></div>
+          <input type="search" placeholder="Ex.: alvará, vigilância" value=${escrito} onInput=${(e) => setEscrito(e.target.value)} style="width:180px" /></div>
         <div class="vs-doe-item-topo"><span class="vs-doe-rot">Quem publicou</span>
           <select value=${entidade} onChange=${(e) => setEntidade(e.target.value)} style="width:auto">
             <option value="">Todos de Indaial</option>
@@ -252,15 +266,11 @@ function DiarioMunicipal() {
       </div>
     </div>
     <div class="panel">
-      <p class="note">${dados ? `${lista.length}${(dados || []).length === 300 ? '+' : ''} publicação(ões)${busca ? ' com "' + busca + '"' : ''}${filtrando ? ' nos tipos marcados' : ''}.` : 'Carregando…'} ${erro ? ' ' + erro : ''}</p>
-      ${dados && !lista.length ? html`<p class="vs-vazio">${filtrando && !visiveis.length ? 'Nenhum tipo marcado: marque pelo menos um em "Tipos de publicação".' : 'Nada guardado neste filtro. Use "Buscar" para procurar agora no site.'}</p>` : ''}
-      ${lista.map((p) => html`<article class="vs-doe-item" key=${p.id}>
-        <div class="vs-doe-meta"><b>${dataBR(p.data)}</b><span class="vs-tag" style="--tag:#0f766e">${nomeEntidade(p.entidade)}</span><span class="vs-tag" style="--tag:#64748b">${p.categoria}</span></div>
-        <p style="margin:6px 0 2px"><a href="#" onClick=${(e) => { e.preventDefault(); setAberta(p); }}><b dangerouslySetInnerHTML=${{ __html: marcar(p.titulo, palavras) }}></b></a></p>
-        <${TextoDom} p=${p} palavras=${palavras} />
-        <div class="vs-linha"><button class="link-btn" onClick=${() => setAberta(p)}>Ver documento</button>
-          ${p.original_url || p.pdf_url ? html`<a href=${p.original_url || p.pdf_url} target="_blank" rel="noopener noreferrer" class="muted">Arquivo original</a>` : ''}</div>
-      </article>`)}
+      <p class="note">${dados ? `${lista.length}${(dados || []).length === 300 ? '+' : ''} publicação(ões)${dia ? ' de ' + dataCurta(dia) : ''}${busca ? ' com "' + busca + '"' : ''}${filtrando ? ' nos tipos marcados' : ''}. Clique numa publicação para ler inteira.` : 'Carregando…'} ${erro ? ' ' + erro : ''}</p>
+      ${dados && !lista.length ? html`<p class="vs-vazio">${filtrando && !visiveis.length ? 'Nenhum tipo marcado: marque pelo menos um em "Tipos de publicação".'
+        : dia ? html`Nenhuma publicação de Indaial guardada em ${dataCurta(dia)}.${anterior ? html` <button type="button" class="link-btn" onClick=${() => setDia(anterior)}>Ver ${dataCurta(anterior)}, o último dia antes com publicações</button>` : ''} Se acabou de sair, use "Buscar".`
+        : 'Nada guardado neste filtro. Use "Buscar" para procurar agora no site.'}</p>` : ''}
+      ${lista.map((p) => html`<${LinhaDom} key=${p.id} p=${p} palavras=${palavras} onAbrir=${setAberta} />`)}
     </div>
     ${aberta ? html`<${DocumentoDom} p=${aberta} palavras=${palavras} onFechar=${() => setAberta(null)} />` : ''}
   </div>`;
