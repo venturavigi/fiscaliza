@@ -9,7 +9,7 @@
 //   { acao: "doe_texto", id }          → baixa o texto inteiro de uma publicação do Diário Oficial de SC.
 //   { acao: "doe_edicoes", data }      → edições do Diário Oficial de SC de um dia (com o PDF), de 03/10/2011 até hoje.
 //   { acao: "dom_texto", id }          → baixa o texto inteiro de um ato do Diário Oficial dos Municípios (DOM/SC).
-//   { acao: "dom_coletar" }            → traz agora as publicações novas de Indaial no DOM/SC (a coleta diária também traz).
+//   { acao: "dom_coletar" }            → botão Buscar (qualquer conta liberada): confere dia a dia as publicações de Indaial no DOM/SC.
 //   { acao: "testar" }                 → diz se o servidor consegue abrir cada fonte.
 //   { acao: "conta_criar", nome, usuario, nivel, equipe_id } → cria a conta com a senha padrão (Coordenação, Administrativo, Administrador).
 //   { acao: "conta_senha", id } → volta a senha da pessoa para a padrão (mesmos níveis); ela troca no próximo acesso.
@@ -19,7 +19,10 @@
 // Só baixa de endereços oficiais (*.gov.br, *.leg.br e o AnvisaLegis da Anvisa). Nada dos recibos passa por aqui.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { lerNorma } from './legis-texto.js';
-import { lerSenado, lerAlesc, lerAnvisa, lerDoe, pdfsDoe, textoDoe, doeBusca, DOE, ruasOverpass, lerDomRss, textoDom, domRss, domTextoUrl, termosAchados } from './fontes.js';
+import { lerSenado, lerAlesc, lerAnvisa, lerDoe, pdfsDoe, textoDoe, doeBusca, DOE, ruasOverpass, textoDom, domTextoUrl, termosAchados,
+  lerDomEntidade, domEntidadeUrl, textoXmlWord, textoXmlOdt, textoDoc, textoLinhasPdf } from './fontes.js';
+import { unzipSync, strFromU8 } from 'npm:fflate@0.8.2';
+import { getDocumentProxy } from 'npm:unpdf@1.9.1';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -287,12 +290,12 @@ async function guardarEdicoes(db: DB, de: string, ate: string) {
 }
 
 /* ---------- Diário Oficial dos Municípios de SC (DOM/SC): tudo o que as entidades de Indaial publicam ---------- */
-// Códigos das entidades de Indaial no DOM/SC (página "Quais entidades publicam?").
+// Códigos das entidades de Indaial no DOM/SC (as que aparecem em ?r=pesquisa/municipio&id=170, "Município de Indaial").
 const DOM_ENTIDADES = [
-  { codigo: 118, nome: 'Prefeitura', paginas: 20 },
-  { codigo: 6491, nome: 'Câmara de Vereadores', paginas: 3 },
-  { codigo: 6516, nome: 'INDAPREV', paginas: 3 },
-  { codigo: 6118, nome: 'Convênio de Trânsito', paginas: 3 },
+  { codigo: 118, nome: 'Prefeitura' },
+  { codigo: 6491, nome: 'Câmara de Vereadores' },
+  { codigo: 6516, nome: 'INDAPREV' },
+  { codigo: 6118, nome: 'Convênio de Trânsito' },
 ];
 const pausa = (ms: number) => new Promise((r) => setTimeout(r, ms));
 /* O DOM/SC às vezes responde erro 500 quando recebe pedidos seguidos: espera e tenta de novo. */
@@ -308,65 +311,123 @@ async function alertasAtivos(db: DB) {
   const { data } = await (admin ?? db).from('doe_alertas').select('termo').eq('ativo', true);
   return [...new Set((data || []).map((a: { termo: string }) => a.termo.trim()).filter(Boolean))] as string[];
 }
-/* Texto extraído do ato. O DOM/SC responde 403 quando o ato não tem texto extraído (só o PDF): aí volta ''. */
-async function textoAtoDom(id: number) {
-  try { return textoDom(await baixarDom(domTextoUrl(id), 2)); }
-  catch (e) { if (/erro 403/.test((e as Error).message)) return ''; throw e; }
+/* Arquivo original do ato (Word, LibreOffice ou PDF), até 15 MB. */
+async function baixarArquivoDom(url: string) {
+  const r = await pedir(url, {}, 40);
+  const buf = new Uint8Array(await r.arrayBuffer());
+  if (buf.length > 15_000_000) throw new Error('Arquivo grande demais.');
+  return buf;
 }
-const SEM_TEXTO_DOM = 'Este ato não tem o texto separado no Diário dos Municípios. Abra o PDF original.';
-/* Lê o RSS de cada entidade, página por página (10 por página, das mais novas), até chegar no que já está guardado
-   ou passar de 30 dias (primeira vez). Depois baixa o texto inteiro de até 25 atos que ainda estão sem texto. */
-async function coletarDom(db: DB) {
-  const w = admin ?? db;
-  const termos = await alertasAtivos(db);
-  const { data: ult } = await w.from('dom_publicacoes').select('data').order('data', { ascending: false }).limit(1);
-  const limite = ult?.[0]?.data ? somaDias(ult[0].data, -3) : somaDias(hojeBR(), -30);
-  let novas = 0; const resumo: string[] = [];
-  for (const ent of DOM_ENTIDADES) {
-    let daEnt = 0;
-    try {
-      for (let pg = 1; pg <= ent.paginas; pg++) {
-        if (pg > 1) await pausa(800);
-        const lista = lerDomRss(await baixarDom(domRss(pg, ent.codigo)));
-        if (!lista.length) break;
-        const recentes = lista.filter((p) => p.data >= limite);
-        if (!recentes.length) break;
-        const { data: ja } = await w.from('dom_publicacoes').select('id').in('id', recentes.map((p) => p.id));
-        const conhecidos = new Set((ja || []).map((r: { id: number }) => Number(r.id)));
-        const novos = recentes.filter((p) => !conhecidos.has(p.id))
-          .map((p) => ({ ...p, termos: termosAchados(`${p.titulo}\n${p.resumo}`, termos) }));
-        if (novos.length) {
-          const { error } = await w.from('dom_publicacoes').upsert(novos, { onConflict: 'id', ignoreDuplicates: true });
-          if (error) throw new Error(error.message);
-          daEnt += novos.length;
-        }
-        // Parou: a página já chegou em publicações antigas ou todas já estavam guardadas.
-        if (recentes.length < lista.length || (pg > 1 && !novos.length)) break;
-      }
-      resumo.push(`Diário dos Municípios (${ent.nome}): ${daEnt} nova(s).`);
-    } catch (e) { resumo.push(`Diário dos Municípios (${ent.nome}): erro (${(e as Error).message}).`); }
-    novas += daEnt;
+async function textoDePdf(bytes: Uint8Array) {
+  const pdf = await getDocumentProxy(bytes);
+  const paginas: string[] = [];
+  for (let i = 1; i <= Math.min(pdf.numPages, 40); i++) {
+    const c = await (await pdf.getPage(i)).getTextContent();
+    paginas.push(c.items.map((it: { str?: string; hasEOL?: boolean }) => (it.str || '') + (it.hasEOL ? '\n' : '')).join(''));
   }
-  // Texto inteiro dos mais novos que ainda não têm (para a busca e os alertas acharem dentro do texto).
-  const { data: semTexto } = await w.from('dom_publicacoes').select('id,titulo,resumo').is('texto', null).order('data', { ascending: false }).limit(25);
+  try { await pdf.destroy(); } catch { /* nada */ }
+  return textoLinhasPdf(paginas);
+}
+/* Texto de um arquivo pelo começo dele: PDF, .docx/.odt (zip) ou .doc antigo. */
+async function textoDoArquivo(bytes: Uint8Array) {
+  const ini = String.fromCharCode(...bytes.slice(0, 4));
+  if (ini === '%PDF') return await textoDePdf(bytes);
+  if (ini.startsWith('PK')) {
+    const z = unzipSync(bytes, { filter: (f) => f.name === 'word/document.xml' || f.name === 'content.xml' });
+    if (z['word/document.xml']) return textoXmlWord(strFromU8(z['word/document.xml']));
+    if (z['content.xml']) return textoXmlOdt(strFromU8(z['content.xml']));
+    return '';
+  }
+  if (bytes[0] === 0xd0 && bytes[1] === 0xcf && bytes[2] === 0x11 && bytes[3] === 0xe0) return textoDoc(bytes);
+  return '';
+}
+type AtoDom = { id: number; original_url?: string | null; pdf_url?: string | null };
+/* Texto inteiro do ato: primeiro o arquivo original (o que a entidade enviou), depois o texto extraído do Diário
+   (responde 403 quando não tem) e por último o PDF do ato. Volta '' quando nada deu texto. */
+async function textoAtoDom(p: AtoDom) {
+  const tentar = async (f: () => Promise<string>) => { try { return (await f()).slice(0, 200000).trim(); } catch { return ''; } };
+  let t = p.original_url ? await tentar(async () => textoDoArquivo(await baixarArquivoDom(p.original_url!))) : '';
+  if (t.length < 40) t = await tentar(async () => textoDom(await baixarDom(domTextoUrl(p.id), 1))) || t;
+  // O PDF do ato (não o da edição inteira, que tem milhares de páginas).
+  if (t.length < 40 && p.pdf_url && /\/arquivosbd\/atos\//.test(p.pdf_url)) t = await tentar(async () => textoDoArquivo(await baixarArquivoDom(p.pdf_url!))) || t;
+  return t;
+}
+const SEM_TEXTO_DOM = 'Não deu para ler o texto deste ato. Abra o arquivo original.';
+
+/* Um dia de uma entidade: todas as páginas da pesquisa (10 por página). */
+async function lerDiaEntidadeDom(codigo: number, data: string) {
+  const itens: ReturnType<typeof lerDomEntidade>['itens'] = [];
+  for (let pg = 1; pg <= 15; pg++) {
+    if (pg > 1) await pausa(600);
+    const r = lerDomEntidade(await baixarDom(domEntidadeUrl(codigo, data, pg)));
+    itens.push(...r.itens);
+    if (!r.itens.length || itens.length >= r.total) break;
+  }
+  return itens;
+}
+/* Busca dia a dia na pesquisa por entidade de Indaial (a página "Município de Indaial" do site lista as quatro).
+   Os últimos 3 dias são sempre conferidos de novo (publicação que entra mais tarde); os outros dias dos últimos
+   30 entram uma vez só (tabela dom_dias), até `maxDias` por vez. Depois lê o texto inteiro dos atos sem texto. */
+async function coletarDom(db: DB, maxDias = 8) {
+  const w = admin ?? db;
+  const comeco = Date.now();
+  const termos = await alertasAtivos(db);
+  const hoje = hojeBR();
+  const { data: feitos } = await w.from('dom_dias').select('data').gte('data', somaDias(hoje, -30));
+  const conferidos = new Set((feitos || []).map((d: { data: string }) => d.data));
+  const datas: string[] = [];
+  for (let i = 0; i <= 30 && datas.length < maxDias; i++) {
+    const d = somaDias(hoje, -i);
+    if (i < 3 || !conferidos.has(d)) datas.push(d);
+  }
+  let novas = 0, dias = 0; const resumo: string[] = []; const erros: string[] = [];
+  for (const data of datas) {
+    if (Date.now() - comeco > 70000) break;
+    let total = 0, ok = true;
+    for (const ent of DOM_ENTIDADES) {
+      try {
+        await pausa(400);
+        const itens = await lerDiaEntidadeDom(ent.codigo, data);
+        total += itens.length;
+        if (!itens.length) continue;
+        const { data: ja } = await w.from('dom_publicacoes').select('id').in('id', itens.map((p) => p.id));
+        const conhecidos = new Set((ja || []).map((r: { id: number }) => Number(r.id)));
+        // As novas entram com os alertas achados; as já guardadas só atualizam tipo, começo do texto e arquivo original
+        // (o texto inteiro e os alertas ficam). Dois envios: num envio só, a coluna que falta numa linha iria vazia.
+        const novos = itens.filter((p) => !conhecidos.has(p.id)).map((p) => ({ ...p, termos: termosAchados(`${p.titulo}\n${p.resumo}`, termos) }));
+        const velhos = itens.filter((p) => conhecidos.has(p.id));
+        for (const lote of [novos, velhos]) {
+          if (!lote.length) continue;
+          const { error } = await w.from('dom_publicacoes').upsert(lote, { onConflict: 'id' });
+          if (error) throw new Error(error.message);
+        }
+        novas += novos.length;
+      } catch (e) { ok = false; erros.push(`${data.split('-').reverse().join('/')} ${ent.nome}: ${(e as Error).message}`); }
+    }
+    if (ok) { await w.from('dom_dias').upsert({ data, total, conferido_em: new Date().toISOString() }, { onConflict: 'data' }); dias++; }
+  }
+  resumo.push(`Diário dos Municípios: ${dias} dia(s) conferido(s), ${novas} publicação(ões) nova(s).`);
+  if (erros.length) resumo.push('Diário dos Municípios, erros: ' + erros.slice(0, 5).join('; '));
+  // Texto inteiro dos mais novos que ainda não têm (para mostrar tudo e para a busca e os alertas acharem).
+  const { data: semTexto } = await w.from('dom_publicacoes').select('id,titulo,resumo,original_url,pdf_url')
+    .is('texto', null).order('data', { ascending: false }).order('id', { ascending: false }).limit(30);
   let textos = 0;
   for (const p of semTexto || []) {
-    try {
-      await pausa(500);
-      const texto = await textoAtoDom(Number(p.id)); // '' = sem texto no Diário (não tenta de novo)
-      await w.from('dom_publicacoes').update({ texto, termos: termosAchados(`${p.titulo}\n${p.resumo}\n${texto}`, termos) }).eq('id', p.id);
-      if (texto) textos++;
-    } catch { /* tenta de novo na próxima coleta */ }
+    if (Date.now() - comeco > 120000) break;
+    await pausa(300);
+    const texto = await textoAtoDom(p as AtoDom); // '' = não deu para ler (não tenta de novo)
+    await w.from('dom_publicacoes').update({ texto, termos: termosAchados(`${p.titulo}\n${p.resumo}\n${texto}`, termos) }).eq('id', p.id);
+    if (texto) textos++;
   }
   resumo.push(`Diário dos Municípios: texto inteiro de ${textos} ato(s).`);
-  return { novas, resumo };
+  return { novas, dias, textos, resumo };
 }
 async function textoDoAtoDom(db: DB, id: number) {
-  const { data: p } = await db.from('dom_publicacoes').select('id,titulo,resumo,texto').eq('id', id).maybeSingle();
+  const { data: p } = await db.from('dom_publicacoes').select('id,titulo,resumo,texto,original_url,pdf_url').eq('id', id).maybeSingle();
   if (!p) throw new Error('Publicação não encontrada.');
   if (p.texto) return { texto: p.texto };
   if (p.texto === '') throw new Error(SEM_TEXTO_DOM);
-  const texto = await textoAtoDom(id);
+  const texto = await textoAtoDom(p as AtoDom);
   // Guardar o texto é com a chave do servidor (as contas só leem esta tabela).
   if (admin) await admin.from('dom_publicacoes').update({ texto, termos: termosAchados(`${p.titulo}\n${p.resumo}\n${texto}`, await alertasAtivos(db)) }).eq('id', id);
   if (!texto) throw new Error(SEM_TEXTO_DOM);
@@ -495,7 +556,6 @@ async function coletar(db: DB, autor: string | null) {
   // Avisos da coleta vão para os Informes gerais da Visão geral (autor: Coleta automática).
   if (novas) await db.from('informes').insert({ texto: `Coleta: ${novas} norma(s) sanitária(s) nova(s) na aba Legislação.\n` + resumo.filter((l) => / [1-9]\d* nova/.test(l) && !/Alerta|Diário/.test(l)).join('\n').slice(0, 3500) });
   if (doeNovas) await db.from('informes').insert({ texto: `Diário Oficial de SC: ${doeNovas} publicação(ões) nova(s) de Indaial. Veja na aba Diário Oficial.` });
-  if (domNovas) await db.from('informes').insert({ texto: `Diário Oficial dos Municípios: ${domNovas} publicação(ões) nova(s) de Indaial. Veja na aba Diário Oficial.` });
   // Os achados dos alertas não vão para os Informes gerais: cada pessoa vê os próprios na aba Diário Oficial.
   await (admin ?? db).from('legis_coletas').insert({ quem: autor, novas: novas + doeNovas + domNovas, atualizadas, resumo: resumo.join('\n').slice(0, 8000) });
   return { novas, atualizadas, doe: doeNovas, dom: domNovas, resumo };
@@ -533,15 +593,15 @@ async function alertasInmet() {
 async function testar(db: DB) {
   const { data: fontes } = await db.from('legis_fontes').select('*').order('nome');
   const extra = [{ nome: 'Planalto (texto das leis federais)', url: 'https://www.planalto.gov.br/ccivil_03/leis/l9294.htm', leitor: 'pagina' },
-    { nome: 'Diário Oficial dos Municípios (Indaial)', url: domRss(1), leitor: 'dom' }];
+    { nome: 'Diário Oficial dos Municípios (Indaial)', url: domEntidadeUrl(118, somaDias(hojeBR(), -1)), leitor: 'dom' }];
   const out: { nome: string; ok: boolean; detalhe: string; ms: number }[] = [];
   await Promise.all([...(fontes || []), ...extra].map(async (f: { nome: string; url: string; leitor: string; termos?: string }) => {
     const t0 = Date.now();
     try {
       let detalhe = '';
       if (f.leitor === 'dom') {
-        const l = lerDomRss(await baixarDom(f.url));
-        detalhe = `${l.length} publicação(ões) lida(s), a mais nova de ${l[0]?.data || '?'}`;
+        const l = lerDomEntidade(await baixarDom(f.url));
+        detalhe = `${l.total} publicação(ões) da Prefeitura ontem (${l.itens.length} na 1ª página)`;
       } else if (f.leitor === 'doe') {
         const j = await pedirJSON(DOE + '/apis/busca-materia', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(doeBusca((f.termos || 'Indaial').split(',')[0].trim(), somaDias(hojeBR(), -7), hojeBR(), 0, 5)) });
         detalhe = `${j?.total ?? 0} publicação(ões) nos últimos 7 dias`;
@@ -570,11 +630,14 @@ Deno.serve(async (req) => {
       return resp(corpo.acao === 'coletar' ? await coletar(db, autor) : await testar(db));
     }
     if (corpo.acao === 'dom_coletar') {
-      if (!robo && !veTudo(perfil)) return negado();
+      // O botão "Buscar" da aba Diário Oficial: qualquer conta liberada (uma busca por vez, com 2 minutos de intervalo).
+      if (!robo && !liberado(perfil)) return resp({ erro: 'Entre com uma conta liberada' + (motivo ? ' (' + motivo + ')' : '') + '.' }, 401);
       if (!db) return resp({ erro: 'Chave de servidor ausente para a coleta automática.' }, 500);
-      const r = await coletarDom(db);
-      if (r.novas) await db.from('informes').insert({ texto: `Diário Oficial dos Municípios: ${r.novas} publicação(ões) nova(s) de Indaial. Veja na aba Diário Oficial.` });
-      return resp(r);
+      if (!robo) {
+        const { data: ult } = await (admin ?? db).from('dom_dias').select('conferido_em').order('conferido_em', { ascending: false }).limit(1);
+        if (ult?.[0] && Date.now() - Date.parse(ult[0].conferido_em) < 120000) return resp({ novas: 0, recente: true, resumo: ['O Diário dos Municípios foi conferido agora há pouco.'] });
+      }
+      return resp(await coletarDom(db));
     }
     if (!liberado(perfil) || !db) return resp({ erro: 'Entre com uma conta liberada' + (motivo ? ' (' + motivo + ')' : ' (nível ' + (perfil?.nivel || '?') + ')') + '.' }, 401);
     if (corpo.acao === 'importar') return resp(await importar(db, String(corpo.url || '').trim(), String(corpo.esfera || 'federal'), autor));

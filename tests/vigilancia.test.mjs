@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { situacao, ordenarRetornos, lerPlanilha, trechoHTML, sugerirUsuario, linkMapa, comCidade } from '../public/app/regras.js';
 import { lerNorma, htmlParaLinhas } from '../public/app/legis-texto.js';
-import { lerSenado, lerAlesc, lerAnvisa, lerDoe, pdfsDoe, textoDoe, enderecoPlanalto, doeBusca, ruasOverpass, lerDomRss, textoDom, domRss, domTextoUrl, termosAchados } from '../supabase/functions/legislacao/fontes.js';
+import { lerSenado, lerAlesc, lerAnvisa, lerDoe, pdfsDoe, textoDoe, enderecoPlanalto, doeBusca, ruasOverpass, lerDomRss, textoDom, domRss, domTextoUrl, termosAchados, lerDomEntidade, domEntidadeUrl, textoXmlWord, textoXmlOdt, textoDoc, textoLinhasPdf } from '../supabase/functions/legislacao/fontes.js';
 
 test('situação do retorno junta status e dias em atraso', () => {
   assert.equal(situacao({ data_retorno: '2026-12-11' }, '2026-12-16').texto, 'Atrasado há 5 dias');
@@ -182,4 +182,35 @@ test('Diário dos Municípios: texto do ato e palavras dos alertas', () => {
   const h = '<html><head><meta name="pdf:PDFVersion" content="1.7"/><title>x</title></head><body><p>PORTARIA Nº 1729/2026</p><p>Concede licen&ccedil;a</p></body><p>Munic&iacute;pio de Indaial</p></html>';
   assert.equal(textoDom(h), 'PORTARIA Nº 1729/2026\nConcede licença\nMunicípio de Indaial');
   assert.deepEqual(termosAchados('Secretaria de Saúde – VIGILÂNCIA  sanitária', ['vigilancia sanitaria', 'alimento', 'ab', 'Saúde']), ['vigilancia sanitaria', 'Saúde']);
+});
+
+test('Diário dos Municípios: pesquisa por entidade num dia, com o tipo e o arquivo original', () => {
+  const h = `<p>Foram encontradas 12 publicações.</p><div class='span5'><h4><a href="/atos/9137941">EXTRATO DE PUBLICAÇÃO - ATA DE REGISTRO DE PREÇOS Nº 164/2026</a></h4><span class="quiet">N.º 9137941 - 17/12/2026 12:55 - <span class="label">Autopublicação</span> - Ata de registro de preços - Prefeitura Municipal de Indaial<br></span><a href="/?r=site/autopublicacaoAssinado&amp;id=9137941">[Abrir/Salvar Original]</a><p>EXTRATO DE PUBLICAÇÃO -
+            ATA DE REGISTRO DE PREÇOS Nº 164/2026
+
+            CONTRATANTE: MUNICÍPIO DE INDAIAL – FUNDO MUNICIPAL DE SAÚDE...<p/><br><h4><a href="/atos/9120291">PORTARIA/INDAPREV N. º 39/26</a></h4><span class="quiet">N.º 9120291 - 17/12/2026 - Portarias - INDAPREV - Instituto de Aposentadoria e Pensões dos Servidores Públicos do Município de Indaial/SC<br></span><a href="https://diariomunicipal.sc.gov.br/arquivosbd/atos/2026/12/x_39.doc">[Abrir/Salvar Original]</a> &nbsp; <a href="#" id="yt0">[Imprimir Extrato]</a><p>PORTARIA/INDAPREV nº 39<p/><br><h4><a href="/atos/9120291">Repetida</a></h4>`;
+  const r = lerDomEntidade(h);
+  assert.equal(r.total, 12);
+  assert.equal(r.itens.length, 2);
+  assert.deepEqual(r.itens[0], { id: 9137941, titulo: 'EXTRATO DE PUBLICAÇÃO - ATA DE REGISTRO DE PREÇOS Nº 164/2026', categoria: 'Ata de registro de preços',
+    entidade: 'Prefeitura Municipal de Indaial', data: '2026-12-17',
+    resumo: 'EXTRATO DE PUBLICAÇÃO -\nATA DE REGISTRO DE PREÇOS Nº 164/2026\nCONTRATANTE: MUNICÍPIO DE INDAIAL – FUNDO MUNICIPAL DE SAÚDE...',
+    original_url: 'https://diariomunicipal.sc.gov.br/?r=site/autopublicacaoAssinado&id=9137941' });
+  assert.equal(r.itens[1].categoria, 'Portarias');
+  assert.match(r.itens[1].entidade, /^INDAPREV - Instituto/);
+  assert.equal(r.itens[1].original_url, 'https://diariomunicipal.sc.gov.br/arquivosbd/atos/2026/12/x_39.doc');
+  assert.deepEqual(lerDomEntidade('<p>Foi encontrada 1 publicação.</p>'), { total: 1, itens: [] });
+  assert.equal(domEntidadeUrl(118, '2026-12-17', 2), 'https://diariomunicipal.sc.gov.br/?r=pesquisa/entidade&id=118&data=2026-12-17&AtoASolrDocument_page=2');
+});
+
+test('Diário dos Municípios: texto dos arquivos originais (Word, LibreOffice, Word antigo e PDF)', () => {
+  assert.equal(textoXmlWord('<w:body><w:p><w:r><w:t>DECRETO Nº 3103/26</w:t></w:r></w:p><w:p><w:r><w:t>Art. 1º</w:t></w:r><w:tab/><w:r><w:t xml:space="preserve">Fica aberto &amp; </w:t></w:r></w:p><w:p></w:p></w:body>'),
+    'DECRETO Nº 3103/26\nArt. 1º Fica aberto &');
+  assert.equal(textoXmlOdt('<office:document-content><office:font-face-decls><style:font-face style:name="Arial"/></office:font-face-decls><office:body><text:h>PORTARIA</text:h><text:p>Concede<text:s/>férias</text:p></office:body>'),
+    'PORTARIA\nConcede férias');
+  const doc = new Uint8Array([0xd0, 0xcf, 0x11, 0xe0, 0, 0, 1, 2, ...new TextEncoder().encode('PORTARIA nº 39 concede pensão por morte\rArt. 1º - Conceder pensão por morte a fulana de tal.'), 0, 0, 0xff, 0xff, ...new TextEncoder().encode('Microsoft Office Word')]);
+  // .doc antigo é cp1252: os acentos do teste são UTF-8, então só as letras sem acento importam aqui.
+  assert.match(textoDoc(doc), /^PORTARIA n.+ 39 concede pens.+o por morte\nArt\. 1.+ - Conceder pens.+o por morte a fulana de tal\.$/);
+  assert.equal(textoLinhasPdf(['DECRETO Nº 1\nABRE CRÉDITO\nno orçamento vigente,\ndestinados a atender\nArt. 2º - Fim.', 'Silvio\nPrefeito']),
+    'DECRETO Nº 1\nABRE CRÉDITO no orçamento vigente, destinados a atender\nArt. 2º - Fim.\nSilvio\nPrefeito');
 });
