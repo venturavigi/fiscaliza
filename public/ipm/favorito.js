@@ -217,7 +217,7 @@
 
   function aprender() {
     return new Promise((ok) => {
-      ligarEscuta();
+      if (!escutadas.has(window)) ligarEscuta();
       msg('Primeira vez neste navegador: emita UM recibo de pagamento no portal, do jeito de sempre (escolha o m\u00eas e clique para gerar). Eu observo como o portal pede o PDF e depois busco os outros meses sozinho. Se o recibo abrir em outra aba, clique no favorito de novo nessa aba.');
       $('rel').hidden = false;
       aprendendo = (p) => { aprendendo = null; $('rel').hidden = true; try { localStorage.setItem(GUARDA, JSON.stringify(p)); } catch (e) { /* ignora */ } ok(p); };
@@ -228,7 +228,110 @@
     try { await navigator.clipboard.writeText(t); msg('Relat\u00f3rio copiado. Cole na conversa com o suporte do Fiscaliza.'); } catch (e) { prompt('Copie o relat\u00f3rio:', t); }
   };
 
+  // ---------- Modo da tela do portal (Atende.Net): o favorito escolhe cada mes e cada tipo de folha ----------
+  // A tela do recibo fica num quadro com as caixas PeriodoFolha.odoMesAno (mes/ano), TipoFolha.tipCodigo (mensal,
+  // 13o, ferias...), varDataCalculo e o botao Confirmar. Para cada combinacao o favorito clica em Confirmar e pega o
+  // PDF no caminho: janela aberta (window.open, inclusive a que recebe o endereco depois), formulario enviado para
+  // outra janela ou arquivo gerado no navegador (blob). Nada abre na tela da pessoa enquanto ele trabalha.
+  const SEL_MES = 'select[name="PeriodoFolha.odoMesAno"]', SEL_TIPO = 'select[name="TipoFolha.tipCodigo"]', SEL_DATA = 'select[name="varDataCalculo"]';
+  function acharTela(w = window) {
+    try { if (w.document.querySelector(SEL_MES)) return w; } catch (e) { return null; }
+    for (let i = 0; i < w.frames.length; i++) { const r = acharTela(w.frames[i]); if (r) return r; }
+    return null;
+  }
+  let captura = null; // function(resultado) enquanto espera o PDF de um Confirmar
+  const ligadasCaptura = new WeakSet();
+  function ligarCaptura(w) {
+    if (ligadasCaptura.has(w)) return; ligadasCaptura.add(w);
+    const entrega = (r) => { if (captura) { const c = captura; captura = null; c(r); } };
+    const open0 = w.open;
+    w.open = function (u) {
+      if (!captura) return open0.apply(this, arguments);
+      const falsa = { closed: false, opener: w, focus() {}, blur() {}, close() { this.closed = true; }, print() {}, addEventListener() {}, removeEventListener() {}, postMessage() {} };
+      let html = '';
+      falsa.document = { write: (t) => { html += t; }, writeln: (t) => { html += t + '\n'; }, open() {}, close: () => { if (html) entrega({ html }); }, body: { innerHTML: '' }, title: '' };
+      const loc = { assign: (x) => entrega({ url: x }), replace: (x) => entrega({ url: x }) };
+      Object.defineProperty(loc, 'href', { set: (x) => entrega({ url: x }), get: () => 'about:blank' });
+      Object.defineProperty(falsa, 'location', { get: () => loc, set: (x) => entrega({ url: String(x) }) });
+      if (u && !/^(about:|javascript:)/i.test(u)) setTimeout(() => entrega({ url: String(u) }), 0);
+      return falsa;
+    };
+    const cou = w.URL.createObjectURL;
+    w.URL.createObjectURL = function (b) { const r = cou.apply(this, arguments); if (captura && b && typeof b.arrayBuffer === 'function') entrega({ blob: b }); return r; };
+    const clk = w.HTMLAnchorElement.prototype.click;
+    w.HTMLAnchorElement.prototype.click = function () { if (captura && /^blob:|\.pdf/i.test(this.href || '')) { entrega({ url: this.href }); return; } return clk.apply(this, arguments); };
+    w.document.addEventListener('submit', (e) => {
+      if (!captura) return; const f = e.target; if (!f.target || f.target === '_self') return;
+      e.preventDefault(); entrega({ form: f });
+    }, true);
+    const sub0 = w.HTMLFormElement.prototype.submit;
+    w.HTMLFormElement.prototype.submit = function () { if (captura && this.target && this.target !== '_self') { entrega({ form: this }); return; } return sub0.apply(this, arguments); };
+  }
+  async function pdfDoResultado(r) {
+    if (r.blob) { const u8 = new Uint8Array(await r.blob.arrayBuffer()); return ehPDF(u8) ? u8 : null; }
+    if (r.url) { if (/^blob:/i.test(r.url)) { const u8 = new Uint8Array(await (await meuFetch(r.url)).arrayBuffer()); return ehPDF(u8) ? u8 : null; } return pdfDaResposta(await meuFetch(absoluto(r.url), { credentials: 'include' }), 0); }
+    if (r.form) {
+      const f = r.form, W = f.ownerDocument.defaultView;
+      const acao = f.getAttribute('action') ? new URL(f.getAttribute('action'), f.ownerDocument.baseURI).href : W.location.href;
+      const corpo = corpoTexto(new W.FormData(f));
+      if ((f.method || 'get').toLowerCase() === 'get') return pdfDaResposta(await meuFetch(acao.split('?')[0] + '?' + corpo, { credentials: 'include' }), 0);
+      return pdfDaResposta(await meuFetch(acao, { method: 'POST', body: corpo, credentials: 'include', headers: { 'Content-Type': 'application/x-www-form-urlencoded' } }), 0);
+    }
+    if (r.html) { const m = r.html.match(/(?:src|href|data)=["']([^"']+)["']/i); return m ? pdfDoResultado({ url: m[1] }) : null; }
+    return null;
+  }
+  const assinatura = (sel) => sel ? [...sel.options].map((o) => o.value + '=' + o.text).join('|') : '';
+  async function escolher(W, sel, valor, depois) {
+    const antes = depois.map((q) => assinatura(W.document.querySelector(q)));
+    sel.value = valor;
+    for (const t of ['input', 'change']) sel.dispatchEvent(new W.Event(t, { bubbles: true }));
+    try { if (W.jQuery) W.jQuery(sel).trigger('change'); } catch (e) { /* ignora */ }
+    // Espera as caixas seguintes se atualizarem (o portal busca os tipos de folha de cada mes).
+    for (let i = 0; i < 40; i++) {
+      await pausa(250);
+      const agora = depois.map((q) => assinatura(W.document.querySelector(q)));
+      if (agora.some((x, k) => x !== antes[k]) && agora.every((x) => x)) break;
+      if (i >= 8 && agora.every((x) => x)) break;
+    }
+    await pausa(250);
+  }
+  async function confirmar(W) {
+    const b = W.document.querySelector('button[name=confirmar]') || [...W.document.querySelectorAll('button,input[type=submit]')].find((x) => /confirmar/i.test(x.textContent || x.value));
+    if (!b) throw new Error('N\u00e3o achei o bot\u00e3o Confirmar do portal.');
+    const r = await new Promise((ok) => { captura = ok; b.click(); setTimeout(() => { if (captura === ok) { captura = null; ok(null); } }, 25000); });
+    return r ? pdfDoResultado(r).catch(() => null) : null;
+  }
+  async function buscarPelaTela(W) {
+    const religar = () => { W = acharTela() || W; d = W.document; for (let w = W; ; w = w.parent) { ligarCaptura(w); if (w === w.parent) break; } };
+    let d = W.document; religar();
+    const selMes = d.querySelector(SEL_MES);
+    const meses = [...selMes.options].map((o) => o.value).filter(Boolean);
+    const original = selMes.value, lista = [], hashes = new Set();
+    let feitos = 0, semNada = 0;
+    for (const mes of meses) {
+      const mm = mes.match(/(\d{1,2})\D+(\d{4})/); const nomeMes = mm ? mm[2] + '-' + p2(+mm[1]) : mes.replace(/\W+/g, '-');
+      religar();
+      msg(`Buscando ${mes}\u2026 (${lista.length} ${lista.length === 1 ? 'recibo' : 'recibos'} at\u00e9 agora)`); prog(feitos++, meses.length);
+      await escolher(W, d.querySelector(SEL_MES), mes, [SEL_TIPO, SEL_DATA]);
+      const tipos = [...(d.querySelector(SEL_TIPO)?.options || [])].filter((o) => o.value !== '').map((o) => ({ v: o.value, t: o.text.trim() }));
+      for (const tipo of tipos) {
+        const sT = d.querySelector(SEL_TIPO); if (sT && sT.value !== tipo.v) await escolher(W, sT, tipo.v, [SEL_DATA]);
+        religar(); const b = await confirmar(W);
+        if (!b) { semNada++; if (!lista.length && semNada >= 2) throw new Error('Cliquei em Confirmar, mas n\u00e3o consegui pegar o PDF do recibo. Clique em "Copiar relat\u00f3rio" e mande ao suporte.'); continue; }
+        const h = await crypto.subtle.digest('SHA-1', b).then((x) => [...new Uint8Array(x)].map((v) => v.toString(16).padStart(2, '0')).join(''));
+        if (hashes.has(h)) continue; hashes.add(h);
+        const tnome = tipo.t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'folha';
+        lista.push({ nome: `recibo-${nomeMes}-${tnome}.pdf`, bytes: b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) });
+        await pausa(300);
+      }
+    }
+    try { await escolher(W, d.querySelector(SEL_MES), original, [SEL_TIPO, SEL_DATA]); } catch (e) { /* ignora */ }
+    return lista;
+  }
+
   async function buscar() {
+    const tela = acharTela();
+    if (tela) { ligarEscuta(); $('rel').hidden = false; const l = await buscarPelaTela(tela); $('rel').hidden = true; return l; }
     let p = null;
     try { p = JSON.parse(localStorage.getItem(GUARDA) || 'null'); } catch (e) { p = null; }
     if (p && p.comp) {
