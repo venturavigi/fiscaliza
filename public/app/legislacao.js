@@ -5,7 +5,7 @@ import { html, useState, useEffect, useRef, useMemo, S, q, tentar, confirmar, us
 import { trechoHTML } from './regras.js?v=4';
 import { lerNorma } from './legis-texto.js?v=2';
 import { AREAS } from './ler-arquivo.js?v=2';
-import { ArquivosLegislacao } from './legis-arquivos.js?v=4';
+import { ArquivosLegislacao, SeletorArea, useAreas, areaDe } from './legis-arquivos.js?v=5';
 
 const ESFERAS = { federal: 'Federal', sc: 'Santa Catarina', municipal: 'Municipal' };
 const SITUACOES = { vigente: 'Em vigor', alterada: 'Em vigor, com alterações', revogada: 'Revogada' };
@@ -58,11 +58,14 @@ function textoHTML(t, termos) {
 }
 
 /* ------------------------------------------------------------------ busca */
-function Busca({ inicial }) {
-  const [texto, setTexto] = useState(inicial || ''), [esfera, setEsfera] = useState(''), [sit, setSit] = useState('');
+/* Uma busca só no alto da aba: procura nas normas (artigo por artigo) e filtra os arquivos de legislação logo abaixo. */
+function Busca({ texto, setTexto, area, setArea, areas, contar }) {
+  const [esfera, setEsfera] = useState(''), [sit, setSit] = useState('');
   const [res, setRes] = useState(null), [termos, setTermos] = useState([]), [carregando, setCarregando] = useState(false);
+  const pedido = useRef(0);
   const buscar = async (e, t = texto) => {
-    e?.preventDefault(); if (!t.trim()) { setRes(null); return; }
+    e?.preventDefault(); if (!t.trim()) { setRes(null); setTermos([]); return; }
+    const meu = ++pedido.current;
     setCarregando(true);
     try {
       const [hits, sin] = await Promise.all([
@@ -70,32 +73,39 @@ function Busca({ inicial }) {
         q(S.sb.rpc('termos_da_busca', { q: t.trim() })),
       ]);
       const ids = [...new Set(hits.map((h) => h.norma_id))];
-      const normas = ids.length ? await q(S.sb.from('normas').select('id,tipo,numero,ano,data,esfera,situacao,ementa').in('id', ids)) : [];
+      const normas = ids.length ? await q(S.sb.from('normas').select('id,tipo,numero,ano,data,esfera,situacao,ementa,area').in('id', ids)) : [];
       const porId = new Map(normas.map((n) => [n.id, { n, hits: [], nota: 0 }]));
       for (const h of hits) { const g = porId.get(h.norma_id); if (g) { g.hits.push(h); g.nota = Math.max(g.nota, h.nota) + h.nota * 0.1; } }
+      if (meu !== pedido.current) return;
       setRes([...porId.values()].sort((a, b) => b.nota - a.nota));
       setTermos(sin);
-    } catch (err) { toast(msgErro(err)); } finally { setCarregando(false); }
+    } catch (err) { toast(msgErro(err)); } finally { if (meu === pedido.current) setCarregando(false); }
   };
-  useEffect(() => { if (inicial) buscar(null, inicial); }, []);
-  useEffect(() => { if (texto.trim() && res) buscar(); }, [esfera, sit]);
+  // Busca enquanto a pessoa escreve (a partir de 3 letras) e quando muda um filtro.
+  useEffect(() => {
+    const t = texto.trim();
+    if (t.length < 3) { pedido.current++; setRes(null); setTermos([]); setCarregando(false); return; }
+    const tm = setTimeout(() => buscar(null, texto), 500);
+    return () => clearTimeout(tm);
+  }, [texto, esfera, sit]);
   const outros = termos.filter((t) => t.toLowerCase() !== texto.trim().toLowerCase());
+  const lista = (res || []).filter(({ n }) => !area || (area === '_' ? !n.area : n.area === area));
   return html`<div class="panel">
     <h2>Buscar na legislação</h2>
-    <p class="note">Escreva do seu jeito: o app procura também palavras de mesmo sentido (banheiro = instalação sanitária, cozinha = área de manipulação), sem acento e no plural.</p>
-    <form class="vs-busca" onSubmit=${buscar} style="margin-top:10px">
-      <input type="search" placeholder="Ex.: lavatório na área de manipulação de alimentos" value=${texto} onInput=${(e) => setTexto(e.target.value)} />
+    <p class="note">Escreva do seu jeito: o app procura nas normas, artigo por artigo, e dentro dos arquivos de legislação logo abaixo, também com palavras de mesmo sentido (banheiro = instalação sanitária, cozinha = área de manipulação), sem acento e no plural.</p>
+    <form class="vs-busca vs-busca-leg" onSubmit=${buscar} style="margin-top:10px">
+      <input type="search" placeholder="Ex.: lavatório na área de manipulação" value=${texto} onInput=${(e) => setTexto(e.target.value)} aria-label="Buscar na legislação" />
+      <${SeletorArea} valor=${area} onTroca=${setArea} areas=${areas} primeira="Todas as áreas" contar=${contar} semArea classe="vs-busca-area" rotulo="Filtrar por área" />
+      <select value=${esfera} onChange=${(e) => setEsfera(e.target.value)} aria-label="Esfera" title="Esfera"><option value="">Federal e estadual</option>${Object.entries(ESFERAS).map(([k, v]) => html`<option value=${k}>${v}</option>`)}</select>
+      <select value=${sit} onChange=${(e) => setSit(e.target.value)} aria-label="Situação" title="Situação"><option value="">Qualquer situação</option>${Object.entries(SITUACOES).map(([k, v]) => html`<option value=${k}>${v}</option>`)}</select>
       <button class="primary" disabled=${carregando}>${carregando ? 'Buscando…' : 'Buscar'}</button>
     </form>
-    <div class="vs-leg-filtros">
-      <select value=${esfera} onChange=${(e) => setEsfera(e.target.value)}><option value="">Federal e estadual</option>${Object.entries(ESFERAS).map(([k, v]) => html`<option value=${k}>${v}</option>`)}</select>
-      <select value=${sit} onChange=${(e) => setSit(e.target.value)}><option value="">Qualquer situação</option>${Object.entries(SITUACOES).map(([k, v]) => html`<option value=${k}>${v}</option>`)}</select>
-    </div>
     ${outros.length ? html`<p class="vs-sin">Também procurei por: ${outros.slice(0, 18).map((t) => html`<span>${t}</span>`)}</p>` : ''}
-    ${res && !res.length ? html`<p class="vs-vazio" style="margin-top:12px">Nada encontrado. Tente outras palavras ou inclua um sinônimo abaixo.</p>` : ''}
-    ${(res || []).map(({ n, hits }) => html`<div class="vs-res">
-      <div class="vs-linha"><span class=${'vs-sit ' + n.situacao}>${SITUACOES[n.situacao]}</span><span class="vs-esf">${ESFERAS[n.esfera]}</span>
-        <small class="muted">${hits.filter((h) => h.dispositivo_id).length} trecho(s)</small></div>
+    ${res && !lista.length ? html`<p class="vs-vazio" style="margin-top:12px">Nenhuma norma encontrada${area ? ' nesta área' : ''}. Veja os arquivos abaixo, tente outras palavras ou inclua um sinônimo no fim da página.</p>` : ''}
+    ${lista.map(({ n, hits }) => html`<div class="vs-res">
+      <div class="vs-linha"><span class=${'vs-sit ' + n.situacao}>${SITUACOES[n.situacao]}</span><span class="vs-esf">${ESFERAS[n.esfera]}</span>${n.area ? html`<span class="vs-esf">${n.area}</span>` : ''}
+        <small class="muted">${hits.filter((h) => h.dispositivo_id).length} trecho(s)</small>
+        <a class="vs-ver-norma esq" href=${'#/legislacao/' + n.id + '?q=' + encodeURIComponent(texto)}>Ver norma</a></div>
       <h4 style="margin-top:6px"><a href=${'#/legislacao/' + n.id + '?q=' + encodeURIComponent(texto)}>${tituloNorma(n)}</a></h4>
       <p class="ementa">${n.ementa}</p>
       ${hits.slice(0, 4).map((h) => html`<button type="button" class=${'vs-trecho' + (h.revogado ? ' rev' : '')} onClick=${() => ir(n.id, h.dispositivo_id || '', texto)}>
@@ -484,7 +494,7 @@ function FormFonte({ f: fonte, onFechar }) {
       <${Campo} rotulo="Como ler esta fonte"><select value=${f.leitor} onChange=${M('leitor')}>${Object.entries(LEITORES).map(([k, v]) => html`<option value=${k}>${v}</option>`)}</select><//>
       ${f.leitor === 'doe' ? html`<${Campo} rotulo="Palavras procuradas no Diário Oficial" dica="Cidades ou assuntos separados por vírgula. Ex.: Indaial, Timbó"><input value=${f.termos} maxlength="500" onInput=${M('termos')} /><//>` : ''}
       ${f.leitor === 'pagina' ? html`<${Campo} rotulo="Só links que contêm (opcional)" dica="Ex.: /lei/ ou _ato2023. Deixe vazio para todos os links da página."><input value=${f.filtro_links} onInput=${M('filtro_links')} /><//>` : ''}
-      <label class="vs-linha"><input type="checkbox" style="width:auto" checked=${f.ativa} onChange=${(e) => set({ ...f, ativa: e.target.checked })} /> Ativa</label>
+      <label class="vs-linha"><input type="checkbox" checked=${f.ativa} onChange=${(e) => set({ ...f, ativa: e.target.checked })} /> Ativa</label>
       <div class="vs-acoes">${fonte.id ? html`<button type="button" class="danger-btn esq" onClick=${apagar}>Apagar</button>` : ''}<button type="button" onClick=${onFechar}>Cancelar</button><button class="primary">Salvar</button></div>
     </form>
   <//>`;
@@ -492,10 +502,14 @@ function FormFonte({ f: fonte, onFechar }) {
 
 export function Legislacao() {
   const r = useRotaLegis();
+  const [texto, setTexto] = useState(r.q || ''), [area, setArea] = useState(''), [arquivos, setArquivos] = useState(null);
+  useEffect(() => { if (r.q && !r.norma) setTexto(r.q); }, [r.q, r.norma]);
+  const areas = useAreas((arquivos || []).map(areaDe));
+  const contar = (x) => (arquivos || []).filter((a) => (x === '_' ? !areaDe(a) : areaDe(a) === x)).length;
   if (r.norma) return html`<${Ficha} key=${r.norma} id=${r.norma} disp=${r.disp} busca=${r.q} />`;
   return html`<div>
-    <${Busca} inicial=${r.q} key=${r.q} />
-    <${ArquivosLegislacao} />
+    <${Busca} texto=${texto} setTexto=${setTexto} area=${area} setArea=${setArea} areas=${areas} contar=${arquivos ? contar : null} />
+    <${ArquivosLegislacao} busca=${texto} area=${area} areas=${areas} onContar=${setArquivos} />
     <${Sinonimos} />
   </div>`;
 }
