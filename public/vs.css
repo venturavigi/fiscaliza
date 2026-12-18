@@ -589,3 +589,10 @@ button.vs-ag-hora:hover{color:var(--accent);background:color-mix(in srgb,var(--a
 .vs-arq-painel>.vs-cab>.vs-arq-botoes{flex:none}
 @media (max-width:800px){.vs-arq-painel>.vs-cab{flex-wrap:wrap}}
 .vs-arq td:nth-child(2){min-width:240px}
+
+/* Meu perfil */
+.vs-perfil-grupo{border:1px solid var(--line);border-radius:12px;padding:10px 14px 14px;margin:0 0 12px;min-width:0}
+.vs-perfil-grupo legend{padding:0 6px;font-weight:600;font-size:13px;color:var(--muted)}
+.vs-perfil-nome{display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap;margin-top:10px}
+.vs-perfil-nome .vs-campo{flex:1 1 280px;max-width:460px}
+.vs-aniv{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}

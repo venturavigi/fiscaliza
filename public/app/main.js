@@ -1,17 +1,18 @@
 /* Estrutura do app: barra lateral com as abas, barra do topo e a aba aberta.
    O login fica no shell.js, que avisa com o evento "app-user" quando alguém entra. */
 import { html, render, useState, useEffect, S, avisar, useSessao, carregarBase, carregarRuas, NIVEIS, veTudo, q, hojeISO, Janela, Campo, tentar, toast, msgErro, funcao } from './base.js?v=6';
-import { VisaoGeral } from './visao.js?v=12';
+import { VisaoGeral } from './visao.js?v=13';
 import { Agenda } from './agenda.js?v=9';
 import { Retornos } from './retornos.js?v=9';
 import { Legislacao } from './legislacao.js?v=14';
 import { DiarioOficial } from './diario.js?v=9';
-import { Usuarios, SENHA_PADRAO } from './usuarios.js?v=8';
+import { Usuarios, SENHA_PADRAO } from './usuarios.js?v=9';
 import { Arquivos } from './arquivos.js?v=7';
 import { Ruas, ehAdministrador, atualizarRuas } from './ruas.js?v=3';
-import { DocumentosRH } from './rh.js?v=6';
+import { DocumentosRH } from './rh.js?v=7';
 import { Envelope } from './mensagens.js?v=4';
 import { Colinha } from './colinha.js?v=1';
+import { Perfil } from './perfil.js?v=1';
 
 const I = (d) => html`<svg viewBox="0 0 24 24" aria-hidden="true"><path d=${d} /></svg>`;
 const ICONES = {
@@ -44,6 +45,7 @@ const ABAS = [
 ];
 const ADMIN = [{ id: 'usuarios', nome: 'Configurações' }];
 const SO_ADMINISTRADOR = [];
+const FORA_DO_MENU = [{ id: 'perfil', nome: 'Meu perfil' }]; // aberto pelo menu do nome, no topo
 const senhaFraca = (s) => s.length < 8;
 
 const rota = () => (location.hash.replace(/^#\/?/, '').split('/')[0] || 'visao');
@@ -124,27 +126,8 @@ function NovaSenha({ obrigatoria, onFechar }) {
   return html`<${Janela} titulo="Trocar minha senha" onFechar=${onFechar}>${form}<//>`;
 }
 
-function MeuPerfil({ onFechar }) {
-  const [nome, setNome] = useState(S.perfil?.nome || ''), [senha, setSenha] = useState(false);
-  if (senha) return html`<${NovaSenha} onFechar=${onFechar} />`;
-  const salvar = async (e) => {
-    e.preventDefault();
-    await tentar(() => q(S.sb.from('perfis').update({ nome: nome.trim() }).eq('id', S.user.id)), 'Nome salvo.');
-    await carregarBase(); onFechar();
-  };
-  return html`<${Janela} titulo="Meu perfil" onFechar=${onFechar}>
-    <form class="vs-form" onSubmit=${salvar}>
-      <${Campo} rotulo="Nome que aparece para a equipe"><input value=${nome} maxlength="80" required onInput=${(e) => setNome(e.target.value)} /><//>
-      <p class="note">Usuário: ${S.perfil?.usuario || S.user?.email} · Nível: ${NIVEIS[S.perfil?.nivel]} · Equipe: ${S.equipes.find((x) => x.id === S.perfil?.equipe_id)?.nome || 'nenhuma'}</p>
-      <div class="vs-linha"><button type="button" onClick=${() => setSenha(true)}>Trocar minha senha</button>
-        <a class="vs-btn" href="#/rh" onClick=${onFechar}>Meus dados para documentos</a></div>
-      <div class="vs-acoes"><button type="button" onClick=${onFechar}>Cancelar</button><button class="primary">Salvar</button></div>
-    </form>
-  <//>`;
-}
-
 function Conta() {
-  const [aberto, setAberto] = useState(false), [perfil, setPerfil] = useState(false);
+  const [aberto, setAberto] = useState(false);
   useEffect(() => {
     if (!aberto) return;
     const f = (e) => { if (!e.target.closest('.vs-conta')) setAberto(false); };
@@ -157,12 +140,11 @@ function Conta() {
       <span class="vs-ini">${(nome[0] || '?').toUpperCase()}</span><span class="vs-conta-nome">${nome}</span>
     </button>
     ${aberto ? html`<div class="vs-conta-pop">
-      <button type="button" onClick=${ir(() => setPerfil(true))}>Meu perfil</button>
+      <a href="#/perfil" onClick=${() => setAberto(false)}>Meu perfil</a>
       <a href="/privacidade.html" target="_blank" rel="noopener">Privacidade e termos</a>
       <button type="button" onClick=${ir(() => window.APP_APAGAR_COPIA?.())}>Apagar cópia deste aparelho</button>
       <button type="button" onClick=${ir(() => window.APP_SAIR?.())}>Sair</button>
     </div>` : ''}
-    ${perfil ? html`<${MeuPerfil} onFechar=${() => setPerfil(false)} />` : ''}
   </div>`;
 }
 
@@ -205,7 +187,8 @@ function App() {
   const pend = !S.perfil || S.perfil.nivel === 'pendente' || !S.perfil.ativo;
   const abas = pend ? ABAS.filter((a) => a.id === 'folha' || a.id === 'visao') : ABAS;
   const admin = pend ? [] : [...(veTudo() ? ADMIN : []), ...(ehAdministrador() ? SO_ADMINISTRADOR : [])];
-  const atual = [...abas, ...admin].find((a) => a.id === r) || abas[0];
+  const atual = [...abas, ...admin, ...FORA_DO_MENU].find((a) => a.id === r) || abas[0];
+  const [trocarSenha, setTrocarSenha] = useState(false);
 
   useEffect(() => {
     const f = document.getElementById('folha'); if (!f) return;
@@ -222,6 +205,7 @@ function App() {
   let corpo = null;
   if (S.perfil?.trocar_senha) corpo = html`<${NovaSenha} obrigatoria />`;
   else if (atual.id === 'folha') corpo = null;
+  else if (atual.id === 'perfil') corpo = html`<${Perfil} onTrocarSenha=${() => setTrocarSenha(true)} />`;
   else if (pend) corpo = html`<${Pendente} />`;
   else if (atual.id === 'visao') corpo = html`<${VisaoGeral} />`;
   else if (atual.id === 'agenda') corpo = html`<${Agenda} />`;
@@ -253,7 +237,8 @@ function App() {
         <${Conta} />
       </div>
     </header>
-    <div class=${'vs-view' + (corpo ? '' : ' vazio')}>${corpo}</div>`;
+    <div class=${'vs-view' + (corpo ? '' : ' vazio')}>${corpo}</div>
+    ${trocarSenha ? html`<${NovaSenha} onFechar=${() => setTrocarSenha(false)} />` : ''}`;
 }
 
 let montado = false;
