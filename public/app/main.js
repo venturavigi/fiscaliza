@@ -11,6 +11,7 @@ import { Arquivos } from './arquivos.js?v=7';
 import { Ruas, ehAdministrador, atualizarRuas } from './ruas.js?v=3';
 import { DocumentosRH } from './rh.js?v=5';
 import { Envelope } from './mensagens.js?v=4';
+import { Colinha } from './colinha.js?v=1';
 
 const I = (d) => html`<svg viewBox="0 0 24 24" aria-hidden="true"><path d=${d} /></svg>`;
 const ICONES = {
@@ -22,6 +23,7 @@ const ICONES = {
   diario: 'M4 5h11v14H6a2 2 0 0 1-2-2zM15 8h4v9a2 2 0 0 1-2 2h-2M7 9h5M7 12h5M7 15h3',
   arquivos: 'M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z',
   rh: 'M8 3h8v4H8zM6 5H5v16h14V5h-1M9 12h6M9 16h4',
+  colinha: 'M7 3h10a2 2 0 0 1 2 2v16l-3-2-2 2-2-2-2 2-2-2-3 2V5a2 2 0 0 1 2-2zM9 8h6M9 12h6M9 16h3',
   ruas: 'M7 3 4 21M17 3l3 18M12 4v3M12 10v4M12 17v3',
   atualizar: 'M20 11a8 8 0 0 0-14.6-4.5M4 4v3h3M4 13a8 8 0 0 0 14.6 4.5M20 20v-3h-3',
   usuarios: 'M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 20a6 6 0 0 1 12 0M16 5a3 3 0 0 1 0 6M18 14a5 5 0 0 1 3 6',
@@ -35,6 +37,7 @@ const ABAS = [
   { id: 'rh', nome: 'Documentos RH' },
   { id: 'arquivos', nome: 'Arquivos' },
   { id: 'legislacao', nome: 'Legislação' },
+  { id: 'colinha', nome: 'Colinha' },
   { id: 'diario', nome: 'Diário Oficial' },
   { id: 'ruas', nome: 'Ruas' },
   { id: 'folha', nome: 'Folha de Pagamento' },
@@ -229,6 +232,7 @@ function App() {
   else if (atual.id === 'arquivos') corpo = html`<${Arquivos} />`;
   else if (atual.id === 'rh') corpo = html`<${DocumentosRH} />`;
   else if (atual.id === 'ruas') corpo = html`<${Ruas} />`;
+  else if (atual.id === 'colinha') corpo = html`<${Colinha} />`;
 
   return html`
     <aside class=${'vs-side' + (menu ? ' aberto' : '')}>
