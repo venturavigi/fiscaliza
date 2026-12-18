@@ -539,6 +539,9 @@
   #folha .fp-slide{display:flex;align-items:center;gap:6px;flex:1 1 220px;min-width:0}
   #folha .fp-slide input{flex:1;min-width:0;accent-color:var(--accent);height:auto;padding:0;border:0;background:none}
   #folha .fp-slide button{height:30px;width:30px;min-height:0!important;padding:0!important;font-size:16px;line-height:1}
+  #folha .fp-portal{margin-top:12px;border:1px dashed var(--line);border-radius:12px;padding:10px 14px;font-size:14px}
+  #folha .fp-portal h3{margin:0 0 6px}
+  #folha .fp-favorito{display:inline-block;padding:6px 14px;border-radius:999px;background:var(--accent,#2563eb);color:#fff!important;font-weight:600;text-decoration:none;cursor:grab}
   #folha .fp-files{display:grid;gap:8px}
   #folha .fp-file{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:13px}
   #folha .fp-file>div{min-width:0}
@@ -835,8 +838,8 @@
     const cnt = (lv) => open.filter((n) => n.level === lv).length;
     const mensal = slips.filter((s) => isMensal(s) && s.comp);
     const prevOf = (s) => { const l = slips.filter((x) => isMensal(x) && x.comp && x.comp < s.comp && (x.cnpj || x.employer) === (s.cnpj || s.employer)); return l.at(-1) || null; };
-    const upload = `<label class="primary link-btn" for="fpUpload" style="cursor:pointer">＋ Enviar folhas (PDF)</label><input id="fpUpload" type="file" accept=".pdf,application/pdf" multiple hidden>`;
-    let html = `<div class="panel"><div class="fp-head"><div><h2>Folha de pagamento</h2><p class="fp-note">🔒 Privado · só você vê. O recibo é lido no seu navegador e fica guardado na sua conta. Pode enviar vários arquivos (ou anos) de uma vez.</p></div><div>${upload}</div></div>${st.busy ? `<p class="fp-note">${esc(st.busy)}</p>` : ''}`;
+    const upload = `<button type="button" data-fp-portal>Buscar no portal da Prefeitura</button> <label class="primary link-btn" for="fpUpload" style="cursor:pointer">＋ Enviar folhas (PDF)</label><input id="fpUpload" type="file" accept=".pdf,application/pdf" multiple hidden>`;
+    let html = `<div class="panel"><div class="fp-head"><div><h2>Folha de pagamento</h2><p class="fp-note">🔒 Privado · só você vê. O recibo é lido no seu navegador e fica guardado na sua conta. Pode enviar vários arquivos (ou anos) de uma vez.</p></div><div>${upload}</div></div>${st.portal ? portalHTML() : ''}${st.busy ? `<p class="fp-note">${esc(st.busy)}</p>` : ''}`;
     if (!st.files.length) {
       html += `<div class="fp-empty"><p style="margin:14px 0 0">Envie os recibos de pagamento (holerite ou contracheque em PDF) de cada mês. O app confere:</p><ul>
         <li>as contas do recibo (soma dos vencimentos, dos descontos e o líquido);</li>
@@ -959,13 +962,43 @@
     try { drawCharts({ months: pMonths, sum, top: topVerbas(pSlips), years: Y.list, allMensal, vars, ponto: { keys, comps: pComps, vals: pv, refs: pr }, verba, fgts }); } catch (e) { console.warn('Folha: gráficos', e); }
   }
 
-  async function upload(list) {
+  // Favorito "Enviar ao Fiscaliza": roda no portal da Prefeitura (Atende.Net/IPM, já logado), baixa os recibos
+  // (public/ipm/favorito.js) e abre esta página, que recebe os PDFs por postMessage. A senha do portal nunca passa por aqui.
+  const favoritoJS = () => `javascript:(function(){if(!/(^|\\.)atende\\.net$/.test(location.hostname)){alert('Abra o portal da Prefeitura (atende.net), entre com o seu login e clique de novo neste favorito.');return}var s=document.createElement('script');s.src='${location.origin}/ipm/favorito.js?t='+Date.now();document.body.appendChild(s)})()`;
+  function portalHTML() {
+    return `<div class="fp-portal"><h3>Buscar os recibos no portal da Prefeitura</h3>
+      <p><b>1. Instale o botão uma vez:</b> arraste o botão abaixo para a barra de favoritos do navegador (se a barra não aparece, aperte Ctrl+Shift+B).</p>
+      <p><a class="fp-favorito" href="${esc(favoritoJS())}" draggable="true" data-fp-favorito>Enviar ao Fiscaliza</a> <button type="button" data-fp-copiar>Copiar o endereço do botão</button></p>
+      <p class="fp-note">No celular ou se não der para arrastar: copie o endereço, crie um favorito qualquer e troque o endereço dele pelo que foi copiado.</p>
+      <p><b>2. Sempre que quiser buscar:</b> abra o portal (indaial.atende.net), entre com o seu login, e clique no favorito <b>Enviar ao Fiscaliza</b>. Ele procura todos os seus recibos, mostra quantos achou e, no botão <b>Enviar</b>, abre o Fiscaliza com eles. Os meses que já estão aqui não entram de novo.</p>
+      <p class="fp-note">🔒 O Fiscaliza não vê nem guarda a sua senha do portal: o botão só usa a página que você já abriu.</p></div>`;
+  }
+  const IPM_ORIGEM = /^https:\/\/([a-z0-9-]+\.)*atende\.net$/;
+  let ipmRecebendo = false;
+  function ipmAvisar() { if (window.opener && window.APP_USER && !ipmRecebendo) try { window.opener.postMessage({ fiscaliza: 'pronto' }, '*'); } catch (e) { /* ignora */ } }
+  if (window.opener) { const t = setInterval(() => { if (!window.opener || window.opener.closed) return clearInterval(t); ipmAvisar(); }, 1000); }
+  window.addEventListener('message', async (e) => {
+    if (!IPM_ORIGEM.test(e.origin) || e.source !== window.opener) return;
+    const d = e.data; if (!d || d.fiscaliza !== 'holerites' || !Array.isArray(d.arquivos) || !window.APP_USER || ipmRecebendo) return;
+    ipmRecebendo = true;
+    const files = d.arquivos.slice(0, 1000).filter((a) => a && typeof a.nome === 'string' && a.bytes instanceof ArrayBuffer && a.bytes.byteLength > 0 && a.bytes.byteLength < 20e6)
+      .map((a) => new File([a.bytes], a.nome.replace(/[^\w.\- ]+/g, '_').slice(0, 80).replace(/(\.pdf)?$/i, '.pdf'), { type: 'application/pdf' }));
+    if (location.hash !== '#/folha') location.hash = '#/folha';
+    let r = { novos: 0, repetidos: 0, ruins: 0 };
+    try { r = await upload(files, { portal: true }); } finally { ipmRecebendo = false; }
+    try { e.source.postMessage({ fiscaliza: 'recebido', ...r }, e.origin); } catch (x) { /* ignora */ }
+  });
+
+  async function upload(list, op = {}) {
     const files = [...list].filter((f) => /\.pdf$/i.test(f.name) || f.type === 'application/pdf');
-    if (!files.length) { window.CA_TOAST?.('Envie arquivos PDF.') ?? alert('Envie arquivos PDF.'); return; }
+    if (!files.length) { if (!op.portal) window.CA_TOAST?.('Envie arquivos PDF.') ?? alert('Envie arquivos PDF.'); return { novos: 0, repetidos: 0, ruins: 0 }; }
     st.busy = 'Lendo ' + files.length + (files.length > 1 ? ' arquivos…' : ' arquivo…'); render(false);
     const existing = (await fileDB('getAll')).filter((f) => f.kind === KIND);
-    let added = 0; const bad = [];
+    let added = 0, rep = 0; const bad = [];
+    const nomes = new Set(existing.map((x) => x.name)), tamanhos = new Set(existing.map((x) => x.size));
     for (const file of files) {
+      // Do portal: o mesmo nome (ou o mesmo tamanho e o mesmo conteúdo) já guardado não entra de novo.
+      if (op.portal && (nomes.has(file.name) || (tamanhos.has(file.size) && await igualAoGuardado(file, existing)))) { rep++; continue; }
       try {
         const pages = await pdfPages(file);
         if (!pages.some((rows) => parsePage(rows).length)) { bad.push(file.name); continue; }
@@ -976,9 +1009,20 @@
     }
     st.busy = '';
     if (added) { window.CA_CLOUD?.scheduleSync?.(); document.dispatchEvent(new CustomEvent('ca-file-uploaded', { detail: { kind: KIND } })); }
-    if (bad.length) alert(`Não reconheci como recibo de pagamento: ${bad.join(', ')}.\nO app procura as colunas de vencimentos (ou proventos) e descontos. Se a sua folha é de outro formato, fale com o suporte.`);
+    if (op.portal) window.CA_TOAST?.(`Portal da Prefeitura: ${added} ${added === 1 ? 'folha nova' : 'folhas novas'}${rep ? `, ${rep} já estava${rep > 1 ? 'm' : ''} aqui` : ''}${bad.length ? `, ${bad.length} não ${bad.length > 1 ? 'são recibos' : 'é recibo'}` : ''}.`);
+    else if (bad.length) alert(`Não reconheci como recibo de pagamento: ${bad.join(', ')}.\nO app procura as colunas de vencimentos (ou proventos) e descontos. Se a sua folha é de outro formato, fale com o suporte.`);
     else if (added) window.CA_TOAST?.(added === 1 ? 'Folha enviada.' : added + ' folhas enviadas.');
     await render();
+    return { novos: added, repetidos: rep, ruins: bad.length };
+  }
+  async function igualAoGuardado(file, existing) {
+    const a = new Uint8Array(await file.arrayBuffer());
+    for (const x of existing) {
+      if (x.size !== file.size || !x.blob) continue;
+      const b = new Uint8Array(await x.blob.arrayBuffer());
+      if (a.length === b.length && a.every((v, i) => v === b[i])) return true;
+    }
+    return false;
   }
 
   document.addEventListener('change', (e) => {
@@ -1007,6 +1051,9 @@
       for (const f of list) { await fileDB('delete', f.id); window.CA_CLOUD?.markRemovedFile?.(KIND, f.name); }
       window.CA_CLOUD?.scheduleSync?.(); render(); return;
     }
+    if (e.target.closest?.('#folha [data-fp-portal]')) { st.portal = !st.portal; return render(false); }
+    if (e.target.closest?.('#folha [data-fp-copiar]')) { try { await navigator.clipboard.writeText(favoritoJS()); window.CA_TOAST?.('Endereço do botão copiado.'); } catch (x) { prompt('Copie o endereço do botão:', favoritoJS()); } return; }
+    if (e.target.closest?.('#folha [data-fp-favorito]')) { e.preventDefault(); window.CA_TOAST?.('Arraste este botão para a barra de favoritos. Ele funciona no portal da Prefeitura.'); return; }
     const t = e.target.closest?.('#folha [data-fp-seen],#folha [data-fp-open],#folha [data-fp-del],#folha [data-fp-month]'); if (!t) return;
     if (t.dataset.fpMonth) {
       // Mapa dos meses: abre o ano daquele mês e vai até a conferência dele.
