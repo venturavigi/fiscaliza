@@ -6,6 +6,7 @@
 import { html, useState, useEffect, useMemo, S, q, tentar, confirmar, Campo, Janela, hojeISO, useDados, toast, msgErro, veTudo, quandoBR } from './base.js?v=6';
 import { MODELOS, CAMPOS_PERFIL, valoresIniciais, partes } from './rh-modelos.js?v=2';
 import { IMAGENS, baixarPDF } from './rh-pdf.js?v=2';
+import { baixarDOCX } from './rh-docx.js?v=1';
 import { textoDoModelo, modeloDeTexto } from './rh-importar.js?v=1';
 import { lerArquivo, extensao } from './ler-arquivo.js?v=2';
 
@@ -107,10 +108,11 @@ function Documento({ modelo, dados, salvo, onVoltar, onDadosMudaram }) {
   const [v, set] = useState(() => (salvo ? { ...valoresIniciais(modelo, dados, hojeISO()), ...salvo.valores } : valoresIniciais(modelo, dados, hojeISO())));
   const [ocupado, setOcupado] = useState(false), [docId, setDocId] = useState(salvo?.id || null);
   const blocos = modelo.montar(v);
-  const gerar = async () => {
-    setOcupado(true);
+  const gerar = async (formato) => {
+    setOcupado(formato);
     try {
-      await baixarPDF(modelo, blocos, nomeArquivo(modelo, v));
+      if (formato === 'word') await baixarDOCX(modelo, blocos, nomeArquivo(modelo, v));
+      else await baixarPDF(modelo, blocos, nomeArquivo(modelo, v));
       // Fica no histórico ("Meus documentos").
       const reg = { modelo: String(modelo.id), modelo_nome: modelo.nome, cabecalho: modelo.cabecalho, valores: v, blocos };
       const r = docId ? await S.sb.from('rh_documentos').update(reg).eq('id', docId).select('id').single() : await S.sb.from('rh_documentos').insert(reg).select('id').single();
@@ -119,16 +121,17 @@ function Documento({ modelo, dados, salvo, onVoltar, onDadosMudaram }) {
       const novos = {};
       for (const c of modelo.campos) if (c.perfil && String(v[c.k] || '').trim() && !String(dados[c.k] || '').trim()) novos[c.k] = v[c.k];
       if (Object.keys(novos).length) { await guardarDados({ ...dados, ...novos }); onDadosMudaram?.(); }
-      toast('PDF gerado' + (r.error ? '.' : docId ? ' e documento atualizado em Meus documentos.' : ' e guardado em Meus documentos.') + (Object.keys(novos).length ? ' Os dados novos foram guardados para os próximos documentos.' : ''));
+      toast((formato === 'word' ? 'Documento do Word gerado' : 'PDF gerado') + (r.error ? '.' : docId ? ' e documento atualizado em Meus documentos.' : ' e guardado em Meus documentos.') + (Object.keys(novos).length ? ' Os dados novos foram guardados para os próximos documentos.' : ''));
       dispatchEvent(new Event('vs-mudou'));
     } catch (e) { toast(msgErro(e)); } finally { setOcupado(false); }
   };
   return html`<div class="vs-grade vs-rh-doc">
     <div class="panel">
       <div class="vs-cab"><h2>${modelo.icone} ${modelo.nome}</h2><button class="link-btn" onClick=${onVoltar}>← Outros documentos</button></div>
-      <p class="note">${docId ? 'Editando um documento de Meus documentos. ' : ''}Os campos com 👤 vêm dos seus dados. Confira, complete e clique em Gerar PDF.</p>
+      <p class="note">${docId ? 'Editando um documento de Meus documentos. ' : ''}Os campos com 👤 vêm dos seus dados. Confira, complete e clique em Gerar PDF. Para mudar o texto à mão, baixe em Word (.docx), que abre no Word, no LibreOffice e no Google Docs.</p>
       <${Formulario} modelo=${modelo} v=${v} set=${set} />
-      <div class="vs-acoes"><button class="primary" disabled=${ocupado} onClick=${gerar}>${ocupado ? 'Gerando…' : docId ? '📄 Gerar PDF de novo' : '📄 Gerar PDF'}</button></div>
+      <div class="vs-acoes"><button disabled=${!!ocupado} onClick=${() => gerar('word')} title="Baixa o documento em Word (.docx) para editar">${ocupado === 'word' ? 'Gerando…' : '📝 Baixar em Word (editável)'}</button>
+        <button class="primary" disabled=${!!ocupado} onClick=${() => gerar('pdf')}>${ocupado === 'pdf' ? 'Gerando…' : docId ? '📄 Gerar PDF de novo' : '📄 Gerar PDF'}</button></div>
     </div>
     <${Previa} cabecalho=${modelo.cabecalho} blocos=${blocos} />
   </div>`;
@@ -203,6 +206,7 @@ function MeusDocumentos({ modelos, onEditar }) {
   if (!dados) return html`<p class="vs-vazio">Carregando…</p>`;
   if (!dados.length) return html`<p class="vs-vazio">Nenhum documento gerado ainda. Os PDFs que você gerar ficam aqui.</p>`;
   const lista = dados.filter((d) => !filtro || d.modelo === filtro);
+  const baixarWord = (d) => baixarDOCX({ nome: d.modelo_nome, cabecalho: d.cabecalho }, d.blocos, nomeArquivo({ nome: d.modelo_nome }, d.valores || {})).catch((e) => toast(msgErro(e)));
   const baixar = (d) => baixarPDF({ nome: d.modelo_nome, cabecalho: d.cabecalho }, d.blocos, nomeArquivo({ nome: d.modelo_nome }, d.valores || {})).catch((e) => toast(msgErro(e)));
   const apagar = async (d) => { if (await confirmar(`Excluir "${d.modelo_nome}" de ${quandoBR(d.criado_em)} do seu histórico?`, { ok: 'Excluir', danger: true })) await tentar(() => q(S.sb.from('rh_documentos').delete().eq('id', d.id)), 'Documento excluído.').catch(() => {}); };
   const resumo = (d) => { const x = d.valores || {}; return [x.c_inicio || x.inicio || x.dia, x.dias ? x.dias + ' dias' : '', x.motivo || x.c_motivo].filter(Boolean).map(String).join(' · '); };
@@ -214,7 +218,8 @@ function MeusDocumentos({ modelos, onEditar }) {
     <tbody>${lista.map((d) => { const m = modelos.find((x) => String(x.id) === d.modelo);
       return html`<tr><td><b>${m?.icone || '📄'} ${d.modelo_nome}</b></td><td class="muted">${resumo(d) || '—'}</td>
         <td>${quandoBR(d.criado_em)}${d.atualizado_em && d.atualizado_em.slice(0, 16) !== d.criado_em.slice(0, 16) ? html`<br /><small class="muted">mudado ${quandoBR(d.atualizado_em)}</small>` : ''}</td>
-        <td class="acoes"><button onClick=${() => baixar(d)}>⬇ Baixar</button>
+        <td class="acoes"><button onClick=${() => baixar(d)} title="Baixar o PDF">⬇ PDF</button>
+          <button onClick=${() => baixarWord(d)} title="Baixar em Word (.docx), para editar">⬇ Word</button>
           <button disabled=${!m} title=${m ? 'Abrir para mudar e gerar de novo' : 'O modelo deste documento foi apagado'} onClick=${() => onEditar(m, d)}>✏️ Editar</button>
           <button class="danger-btn" onClick=${() => apagar(d)}>Excluir</button></td></tr>`; })}</tbody></table>
   </div>`;

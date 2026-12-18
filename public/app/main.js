@@ -2,14 +2,14 @@
    O login fica no shell.js, que avisa com o evento "app-user" quando alguém entra. */
 import { html, render, useState, useEffect, S, avisar, useSessao, carregarBase, carregarRuas, NIVEIS, veTudo, q, hojeISO, Janela, Campo, tentar, toast, msgErro, funcao } from './base.js?v=6';
 import { VisaoGeral } from './visao.js?v=12';
-import { Agenda } from './agenda.js?v=8';
+import { Agenda } from './agenda.js?v=9';
 import { Retornos } from './retornos.js?v=9';
 import { Legislacao } from './legislacao.js?v=13';
 import { DiarioOficial } from './diario.js?v=9';
 import { Usuarios, SENHA_PADRAO } from './usuarios.js?v=8';
 import { Arquivos } from './arquivos.js?v=7';
 import { Ruas, ehAdministrador, atualizarRuas } from './ruas.js?v=3';
-import { DocumentosRH } from './rh.js?v=5';
+import { DocumentosRH } from './rh.js?v=6';
 import { Envelope } from './mensagens.js?v=4';
 import { Colinha } from './colinha.js?v=1';
 

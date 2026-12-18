@@ -389,7 +389,7 @@
     return pages;
   }
 
-  const st = { files: [], slips: [], errors: [], loading: false, cache: new Map(), showSeen: false, busy: '', charts: [], dups: [], allSlips: [], tblAll: [], tblWin: 12, tblEnd: null, tblTo: '', season: 'liq', verba: '', cmpA: '', cmpB: '' };
+  const st = { files: [], slips: [], errors: [], loading: false, cache: new Map(), showSeen: false, busy: '', charts: [], dups: [], allSlips: [], tblAll: [], tblWin: 12, tblEnd: null, tblTo: '', verba: '', cmpA: '', cmpB: '' };
   const PARSER_V = 1; // muda quando a leitura muda: as leituras guardadas no aparelho são refeitas
   const seen = () => { try { const v = JSON.parse(localStorage.getItem(SEEN_KEY) || '[]'); return new Set(Array.isArray(v) ? v : []); } catch (e) { return new Set(); } };
   function setSeen(id, on) { const s = seen(); if (on) s.add(id); else s.delete(id); try { localStorage.setItem(SEEN_KEY, JSON.stringify([...s])); } catch (e) { /* ignora */ } window.CA_CLOUD?.scheduleSync?.(); }
@@ -806,9 +806,6 @@
       po.plugins.tooltip.filter = (c) => !!c.raw;
       mk('fpChPonto', { type: 'bar', data: { labels: d.ponto.comps.map(lbl), datasets: d.ponto.keys.map((k, i) => ({ label: k.name, data: d.ponto.vals[i], backgroundColor: cssv(k.other ? '--s-other' : SER[i]), borderColor: cssv('--surface'), borderWidth: { top: 2 }, borderRadius: 3, maxBarThickness: 30 })) }, options: po });
     }
-    // Mesmo mês em cada ano
-    const so = baseOpts({ zero: false }); so.scales.x.ticks.maxTicksLimit = 12;
-    mk('fpChSeason', { type: 'line', data: { labels: MONTHS, datasets: d.season.map((s, i) => line(s.y, s.vals, cssv(SER[i % 8]), { borderWidth: i === d.season.length - 1 ? 3 : 1.6, pointRadius: 2, tension: 0.2 })) }, options: so });
     // Evolução de uma verba
     if (d.verba) {
       const eo = noLegend(baseOpts({ zero: true }));
@@ -820,9 +817,6 @@
     yOpts.scales.x.stacked = true; yOpts.scales.y.stacked = true;
     const bar = (label, data, color) => ({ label, data, backgroundColor: color, borderColor: cssv('--surface'), borderWidth: { top: 2 }, borderRadius: 3, maxBarThickness: 46 });
     mk('fpChYears', { type: 'bar', data: { labels: ys.map((a) => a.y), datasets: [bar('Líquido', ys.map((a) => r2(a.liq)), cssv('--green')), bar('Imposto de renda', ys.map((a) => r2(a.ir)), cssv('--s2')), bar('Previdência', ys.map((a) => r2(a.prev)), cssv('--s7')), bar('Outros descontos', ys.map((a) => r2(a.desc - a.ir - a.prev)), cssv('--s-other'))] }, options: yOpts });
-    // Salário base
-    const sb = d.allMensal.filter((m) => m.salBase != null);
-    if (sb.length) mk('fpChSal', { type: 'line', data: { labels: sb.map((m) => lbl(m.comp)), datasets: [line('Salário base', sb.map((m) => m.salBase), cssv('--s1'), { stepped: true, tension: 0, pointRadius: sb.length > 36 ? 0 : 2, fill: { target: 'origin' }, backgroundColor: cssv('--accent-soft') })] }, options: noLegend(baseOpts({ zero: false })) });
     // FGTS acumulado
     if (d.fgts.length) {
       const fo = noLegend(baseOpts({ zero: true }));
@@ -910,11 +904,7 @@
     const defA = st.cmpA && opts.find((s) => s.uid === st.cmpA) || (defB && prevOf(defB)) || opts[1] || opts[0];
     const optHTML = (cur) => opts.map((s) => `<option value="${esc(s.uid)}"${s === cur ? ' selected' : ''}>${monthLabel(s.comp)}${!isMensal(s) ? ' · ' + esc(s.tipo) : ''}</option>`).join('');
     html += `<div class="panel fp-sec"><h3>Comparar dois meses</h3><div class="fp-cmpctl"><label>Mês <select id="fpCmpA">${optHTML(defA)}</select></label><span>com</span><label><select id="fpCmpB" aria-label="Segundo mês">${optHTML(defB)}</select></label></div>${compareHTML(defA, defB)}</div>`;
-    // Mesmo mês em cada ano + evolução de uma verba
-    const SEASON = { liq: ['Líquido', (m) => m.liq], bruto: ['Bruto', (m) => m.bruto], desc: ['Descontos', (m) => m.desc], ir: ['Imposto de renda', (m) => m.g.ir || 0] };
-    const sk = SEASON[st.season] ? st.season : 'liq';
-    const seasonYears = years.slice(0, 8).reverse();
-    const season = seasonYears.map((y) => ({ y, vals: MONTHS.map((_, k) => { const m = allMensal.find((x) => x.comp === y + '-' + String(k + 1).padStart(2, '0')); return m ? r2(SEASON[sk][1](m)) : null; }) }));
+    // Evolução de uma verba
     const vmap = new Map();
     for (const s of slips) for (const i of s.items) { const k = key(i); const o = vmap.get(k) || { name: label(i), side: i.d > 0 && !(i.v > 0) ? 'd' : 'v', tot: 0, n: 0 }; o.tot += i.v || i.d || 0; o.n++; vmap.set(k, o); }
     const vlist = [...vmap.entries()].sort((a, b) => (a[1].side === b[1].side ? b[1].tot - a[1].tot : a[1].side === 'v' ? -1 : 1));
@@ -928,28 +918,24 @@
       verba = { name: vmap.get(vk).name, side: vmap.get(vk).side, comps, vals, refs, got };
     }
     const vstats = verba && verba.got.length ? `<div class="fp-vstats"><span>Veio em <b>${verba.got.length}</b> de ${verba.comps.length} meses</span><span>Média <b>${money(verba.got.reduce((a, b) => a + b, 0) / verba.got.length)}</b></span><span>Menor <b>${money(Math.min(...verba.got))}</b></span><span>Maior <b>${money(Math.max(...verba.got))}</b></span><span>Total <b>${money(verba.got.reduce((a, b) => a + b, 0))}</b></span></div>` : '<p class="fp-note">Essa verba não veio no período.</p>';
-    html += `<div class="fp-grid">
-      <div class="panel fp-sec"><h3>Mesmo mês em cada ano <select id="fpSeason" class="fp-mini" aria-label="O que comparar">${Object.entries(SEASON).map(([k, v]) => `<option value="${k}"${k === sk ? ' selected' : ''}>${v[0]}</option>`).join('')}</select></h3><div class="fp-ch tall"><canvas id="fpChSeason" role="img" aria-label="Comparação de cada mês entre os anos"></canvas></div><p class="fp-note">Uma linha por ano (a mais grossa é a do ano mais recente), só folhas mensais${years.length > 8 ? '; mostra os 8 anos mais recentes' : ''}.</p></div>
-      <div class="panel fp-sec"><h3>Evolução de uma verba <small class="muted">· ${esc(P.name)}</small></h3><select id="fpVerba" aria-label="Verba" style="width:100%;margin-bottom:10px">${['v', 'd'].map((sd) => `<optgroup label="${sd === 'v' ? 'Vencimentos' : 'Descontos'}">${vlist.filter(([, o]) => o.side === sd).map(([k, o]) => `<option value="${esc(k)}"${k === vk ? ' selected' : ''}>${esc(o.name)}</option>`).join('')}</optgroup>`).join('')}</select>${verba && verba.got.length ? '<div class="fp-ch" style="height:220px"><canvas id="fpChVerba" role="img" aria-label="Valor da verba mês a mês"></canvas></div>' : ''}${vstats}</div>
-    </div>`;
+    html += `
+      <div class="panel fp-sec"><h3>Evolução de uma verba <small class="muted">· ${esc(P.name)}</small></h3><select id="fpVerba" aria-label="Verba" style="width:100%;margin-bottom:10px">${['v', 'd'].map((sd) => `<optgroup label="${sd === 'v' ? 'Vencimentos' : 'Descontos'}">${vlist.filter(([, o]) => o.side === sd).map(([k, o]) => `<option value="${esc(k)}"${k === vk ? ' selected' : ''}>${esc(o.name)}</option>`).join('')}</optgroup>`).join('')}</select>${verba && verba.got.length ? '<div class="fp-ch" style="height:220px"><canvas id="fpChVerba" role="img" aria-label="Valor da verba mês a mês"></canvas></div>' : ''}${vstats}</div>`;
     // Verbas mês a mês (linha do tempo própria)
     st.tblAll = slips.filter((s) => s.comp); st.tblTo = P.to;
     html += `<div class="panel fp-sec"><h3>Verbas mês a mês</h3>${verbasCtrlHTML()}<div id="fpTblTable"></div><p class="fp-note">Verde: vencimento maior ou desconto menor que no mês anterior; vermelho: o contrário. O número pequeno é a referência (horas, dias ou %). Use a barra para andar pelos meses.</p></div>`;
-    // Ano a ano
-    const Y = yearsHTML(allMonths);
-    html += `<div class="panel fp-sec"><h3>Ano a ano</h3><div class="fp-ch"><canvas id="fpChYears" role="img" aria-label="Líquido, imposto de renda, previdência e outros descontos por ano"></canvas></div>${Y.html}</div>`;
-    // Salário e FGTS
+    // FGTS
     let acc = 0; const fgts = slips.filter((s) => s.comp && s.valFGTS > 0).map((s) => ({ comp: s.comp, m: s.valFGTS, acc: r2(acc += s.valFGTS) }));
-    html += `<div class="fp-grid">
-      <div class="panel fp-sec"><h3>Salário base e reajustes</h3><div class="fp-ch"><canvas id="fpChSal" role="img" aria-label="Salário base ao longo do tempo"></canvas></div>${raisesHTML(allMensal)}</div>
-      <div class="panel fp-sec"><h3>FGTS depositado</h3>${fgts.length ? `<div class="fp-ch"><canvas id="fpChFgts" role="img" aria-label="FGTS depositado acumulado"></canvas></div><p class="fp-note">Soma de ${money(acc)} em ${fgts.length} ${fgts.length === 1 ? 'folha' : 'folhas'} (o "FGTS do mês" do recibo, sem os rendimentos da Caixa). Confira com o extrato do FGTS no app do FGTS.</p>` : '<p class="fp-note">Os recibos enviados não trazem o valor do FGTS do mês.</p>'}</div>
-    </div>`;
+    html += `
+      <div class="panel fp-sec"><h3>FGTS depositado</h3>${fgts.length ? `<div class="fp-ch"><canvas id="fpChFgts" role="img" aria-label="FGTS depositado acumulado"></canvas></div><p class="fp-note">Soma de ${money(acc)} em ${fgts.length} ${fgts.length === 1 ? 'folha' : 'folhas'} (o "FGTS do mês" do recibo, sem os rendimentos da Caixa). Confira com o extrato do FGTS no app do FGTS.</p>` : '<p class="fp-note">Os recibos enviados não trazem o valor do FGTS do mês.</p>'}</div>`;
     // Conferência
     const pList = slips.filter((s) => s.comp && inP(s.comp));
     html += `<div class="panel fp-sec"><h3>Conferência mês a mês <small class="muted">· ${esc(P.name)}</small><label class="muted" style="font-weight:400;font-size:12.5px;display:inline-flex;gap:6px;align-items:center;margin-left:auto"><input type="checkbox" data-fp-showseen ${st.showSeen ? 'checked' : ''} style="width:15px;height:15px;margin:0"> mostrar os já conferidos</label></h3>
       ${pList.slice().reverse().map((s) => notesHTML(notes, s, prevOf(s))).join('') || '<p class="fp-note">Nenhuma folha neste período.</p>'}
       ${slips.filter((s) => !s.comp).map((s) => notesHTML(notes, s, null)).join('')}
       <p class="fp-note">Conferência automática para ajudar: na dúvida, fale com o RH. IRRF pela tabela mensal da Receita (e a redução da Lei 15.270/2025 a partir de 2026); INSS pela tabela progressiva do ano.</p></div>`;
+    // Ano a ano
+    const Y = yearsHTML(allMonths);
+    html += `<div class="panel fp-sec"><h3>Ano a ano</h3><div class="fp-ch"><canvas id="fpChYears" role="img" aria-label="Líquido, imposto de renda, previdência e outros descontos por ano"></canvas></div>${Y.html}</div>`;
     // Arquivos
     const bySlip = new Map(); for (const s of st.allSlips) { if (!bySlip.has(s.fileId)) bySlip.set(s.fileId, []); bySlip.get(s.fileId).push(s); }
     const dupOf = new Map(st.dups.map((d) => [d.s.uid, d.of]));
@@ -970,7 +956,7 @@
     const keys = pk.slice(0, 7).map(([k, o]) => ({ k, name: o.name })); if (pk.length > 7) keys.push({ other: true, name: 'Outros', ks: new Set(pk.slice(7).map(([k]) => k)) });
     const pv = keys.map((K) => pComps.map((c) => { let v = 0; for (const s of pSlipsAll.filter((x) => x.comp === c)) for (const i of s.items) if (isTimeDisc(i) && (K.other ? K.ks.has(key(i)) : key(i) === K.k)) v += i.d; return r2(v); }));
     const pr = keys.map((K) => pComps.map((c) => { let v = 0; for (const s of pSlipsAll.filter((x) => x.comp === c)) for (const i of s.items) if (isTimeDisc(i) && (K.other ? K.ks.has(key(i)) : key(i) === K.k)) v += i.ref || 0; return r2(v); }));
-    try { drawCharts({ months: pMonths, sum, top: topVerbas(pSlips), years: Y.list, allMensal, vars, ponto: { keys, comps: pComps, vals: pv, refs: pr }, season, verba, fgts }); } catch (e) { console.warn('Folha: gráficos', e); }
+    try { drawCharts({ months: pMonths, sum, top: topVerbas(pSlips), years: Y.list, allMensal, vars, ponto: { keys, comps: pComps, vals: pv, refs: pr }, verba, fgts }); } catch (e) { console.warn('Folha: gráficos', e); }
   }
 
   async function upload(list) {
@@ -1003,7 +989,6 @@
     if (t.id === 'fpPM' && /^\d{4}-\d{2}$/.test(t.value)) { setPeriod('m:' + t.value); st.tblEnd = null; render(false); }
     if ((t.id === 'fpPFrom' || t.id === 'fpPTo') && $('fpPFrom')?.value && $('fpPTo')?.value) { setPeriod('r:' + $('fpPFrom').value + ':' + $('fpPTo').value); st.tblEnd = null; render(false); }
     if (t.id === 'fpCmpA' || t.id === 'fpCmpB') { st.cmpA = $('fpCmpA').value; st.cmpB = $('fpCmpB').value; render(false); }
-    if (t.id === 'fpSeason') { st.season = t.value; render(false); }
     if (t.id === 'fpVerba') { st.verba = t.value; render(false); }
     if (t.matches?.('[data-fp-extras]')) { try { localStorage.setItem(EXTRAS_KEY, t.checked ? '1' : '0'); } catch (x) { /* ignora */ } render(false); }
   });
