@@ -53,3 +53,17 @@ test('campos vazios ficam com linha para preencher à mão', () => {
 test('campos do perfil têm rótulo', () => {
   for (const [k, rotulo] of CAMPOS_PERFIL) { assert.ok(k && rotulo); }
 });
+
+test('Documentos RH: o Word (.docx) é um zip com o texto do documento, cabeçalho e rodapé', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { montarDOCX } = await import('../public/app/rh-docx.js');
+  const m = MODELOS[0];
+  const v = valoresIniciais(m, { nome_completo: 'Ana Teste & Cia', matricula: '123' }, '2026-12-18');
+  const png = (f) => new Uint8Array(readFileSync(new URL('../public/rh/' + f, import.meta.url)));
+  const z = montarDOCX(m, m.montar(v), { topo: png('cabecalho-saude.png'), rodape: png('rodape-saude.png') });
+  assert.equal(String.fromCharCode(z[0], z[1]), 'PK');
+  const txt = new TextDecoder().decode(z);
+  for (const p of ['[Content_Types].xml', 'word/document.xml', 'word/header1.xml', 'word/footer1.xml', 'word/media/cabecalho.png']) assert.ok(txt.includes(p), p);
+  assert.ok(txt.includes('Ana Teste &amp; Cia'));
+  assert.ok(!/Ana Teste & Cia/.test(txt));
+});

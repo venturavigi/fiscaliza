@@ -116,8 +116,8 @@ export function Agenda() {
       onPointerDown=${(e) => e.stopPropagation()} onClick=${() => setForm(a)}
       title=${a.titulo + '\n' + a.hora.slice(0, 5) + '–' + hm(b.m0 + Number(a.duracao_min || 30)) + (a.endereco ? '\n' + a.endereco : '') + (a.observacao ? '\n' + a.observacao : '')}>
       <b>${a.titulo}</b>
+      ${a.endereco ? html`<small class="vs-ag-end"><${LinkMapa} endereco=${a.endereco}>📍 ${a.endereco}<//></small>` : ''}
       <small>${a.hora.slice(0, 5)}–${hm(b.m0 + Number(a.duracao_min || 30))}${(a.equipes || []).length > 1 ? ' · ' + a.equipes.map((id) => equipe(id)?.nome).filter(Boolean).join(' + ') : ''}</small>
-      ${a.endereco ? html`<small class="vs-ag-end"><${LinkMapa} endereco=${a.endereco}>📍<//> ${a.endereco}</small>` : ''}
       <small>por ${S.pessoas.find((p) => p.id === a.criado_por)?.nome || '—'}</small>
     </div>`;
   };
