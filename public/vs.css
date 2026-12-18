@@ -208,7 +208,7 @@ a.vs-btn:hover{background:var(--surface-2)}
 .vs-visao{grid-template-columns:minmax(0,2fr) minmax(280px,1fr)}
 @media (max-width:900px){.vs-visao{grid-template-columns:1fr}}
 .vs-informes-lista{max-height:70vh;overflow:auto;padding-right:4px}
-.vs-informes{min-height:420px}
+.vs-informes{min-height:300px}
 .vs-postits-col{margin-top:16px}
 .vs-postits-col .panel{margin:0}
 .vs-mapa{width:100%;height:240px;border:1px solid var(--line);border-radius:10px;margin-top:8px}
@@ -589,3 +589,17 @@ button.vs-ag-hora:hover{color:var(--accent);background:color-mix(in srgb,var(--a
 .vs-arq-painel>.vs-cab>.vs-arq-botoes{flex:none}
 @media (max-width:800px){.vs-arq-painel>.vs-cab{flex-wrap:wrap}}
 .vs-arq td:nth-child(2){min-width:240px}
+/* Painel "Hoje": não aumenta a linha; fica com a altura do quadro de informes (rola por dentro se precisar). */
+.vs-hoje{height:0;min-height:100%;overflow:auto;display:flex;flex-direction:column}
+@media (max-width:900px){.vs-hoje{height:auto;min-height:0}}
+.vs-hoje .vs-cab{margin-bottom:0}
+.vs-hoje .vs-clima{margin-top:6px;padding:8px 10px;border-top:0;gap:6px}
+.vs-hoje .vs-clima-ic{font-size:34px}
+.vs-hoje .vs-clima-temp{font-size:21px}
+.vs-hoje .vs-clima-semana{overflow-x:auto}
+.vs-hoje .vs-inmet{margin-top:10px}
+.vs-rio{margin-top:10px;padding-top:10px;border-top:1px solid var(--line);display:grid;gap:4px}
+.vs-rio-links{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12.5px}
+.vs-visao{margin-bottom:16px}
+.vs-visao>.panel{margin-bottom:0}
+.vs-rio-links .link-btn{padding:2px 0}
