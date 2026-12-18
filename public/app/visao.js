@@ -40,7 +40,7 @@ function Reacao({ tipo, lista, minha, onClick }) {
   </span>`;
 }
 
-const POR_VEZ = 6;
+const POR_VEZ = 4;
 
 function Informes() {
   const [form, setForm] = useState(null);
