@@ -1,7 +1,7 @@
 // Leitura de arquivos (zip do Word/LibreOffice, .doc antigo) e classificação por área; modelos RH a partir de arquivo.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { paragrafosDocx, paragrafosOdt, textoDoc, classificar, lerZip, ehNorma } from '../public/app/ler-arquivo.js';
+import { paragrafosDocx, paragrafosOdt, textoDoc, classificar, lerZip, ehNorma, textoHtml } from '../public/app/ler-arquivo.js';
 import { textoDoModelo, modeloDeTexto, analisarTexto } from '../public/app/rh-importar.js';
 import { valoresIniciais } from '../public/app/rh-modelos.js';
 
@@ -135,4 +135,10 @@ test('linha da busca colorida pelo nível de risco', async () => {
   const r = riscoDasLinhas(['Código | Atividade | Nível de risco', '4721-1/02 | Padaria | ALTO', '4723-7/00 | Bebidas | Médio', '4772-5/00 | Cosméticos | medio',
     '9602-5/01 | Alto da Glória | Baixo', '### Outra aba', 'Lista com risco alto no texto', 'Código;Descrição;Grau de risco', '4729699;Alimentos;Medio']);
   assert.deepEqual([1, 2, 3, 4, 6, 8].map(r), ['alto', 'medio', 'medio', '', 'alto', 'medio']);
+});
+
+test('página .html antiga (Windows-1252) é lida sem perder os acentos', () => {
+  const latin = Uint8Array.from([...'<p>Minist\xe9rio da Sa\xfade</p>'].map((c) => c.charCodeAt(0)));
+  assert.equal(textoHtml(latin.buffer), '<p>Ministério da Saúde</p>');
+  assert.equal(textoHtml(new TextEncoder().encode('<p>Ministério</p>').buffer), '<p>Ministério</p>');
 });

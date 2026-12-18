@@ -4,12 +4,12 @@ import { html, render, useState, useEffect, S, avisar, useSessao, carregarBase, 
 import { VisaoGeral } from './visao.js?v=12';
 import { Agenda } from './agenda.js?v=9';
 import { Retornos } from './retornos.js?v=9';
-import { Legislacao } from './legislacao.js?v=14';
+import { Legislacao } from './legislacao.js?v=15';
 import { DiarioOficial } from './diario.js?v=10';
 import { Usuarios, SENHA_PADRAO } from './usuarios.js?v=8';
-import { Arquivos } from './arquivos.js?v=7';
+import { Arquivos } from './arquivos.js?v=8';
 import { Ruas, ehAdministrador, atualizarRuas } from './ruas.js?v=3';
-import { DocumentosRH } from './rh.js?v=6';
+import { DocumentosRH } from './rh.js?v=7';
 import { Envelope } from './mensagens.js?v=4';
 import { Colinha } from './colinha.js?v=1';
 

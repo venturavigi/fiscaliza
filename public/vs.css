@@ -589,6 +589,7 @@ button.vs-ag-hora:hover{color:var(--accent);background:color-mix(in srgb,var(--a
 .vs-arq-painel>.vs-cab>.vs-arq-botoes{flex:none}
 @media (max-width:800px){.vs-arq-painel>.vs-cab{flex-wrap:wrap}}
 .vs-arq td:nth-child(2){min-width:240px}
+.vs-arq-topo{align-items:center;margin-bottom:12px}
 /* Diário dos Municípios: lista no modelo do site do Diário (clicar abre a publicação inteira) */
 .vs-dom-linha{padding:14px 12px;margin:0 -12px;border-top:1px solid var(--line);border-radius:10px;cursor:pointer;transition:background .12s}
 .vs-dom-linha:first-of-type{border-top:0}
