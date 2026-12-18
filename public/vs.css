@@ -421,6 +421,8 @@ button.vs-ag-hora:hover{color:var(--accent);background:color-mix(in srgb,var(--a
 .vs-ag-item small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .vs-ag-item.longo{background:color-mix(in srgb,var(--tag) 24%,var(--surface))}
 .vs-ag-end{white-space:normal!important}
+.vs-ag-end a{color:var(--accent);text-decoration:underline;font-weight:600;word-break:break-word}
+.vs-ag-end a:hover{text-decoration-thickness:2px}
 /* Equipes (Configurações): nomes longos não passam do quadro */
 .vs-equipe{min-width:0;overflow:hidden}
 .vs-equipe li{min-width:0}
