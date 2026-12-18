@@ -401,7 +401,7 @@ button.vs-ag-hora:hover{color:var(--accent);background:color-mix(in srgb,var(--a
 .vs-atualizar:disabled{max-width:360px;overflow:hidden;text-overflow:ellipsis}
 /* Diário Oficial: quadro de cima curto */
 .vs-doe-topo .vs-cab{margin-bottom:10px}
-.vs-doe-grade{display:grid;grid-template-columns:minmax(260px,2fr) auto auto minmax(220px,1.4fr);gap:12px 22px;align-items:start}
+.vs-doe-grade{display:grid;grid-template-columns:minmax(220px,1.6fr) auto auto minmax(200px,1.2fr);gap:12px 22px;align-items:start}
 .vs-doe-item-topo{display:flex;flex-direction:column;gap:6px;min-width:0}
 .vs-doe-rot{font-size:12px;font-weight:600;color:var(--muted)}
 @media (max-width:900px){.vs-doe-grade{grid-template-columns:1fr 1fr}}
@@ -589,3 +589,16 @@ button.vs-ag-hora:hover{color:var(--accent);background:color-mix(in srgb,var(--a
 .vs-arq-painel>.vs-cab>.vs-arq-botoes{flex:none}
 @media (max-width:800px){.vs-arq-painel>.vs-cab{flex-wrap:wrap}}
 .vs-arq td:nth-child(2){min-width:240px}
+/* Diário dos Municípios: lista no modelo do site do Diário (clicar abre a publicação inteira) */
+.vs-dom-linha{padding:14px 12px;margin:0 -12px;border-top:1px solid var(--line);border-radius:10px;cursor:pointer;transition:background .12s}
+.vs-dom-linha:first-of-type{border-top:0}
+.vs-dom-linha:hover,.vs-dom-linha:focus-visible{background:var(--surface-2);outline:none}
+.vs-dom-linha h3{margin:0 0 8px;font-size:17px;font-weight:700;color:#0b5d2c;line-height:1.3}
+.vs-dom-linha:hover h3{text-decoration:underline}
+:root[data-theme="dark"] .vs-dom-linha h3{color:#6ee7a0}
+.vs-dom-meta{font-weight:700;font-size:13.5px;margin-bottom:3px}
+.vs-dom-links a{font-size:13.5px}
+.vs-dom-linha p{margin:3px 0 0;font-size:13.5px;line-height:1.5;text-align:justify;overflow-wrap:anywhere}
+.vs .vs-dom-data button{min-height:34px;padding:2px 9px;box-shadow:none;font-size:16px;line-height:1}
+.vs .vs-dom-data{flex-wrap:nowrap;gap:6px}
+.vs .vs-dom-data input{height:36px;width:160px;flex:none}
