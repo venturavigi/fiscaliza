@@ -57,6 +57,8 @@
   // pedido trocando so o mes e o ano, do mes emitido para tras, ate passar 18 meses seguidos sem recibo.
   // O modo de pedir aprendido fica guardado neste navegador (localStorage do portal), para as proximas vezes.
   const GUARDA = 'fiscaliza_ipm_pedido';
+  const meuFetch = window.fetch.bind(window); // os pedidos do favorito nao entram na escuta
+  const testados = new Set();
   const pausa = (ms) => new Promise((r) => setTimeout(r, ms));
   const ehPDF = (u8) => u8.length > 4 && u8[0] === 0x25 && u8[1] === 0x50 && u8[2] === 0x44 && u8[3] === 0x46;
   const absoluto = (u) => new URL(u, location.href).href;
@@ -72,8 +74,9 @@
   function acharCompetencia(txt) {
     const pares = [...String(txt || '').matchAll(/(^|[?&])([^=&?]+)=([^&]*)/g)].map((m) => ({ nome: m[2], valor: m[3], i: m.index + m[1].length }));
     for (const p of pares) for (const f of FORMAS) { const m = p.valor.match(f.re); if (m) { const [a, mm] = f.ler(m); if (mm >= 1 && mm <= 12 && a > 1990) return { tipo: 'junto', nome: p.nome, forma: FORMAS.indexOf(f), a, mm }; } }
-    const mes = pares.find((p) => /m[e\u00ea]s|mes/i.test(decodeURIComponent(p.nome)) && /^\d{1,2}$/.test(p.valor) && +p.valor >= 1 && +p.valor <= 12);
-    const ano = pares.find((p) => /ano|exerc/i.test(decodeURIComponent(p.nome)) && /^\d{4}$/.test(p.valor));
+    const dec = (x) => { try { return decodeURIComponent(x); } catch (e) { return unescape(x); } };
+    const mes = pares.find((p) => /m[e\u00ea]s|mes/i.test(dec(p.nome)) && /^\d{1,2}$/.test(p.valor) && +p.valor >= 1 && +p.valor <= 12);
+    const ano = pares.find((p) => /ano|exerc/i.test(dec(p.nome)) && /^\d{4}$/.test(p.valor));
     if (mes && ano) return { tipo: 'separado', mes: mes.nome, ano: ano.nome, larg: mes.valor.length, a: +ano.valor, mm: +mes.valor };
     return null;
   }
@@ -94,7 +97,7 @@
     const op = { method: p.metodo, credentials: 'include', headers: {} };
     if (p.metodo !== 'GET' && corpo != null) { op.body = corpo; if (p.tipoCorpo) op.headers['Content-Type'] = p.tipoCorpo; }
     if (p.xrw) op.headers['X-Requested-With'] = 'XMLHttpRequest';
-    const r = await fetch(url, op);
+    const r = await meuFetch(url, op);
     return pdfDaResposta(r, 0);
   }
   // A resposta pode ser o PDF ou um texto (JSON/HTML) com o endereco do PDF.
@@ -106,7 +109,7 @@
     const txt = new TextDecoder('latin1').decode(u8);
     const links = [...txt.matchAll(/["'(=]\s*((?:https?:)?[^"'()<>\s]*?(?:\.pdf|download|arquivo|relatorio|imprimir)[^"'()<>\s]*)/gi)].map((m) => m[1].replace(/\\\//g, '/').replace(/&amp;/g, '&'));
     for (const l of links) {
-      try { const u = absoluto(l); if (new URL(u).hostname !== location.hostname) continue; const b = await pdfDaResposta(await fetch(u, { credentials: 'include' }), nivel + 1); if (b) return b; } catch (e) { /* tenta o pr\u00f3ximo */ }
+      try { const u = absoluto(l); if (new URL(u).hostname !== location.hostname) continue; const b = await pdfDaResposta(await meuFetch(u, { credentials: 'include' }), nivel + 1); if (b) return b; } catch (e) { /* tenta o pr\u00f3ximo */ }
     }
     return null;
   }
@@ -115,22 +118,27 @@
   const vistos = [];
   function anotar(metodo, url, corpo, tipoCorpo, w, xrw) {
     const base = (w && w.location && w.location.href) || location.href;
-    const p = { metodo: String(metodo || 'GET').toUpperCase(), url: new URL(url, base).href, corpo: corpo == null ? null : String(corpo), tipoCorpo, xrw };
-    if (p.corpo && !tipoCorpo && /=/.test(p.corpo)) p.tipoCorpo = 'application/x-www-form-urlencoded; charset=UTF-8';
-    const cu = acharCompetencia(new URL(p.url).search.slice(1)), cc = p.corpo ? acharCompetencia(p.corpo) : null;
-    p.comp = cc ? { onde: 'corpo', ...cc } : cu ? { onde: 'url', ...cu } : null;
+    let u = String(url); try { u = new URL(url, base).href; } catch (e) { /* fica como veio */ }
+    const p = { metodo: String(metodo || 'GET').toUpperCase(), url: u, corpo: corpo == null ? null : String(corpo), tipoCorpo, xrw, comp: null };
     vistos.push(p); if (vistos.length > 200) vistos.shift();
+    if (p.corpo && !tipoCorpo && /=/.test(p.corpo)) p.tipoCorpo = 'application/x-www-form-urlencoded; charset=UTF-8';
+    try {
+      const cu = acharCompetencia(u.split('?')[1] || ''), cc = p.corpo ? acharCompetencia(p.corpo) : null;
+      p.comp = cc ? { onde: 'corpo', ...cc } : cu ? { onde: 'url', ...cu } : null;
+    } catch (e) { erros.push('comp: ' + e.message); }
     return p;
   }
   let aprendendo = null;
+  const erros = [], inicio = new WeakMap(); let cliques = 0;
   // Escuta a pagina e todos os quadros (iframes) do mesmo site, inclusive os que abrem depois: no portal o servico
   // costuma rodar num quadro dentro da pagina.
   const escutadas = new WeakSet(), quadros = [];
-  function ligarEscuta() { ligarEm(window); setInterval(() => percorrer(window), 700); }
+  function ligarEscuta() { ligarSeguro(window); setInterval(() => percorrer(window), 700); }
+  function ligarSeguro(w) { try { ligarEm(w); } catch (e) { erros.push('escuta: ' + e.message); } }
   function percorrer(w) {
     for (let i = 0; i < w.frames.length; i++) {
       let f = null; try { f = w.frames[i]; void f.document; } catch (e) { anotarQuadro(f, false); continue; }
-      ligarEm(f); percorrer(f);
+      ligarSeguro(f); percorrer(f);
     }
   }
   function anotarQuadro(f, mesmo) { let u = '?'; try { u = f.location.href; } catch (e) { /* outro site */ } if (!quadros.some((q) => q.u === u)) quadros.push({ u, mesmo }); }
@@ -138,6 +146,8 @@
   const corpoTexto = (b) => typeof b === 'string' ? b : ehForm(b) ? new URLSearchParams([...b.entries()].filter(([, v]) => typeof v === 'string')).toString() : null;
   function ligarEm(w) {
     if (escutadas.has(w)) return; escutadas.add(w);
+    try { inicio.set(w, w.performance.now()); } catch (e) { /* ignora */ }
+    try { w.document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('button,input[type=submit],input[type=button],a'); if (b && /confirm|emitir|gerar|imprim/i.test((b.name || '') + ' ' + (b.textContent || b.value || ''))) cliques++; }, true); } catch (e) { erros.push('clique: ' + e.message); }
     if (w !== window) anotarQuadro(w, true);
     const fetch0 = w.fetch;
     if (fetch0) w.fetch = function (ent, op = {}) {
@@ -184,6 +194,7 @@
   // Pedido com mes e ano que nao devolveu PDF direto: pode ser o que gera o link do PDF.
   async function testarAprendido(p) {
     if (!aprendendo || !p.comp) return;
+    const k = p.metodo + ' ' + p.url + ' ' + p.corpo; if (testados.has(k)) return; testados.add(k);
     try { const b = await pedir(p, p.comp.a, p.comp.mm); if (b && aprendendo) aprendendo(p); } catch (e) { /* ignora */ }
   }
   let semMesVisto = null;
@@ -194,9 +205,14 @@
     const tira = (t) => String(t || '').replace(/\d{5,}/g, (x) => '9'.repeat(x.length));
     const docs = [document]; (function junta(w) { for (let i = 0; i < w.frames.length; i++) { try { docs.push(w.frames[i].document); junta(w.frames[i]); } catch (e) { /* outro site */ } } })(window);
     const campos = docs.flatMap((d) => [...d.querySelectorAll('select,input:not([type=checkbox]):not([type=hidden]),[role=combobox],button,a[href*="pdf" i],a[href*="imprim" i]')].slice(0, 40).map((e) => `${e.tagName.toLowerCase()} name=${e.name || ''} id=${e.id || ''} type=${e.type || ''} texto=${tira((e.textContent || e.value || '').trim().slice(0, 40))}${e.tagName === 'SELECT' ? ' op\u00e7\u00f5es=' + [...e.options].slice(0, 15).map((o) => tira(o.text.trim())).join(' | ') : ''}`));
+    const wins = [window]; (function junta(w) { for (let i = 0; i < w.frames.length; i++) { try { void w.frames[i].document; wins.push(w.frames[i]); junta(w.frames[i]); } catch (e) { /* outro site */ } } })(window);
+    const recursos = wins.flatMap((w) => { try { const t0 = inicio.get(w) || 0; return w.performance.getEntriesByType('resource').filter((r) => r.startTime >= t0 && !/\.(png|jpe?g|gif|svg|woff2?|css)(\?|$)/i.test(r.name)).map((r) => `${r.initiatorType} ${tira(r.name.replace(/^https?:\/\/[^/]+/, '').slice(0, 300))}`); } catch (e) { return []; } });
+    const forms = docs.flatMap((d) => [...d.forms].map((f) => `form action=${tira((f.getAttribute('action') || '').slice(0, 200))} method=${f.method} target=${f.target} campos=${[...f.elements].map((e) => e.name).filter(Boolean).slice(0, 30).join(',')}`));
+    const botoes = docs.flatMap((d) => [...d.querySelectorAll('button[name=confirmar],[onclick]')].slice(0, 8).map((b) => tira(b.outerHTML.slice(0, 300))));
+    const extra = ['Cliques em Confirmar: ' + cliques, 'Erros: ' + (erros.slice(0, 5).join(' ; ') || 'nenhum'), 'Endere\u00e7os pedidos depois do favorito:', ...recursos.slice(-40), 'Formul\u00e1rios:', ...forms, 'Bot\u00f5es:', ...botoes];
     return ['Relat\u00f3rio do favorito (sem senha nem dados pessoais)', 'P\u00e1gina: ' + tira(location.pathname + location.search + location.hash), 'Quadros: ' + (quadros.map((q) => tira(q.u.replace(/^https?:\/\/[^/]+/, '')) + (q.mesmo ? '' : ' (outro site)')).join(' ; ') || 'nenhum'), 'Pedidos vistos: ' + vistos.length,
       'Pedido sem m\u00eas reconhecido que deu PDF: ' + (semMesVisto ? `${semMesVisto.metodo} ${tira(semMesVisto.url)} | ${tira(semMesVisto.corpo)}` : 'nenhum'),
-      '\u00daltimos pedidos:', ...vistos.slice(-25).map((p) => `${p.metodo} ${tira(p.url)} | ${tira(p.corpo).slice(0, 400)}`), 'Campos:', ...campos].join('\n');
+      '\u00daltimos pedidos:', ...vistos.slice(-25).map((p) => `${p.metodo} ${tira(p.url)} | ${tira(p.corpo).slice(0, 400)}`), ...extra, 'Campos:', ...campos].join('\n');
   }
 
   function aprender() {
