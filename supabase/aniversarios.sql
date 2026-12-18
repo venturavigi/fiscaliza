@@ -60,9 +60,9 @@ $$;
 revoke all on function public.aniversarios() from public, anon;
 grant execute on function public.aniversarios() to authenticated;
 
--- Posta o informe de quem faz aniversário hoje (horário de Brasília). Quem nasceu em 29/02 é lembrado em 28/02 nos anos
--- que não são bissextos. A chave impede repetir: pode rodar várias vezes no dia.
-create or replace function public.postar_aniversarios() returns integer
+-- Posta o informe de parabéns de quem faz aniversário hoje (horário de Brasília); com quem, só dessa pessoa.
+-- Quem nasceu em 29/02 é lembrado em 28/02 nos anos que não são bissextos. A chave impede repetir no mesmo ano.
+create or replace function public.aniversarios_postar(quem uuid default null) returns integer
 language plpgsql security definer set search_path = '' as $$
 declare
   hoje date := (now() at time zone 'America/Sao_Paulo')::date;
@@ -71,18 +71,17 @@ declare
   r record;
   n integer := 0;
 begin
-  if auth.uid() is not null and not public.ve_tudo() then return 0; end if; -- no app, só quem vê tudo (ao marcar a caixa)
   for r in
     select p.id, coalesce(nullif(btrim(p.nome), ''), p.usuario, 'colega') as nome
     from public.perfis p join public.dados_pessoais d on d.id = p.id
-    where p.aniversario and p.ativo and p.nivel <> 'pendente'
+    where p.aniversario and p.ativo and p.nivel <> 'pendente' and (quem is null or p.id = quem)
       and (public.aniversario_mmdd(d.dados) = mmdd or (not bissexto and mmdd = '02-28' and public.aniversario_mmdd(d.dados) = '02-29'))
   loop
-    -- Sem autor (é o app que posta), mesmo quando quem vê tudo dispara pelo app ao marcar a caixa.
+    -- Sem autor (é o app que posta), mesmo quando a gravação que disparou veio de alguém logado.
     perform set_config('app.recalculo', '1', true);
     insert into public.informes (titulo, texto, cor, automatico, chave)
-    values (left('Feliz aniversário, ' || r.nome || '!', 120),
-            'Hoje é aniversário de ' || r.nome || '. A equipe da Vigilância Sanitária deseja um feliz aniversário, muita saúde e um ótimo dia!',
+    values (left('Parabéns, ' || r.nome || '!', 120),
+            'Feliz aniversário, ' || r.nome || '! Hoje é o seu dia, e toda a equipe da Vigilância Sanitária deseja muita saúde, alegria e um ótimo dia.',
             'rosa', 'aniversario', 'aniversario:' || r.id || ':' || extract(year from hoje))
     on conflict (chave) where chave is not null do nothing;
     if found then n := n + 1; end if;
@@ -90,8 +89,31 @@ begin
   end loop;
   return n;
 end $$;
+revoke all on function public.aniversarios_postar(uuid) from public, anon, authenticated;
+
+-- Para o agendamento e o SQL Editor (no app, só quem vê tudo).
+create or replace function public.postar_aniversarios() returns integer
+language plpgsql security definer set search_path = '' as $$
+begin
+  if auth.uid() is not null and not public.ve_tudo() then return 0; end if;
+  return public.aniversarios_postar(null);
+end $$;
 revoke all on function public.postar_aniversarios() from public, anon;
 grant execute on function public.postar_aniversarios() to authenticated;
+
+-- Na hora: ao marcar a caixa em Configurações ou ao preencher a data de nascimento no Meu perfil, se o aniversário é hoje.
+create or replace function public.aniversario_na_hora() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  perform public.aniversarios_postar(new.id);
+  return null;
+end $$;
+drop trigger if exists aniversario_na_hora on public.perfis;
+create trigger aniversario_na_hora after update of aniversario on public.perfis
+  for each row when (new.aniversario and not old.aniversario) execute function public.aniversario_na_hora();
+drop trigger if exists aniversario_na_hora on public.dados_pessoais;
+create trigger aniversario_na_hora after insert or update of dados on public.dados_pessoais
+  for each row execute function public.aniversario_na_hora();
 
 -- Roda logo depois da meia-noite e de novo às 7h (horário de Brasília = 3h05 e 10h UTC), caso o banco estivesse parado.
 do $$ begin

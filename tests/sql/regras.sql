@@ -398,11 +398,26 @@ select teste.igual((select dia_mes from aniversarios() where id = '00000000-0000
 select teste.igual((select tem_data from aniversarios() where id = '00000000-0000-0000-0000-00000000000b'), true, 'mas mostra que há data');
 update perfis set aniversario = true where id = '00000000-0000-0000-0000-00000000000b';
 select teste.igual((select dia_mes from aniversarios() where id = '00000000-0000-0000-0000-00000000000b'), to_char((now() at time zone 'America/Sao_Paulo')::date, 'MM-DD'), 'com o aviso marcado, dia e mês');
-select teste.igual(postar_aniversarios(), 1, 'posta o informe de aniversário');
+select teste.igual((select count(*) from informes where automatico = 'aniversario'), 1::bigint, 'ao marcar a caixa no dia, os parabéns saem na hora');
 select teste.igual(postar_aniversarios(), 0, 'não repete no mesmo ano');
+select teste.como('00000000-0000-0000-0000-00000000000b');
+update dados_pessoais set dados = dados || '{"cpf":"1"}' where id = '00000000-0000-0000-0000-00000000000b';
+select teste.igual((select count(*) from informes where automatico = 'aniversario'), 1::bigint, 'salvar o perfil de novo não repete');
+select teste.como('00000000-0000-0000-0000-00000000000a');
 select teste.igual((select count(*) from informes where automatico = 'aniversario' and criado_por is null and texto not like '%1990%'), 1::bigint, 'informe sem autor e sem o ano');
-select teste.igual((select titulo from informes where automatico = 'aniversario'), 'Feliz aniversário, ' || (select nome from perfis where id = '00000000-0000-0000-0000-00000000000b') || '!', 'título com o nome');
+select teste.igual((select titulo from informes where automatico = 'aniversario'), 'Parabéns, ' || (select nome from perfis where id = '00000000-0000-0000-0000-00000000000b') || '!', 'título com o nome');
+reset role;
 delete from informes where automatico = 'aniversario';
+update dados_pessoais set dados = '{}' where id = '00000000-0000-0000-0000-00000000000b';
+set role authenticated;
+select teste.igual((select count(*) from informes where automatico = 'aniversario'), 0::bigint, 'sem data, sem parabéns');
+select teste.como('00000000-0000-0000-0000-00000000000b');
+update dados_pessoais set dados = jsonb_build_object('nascimento', '1990-' || to_char((now() at time zone 'America/Sao_Paulo')::date, 'MM-DD')) where id = '00000000-0000-0000-0000-00000000000b';
+select teste.igual((select count(*) from informes where automatico = 'aniversario'), 1::bigint, 'preencher a data depois de marcada a caixa também posta na hora');
+select teste.como('00000000-0000-0000-0000-00000000000a');
+reset role;
+delete from informes where automatico = 'aniversario';
+set role authenticated;
 update perfis set aniversario = false where id = '00000000-0000-0000-0000-00000000000b';
 
 reset role;
