@@ -363,7 +363,6 @@ button.vs-ag-hora:hover{color:var(--accent);background:color-mix(in srgb,var(--a
 .vs-arq td select{min-width:130px;font-size:13px;padding:4px 6px}
 .vs-arq-titulo{display:block;width:100%;margin-top:4px;font-size:12.5px;padding:3px 6px!important;border-color:transparent!important;background:transparent!important}
 .vs-arq-titulo:hover,.vs-arq-titulo:focus{border-color:var(--line)!important;background:var(--surface)!important}
-.vs-arq-legis{font-size:12px;display:inline-block;margin-top:2px}
 .vs-arq td.num{white-space:nowrap}
 .vs-area-sel{font-size:12.5px;padding:3px 6px;min-width:120px}
 
@@ -499,7 +498,62 @@ button.vs-ag-hora:hover{color:var(--accent);background:color-mix(in srgb,var(--a
 .vs-arq-legenda i{display:inline-block;width:14px;height:14px;border-radius:4px;margin-left:6px}
 .vs-arq-legenda i.risco-alto{background:color-mix(in srgb,#dc2626 35%,transparent)}
 .vs-arq-legenda i.risco-medio{background:color-mix(in srgb,#eab308 45%,transparent)}
+/* Legislação: busca única com área, "Ver norma", tipo do arquivo e balão com o resumo */
+.vs-busca-leg input[type=search]{flex:1 1 240px;max-width:360px;min-width:200px}
+.vs-busca-leg select{width:auto;max-width:190px;height:46px!important;border-radius:12px}
+.vs-ver-norma{display:inline-flex;align-items:center;gap:6px;padding:5px 12px;border-radius:9px;background:var(--accent);color:var(--accent-ink)!important;font-weight:650;font-size:12.5px;text-decoration:none!important;white-space:nowrap;border:1px solid var(--accent)}
+.vs-ver-norma::after{content:"→";font-weight:700}
+.vs-ver-norma:hover{filter:brightness(1.08)}
+.vs-res .vs-ver-norma.esq{margin-left:auto}
+.vs table.vs-arq td.acoes{white-space:nowrap;text-align:right!important}
+.vs-arq td select{max-width:180px}
+.vs-arq td.acoes>*{margin-left:6px;vertical-align:middle}
+.vs-arq td.acoes button{padding:5px 10px;font-size:12.5px;box-shadow:none}
+.vs-ext{display:inline-block;min-width:34px;margin-right:8px;padding:1px 5px;border-radius:5px;font-size:10.5px;font-weight:750;letter-spacing:.3px;text-align:center;vertical-align:1px;background:var(--surface-2);color:var(--muted);border:1px solid var(--line)}
+.vs-ext.pdf{color:#b91c1c;border-color:color-mix(in srgb,#b91c1c 35%,var(--line))}
+.vs-ext.doc,.vs-ext.docx,.vs-ext.odt,.vs-ext.rtf{color:#1d4ed8;border-color:color-mix(in srgb,#1d4ed8 35%,var(--line))}
+:root[data-theme="dark"] .vs-ext.pdf{color:#fca5a5}
+:root[data-theme="dark"] .vs-ext.doc,:root[data-theme="dark"] .vs-ext.docx,:root[data-theme="dark"] .vs-ext.odt,:root[data-theme="dark"] .vs-ext.rtf{color:#93c5fd}
+.vs-com-balao{display:inline}
+.vs-balao{position:fixed;z-index:60;width:min(420px,calc(100vw - 16px));padding:10px 13px;border-radius:10px;background:var(--surface);color:var(--text);border:1px solid var(--line-strong);box-shadow:0 10px 30px rgba(0,0,0,.18);font-size:13px;line-height:1.45;pointer-events:none;display:flex;flex-direction:column;gap:3px}
+.vs-balao b{font-size:11px;text-transform:uppercase;letter-spacing:.4px;color:var(--muted)}
 .vs-informes-mais{display:flex;gap:12px;align-items:center;justify-content:center;margin-top:12px}
+
+/* ---------------------------------------------------------------- aba Colinha */
+.vs-col-sub{margin:4px 0 0}
+.vs-col-filtros{margin:6px 0 4px;align-items:flex-start;flex-wrap:wrap}
+.vs-col-filtros input[type=search]{flex:1;min-width:240px;max-width:460px}
+.vs-col-filtros .vs-botoes-eq{margin:0}
+.vs-col-grade{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px;margin-top:12px}
+.vs-col-card{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:14px;background:var(--surface);overflow:hidden;transition:transform .15s,box-shadow .15s,border-color .15s}
+.vs-col-card::before{content:"";height:5px;background:var(--tc)}
+.vs-col-card:hover{transform:translateY(-3px);box-shadow:0 10px 24px rgba(2,6,23,.12);border-color:color-mix(in srgb,var(--tc) 45%,var(--line))}
+.vs .vs-col-abrir{all:unset;box-sizing:border-box;cursor:pointer;display:flex;flex-direction:column;gap:6px;padding:14px 14px 10px;flex:1}
+.vs-col-abrir:focus-visible{outline:3px solid var(--accent-soft)}
+.vs-col-cat{align-self:flex-start;font-size:11px;font-weight:700;letter-spacing:.03em;text-transform:uppercase;color:var(--tc);background:color-mix(in srgb,var(--tc) 12%,transparent);padding:2px 8px;border-radius:999px}
+.vs-col-titulo{font-weight:700;font-size:15px;line-height:1.3;overflow-wrap:anywhere}
+.vs-col-previa{display:flex;flex-direction:column;gap:2px;font-size:12.5px;color:var(--muted);line-height:1.4}
+.vs-col-previa span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vs-col-rodape{display:flex;justify-content:space-between;align-items:center;gap:6px;padding:8px 10px 10px 14px;border-top:1px dashed var(--line);font-size:11.5px}
+.vs-col-rodape .muted{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.vs .vs-col-rodape button{padding:4px 10px;font-size:12.5px;box-shadow:none;border-radius:8px}
+.vs-col-quem{font-size:12.5px;align-self:center}
+.vs-col-aviso{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:9px 12px;margin-bottom:10px;border-radius:10px;background:color-mix(in srgb,#f59e0b 16%,var(--surface));border:1px solid color-mix(in srgb,#f59e0b 45%,var(--line))}
+.vs-col-campos{display:grid;grid-template-columns:2fr 1fr;gap:12px}
+.vs-col-ferr{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin:12px 0 0;padding:6px 8px;border:1px solid var(--line);border-radius:10px 10px 0 0;background:var(--surface-2)}
+.vs .vs-col-ferr button{min-height:30px;padding:3px 10px;font-size:13px;box-shadow:none;border-radius:8px}
+.vs .vs-col-ferr .vs-col-cor{width:24px;min-height:24px;height:24px;padding:0;border-radius:50%;background:var(--c);border:2px solid var(--surface);box-shadow:0 0 0 1px var(--line)}
+.vs .vs-col-ferr .vs-col-cor:hover{outline:2px solid var(--c);outline-offset:1px}
+.vs-col-sep{width:1px;height:22px;background:var(--line);margin:0 4px}
+.vs-col-papel{background:var(--surface-2);border:1px solid var(--line);border-top:0;border-radius:0 0 10px 10px;padding:18px;overflow:auto}
+.vs-col-folha{max-width:794px;min-height:520px;margin:0 auto;background:#fff;color:#000;padding:44px 48px;box-shadow:0 2px 12px rgba(2,6,23,.12);font-family:Arial,Helvetica,sans-serif;font-size:14.5px;line-height:1.3;outline:none;overflow-wrap:anywhere}
+.vs-col-folha:focus{box-shadow:0 0 0 3px var(--accent-soft),0 2px 12px rgba(2,6,23,.12)}
+.vs-col-folha p{margin:0;min-height:1.3em}
+.vs-col-folha h3{margin:8px 0 0;font-size:16.5px;font-weight:700;line-height:1.3;color:inherit}
+.vs-col-folha[contenteditable=false]{opacity:.6}
+.vs-col-dica{font-size:12.5px;margin:8px 0 0}
+.vs-col-acoes{margin-top:12px}
+@media (max-width:700px){.vs-col-campos{grid-template-columns:1fr}.vs-col-folha{padding:22px 18px}.vs-col-papel{padding:8px}}
 /* Diário dos Municípios: texto inteiro na lista e caixas dos tipos */
 .vs-dom-texto{white-space:pre-line;line-height:1.5;margin:6px 0;overflow-wrap:anywhere}
 .vs-dom-tipos{margin-top:10px;border-top:1px solid var(--line);padding-top:8px}

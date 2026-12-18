@@ -348,5 +348,42 @@ select teste.igual((select cep from endereco_numeros where rua = 'Rua Tiradentes
 select teste.igual((select count(*) from bairros), 1::bigint, 'fiscal lê os bairros');
 select teste.falha($$insert into bairros (osm_id, nome) values ('x', 'y')$$, 'fiscal gravando bairro direto');
 
+-- Colinhas: todos os liberados criam e editam; apagar só quem criou ou quem vê tudo.
+select teste.como('00000000-0000-0000-0000-00000000000b');
+insert into colinhas (categoria, titulo, linhas) values ('Alimentos', 'Legislação de alimentos', '[{"t":"h","p":[{"x":"Lei 121/11","b":1}]},{"t":"p","p":[{"x":"Carteira de saúde: "},{"x":"art. 87","b":1}]}]');
+select teste.igual((select texto from colinhas where titulo = 'Legislação de alimentos'), E'Lei 121/11\nCarteira de saúde: art. 87', 'texto simples para a busca');
+select teste.igual((select criado_por from colinhas where titulo = 'Legislação de alimentos'), '00000000-0000-0000-0000-00000000000b'::uuid, 'colinha guarda quem criou');
+select teste.como('00000000-0000-0000-0000-00000000000c');
+update colinhas set linhas = '[{"t":"p","p":[{"x":"mudado pela Carla"}]}]' where titulo = 'Legislação de alimentos';
+select teste.igual((select atualizado_por from colinhas where titulo = 'Legislação de alimentos'), '00000000-0000-0000-0000-00000000000c'::uuid, 'fiscal de outra equipe edita a colinha');
+delete from colinhas where titulo = 'Legislação de alimentos';
+select teste.igual((select count(*) from colinhas), 1::bigint, 'quem não criou e é Fiscal não apaga');
+select teste.falha($$insert into colinhas (categoria, titulo, linhas) values ('', 'x', '[]')$$, 'colinha sem categoria');
+select teste.falha($$insert into colinhas (categoria, titulo, linhas) values ('A', 'x', '{}')$$, 'linhas que não são lista');
+select teste.como('00000000-0000-0000-0000-00000000000d');
+delete from colinhas where titulo = 'Legislação de alimentos';
+select teste.igual((select count(*) from colinhas), 0::bigint, 'Administrativo apaga');
+
+-- Áreas novas da Legislação e conferência de arquivo com o mesmo conteúdo.
+select teste.como('00000000-0000-0000-0000-00000000000b');
+insert into areas (nome) values ('Água para consumo');
+select teste.falha($$insert into areas (nome) values ('agua PARA consumo')$$, 'área repetida (sem acento, maiúsculas)');
+select teste.igual((select criado_por from areas), '00000000-0000-0000-0000-00000000000b'::uuid, 'área guarda quem criou');
+insert into arquivos (aba, nome, caminho, texto) values ('legislacao', 'rdc216.pdf', '00000000-0000-0000-0000-00000000000b/9-rdc216.pdf',
+  'RESOLUÇÃO RDC Nº 216, DE 15 DE SETEMBRO DE 2004. Dispõe sobre Regulamento Técnico de Boas Práticas para Serviços de Alimentação. ' || repeat('Art. 1º Os manipuladores devem lavar as mãos. Art. 2º As instalações sanitárias não se comunicam com a área de preparação. ', 20) || 'Art. 50. Esta resolução entra em vigor na data de sua publicação.');
+select teste.igual((select igual from arquivos_iguais('Ministério da Saúde - Página 1
+Resolução RDC nº 216, de 15 de setembro de 2004 - Dispõe sobre   Regulamento Técnico de Boas Práticas para Serviços de Alimentação.
+' || repeat('Art. 1º Os manipu-
+ladores devem lavar as mãos.
+Art. 2º As instalações sanitárias não se comunicam com a área de preparação.
+', 20) || 'Art. 50. Esta resolução entra em vigor na data de sua publicação.')), false, 'mesmo teor em outro formato: parecido');
+select teste.igual((select igual from arquivos_iguais((select texto from arquivos where nome = 'rdc216.pdf'))), true, 'texto idêntico');
+select teste.igual((select count(*) from arquivos_iguais(repeat('Art. 9º Texto bem diferente sobre piscinas e academias de ginástica. ', 20))), 0::bigint, 'texto diferente não acusa');
+select teste.igual((select count(*) from arquivos_iguais((select texto from arquivos where nome = 'rdc216.pdf'), 'arquivos')), 0::bigint, 'só compara na mesma aba');
+select teste.como('00000000-0000-0000-0000-00000000000a');
+delete from areas;
+select teste.igual((select count(*) from areas), 0::bigint, 'quem vê tudo apaga a área');
+
 reset role;
+select teste.igual((select count(*) from atividades where tabela = 'colinhas'), 3::bigint, 'colinhas entram no histórico');
 select 'regras ok';
