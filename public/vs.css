@@ -517,3 +517,4 @@ button.vs-ag-hora:hover{color:var(--accent);background:color-mix(in srgb,var(--a
 .vs-com-balao{display:inline}
 .vs-balao{position:fixed;z-index:60;width:min(420px,calc(100vw - 16px));padding:10px 13px;border-radius:10px;background:var(--surface);color:var(--text);border:1px solid var(--line-strong);box-shadow:0 10px 30px rgba(0,0,0,.18);font-size:13px;line-height:1.45;pointer-events:none;display:flex;flex-direction:column;gap:3px}
 .vs-balao b{font-size:11px;text-transform:uppercase;letter-spacing:.4px;color:var(--muted)}
+.vs-informes-mais{display:flex;gap:12px;align-items:center;justify-content:center;margin-top:12px}
