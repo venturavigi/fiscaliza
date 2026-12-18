@@ -209,7 +209,8 @@
     const recursos = wins.flatMap((w) => { try { const t0 = inicio.get(w) || 0; return w.performance.getEntriesByType('resource').filter((r) => r.startTime >= t0 && !/\.(png|jpe?g|gif|svg|woff2?|css)(\?|$)/i.test(r.name)).map((r) => `${r.initiatorType} ${tira(r.name.replace(/^https?:\/\/[^/]+/, '').slice(0, 300))}`); } catch (e) { return []; } });
     const forms = docs.flatMap((d) => [...d.forms].map((f) => `form action=${tira((f.getAttribute('action') || '').slice(0, 200))} method=${f.method} target=${f.target} campos=${[...f.elements].map((e) => e.name).filter(Boolean).slice(0, 30).join(',')}`));
     const botoes = docs.flatMap((d) => [...d.querySelectorAll('button[name=confirmar],[onclick]')].slice(0, 8).map((b) => tira(b.outerHTML.slice(0, 300))));
-    const extra = ['Cliques em Confirmar: ' + cliques, 'Erros: ' + (erros.slice(0, 5).join(' ; ') || 'nenhum'), 'Endere\u00e7os pedidos depois do favorito:', ...recursos.slice(-40), 'Formul\u00e1rios:', ...forms, 'Bot\u00f5es:', ...botoes];
+    const meses = (() => { try { const W = acharTela(); return W ? [...W.document.querySelector(SEL_MES).options].map((o) => o.text.trim()) : []; } catch (e) { return []; } })();
+    const extra = ['Meses na caixa (' + meses.length + '): ' + (meses.length ? meses[0] + ' at\u00e9 ' + meses[meses.length - 1] : '-'), 'Busca m\u00eas a m\u00eas:', ...diario.slice(-80), 'Cliques em Confirmar: ' + cliques, 'Erros: ' + (erros.slice(0, 5).join(' ; ') || 'nenhum'), 'Endere\u00e7os pedidos depois do favorito:', ...recursos.slice(-40), 'Formul\u00e1rios:', ...forms, 'Bot\u00f5es:', ...botoes];
     return ['Relat\u00f3rio do favorito (sem senha nem dados pessoais)', 'P\u00e1gina: ' + tira(location.pathname + location.search + location.hash), 'Quadros: ' + (quadros.map((q) => tira(q.u.replace(/^https?:\/\/[^/]+/, '')) + (q.mesmo ? '' : ' (outro site)')).join(' ; ') || 'nenhum'), 'Pedidos vistos: ' + vistos.length,
       'Pedido sem m\u00eas reconhecido que deu PDF: ' + (semMesVisto ? `${semMesVisto.metodo} ${tira(semMesVisto.url)} | ${tira(semMesVisto.corpo)}` : 'nenhum'),
       '\u00daltimos pedidos:', ...vistos.slice(-25).map((p) => `${p.metodo} ${tira(p.url)} | ${tira(p.corpo).slice(0, 400)}`), ...extra, 'Campos:', ...campos].join('\n');
@@ -239,6 +240,7 @@
     for (let i = 0; i < w.frames.length; i++) { const r = acharTela(w.frames[i]); if (r) return r; }
     return null;
   }
+  const diario = []; // o que aconteceu em cada mes (vai no relatorio)
   let captura = null; // function(resultado) enquanto espera o PDF de um Confirmar
   const ligadasCaptura = new WeakSet();
   function ligarCaptura(w) {
@@ -295,6 +297,12 @@
     }
     await pausa(250);
   }
+  // Espera a data do calculo ser a do mes escolhido (o portal atualiza essa caixa depois do mes).
+  async function esperarData(W, mm) {
+    if (!mm) return;
+    const alvo = new RegExp('/' + p2(+mm[1]) + '/' + mm[2] + '|' + mm[2]);
+    for (let i = 0; i < 40; i++) { const sd = W.document.querySelector(SEL_DATA); if (sd && sd.options.length && alvo.test(sd.value || sd.options[0].text)) return; await pausa(250); }
+  }
   async function confirmar(W) {
     const b = W.document.querySelector('button[name=confirmar]') || [...W.document.querySelectorAll('button,input[type=submit]')].find((x) => /confirmar/i.test(x.textContent || x.value));
     if (!b) throw new Error('N\u00e3o achei o bot\u00e3o Confirmar do portal.');
@@ -313,13 +321,17 @@
       religar();
       msg(`Buscando ${mes}\u2026 (${lista.length} ${lista.length === 1 ? 'recibo' : 'recibos'} at\u00e9 agora)`); prog(feitos++, meses.length);
       await escolher(W, d.querySelector(SEL_MES), mes, [SEL_TIPO, SEL_DATA]);
+      await esperarData(W, mm);
+      if (!d.querySelector(SEL_TIPO)?.options.length) diario.push(`${mes}: sem tipo de folha`);
       const tipos = [...(d.querySelector(SEL_TIPO)?.options || [])].filter((o) => o.value !== '').map((o) => ({ v: o.value, t: o.text.trim() }));
       for (const tipo of tipos) {
         const sT = d.querySelector(SEL_TIPO); if (sT && sT.value !== tipo.v) await escolher(W, sT, tipo.v, [SEL_DATA]);
-        religar(); const b = await confirmar(W);
+        religar(); let b = await confirmar(W);
+        if (!b) { await pausa(1500); await esperarData(W, mm); religar(); b = await confirmar(W); } // segunda tentativa, com mais calma
+        diario.push(`${mes} ${tipo.t}: ${b ? 'ok' : 'sem PDF'} (data ${W.document.querySelector(SEL_DATA)?.value || '?'})`);
         if (!b) { semNada++; if (!lista.length && semNada >= 2) throw new Error('Cliquei em Confirmar, mas n\u00e3o consegui pegar o PDF do recibo. Clique em "Copiar relat\u00f3rio" e mande ao suporte.'); continue; }
         const h = await crypto.subtle.digest('SHA-1', b).then((x) => [...new Uint8Array(x)].map((v) => v.toString(16).padStart(2, '0')).join(''));
-        if (hashes.has(h)) continue; hashes.add(h);
+        if (hashes.has(h)) { diario.push(`${mes} ${tipo.t}: igual a um anterior`); continue; } hashes.add(h);
         const tnome = tipo.t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40) || 'folha';
         lista.push({ nome: `recibo-${nomeMes}-${tnome}.pdf`, bytes: b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) });
         await pausa(300);
@@ -331,7 +343,7 @@
 
   async function buscar() {
     const tela = acharTela();
-    if (tela) { ligarEscuta(); $('rel').hidden = false; const l = await buscarPelaTela(tela); $('rel').hidden = true; return l; }
+    if (tela) { ligarEscuta(); $('rel').hidden = false; const l = await buscarPelaTela(tela); if (!diario.some((x) => /sem PDF|sem tipo/.test(x))) $('rel').hidden = true; return l; }
     let p = null;
     try { p = JSON.parse(localStorage.getItem(GUARDA) || 'null'); } catch (e) { p = null; }
     if (p && p.comp) {
@@ -358,7 +370,8 @@
   buscar().then((lista) => {
     arquivos = lista; prog();
     if (!lista.length) { msg('N\u00e3o achei recibos nesta conta. Confira se voc\u00ea entrou no portal com o seu login de servidor.', true); return; }
-    msg(`Achei ${lista.length} ${lista.length === 1 ? 'recibo' : 'recibos'}.`);
+    const falta = diario.filter((x) => /sem PDF/.test(x)).length;
+    msg(`Achei ${lista.length} ${lista.length === 1 ? 'recibo' : 'recibos'}.` + (falta ? ` Em ${falta} ${falta === 1 ? 'caso' : 'casos'} o portal n\u00e3o entregou o PDF: se faltar algum m\u00eas, clique em "Copiar relat\u00f3rio" e mande ao suporte.` : ''));
     $('env').hidden = false; $('env').textContent = `Enviar ${lista.length} ao Fiscaliza`;
   }).catch((e) => { prog(); msg(e.message || 'N\u00e3o deu para buscar os recibos.', true); });
 })();
