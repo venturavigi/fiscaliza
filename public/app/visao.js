@@ -40,10 +40,14 @@ function Reacao({ tipo, lista, minha, onClick }) {
   </span>`;
 }
 
+const POR_VEZ = 6;
+
 function Informes() {
   const [form, setForm] = useState(null);
+  const [mostrar, setMostrar] = useState(POR_VEZ);
   const { dados } = useDados(async () => {
-    const lista = await q(S.sb.from('informes').select('*').order('criado_em', { ascending: false }).limit(40));
+    // Só os informes escritos por pessoas: os avisos automáticos (sem autor) não aparecem aqui.
+    const lista = await q(S.sb.from('informes').select('*').not('criado_por', 'is', null).order('criado_em', { ascending: false }).limit(200));
     const reacoes = lista.length ? await q(S.sb.from('informe_reacoes').select('*').in('informe_id', lista.map((i) => i.id))) : [];
     return { lista, reacoes };
   }, ['informes', 'informe_reacoes']);
@@ -53,15 +57,15 @@ function Informes() {
     else await tentar(() => q(S.sb.from('informe_reacoes').upsert({ informe_id: i.id, usuario_id: S.user.id, tipo }, { onConflict: 'informe_id,usuario_id' })));
   };
   return html`<div class="panel vs-informes">
-    <div class="vs-cab"><div><h2>Informes gerais</h2><p class="note">Todos veem. Avisos da coleta automática também aparecem aqui.</p></div>
+    <div class="vs-cab"><div><h2>Informes gerais</h2><p class="note">Todos veem.</p></div>
       <button class="primary" onClick=${() => setForm({})}>+ Criar informe</button></div>
     <div class="vs-informes-lista">
     ${!dados ? html`<p class="vs-vazio">Carregando…</p>` : !dados.lista.length ? html`<p class="vs-vazio">Nenhum informe ainda. Que tal criar o primeiro?</p>`
-      : dados.lista.map((i) => {
+      : dados.lista.slice(0, mostrar).map((i) => {
         const rs = dados.reacoes.filter((r) => r.informe_id === i.id), minha = rs.find((r) => r.usuario_id === S.user.id);
-        const cor = CORES_INFORME[i.cor] || CORES_INFORME.azul, robo = !i.criado_por;
-        return html`<article class="vs-informe" style=${'--ic:' + (robo ? '#64748b' : cor)}>
-          <div class="vs-informe-emoji">${robo ? '🤖' : EMOJI_INFORME[i.cor] || '📢'}</div>
+        const cor = CORES_INFORME[i.cor] || CORES_INFORME.azul;
+        return html`<article class="vs-informe" style=${'--ic:' + cor}>
+          <div class="vs-informe-emoji">${EMOJI_INFORME[i.cor] || '📢'}</div>
           <div class="vs-informe-corpo">
             ${i.titulo ? html`<h3>${i.titulo}</h3>` : ''}
             <p>${i.texto}</p>
@@ -75,6 +79,10 @@ function Informes() {
         </article>`;
       })}
     </div>
+    ${dados && dados.lista.length > POR_VEZ ? html`<div class="vs-informes-mais">
+      ${mostrar < dados.lista.length ? html`<button onClick=${() => setMostrar(mostrar + POR_VEZ)}>Mostrar mais (${dados.lista.length - mostrar})</button>` : ''}
+      ${mostrar > POR_VEZ ? html`<button class="link-btn" onClick=${() => setMostrar(POR_VEZ)}>Mostrar menos</button>` : ''}
+    </div>` : ''}
     ${form ? html`<${FormInforme} informe=${form.id ? form : null} onFechar=${() => setForm(null)} />` : ''}
   </div>`;
 }

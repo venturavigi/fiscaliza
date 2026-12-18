@@ -499,3 +499,4 @@ button.vs-ag-hora:hover{color:var(--accent);background:color-mix(in srgb,var(--a
 .vs-arq-legenda i{display:inline-block;width:14px;height:14px;border-radius:4px;margin-left:6px}
 .vs-arq-legenda i.risco-alto{background:color-mix(in srgb,#dc2626 35%,transparent)}
 .vs-arq-legenda i.risco-medio{background:color-mix(in srgb,#eab308 45%,transparent)}
+.vs-informes-mais{display:flex;gap:12px;align-items:center;justify-content:center;margin-top:12px}
