@@ -267,3 +267,52 @@ export function textoLinhasPdf(paginas) {
   }
   return out.join('\n');
 }
+
+/* ---------------------------------------------------------------- vigência */
+/* Endereços do texto oficial no Planalto onde dá para conferir se a lei ou o decreto federal está em vigor. */
+export function enderecosVigencia(n) {
+  const out = [];
+  if (n.url && /planalto\.gov\.br/i.test(n.url)) out.push(n.url);
+  const num = String(n.numero || '').replace(/\D/g, '');
+  if (n.esfera !== 'federal' || !num) return out;
+  const ano = Number(n.ano) || 0;
+  const P = 'https://www.planalto.gov.br/ccivil_03/';
+  if (n.tipo === 'Lei Complementar') out.push(`${P}leis/lcp/lcp${num}.htm`, `${P}leis/lcp/Lcp${num}.htm`);
+  if (n.tipo === 'Decreto-Lei') out.push(`${P}decreto-lei/del${num.padStart(4, '0')}.htm`, `${P}decreto-lei/Del${num.padStart(4, '0')}.htm`);
+  if (n.tipo === 'Lei' || n.tipo === 'Decreto') {
+    const p = enderecoPlanalto(n.tipo, n.numero, ano);
+    if (p) out.push(p);
+    const [pasta, ini] = n.tipo === 'Lei' ? ['leis', 'l'] : ['decreto', 'd'];
+    if (ano && ano < 2000) out.push(`${P}${pasta}/${ini}${num}.htm`, `${P}${pasta}/${ini}${num}compilado.htm`);
+    else if (ano >= 2000 && ano < 2007) out.push(`${P}${pasta}/${ano}/${ini}${num}.htm`, `${P}${pasta}/${ano}/${ini.toUpperCase()}${num}.htm`);
+    else if (!ano) out.push(`${P}${pasta}/${ini}${num}.htm`);
+  }
+  return [...new Set(out)];
+}
+
+const TIPO_CITADO = {
+  RDC: '(?:rdc|resolucao(?: da diretoria colegiada)?(?:\\s*-?\\s*rdc)?)', Resolução: '(?:resolucao(?:\\s*-?\\s*(?:re|rdc))?|re)', Lei: 'lei(?! complementar)',
+  'Lei Complementar': 'lei complementar', Decreto: 'decreto(?:\\s*estadual|\\s*federal|\\s*municipal)?(?!-lei)', 'Decreto-Lei': 'decreto-lei', Portaria: 'portaria(?:\\s*[a-z/]{2,12})?',
+  'Instrução Normativa': '(?:instrucao normativa|in)', 'Norma Regulamentadora': '(?:nr|norma regulamentadora)',
+};
+/* O texto de um dispositivo revoga a norma n? 'total' (a norma toda), 'parcial' (artigos dela) ou null.
+   Só vale a forma ativa ("revoga", "fica revogada", "revogam-se"); "(Revogado pela …)" fala do próprio dispositivo. */
+export function revogacaoCitada(texto, n) {
+  const t = semAcento(String(texto || '').replace(/~~/g, '')).replace(/\s+/g, ' ');
+  if (!/revog/.test(t)) return null;
+  const num = String(n.numero || '').replace(/\D/g, '').replace(/^0+/, '');
+  if (!num) return null;
+  const tipo = TIPO_CITADO[n.tipo] || semAcento(n.tipo).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const re = new RegExp(`(revoga(?:m|-se)?\\b|revogam-se|ficam?\\s+revogad[oa]s?)([^]{0,400}?)\\b${tipo}\\s*(?:n[o.º°]*\\s*)?0*${num.split('').join('\\.?')}(?![\\d])([^]{0,60})`, 'g');
+  let m, achou = null;
+  while ((m = re.exec(t))) {
+    const antes = m[2], depois = m[3];
+    if (/\brevogad[oa]s?\s+pel[oa]/.test(antes)) continue;
+    const ano = depois.match(/^[^;.]{0,40}?\b(19\d{2}|20\d{2})\b/);
+    if (ano && n.ano && Number(ano[1]) !== Number(n.ano)) continue;
+    const parcial = /(^|[^a-z])(arts?|artigos?|incisos?|paragrafos?|alineas?|itens?|anexos?|dispositivos?|capitulos?)([^a-z]|$)|§/.test(antes.split(';').pop() || '');
+    if (!parcial) return 'total';
+    achou = 'parcial';
+  }
+  return achou;
+}

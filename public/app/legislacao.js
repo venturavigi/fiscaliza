@@ -5,12 +5,12 @@ import { html, useState, useEffect, useRef, useMemo, S, q, tentar, confirmar, us
 import { trechoHTML } from './regras.js?v=4';
 import { lerNorma } from './legis-texto.js?v=2';
 import { AREAS } from './ler-arquivo.js?v=2';
-import { ArquivosLegislacao, SeletorArea, useAreas, areaDe } from './legis-arquivos.js?v=5';
+import { ArquivosLegislacao, SeletorArea, useAreas, areaDe } from './legis-arquivos.js?v=6';
 
 const ESFERAS = { federal: 'Federal', sc: 'Santa Catarina', municipal: 'Municipal' };
-const SITUACOES = { vigente: 'Em vigor', alterada: 'Em vigor, com alterações', revogada: 'Revogada' };
+export const SITUACOES = { vigente: 'Em vigor', alterada: 'Em vigor, com alterações', revogada: 'Revogada' };
 const TIPOS = ['Lei', 'Lei Complementar', 'Decreto', 'Decreto-Lei', 'RDC', 'Resolução', 'Portaria', 'Instrução Normativa', 'Medida Provisória', 'Nota Técnica', 'Outro'];
-const EVENTOS = {
+export const EVENTOS = {
   publicacao: { nome: 'Publicação', cor: '#2563eb' },
   altera: { nome: 'Alteração', cor: '#d97706' },
   inclui: { nome: 'Inclusão de dispositivos', cor: '#0d9488' },
@@ -39,7 +39,7 @@ const ir = (norma, disp, busca) => { location.hash = '#/legislacao' + (norma ? '
 
 /* Texto do dispositivo: escapa, risca o que está entre ~~ e destaca as palavras buscadas. */
 function textoHTML(t, termos) {
-  let s = String(t || '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  let s = juntarLinhas(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   s = s.replace(/~~([\s\S]*?)~~/g, '<s>$1</s>');
   s = s.replace(/\((Reda[çc][ãa]o dada|Inclu[íi]d[oa]|Acrescid[oa]|Revogad[oa]|Renumerad[oa]|Vide|Regulamento)([^()]*)\)/gi, '<span class="nota">($1$2)</span>');
   if (termos?.length) {
@@ -54,7 +54,7 @@ function textoHTML(t, termos) {
       for (const [a, b] of marcas.reverse()) s = s.slice(0, a) + '<mark>' + s.slice(a, b) + '</mark>' + s.slice(b);
     }
   }
-  return s;
+  return s.replace(/\n/g, '<br>');
 }
 
 /* ------------------------------------------------------------------ busca */
@@ -316,6 +316,32 @@ function EditarNorma({ n, onFechar }) {
   <//>`;
 }
 
+/* Linha do tempo de uma norma: publicação, alterações e revogações dela e o que ela mudou em outras, em ordem de data. */
+export function montarLinhaDoTempo(n, evs, citada) {
+  const lista = (evs || []).map((e) => ({ ...e, quando: e.data || (e.ano ? e.ano + '-12-31' : '9999') }));
+  if (!lista.some((e) => e.tipo === 'publicacao')) lista.push({ id: 'pub', tipo: 'publicacao', ato: tituloNorma(n), data: n.data, ano: n.ano, quando: n.data || (n.ano ? n.ano + '-01-01' : '0000'), auto: true });
+  for (const c of citada || []) lista.push({ ...c, id: 'c' + c.id, cita: c.alvo, quando: c.data || (c.ano ? c.ano + '-12-31' : '9999') });
+  return lista.filter((e) => EVENTOS[e.tipo]).sort((a, b) => String(a.quando).localeCompare(String(b.quando)));
+}
+
+/* Texto lido de PDF vem com uma quebra no fim de cada linha da página: junta as linhas de um mesmo parágrafo
+   (a quebra só fica antes de parágrafo, inciso, alínea, item, título ou assinatura) para o texto sair justificado como no documento. */
+export function juntarLinhas(t) {
+  const ls = String(t || '').split('\n');
+  const out = [];
+  const NOVO = /^\s*(~~)?\s*(art\.?\s*\d|§|par[áa]grafo|[IVXLC]+\s*[-–—.)]|[a-z]\)|\d{1,3}(\.\d{1,3})*[.)]?\s|[-•*]\s|anexo\b|cap[íi]tulo\b|se[çc][ãa]o\b|t[íi]tulo\b|\()/i;
+  for (const l of ls) {
+    const s = l.trim();
+    if (!s) { if (out.length && out[out.length - 1] !== '') out.push(''); continue; }
+    const ant = out[out.length - 1];
+    const maiusc = s.length < 90 && s === s.toUpperCase() && /[A-ZÀ-Ú]{3}/.test(s);
+    const antMaiusc = ant && ant.length < 90 && ant === ant.toUpperCase() && /[A-ZÀ-Ú]{3}/.test(ant);
+    if (!ant || NOVO.test(s) || maiusc || antMaiusc || (/[.:;]$/.test(ant) && /^[A-ZÀ-Ú"“]/.test(s))) out.push(s);
+    else out[out.length - 1] = /[a-zà-ú]-$/.test(ant) && /^[a-zà-ú]/.test(s) ? ant.slice(0, -1) + s : ant + ' ' + s;
+  }
+  return out.join('\n').replace(/\n{2,}/g, '\n').trim();
+}
+
 function Ficha({ id, disp, busca }) {
   const [filtroIdx, setFiltroIdx] = useState(''), [evForm, setEvForm] = useState(null), [editar, setEditar] = useState(false), [ocupado, setOcupado] = useState(false);
   const { dados, erro, recarregar } = useDados(async () => {
@@ -334,14 +360,7 @@ function Ficha({ id, disp, busca }) {
   const alvo = useRef(null);
   useEffect(() => { if (dados && disp) setTimeout(() => document.getElementById('d-' + disp)?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 60); }, [dados, disp]);
 
-  const linhaDoTempo = useMemo(() => {
-    if (!dados?.n) return [];
-    const n = dados.n;
-    const lista = dados.evs.map((e) => ({ ...e, quando: e.data || (e.ano ? e.ano + '-12-31' : '9999') }));
-    if (!lista.some((e) => e.tipo === 'publicacao')) lista.push({ id: 'pub', tipo: 'publicacao', ato: tituloNorma(n), data: n.data, ano: n.ano, quando: n.data || (n.ano ? n.ano + '-01-01' : '0000'), auto: true });
-    for (const c of dados.citada) lista.push({ ...c, id: 'c' + c.id, tipo: c.tipo === 'revoga' || c.tipo === 'revoga_parcial' ? c.tipo : c.tipo, cita: c.alvo, quando: c.data || (c.ano ? c.ano + '-12-31' : '9999') });
-    return lista.sort((a, b) => String(a.quando).localeCompare(String(b.quando)));
-  }, [dados]);
+  const linhaDoTempo = useMemo(() => (dados?.n ? montarLinhaDoTempo(dados.n, dados.evs, dados.citada) : []), [dados]);
 
   if (erro) return html`<div class="panel"><p class="red">${erro}</p></div>`;
   if (!dados) return html`<div class="panel"><p class="vs-vazio">Carregando a norma…</p></div>`;
@@ -371,6 +390,7 @@ function Ficha({ id, disp, busca }) {
           <h2 style="margin-top:8px">${tituloNorma(n)}</h2>
           <p class="ementa">${n.ementa}</p>
           <p class="note" style="margin-top:8px">${nArt} artigo(s) ou item(ns)${nRev ? ' · ' + nRev + ' revogado(s)' : ''} · incluída <${Autor} r=${n} />${n.texto_conferido_em ? ' · texto conferido ' + quandoBR(n.texto_conferido_em) : ''}</p>
+          ${n.vigencia ? html`<p class="note" style="margin-top:4px"><b>Vigência conferida ${quandoBR(n.vigencia_em)}:</b> ${n.vigencia_nota}${n.vigencia_fonte ? html` <a href=${n.vigencia_fonte} target="_blank" rel="noopener noreferrer">Ver texto oficial ↗</a>` : ''}</p>` : ''}
         </div>
         <div class="vs-linha" style="flex-direction:column;align-items:stretch">
           ${n.url ? html`<a class="link-btn" href=${n.url} target="_blank" rel="noopener noreferrer">Abrir original ↗</a>` : ''}
