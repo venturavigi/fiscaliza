@@ -50,7 +50,7 @@ export function lerSenado(json) {
 /* ---------- ALESC (CSV separado por ponto e vírgula, com aspas) ---------- */
 export function lerCSV(texto, sep = ';') {
   const linhas = []; let campo = '', linha = [], aspas = false;
-  const t = String(texto || '').replace(/^﻿/, '');
+  const t = String(texto || '').replace(/^\uFEFF/, '');
   for (let i = 0; i < t.length; i++) {
     const c = t[i];
     if (aspas) {

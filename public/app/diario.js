@@ -212,7 +212,7 @@ function DiarioMunicipal() {
             ${ENTIDADES_DOM.map((t) => html`<option value=${t}>${t}</option>`)}
           </select></div>
         <div class="vs-doe-item-topo"><span class="vs-doe-rot">Última atualização</span>
-          <span>${extra?.ultimaData ? html`Publicações até ${dataBR(extra.ultimaData)}` : 'Nada guardado ainda'}${extra?.ultima ? html`<br /><small class="muted">busca ${quandoBR(extra.ultima.quando)} (todo dia, sozinha)</small>` : ''}</span></div>
+          <span>${extra?.ultimaData ? html`Publicações até ${dataBR(extra.ultimaData)}` : 'Nada guardado ainda'}${extra?.ultima ? html`<br /><small class="muted">última busca ${quandoBR(extra.ultima.quando)} · sozinha às 6h e 18h</small>` : ''}</span></div>
       </div>
     </div>
     <div class="panel">

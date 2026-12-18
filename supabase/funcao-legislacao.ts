@@ -44,7 +44,7 @@ function htmlParaLinhas(h) {
   s = s.replace(/<(strike|s|del)\b[^>]*>/gi, '\u0001').replace(/<\/(strike|s|del)\s*>/gi, '\u0002');
   s = s.replace(/<br\s*\/?>/gi, '\n').replace(/<\/?(p|div|h[1-6]|li|tr|table|blockquote|center|section|article)\b[^>]*>/gi, '\n');
   s = s.replace(/<[^>]+>/g, '');
-  s = decodificar(s).replace(/ /g, ' ');
+  s = decodificar(s).replace(/\u00a0/g, ' ');
   const linhas = [];
   let dentro = 0; // o riscado pode atravessar várias linhas
   for (const bruta of s.split('\n')) {
@@ -236,7 +236,7 @@ function lerSenado(json) {
 /* ---------- ALESC (CSV separado por ponto e vírgula, com aspas) ---------- */
 function lerCSV(texto, sep = ';') {
   const linhas = []; let campo = '', linha = [], aspas = false;
-  const t = String(texto || '').replace(/^﻿/, '');
+  const t = String(texto || '').replace(/^\uFEFF/, '');
   for (let i = 0; i < t.length; i++) {
     const c = t[i];
     if (aspas) {
@@ -440,8 +440,17 @@ async function baixar(url: string) {
 
 type Perfil = { id: string; nivel: string; ativo: boolean };
 async function quemChama(req: Request): Promise<{ perfil: Perfil | null; robo: boolean; db: DB | null; motivo: string }> {
-  const segredo = Deno.env.get('COLETA_SEGREDO');
-  if (segredo && req.headers.get('x-coleta-segredo') === segredo) return { perfil: null, robo: true, db: admin, motivo: '' };
+  // Agendamento do banco: o segredo vem no cabeçalho e é conferido com o COLETA_SEGREDO ou com o guardado no Vault do banco
+  // (supabase/coleta-agendada.sql; a função coleta_segredo_confere só roda com a chave do servidor).
+  const enviado = req.headers.get('x-coleta-segredo') || '';
+  if (enviado.length >= 20) {
+    const segredo = Deno.env.get('COLETA_SEGREDO');
+    if (segredo && enviado === segredo) return { perfil: null, robo: true, db: admin, motivo: '' };
+    if (admin) {
+      const { data: ok } = await admin.rpc('coleta_segredo_confere', { s: enviado });
+      if (ok === true) return { perfil: null, robo: true, db: admin, motivo: '' };
+    }
+  }
   const token = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
   const chave = req.headers.get('apikey') || Deno.env.get('SUPABASE_ANON_KEY') || '';
   if (!token || !chave) return { perfil: null, robo: false, db: null, motivo: 'sem login' };
@@ -653,7 +662,7 @@ async function baixarDom(url: string, tentativas = 3) {
   let erro: Error | null = null;
   for (let i = 0; i < tentativas; i++) {
     if (i) await pausa(2500 * i);
-    try { return (await baixar(url)).html; } catch (e) { erro = e as Error; }
+    try { return (await baixar(url)).html; } catch (e) { erro = e as Error; if (/erro 40[34]/.test(erro.message)) break; }
   }
   throw erro!;
 }
@@ -661,11 +670,12 @@ async function alertasAtivos(db: DB) {
   const { data } = await (admin ?? db).from('doe_alertas').select('termo').eq('ativo', true);
   return [...new Set((data || []).map((a: { termo: string }) => a.termo.trim()).filter(Boolean))] as string[];
 }
+/* Texto extraído do ato. O DOM/SC responde 403 quando o ato não tem texto extraído (só o PDF): aí volta ''. */
 async function textoAtoDom(id: number) {
-  const texto = textoDom(await baixarDom(domTextoUrl(id), 2));
-  if (!texto) throw new Error('O Diário dos Municípios não devolveu o texto. Abra o PDF original.');
-  return texto;
+  try { return textoDom(await baixarDom(domTextoUrl(id), 2)); }
+  catch (e) { if (/erro 403/.test((e as Error).message)) return ''; throw e; }
 }
+const SEM_TEXTO_DOM = 'Este ato não tem o texto separado no Diário dos Municípios. Abra o PDF original.';
 /* Lê o RSS de cada entidade, página por página (10 por página, das mais novas), até chegar no que já está guardado
    ou passar de 30 dias (primeira vez). Depois baixa o texto inteiro de até 25 atos que ainda estão sem texto. */
 async function coletarDom(db: DB) {
@@ -705,9 +715,9 @@ async function coletarDom(db: DB) {
   for (const p of semTexto || []) {
     try {
       await pausa(500);
-      const texto = await textoAtoDom(Number(p.id));
+      const texto = await textoAtoDom(Number(p.id)); // '' = sem texto no Diário (não tenta de novo)
       await w.from('dom_publicacoes').update({ texto, termos: termosAchados(`${p.titulo}\n${p.resumo}\n${texto}`, termos) }).eq('id', p.id);
-      textos++;
+      if (texto) textos++;
     } catch { /* tenta de novo na próxima coleta */ }
   }
   resumo.push(`Diário dos Municípios: texto inteiro de ${textos} ato(s).`);
@@ -717,9 +727,11 @@ async function textoDoAtoDom(db: DB, id: number) {
   const { data: p } = await db.from('dom_publicacoes').select('id,titulo,resumo,texto').eq('id', id).maybeSingle();
   if (!p) throw new Error('Publicação não encontrada.');
   if (p.texto) return { texto: p.texto };
+  if (p.texto === '') throw new Error(SEM_TEXTO_DOM);
   const texto = await textoAtoDom(id);
   // Guardar o texto é com a chave do servidor (as contas só leem esta tabela).
   if (admin) await admin.from('dom_publicacoes').update({ texto, termos: termosAchados(`${p.titulo}\n${p.resumo}\n${texto}`, await alertasAtivos(db)) }).eq('id', id);
+  if (!texto) throw new Error(SEM_TEXTO_DOM);
   return { texto };
 }
 
@@ -919,6 +931,13 @@ Deno.serve(async (req) => {
       if (!db) return resp({ erro: 'Chave de servidor ausente para a coleta automática.' }, 500);
       return resp(corpo.acao === 'coletar' ? await coletar(db, autor) : await testar(db));
     }
+    if (corpo.acao === 'dom_coletar') {
+      if (!robo && !veTudo(perfil)) return negado();
+      if (!db) return resp({ erro: 'Chave de servidor ausente para a coleta automática.' }, 500);
+      const r = await coletarDom(db);
+      if (r.novas) await db.from('informes').insert({ texto: `Diário Oficial dos Municípios: ${r.novas} publicação(ões) nova(s) de Indaial. Veja na aba Diário Oficial.` });
+      return resp(r);
+    }
     if (!liberado(perfil) || !db) return resp({ erro: 'Entre com uma conta liberada' + (motivo ? ' (' + motivo + ')' : ' (nível ' + (perfil?.nivel || '?') + ')') + '.' }, 401);
     if (corpo.acao === 'importar') return resp(await importar(db, String(corpo.url || '').trim(), String(corpo.esfera || 'federal'), autor));
     if (corpo.acao === 'atualizar') {
@@ -935,12 +954,6 @@ Deno.serve(async (req) => {
       return resp(await coletarDoe(db, termo, de, ate, 300));
     }
     if (corpo.acao === 'dom_texto') return resp(await textoDoAtoDom(db, Number(corpo.id)));
-    if (corpo.acao === 'dom_coletar') {
-      if (!veTudo(perfil)) return negado();
-      const r = await coletarDom(db);
-      if (r.novas) await db.from('informes').insert({ texto: `Diário Oficial dos Municípios: ${r.novas} publicação(ões) nova(s) de Indaial. Veja na aba Diário Oficial.` });
-      return resp(r);
-    }
     if (corpo.acao === 'doe_texto') return resp(await textoDaPublicacao(db, Number(corpo.id)));
     if (corpo.acao === 'doe_edicoes') {
       const d = /^\d{4}-\d{2}-\d{2}$/.test(corpo.data) ? corpo.data : hojeBR();
