@@ -384,6 +384,27 @@ select teste.como('00000000-0000-0000-0000-00000000000a');
 delete from areas;
 select teste.igual((select count(*) from areas), 0::bigint, 'quem vê tudo apaga a área');
 
+
+-- Aviso de aniversário: só quem vê tudo marca; o informe sai no dia (dia e mês), uma vez por ano.
+select teste.como('00000000-0000-0000-0000-00000000000b');
+select teste.falha($$update perfis set aniversario = true where id = '00000000-0000-0000-0000-00000000000b'$$, 'Fiscal marca o próprio aniversário');
+insert into dados_pessoais (id, dados) values ('00000000-0000-0000-0000-00000000000b',
+  jsonb_build_object('nascimento', '1990-' || to_char((now() at time zone 'America/Sao_Paulo')::date, 'MM-DD')))
+  on conflict (id) do update set dados = excluded.dados;
+select teste.igual((select count(*) from aniversarios()), 0::bigint, 'Fiscal não vê os aniversários');
+select teste.igual(postar_aniversarios(), 0, 'Fiscal não posta');
+select teste.como('00000000-0000-0000-0000-00000000000a');
+select teste.igual((select dia_mes from aniversarios() where id = '00000000-0000-0000-0000-00000000000b'), null::text, 'sem o aviso marcado, o dia não aparece');
+select teste.igual((select tem_data from aniversarios() where id = '00000000-0000-0000-0000-00000000000b'), true, 'mas mostra que há data');
+update perfis set aniversario = true where id = '00000000-0000-0000-0000-00000000000b';
+select teste.igual((select dia_mes from aniversarios() where id = '00000000-0000-0000-0000-00000000000b'), to_char((now() at time zone 'America/Sao_Paulo')::date, 'MM-DD'), 'com o aviso marcado, dia e mês');
+select teste.igual(postar_aniversarios(), 1, 'posta o informe de aniversário');
+select teste.igual(postar_aniversarios(), 0, 'não repete no mesmo ano');
+select teste.igual((select count(*) from informes where automatico = 'aniversario' and criado_por is null and texto not like '%1990%'), 1::bigint, 'informe sem autor e sem o ano');
+select teste.igual((select titulo from informes where automatico = 'aniversario'), 'Feliz aniversário, ' || (select nome from perfis where id = '00000000-0000-0000-0000-00000000000b') || '!', 'título com o nome');
+delete from informes where automatico = 'aniversario';
+update perfis set aniversario = false where id = '00000000-0000-0000-0000-00000000000b';
+
 reset role;
 select teste.igual((select count(*) from atividades where tabela = 'colinhas'), 3::bigint, 'colinhas entram no histórico');
 select 'regras ok';

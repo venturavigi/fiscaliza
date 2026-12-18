@@ -1,5 +1,5 @@
 /* Aba Documentos RH: a pessoa escolhe o documento, confere os campos (já preenchidos com os dados dela) e baixa o PDF pronto.
-   Os dados pessoais (CPF, endereço, cargo…) ficam na tabela dados_pessoais, que só a própria pessoa vê.
+   Os dados pessoais (CPF, endereço, cargo…) ficam na tabela dados_pessoais, que só a própria pessoa vê; a pessoa preenche em Meu perfil (perfil.js).
    O que a pessoa escrever num documento e ainda não estava nos dados dela é guardado para os próximos.
    Cada PDF gerado fica em "Meus documentos" (tabela rh_documentos, só a pessoa vê): baixar de novo, editar ou excluir.
    Administrativo, Coordenação e Administrador incluem modelos novos a partir de um arquivo Word/LibreOffice (rh_modelos). */
@@ -9,25 +9,11 @@ import { IMAGENS, baixarPDF } from './rh-pdf.js?v=2';
 import { baixarDOCX } from './rh-docx.js?v=1';
 import { textoDoModelo, modeloDeTexto } from './rh-importar.js?v=1';
 import { lerArquivo, extensao } from './ler-arquivo.js?v=3';
+import { useMeusDados, guardarDados, mascara } from './perfil.js?v=1';
 
-const mascaraCPF = (v) => v.replace(/\D/g, '').slice(0, 11).replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d{1,2})$/, '$1-$2');
-const mascaraTel = (v) => { const d = v.replace(/\D/g, '').slice(0, 11); return d.length <= 2 ? d : d.length <= 6 ? `(${d.slice(0, 2)}) ${d.slice(2)}` : d.length <= 10 ? `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}` : `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`; };
-const mascara = (k, v) => (k === 'cpf' ? mascaraCPF(v) : k === 'telefone' ? mascaraTel(v) : v);
 const tipoInput = (c) => (c.tipo === 'data' ? 'date' : c.tipo === 'hora' ? 'time' : c.tipo === 'numero' ? 'number' : 'text');
 const CABECALHOS = { saude: 'Secretaria de Saúde (com rodapé da Vigilância)', prefeitura: 'Prefeitura de Indaial (brasão)', nenhum: 'Sem cabeçalho' };
 const nomeArquivo = (modelo, v) => (modelo.nome + ' - ' + (v.nome_completo || 'documento')).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w -]+/g, '').replace(/\s+/g, ' ').trim() + '.pdf';
-
-function useMeusDados() {
-  return useDados(async () => {
-    const r = await q(S.sb.from('dados_pessoais').select('dados').eq('id', S.user.id).maybeSingle());
-    return { nome_completo: S.perfil?.nome || '', ...(r?.dados || {}) };
-  }, []);
-}
-async function guardarDados(novos) {
-  const limpo = Object.fromEntries(Object.entries(novos).map(([k, v]) => [k, String(v ?? '').trim().slice(0, 200)]).filter(([, v]) => v));
-  const { error } = await S.sb.from('dados_pessoais').upsert({ id: S.user.id, dados: limpo });
-  if (error) throw error;
-}
 
 /* Modelos prontos + os enviados pela equipe. Se a tabela rh_modelos ainda não existir, ficam só os prontos. */
 function useModelos() {
@@ -37,20 +23,6 @@ function useModelos() {
   }, ['rh_modelos']);
   const extras = useMemo(() => (dados || []).map((r) => { try { return { ...modeloDeTexto(r), registro: r }; } catch (e) { return null; } }).filter(Boolean), [dados]);
   return { modelos: [...MODELOS, ...extras], extras, recarregar };
-}
-
-function MeusDados({ dados, onSalvo }) {
-  const [f, set] = useState(dados);
-  useEffect(() => set(dados), [dados]);
-  const salvar = async (e) => { e.preventDefault(); await tentar(() => guardarDados(f), 'Seus dados foram salvos.'); onSalvo?.(); };
-  return html`<form class="vs-form" onSubmit=${salvar}>
-    <div class="vs-3c">
-      ${CAMPOS_PERFIL.map(([k, rotulo, tipo]) => html`<${Campo} rotulo=${rotulo}>${Array.isArray(tipo)
-        ? html`<select value=${f[k] || ''} onChange=${(e) => set({ ...f, [k]: e.target.value })}><option value="">—</option>${tipo.map((o) => html`<option value=${o} selected=${f[k] === o}>${o}</option>`)}</select>`
-        : html`<input type=${tipo || 'text'} value=${f[k] || ''} maxlength="200" onInput=${(e) => set({ ...f, [k]: mascara(k, e.target.value) })} />`}<//>`)}
-    </div>
-    <div class="vs-acoes"><button class="primary">Salvar meus dados</button></div>
-  </form>`;
 }
 
 /* Tabela editável (horas extras, dias de folga, horários). */
@@ -228,7 +200,7 @@ function MeusDocumentos({ modelos, onEditar }) {
 export function DocumentosRH() {
   const { dados, recarregar } = useMeusDados();
   const { modelos, extras } = useModelos();
-  const [aberto, setAberto] = useState(null), [editar, setEditar] = useState(false), [importar, setImportar] = useState(null);
+  const [aberto, setAberto] = useState(null), [importar, setImportar] = useState(null);
   if (!dados) return html`<div class="panel"><p class="vs-vazio">Carregando…</p></div>`;
   if (aberto) return html`<${Documento} key=${aberto.salvo?.id || aberto.modelo.id} modelo=${aberto.modelo} salvo=${aberto.salvo} dados=${dados} onVoltar=${() => setAberto(null)} onDadosMudaram=${recarregar} />`;
   const faltam = CAMPOS_PERFIL.filter(([k]) => !dados[k]).length;
@@ -251,9 +223,8 @@ export function DocumentosRH() {
     </div>
     <div class="panel">
       <div class="vs-cab"><div><h2>Meus dados para documentos</h2>
-        <p class="note">🔒 Só você vê estes dados. ${faltam ? faltam + ' campo(s) em branco.' : 'Tudo preenchido.'} O que você escrever num documento também fica guardado aqui.</p></div>
-        <button onClick=${() => setEditar(!editar)}>${editar ? 'Fechar' : 'Preencher meus dados'}</button></div>
-      ${editar ? html`<${MeusDados} dados=${dados} onSalvo=${() => { recarregar(); setEditar(false); }} />` : ''}
+        <p class="note">🔒 Só você vê estes dados. ${faltam ? faltam + ' campo(s) em branco.' : 'Tudo preenchido.'} O que você escrever num documento também fica guardado no seu perfil.</p></div>
+        <a class="vs-btn" href="#/perfil">Preencher no Meu perfil</a></div>
     </div>
     ${importar ? html`<${ImportarModelo} registro=${importar.registro} onFechar=${() => setImportar(null)} />` : ''}
   </div>`;

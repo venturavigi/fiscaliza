@@ -46,8 +46,8 @@ function Informes() {
   const [form, setForm] = useState(null);
   const [mostrar, setMostrar] = useState(POR_VEZ);
   const { dados } = useDados(async () => {
-    // Só os informes escritos por pessoas: os avisos automáticos (sem autor) não aparecem aqui.
-    const lista = await q(S.sb.from('informes').select('*').not('criado_por', 'is', null).order('criado_em', { ascending: false }).limit(200));
+    // Os informes escritos por pessoas e o aviso de aniversário (o único automático); os avisos antigos da coleta não aparecem.
+    const lista = await q(S.sb.from('informes').select('*').or('criado_por.not.is.null,automatico.eq.aniversario').order('criado_em', { ascending: false }).limit(200));
     const reacoes = lista.length ? await q(S.sb.from('informe_reacoes').select('*').in('informe_id', lista.map((i) => i.id))) : [];
     return { lista, reacoes };
   }, ['informes', 'informe_reacoes']);
@@ -69,7 +69,7 @@ function Informes() {
           <div class="vs-informe-corpo">
             ${i.titulo ? html`<h3>${i.titulo}</h3>` : ''}
             <p>${i.texto}</p>
-            <div class="vs-informe-rod"><${Autor} r=${i} />
+            <div class="vs-informe-rod">${i.automatico ? html`<span class="vs-autor">Aviso automático, ${quandoBR(i.criado_em)}</span>` : html`<${Autor} r=${i} />`}
               <span class="vs-reacoes">
                 <${Reacao} tipo="gostei" lista=${rs.filter((r) => r.tipo === 'gostei')} minha=${minha?.tipo === 'gostei'} onClick=${() => reagir(i, 'gostei', minha)} />
                 <${Reacao} tipo="nao_gostei" lista=${rs.filter((r) => r.tipo === 'nao_gostei')} minha=${minha?.tipo === 'nao_gostei'} onClick=${() => reagir(i, 'nao_gostei', minha)} />
