@@ -90,6 +90,16 @@ test('ementa de várias linhas: junta até o ponto, pula avisos e tira endereço
   assert.equal(ementa('DECRETO Nº 24.980, DE 14 DE MARÇO DE 1985\nREGULAMENTA OS ARTIGOS 25, § 1º E 2º E 26 DA LEI Nº\n6.320 (http://leisestaduais.com.br/sc/lei-ordinaria-n-6320-\n1983-santa-catarina-dispoe)\nDE 20 DE DEZEMBRO DE 1983, QUE DISPÕEM SOBRE\nHABITAÇÃO URBANA E RURAL.\nO GOVERNADOR DO ESTADO DE SANTA CATARINA, usando\nArt. 1º Para.'),
     'REGULAMENTA OS ARTIGOS 25, § 1º E 2º E 26 DA LEI Nº 6.320 DE 20 DE DEZEMBRO DE 1983, QUE DISPÕEM SOBRE HABITAÇÃO URBANA E RURAL.');
   assert.equal(ementa('RESOLUÇÃO - RE Nº 09, DE 16 DE JANEIRO DE 2003\n(Publicada no DOU nº14, de 20 de janeiro de 2003)\nO Diretor da Diretoria Colegiada da Agência\nArt. 1º Determinar.'), '');
+  assert.equal(lerNorma('DECRETO ESTADUAL No. 31.455, de 20 de fevereiro de 1987.\nRegulamenta os artigos.').meta.numero, '31.455');
+});
+
+test('norma sem ementa: o resumo é o subtítulo da NR ou o que o Art. 1º determina', () => {
+  const resumo = (t) => lerNorma(t).meta.resumo;
+  assert.equal(resumo('RESOLUÇÃO - RE Nº 09, DE 16 DE JANEIRO DE 2003\n(Publicada no DOU nº14, de 20 de janeiro de 2003)\nO Diretor da Diretoria Colegiada da Agência Nacional\nconsiderando o interesse sanitário;\nArt. 1º Determinar a publicação de Orientação Técnica elaborada por Grupo Técnico Assessor, sobre\nPadrões Referenciais de Qualidade do Ar Interior, em anexo.\nArt. 2º Esta Resolução entra em vigor.'),
+    'Determinar a publicação de Orientação Técnica elaborada por Grupo Técnico Assessor, sobre Padrões Referenciais de Qualidade do Ar Interior, em anexo.');
+  assert.equal(resumo('09/07/2019 NR 24 - NORMA REGULAMENTADORA 24\nNR 24 - NORMA REGULAMENTADORA 24\nCONDIÇÕES SANITÁRIAS E DE CONFORTO NOS LOCAIS DE TRABALHO\nSumário\n24.1 Instalações sanitárias'),
+    'Condições sanitárias e de conforto nos locais de trabalho.');
+  assert.equal(resumo('LEI Nº 13.589, DE 4 DE JANEIRO DE 2018.\nDispõe sobre a manutenção de instalações.\nArt. 1º Todos.'), 'Dispõe sobre a manutenção de instalações.');
 });
 
 test('vigência: outra norma que revoga (no todo ou em parte) e endereços do Planalto', () => {

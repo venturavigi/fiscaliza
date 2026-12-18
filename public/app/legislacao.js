@@ -3,9 +3,9 @@
 import { html, useState, useEffect, useRef, useMemo, S, q, tentar, confirmar, useDados, Autor, Janela, Campo, veTudo, podeModerar, souAutor,
   dataBR, quandoBR, nomePessoa, msgErro, toast } from './base.js?v=6';
 import { trechoHTML } from './regras.js?v=4';
-import { lerNorma } from './legis-texto.js?v=2';
-import { AREAS } from './ler-arquivo.js?v=2';
-import { ArquivosLegislacao, SeletorArea, useAreas, areaDe } from './legis-arquivos.js?v=6';
+import { lerNorma } from './legis-texto.js?v=3';
+import { AREAS } from './ler-arquivo.js?v=3';
+import { ArquivosLegislacao, SeletorArea, useAreas, areaDe } from './legis-arquivos.js?v=7';
 
 const ESFERAS = { federal: 'Federal', sc: 'Santa Catarina', municipal: 'Municipal' };
 export const SITUACOES = { vigente: 'Em vigor', alterada: 'Em vigor, com alterações', revogada: 'Revogada' };
@@ -60,7 +60,6 @@ function textoHTML(t, termos) {
 /* ------------------------------------------------------------------ busca */
 /* Uma busca só no alto da aba: procura nas normas (artigo por artigo) e filtra os arquivos de legislação logo abaixo. */
 function Busca({ texto, setTexto, area, setArea, areas, contar }) {
-  const [esfera, setEsfera] = useState(''), [sit, setSit] = useState('');
   const [res, setRes] = useState(null), [termos, setTermos] = useState([]), [carregando, setCarregando] = useState(false);
   const pedido = useRef(0);
   const buscar = async (e, t = texto) => {
@@ -69,7 +68,7 @@ function Busca({ texto, setTexto, area, setArea, areas, contar }) {
     setCarregando(true);
     try {
       const [hits, sin] = await Promise.all([
-        q(S.sb.rpc('buscar_normas', { q: t.trim(), f_esfera: esfera || null, f_situacao: sit || null, limite: 120 })),
+        q(S.sb.rpc('buscar_normas', { q: t.trim(), f_esfera: null, f_situacao: null, limite: 120 })),
         q(S.sb.rpc('termos_da_busca', { q: t.trim() })),
       ]);
       const ids = [...new Set(hits.map((h) => h.norma_id))];
@@ -87,17 +86,14 @@ function Busca({ texto, setTexto, area, setArea, areas, contar }) {
     if (t.length < 3) { pedido.current++; setRes(null); setTermos([]); setCarregando(false); return; }
     const tm = setTimeout(() => buscar(null, texto), 500);
     return () => clearTimeout(tm);
-  }, [texto, esfera, sit]);
+  }, [texto]);
   const outros = termos.filter((t) => t.toLowerCase() !== texto.trim().toLowerCase());
   const lista = (res || []).filter(({ n }) => !area || (area === '_' ? !n.area : n.area === area));
   return html`<div class="panel">
     <h2>Buscar na legislação</h2>
-    <p class="note">Escreva do seu jeito: o app procura nas normas, artigo por artigo, e dentro dos arquivos de legislação logo abaixo, também com palavras de mesmo sentido (banheiro = instalação sanitária, cozinha = área de manipulação), sem acento e no plural.</p>
     <form class="vs-busca vs-busca-leg" onSubmit=${buscar} style="margin-top:10px">
       <input type="search" placeholder="Ex.: lavatório na área de manipulação" value=${texto} onInput=${(e) => setTexto(e.target.value)} aria-label="Buscar na legislação" />
       <${SeletorArea} valor=${area} onTroca=${setArea} areas=${areas} primeira="Todas as áreas" contar=${contar} semArea classe="vs-busca-area" rotulo="Filtrar por área" />
-      <select value=${esfera} onChange=${(e) => setEsfera(e.target.value)} aria-label="Esfera" title="Esfera"><option value="">Federal e estadual</option>${Object.entries(ESFERAS).map(([k, v]) => html`<option value=${k}>${v}</option>`)}</select>
-      <select value=${sit} onChange=${(e) => setSit(e.target.value)} aria-label="Situação" title="Situação"><option value="">Qualquer situação</option>${Object.entries(SITUACOES).map(([k, v]) => html`<option value=${k}>${v}</option>`)}</select>
       <button class="primary" disabled=${carregando}>${carregando ? 'Buscando…' : 'Buscar'}</button>
     </form>
     ${outros.length ? html`<p class="vs-sin">Também procurei por: ${outros.slice(0, 18).map((t) => html`<span>${t}</span>`)}</p>` : ''}

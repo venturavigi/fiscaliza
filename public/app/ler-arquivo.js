@@ -34,8 +34,22 @@ export async function lerZip(buf) {
 const texto = async (zip, nome) => (zip[nome] ? new TextDecoder().decode(await zip[nome]()) : '');
 
 /* ---------------------------------------------------------------- XML → parágrafos */
-const ENT = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" };
+const ENT = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', ordm: 'º', ordf: 'ª', deg: '°', sect: '§', ndash: '–', mdash: '—',
+  laquo: '«', raquo: '»', ldquo: '“', rdquo: '”', lsquo: '‘', rsquo: '’', hellip: '…', middot: '·', bull: '•',
+  aacute: 'á', eacute: 'é', iacute: 'í', oacute: 'ó', uacute: 'ú', Aacute: 'Á', Eacute: 'É', Iacute: 'Í', Oacute: 'Ó', Uacute: 'Ú',
+  agrave: 'à', Agrave: 'À', acirc: 'â', ecirc: 'ê', ocirc: 'ô', Acirc: 'Â', Ecirc: 'Ê', Ocirc: 'Ô', atilde: 'ã', otilde: 'õ', Atilde: 'Ã', Otilde: 'Õ',
+  ccedil: 'ç', Ccedil: 'Ç', uuml: 'ü', Uuml: 'Ü' };
 const desc = (s) => s.replace(/&(#x[0-9a-f]+|#\d+|\w+);/gi, (m, e) => (e[0] === '#' ? String.fromCodePoint(e[1].toLowerCase() === 'x' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10)) : ENT[e] ?? m));
+
+/* Página salva (.html): usa o charset da própria página e, se o texto não for UTF-8 válido, lê como Windows-1252
+   (páginas antigas do governo, como as portarias do Ministério da Saúde). */
+export function textoHtml(buf) {
+  const b = new Uint8Array(buf);
+  const cab = new TextDecoder('latin1').decode(b.slice(0, 4000));
+  const cs = (cab.match(/charset=["']?([\w-]+)/i) || [])[1];
+  if (cs && !/utf-?8/i.test(cs)) { try { return new TextDecoder(cs).decode(b); } catch { /* charset desconhecido */ } }
+  try { return new TextDecoder('utf-8', { fatal: true }).decode(b); } catch { return new TextDecoder('windows-1252').decode(b); }
+}
 
 /* Parágrafos do Word: [{ texto, alinhar }] e tabelas { tabela: [[célula, …], …] } na ordem do documento. */
 export function paragrafosDocx(xml) {
@@ -233,7 +247,7 @@ async function lerArquivoBruto(arquivo) {
   if (ext === 'doc' || ext === 'xls') return { texto: textoDoc(await arquivo.arrayBuffer()) };
   if (ext === 'rtf') return { texto: textoRtf(await arquivo.text()) };
   if (['txt', 'csv', 'md'].includes(ext) || /^text\/plain/.test(arquivo.type)) return { texto: await arquivo.text() };
-  if (['html', 'htm'].includes(ext)) return { texto: desc((await arquivo.text()).replace(/<(script|style)[\s\S]*?<\/\1>/gi, ' ').replace(/<br\s*\/?>|<\/p>/gi, '\n').replace(/<[^>]+>/g, ' ')) };
+  if (['html', 'htm'].includes(ext)) return { texto: desc(textoHtml(await arquivo.arrayBuffer()).replace(/<(script|style)[\s\S]*?<\/\1>/gi, ' ').replace(/<br\s*\/?>|<\/p>/gi, '\n').replace(/<[^>]+>/g, ' ')) };
   return { texto: '' };
 }
 
