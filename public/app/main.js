@@ -3,8 +3,8 @@
 import { html, render, useState, useEffect, S, avisar, useSessao, carregarBase, carregarRuas, NIVEIS, veTudo, q, hojeISO, Janela, Campo, tentar, toast, msgErro, funcao } from './base.js?v=6';
 import { VisaoGeral } from './visao.js?v=12';
 import { Agenda } from './agenda.js?v=8';
-import { Retornos } from './retornos.js?v=8';
-import { Legislacao } from './legislacao.js?v=12';
+import { Retornos } from './retornos.js?v=9';
+import { Legislacao } from './legislacao.js?v=13';
 import { DiarioOficial } from './diario.js?v=8';
 import { Usuarios, SENHA_PADRAO } from './usuarios.js?v=8';
 import { Arquivos } from './arquivos.js?v=7';

@@ -61,7 +61,7 @@ function Concluir({ r, onFechar }) {
   return html`<${Janela} titulo=${'Concluir: ' + r.estabelecimento} onFechar=${onFechar}>
     <form class="vs-form" onSubmit=${salvar}>
       <${Campo} rotulo="Retorno feito em"><input type="date" required value=${data} onInput=${(e) => setData(e.target.value)} /><//>
-      <label class="vs-linha" style="font-weight:600"><input type="checkbox" style="width:auto" checked=${novo} onChange=${(e) => setNovo(e.target.checked)} /> Dar um novo prazo (cria outro retorno ligado a este)</label>
+      <label class="vs-linha" style="font-weight:600"><input type="checkbox" checked=${novo} onChange=${(e) => setNovo(e.target.checked)} /> Dar um novo prazo (cria outro retorno ligado a este)</label>
       ${novo ? html`<div class="vs-2c">
         <${Campo} rotulo="Novo prazo (dias)" dica=${'Retorno em ' + dataBR(somaDias(data, (Number(dias) || 0) + S.diasExtra))}><input type="number" min="0" max="3650" value=${dias} onInput=${(e) => setDias(e.target.value)} /><//>
         <${Campo} rotulo="Observação do novo prazo"><input value=${obs} maxlength="2000" onInput=${(e) => setObs(e.target.value)} /><//></div>` : ''}
@@ -136,7 +136,7 @@ function Historico({ eq, busca, onAbrir }) {
     <div class="vs-cab"><div><h2>Histórico de retornos</h2><p class="note">Retornos já concluídos${dados ? ' · ' + lista.length : ''}. Clique numa linha para abrir.</p></div>
       ${sel.size ? html`<button type="button" class="danger-btn" onClick=${() => apagar([...sel])}>Excluir ${sel.size} selecionado(s)</button>` : ''}</div>
     ${erro ? html`<p class="red">${erro}</p>` : ''}
-    <div class="scroll" style="max-height:none"><table class="vs-tab vs-ret">
+    <div class="scroll" style="max-height:none"><table class=${'vs-tab vs-ret' + (sel.size ? ' com-marcados' : '')}>
       <thead><tr><th class="sel"><input type="checkbox" title="Marcar todos" checked=${todos} onChange=${(e) => setSel(e.target.checked ? new Set(lista.map((r) => r.id)) : new Set())} /></th>
         <th class="esq">Estabelecimento</th><th class="esq">Endereço</th><th>Data vistoria</th><th>Data retorno</th><th>Concluído em</th><th>Equipe · Fiscal</th><th class="esq">Observação</th><th></th></tr></thead>
       <tbody>

@@ -364,6 +364,26 @@ select teste.como('00000000-0000-0000-0000-00000000000d');
 delete from colinhas where titulo = 'Legislação de alimentos';
 select teste.igual((select count(*) from colinhas), 0::bigint, 'Administrativo apaga');
 
+-- Áreas novas da Legislação e conferência de arquivo com o mesmo conteúdo.
+select teste.como('00000000-0000-0000-0000-00000000000b');
+insert into areas (nome) values ('Água para consumo');
+select teste.falha($$insert into areas (nome) values ('agua PARA consumo')$$, 'área repetida (sem acento, maiúsculas)');
+select teste.igual((select criado_por from areas), '00000000-0000-0000-0000-00000000000b'::uuid, 'área guarda quem criou');
+insert into arquivos (aba, nome, caminho, texto) values ('legislacao', 'rdc216.pdf', '00000000-0000-0000-0000-00000000000b/9-rdc216.pdf',
+  'RESOLUÇÃO RDC Nº 216, DE 15 DE SETEMBRO DE 2004. Dispõe sobre Regulamento Técnico de Boas Práticas para Serviços de Alimentação. ' || repeat('Art. 1º Os manipuladores devem lavar as mãos. Art. 2º As instalações sanitárias não se comunicam com a área de preparação. ', 20) || 'Art. 50. Esta resolução entra em vigor na data de sua publicação.');
+select teste.igual((select igual from arquivos_iguais('Ministério da Saúde - Página 1
+Resolução RDC nº 216, de 15 de setembro de 2004 - Dispõe sobre   Regulamento Técnico de Boas Práticas para Serviços de Alimentação.
+' || repeat('Art. 1º Os manipu-
+ladores devem lavar as mãos.
+Art. 2º As instalações sanitárias não se comunicam com a área de preparação.
+', 20) || 'Art. 50. Esta resolução entra em vigor na data de sua publicação.')), false, 'mesmo teor em outro formato: parecido');
+select teste.igual((select igual from arquivos_iguais((select texto from arquivos where nome = 'rdc216.pdf'))), true, 'texto idêntico');
+select teste.igual((select count(*) from arquivos_iguais(repeat('Art. 9º Texto bem diferente sobre piscinas e academias de ginástica. ', 20))), 0::bigint, 'texto diferente não acusa');
+select teste.igual((select count(*) from arquivos_iguais((select texto from arquivos where nome = 'rdc216.pdf'), 'arquivos')), 0::bigint, 'só compara na mesma aba');
+select teste.como('00000000-0000-0000-0000-00000000000a');
+delete from areas;
+select teste.igual((select count(*) from areas), 0::bigint, 'quem vê tudo apaga a área');
+
 reset role;
 select teste.igual((select count(*) from atividades where tabela = 'colinhas'), 3::bigint, 'colinhas entram no histórico');
 select 'regras ok';
