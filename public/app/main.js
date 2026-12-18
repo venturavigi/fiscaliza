@@ -4,8 +4,8 @@ import { html, render, useState, useEffect, S, avisar, useSessao, carregarBase, 
 import { VisaoGeral } from './visao.js?v=10';
 import { Agenda } from './agenda.js?v=8';
 import { Retornos } from './retornos.js?v=8';
-import { Legislacao } from './legislacao.js?v=11';
-import { DiarioOficial } from './diario.js?v=7';
+import { Legislacao } from './legislacao.js?v=12';
+import { DiarioOficial } from './diario.js?v=8';
 import { Usuarios, SENHA_PADRAO } from './usuarios.js?v=8';
 import { Arquivos } from './arquivos.js?v=7';
 import { Ruas, ehAdministrador, atualizarRuas } from './ruas.js?v=3';

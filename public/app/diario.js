@@ -1,6 +1,9 @@
-/* Aba Diário Oficial: publicações do Diário Oficial de SC guardadas pela coleta (últimos 30 dias). Abre mostrando só Indaial.
-   Quadro de cima curto: alertas de palavras, cidade, última atualização, baixar o PDF de qualquer edição desde 03/10/2011
-   e abrir o site do Diário. Clicar numa publicação abre o documento inteiro. */
+/* Aba Diário Oficial, em duas partes:
+   - Diário dos Municípios (padrão): tudo o que as entidades de Indaial publicam no Diário Oficial dos Municípios de SC (DOM/SC),
+     trazido pela coleta diária; busca sem acento dentro do texto, filtro por entidade e o documento inteiro ao clicar.
+   - Diário do Estado: publicações do Diário Oficial de SC guardadas pela coleta (últimos 30 dias). Abre mostrando só Indaial.
+     Quadro de cima curto: alertas de palavras, cidade, última atualização, baixar o PDF de qualquer edição desde 03/10/2011
+     e abrir o site do Diário. Clicar numa publicação abre o documento inteiro. */
 export const PRIMEIRA_EDICAO = '2011-10-03';
 import { html, useState, useEffect, S, q, useDados, veTudo, toast, msgErro, dataBR, hojeISO, somaDias, Janela, quandoBR, nomePessoa, esc, souAutor, confirmar, tentar } from './base.js?v=6';
 
@@ -87,7 +90,7 @@ function Alertas({ onVer, contagem }) {
   </div>`;
 }
 
-export function DiarioOficial() {
+function DiarioEstado() {
   const [termo, setTermo] = useState(PADRAO);
   const busca = '', de = somaDias(hojeISO(), -30), ate = '';
   const [aberta, setAberta] = useState(null), [ocupado, setOcupado] = useState(false);
@@ -143,5 +146,99 @@ export function DiarioOficial() {
       </article>`)}
     </div>
     ${aberta ? html`<${Documento} p=${aberta} palavras=${palavras} onFechar=${() => setAberta(null)} />` : ''}
+  </div>`;
+}
+
+/* ---------- Diário Oficial dos Municípios (DOM/SC): Indaial ---------- */
+const SITE_DOM = 'https://diariomunicipal.sc.gov.br/?r=site/portal&q=cod_entidade%3A118&id=&categoria=&dataInicial=&dataFinal=&excluiTermos=&codigoEntidade=118';
+export const ENTIDADES_DOM = ['Prefeitura Municipal de Indaial', 'Câmara de Vereadores de Indaial', 'INDAPREV', 'Convênio de Trânsito'];
+const nomeEntidade = (e) => /^INDAPREV/i.test(e) ? 'INDAPREV' : /^Indaial$/i.test(e) ? 'Convênio de Trânsito' : e;
+
+function DocumentoDom({ p, palavras, onFechar }) {
+  const [texto, setTexto] = useState(p.texto || ''), [erro, setErro] = useState(''), [carregando, setCarregando] = useState(!p.texto);
+  useEffect(() => {
+    if (p.texto) return;
+    let vivo = true;
+    funcao({ acao: 'dom_texto', id: p.id }).then((r) => { if (vivo) setTexto(r.texto); })
+      .catch((e) => { if (vivo) setErro(msgErro(e)); }).finally(() => { if (vivo) setCarregando(false); });
+    return () => { vivo = false; };
+  }, [p.id]);
+  return html`<${Janela} titulo=${`${p.titulo || 'Publicação'} · ${dataBR(p.data)}`} onFechar=${onFechar} larga>
+    <p class="note">Diário Oficial dos Municípios · ${nomeEntidade(p.entidade)} · ${p.categoria} · Código do ato ${p.id}</p>
+    <div class="vs-linha" style="margin-bottom:10px">
+      <a class="vs-btn" href=${'https://diariomunicipal.sc.gov.br/atos/' + p.id} target="_blank" rel="noopener noreferrer">Abrir no site do Diário</a>
+      ${p.pdf_url ? html`<a class="vs-btn" href=${p.pdf_url} target="_blank" rel="noopener noreferrer">PDF original</a>` : ''}
+    </div>
+    ${carregando ? html`<p class="muted">Buscando o texto completo no Diário dos Municípios…</p>` : ''}
+    ${erro ? html`<p class="note">${erro} Mostrando o resumo guardado.</p>` : ''}
+    <div class="vs-doe-texto" dangerouslySetInnerHTML=${{ __html: marcar(texto || p.resumo, palavras) }}></div>
+  <//>`;
+}
+
+function DiarioMunicipal() {
+  const [escrito, setEscrito] = useState(''), [busca, setBusca] = useState(''), [entidade, setEntidade] = useState('');
+  const [aberta, setAberta] = useState(null), [ocupado, setOcupado] = useState(false);
+  useEffect(() => { const t = setTimeout(() => setBusca(escrito.trim()), 350); return () => clearTimeout(t); }, [escrito]);
+  const { dados, erro } = useDados(() => q(S.sb.rpc('buscar_dom', { q: busca || null, de: null, ate: null, limite: 300 })), ['dom_publicacoes'], [busca]);
+  const extra = useDados(async () => {
+    const [pubs, col] = await Promise.all([
+      q(S.sb.from('dom_publicacoes').select('termos,data').order('data', { ascending: false }).limit(3000)),
+      q(S.sb.from('legis_coletas').select('quando').order('quando', { ascending: false }).limit(1)),
+    ]);
+    const contagem = {}; for (const p of pubs) for (const t of p.termos || []) contagem[t.toLowerCase()] = (contagem[t.toLowerCase()] || 0) + 1;
+    return { contagem, total: pubs.length, ultimaData: pubs[0]?.data, ultima: col[0] };
+  }, ['dom_publicacoes', 'legis_coletas']).dados;
+  const coletar = async () => {
+    setOcupado(true);
+    try { const r = await funcao({ acao: 'dom_coletar' }); toast(`Pronto: ${r.novas || 0} publicação(ões) nova(s) de Indaial.`); dispatchEvent(new Event('vs-mudou')); }
+    catch (e) { toast(msgErro(e)); } finally { setOcupado(false); }
+  };
+  const lista = (dados || []).filter((p) => !entidade || nomeEntidade(p.entidade) === entidade);
+  const palavras = busca.split(/\s+/);
+  return html`<div>
+    <div class="panel vs-doe-topo">
+      <div class="vs-cab"><h2>Diário Oficial dos Municípios · Indaial</h2>
+        <div class="vs-linha">
+          <a class="vs-btn" href=${SITE_DOM} target="_blank" rel="noopener noreferrer">Abrir o site do Diário ↗</a>
+          ${veTudo() ? html`<button class="primary" onClick=${coletar} disabled=${ocupado}>${ocupado ? 'Buscando…' : 'Buscar agora'}</button>` : ''}
+        </div></div>
+      <div class="vs-doe-grade">
+        <${Alertas} onVer=${(t) => { setEscrito(t); setBusca(t); }} contagem=${extra?.contagem} />
+        <div class="vs-doe-item-topo"><span class="vs-doe-rot">Buscar no texto</span>
+          <input type="search" placeholder="Ex.: alvará, vigilância" value=${escrito} onInput=${(e) => setEscrito(e.target.value)} style="width:200px" /></div>
+        <div class="vs-doe-item-topo"><span class="vs-doe-rot">Quem publicou</span>
+          <select value=${entidade} onChange=${(e) => setEntidade(e.target.value)} style="width:auto">
+            <option value="">Todos de Indaial</option>
+            ${ENTIDADES_DOM.map((t) => html`<option value=${t}>${t}</option>`)}
+          </select></div>
+        <div class="vs-doe-item-topo"><span class="vs-doe-rot">Última atualização</span>
+          <span>${extra?.ultimaData ? html`Publicações até ${dataBR(extra.ultimaData)}` : 'Nada guardado ainda'}${extra?.ultima ? html`<br /><small class="muted">última busca ${quandoBR(extra.ultima.quando)} · sozinha às 6h e 18h</small>` : ''}</span></div>
+      </div>
+    </div>
+    <div class="panel">
+      <p class="note">${dados ? `${lista.length}${(dados || []).length === 300 ? '+' : ''} publicação(ões)${busca ? ' com "' + busca + '"' : ''}.` : 'Carregando…'} ${erro ? ' ' + erro : ''}</p>
+      ${dados && !lista.length ? html`<p class="vs-vazio">Nada guardado neste filtro. ${veTudo() ? 'Use "Buscar agora".' : 'Aguarde a próxima busca automática.'}</p>` : ''}
+      ${lista.map((p) => html`<article class="vs-doe-item" key=${p.id}>
+        <div class="vs-doe-meta"><b>${dataBR(p.data)}</b><span class="vs-tag" style="--tag:#0f766e">${nomeEntidade(p.entidade)}</span><span class="muted">${p.categoria}</span></div>
+        <p style="margin:6px 0 2px"><a href="#" onClick=${(e) => { e.preventDefault(); setAberta(p); }}><b dangerouslySetInnerHTML=${{ __html: marcar(p.titulo, palavras) }}></b></a></p>
+        <p dangerouslySetInnerHTML=${{ __html: marcar(curto(p.resumo), palavras) }}></p>
+        <div class="vs-linha"><button class="link-btn" onClick=${() => setAberta(p)}>Ver documento inteiro</button>
+          ${p.pdf_url ? html`<a href=${p.pdf_url} target="_blank" rel="noopener noreferrer" class="muted">PDF original</a>` : ''}</div>
+      </article>`)}
+    </div>
+    ${aberta ? html`<${DocumentoDom} p=${aberta} palavras=${palavras} onFechar=${() => setAberta(null)} />` : ''}
+  </div>`;
+}
+
+/* A aba: Diário dos Municípios (padrão) ou Diário do Estado; a escolha fica guardada neste aparelho. */
+export function DiarioOficial() {
+  const [parte, setParte] = useState(() => { try { return localStorage.getItem('vs_diario_parte') || 'dom'; } catch { return 'dom'; } });
+  const ir = (p) => { setParte(p); try { localStorage.setItem('vs_diario_parte', p); } catch { /* sem localStorage */ } };
+  return html`<div>
+    <div class="vs-abas-mini">
+      <button type="button" class=${parte === 'dom' ? 'ativo' : ''} onClick=${() => ir('dom')}>Diário dos Municípios (Indaial)</button>
+      <button type="button" class=${parte === 'doe' ? 'ativo' : ''} onClick=${() => ir('doe')}>Diário do Estado (SC)</button>
+    </div>
+    ${parte === 'dom' ? html`<${DiarioMunicipal} />` : html`<${DiarioEstado} />`}
   </div>`;
 }

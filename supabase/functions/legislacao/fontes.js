@@ -50,7 +50,7 @@ export function lerSenado(json) {
 /* ---------- ALESC (CSV separado por ponto e vírgula, com aspas) ---------- */
 export function lerCSV(texto, sep = ';') {
   const linhas = []; let campo = '', linha = [], aspas = false;
-  const t = String(texto || '').replace(/^﻿/, '');
+  const t = String(texto || '').replace(/^\uFEFF/, '');
   for (let i = 0; i < t.length; i++) {
     const c = t[i];
     if (aspas) {
@@ -139,4 +139,60 @@ export function ruasOverpass(j) {
     if (!vistos.has(chave)) vistos.set(chave, { logradouro: nome, bairro: String(el.tags?.['addr:suburb'] || '').slice(0, 80), cidade: 'Indaial' });
   }
   return [...vistos.values()].sort((a, b) => a.logradouro.localeCompare(b.logradouro, 'pt-BR'));
+}
+
+/* ---------- Diário Oficial dos Municípios de SC (DOM/SC) ---------- */
+export const DOM = 'https://diariomunicipal.sc.gov.br';
+export const DOM_TEXTO = 'https://static.dom.sc.gov.br';
+export const DOM_INDAIAL = 118; // código da entidade "Prefeitura Municipal de Indaial" no DOM/SC
+
+/* Endereço do RSS da pesquisa (10 publicações por página, das mais novas para as mais antigas). */
+export const domRss = (pagina = 1, entidade = DOM_INDAIAL) =>
+  `${DOM}/?r=site/portal&q=cod_entidade%3A${entidade}&id=&categoria=&dataInicial=&dataFinal=&excluiTermos=&codigoEntidade=${entidade}&view=rss` +
+  (pagina > 1 ? `&AtoASolrDocument_page=${pagina}` : '');
+/* Página pública do ato e texto extraído (HTML) do ato. */
+export const domAtoUrl = (id) => `${DOM}/atos/${id}`;
+export const domTextoUrl = (id) => `${DOM_TEXTO}/?r=ato/getHtml&id=${id}`;
+
+const MESES_RSS = { Jan: '01', Feb: '02', Mar: '03', Apr: '04', May: '05', Jun: '06', Jul: '07', Aug: '08', Sep: '09', Oct: '10', Nov: '11', Dec: '12' };
+const tag = (item, nome) => {
+  const m = item.match(new RegExp(`<${nome}\\b[^>]*>([\\s\\S]*?)</${nome}>`, 'i'));
+  return m ? m[1].replace(/^\s*<!\[CDATA\[([\s\S]*?)\]\]>\s*$/, '$1').trim() : '';
+};
+const limpo = (s) => decodificar(String(s || '').replace(/<[^>]+>/g, ' ')).replace(/[ \t\r\f\v]+/g, ' ').replace(/\s*\n\s*/g, '\n').replace(/\n{2,}/g, '\n').trim();
+
+/* RSS da pesquisa do DOM/SC → linhas da tabela dom_publicacoes (sem o texto completo). */
+export function lerDomRss(xml) {
+  const out = []; const vistos = new Set();
+  for (const m of String(xml || '').matchAll(/<item>([\s\S]*?)<\/item>/gi)) {
+    const it = m[1];
+    const id = Number((tag(it, 'link').match(/id:(\d+)/) || tag(it, 'guid').match(/id:(\d+)/) || [])[1]);
+    if (!id || vistos.has(id)) continue; vistos.add(id);
+    const d = tag(it, 'pubDate').match(/(\d{1,2}) (\w{3}) (\d{4})/);
+    if (!d || !MESES_RSS[d[2]]) continue;
+    const enc = it.match(/<enclosure\b[^>]*\burl="([^"]+)"/i);
+    const pdf = enc ? decodificar(enc[1]) : null;
+    const autor = limpo(tag(it, 'author')).replace(/<@>|"/g, '').trim();
+    out.push({
+      id, titulo: limpo(tag(it, 'title')).slice(0, 500), categoria: limpo(tag(it, 'category')).slice(0, 200),
+      entidade: (autor.split(' - ').slice(1).join(' - ') || autor).slice(0, 200),
+      data: `${d[3]}-${MESES_RSS[d[2]]}-${d[1].padStart(2, '0')}`,
+      resumo: limpo(tag(it, 'description')).slice(0, 20000),
+      pdf_url: pdf && /^https:\/\/(www\.)?diariomunicipal\.sc\.gov\.br\//.test(pdf) ? pdf : null,
+    });
+  }
+  return out;
+}
+
+/* Texto extraído do ato (?r=ato/getHtml) → texto com parágrafos. */
+export function textoDom(htmlTxt) {
+  const corpo = String(htmlTxt || '').replace(/<head\b[\s\S]*?<\/head>/i, '').replace(/<\/?(html|body)\b[^>]*>/gi, '');
+  return htmlParaLinhas(corpo).join('\n').slice(0, 200000);
+}
+
+/* Palavras dos alertas que aparecem no texto (sem acento e sem diferença de maiúsculas). */
+const semAcento = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+export function termosAchados(texto, termos) {
+  const t = semAcento(texto).replace(/\s+/g, ' ');
+  return [...new Set(termos.filter((x) => x && x.trim().length >= 3 && t.includes(semAcento(x.trim()).replace(/\s+/g, ' '))))];
 }

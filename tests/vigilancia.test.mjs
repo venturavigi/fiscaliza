@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { situacao, ordenarRetornos, lerPlanilha, trechoHTML, sugerirUsuario, linkMapa, comCidade } from '../public/app/regras.js';
 import { lerNorma, htmlParaLinhas } from '../public/app/legis-texto.js';
-import { lerSenado, lerAlesc, lerAnvisa, lerDoe, pdfsDoe, textoDoe, enderecoPlanalto, doeBusca, ruasOverpass } from '../supabase/functions/legislacao/fontes.js';
+import { lerSenado, lerAlesc, lerAnvisa, lerDoe, pdfsDoe, textoDoe, enderecoPlanalto, doeBusca, ruasOverpass, lerDomRss, textoDom, domRss, domTextoUrl, termosAchados } from '../supabase/functions/legislacao/fontes.js';
 
 test('situação do retorno junta status e dias em atraso', () => {
   assert.equal(situacao({ data_retorno: '2026-12-11' }, '2026-12-16').texto, 'Atrasado há 5 dias');
@@ -138,4 +138,48 @@ test('regras de acesso e busca no banco', { skip: !process.env.PGTESTE && 'defin
   psql(['-c', 'drop database if exists fiscaliza_teste', '-c', 'create database fiscaliza_teste']);
   for (const f of ['tests/sql/supabase-simulado.sql', 'supabase/setup.sql', 'supabase/vigilancia.sql', 'supabase/vigilancia.sql', 'supabase/diario-oficial.sql', 'supabase/diario-oficial.sql', 'supabase/contas-agenda-retornos.sql', 'supabase/contas-agenda-retornos.sql', 'supabase/configuracoes-arquivos-informes.sql', 'supabase/configuracoes-arquivos-informes.sql', 'supabase/rh-arquivos-areas.sql', 'supabase/rh-arquivos-areas.sql', 'supabase/mensagens.sql', 'supabase/mensagens.sql', 'supabase/ruas-postits.sql', 'supabase/ruas-postits.sql', 'supabase/contas-liberadas.sql', 'supabase/contas-liberadas.sql', 'supabase/arquivos-legislacao.sql', 'supabase/arquivos-legislacao.sql', 'supabase/permissoes-servidor.sql', 'supabase/busca-arquivos.sql', 'supabase/busca-arquivos.sql', 'supabase/agenda-so-equipe.sql', 'supabase/agenda-so-equipe.sql', 'supabase/mensagens-cor-alertas.sql', 'supabase/mensagens-cor-alertas.sql', 'supabase/arquivos-descricao-vermelho.sql', 'supabase/arquivos-descricao-vermelho.sql']) psql(['-d', 'fiscaliza_teste', '-f', f]);
   assert.match(psql(['-d', 'fiscaliza_teste', '-f', 'tests/sql/regras.sql']), /regras ok/);
+});
+
+test('Diário dos Municípios: RSS da pesquisa vira publicações de Indaial', () => {
+  const xml = `<?xml version="1.0" encoding="utf-8"?><rss><channel><title>DOM/SC</title>
+<item>
+<title>
+PORTARIA RH 1677/2026</title>
+<link>
+https://diariomunicipal.sc.gov.br/?q=id:9109646</link>
+<pubDate>
+Wed, 16 Dec 2026 00:00:00 -0300</pubDate>
+<description><![CDATA[
+
+            PORTARIA Nº 1677/2026
+
+            Normatiza Escala de Plantão &ndash; Vigilância Sanitária
+]]></description>
+<author>
+&quot;Indaial - Prefeitura Municipal de Indaial&quot; &lt;@&gt;</author>
+<category>
+Portarias</category>
+<enclosure lenght="121894" type="" url="https://diariomunicipal.sc.gov.br/arquivosbd/atos/2026/12/1797354793_156f_1677.26__portaria.pdf">
+</enclosure>
+</item>
+<item><title>Duplicada</title><link>https://diariomunicipal.sc.gov.br/?q=id:9109646</link><pubDate>Wed, 16 Dec 2026 00:00:00 -0300</pubDate></item>
+<item><title>EDITAL</title><link>https://diariomunicipal.sc.gov.br/?q=id:42</link><pubDate>Thu, 05 Mar 2026 00:00:00 -0300</pubDate>
+<author>&quot;Indaial&quot; &lt;@&gt;</author><enclosure url="https://outro.site/x.pdf"></enclosure></item>
+</channel></rss>`;
+  const l = lerDomRss(xml);
+  assert.equal(l.length, 2);
+  assert.deepEqual({ ...l[0], resumo: undefined }, { id: 9109646, titulo: 'PORTARIA RH 1677/2026', categoria: 'Portarias', entidade: 'Prefeitura Municipal de Indaial',
+    data: '2026-12-16', resumo: undefined, pdf_url: 'https://diariomunicipal.sc.gov.br/arquivosbd/atos/2026/12/1797354793_156f_1677.26__portaria.pdf' });
+  assert.equal(l[0].resumo, 'PORTARIA Nº 1677/2026\nNormatiza Escala de Plantão – Vigilância Sanitária');
+  assert.equal(l[1].data, '2026-03-05');
+  assert.equal(l[1].entidade, 'Indaial');
+  assert.equal(l[1].pdf_url, null); // PDF só do próprio Diário
+  assert.match(domRss(3, 6491), /cod_entidade%3A6491.*codigoEntidade=6491&view=rss&AtoASolrDocument_page=3$/);
+  assert.equal(domTextoUrl(5), 'https://static.dom.sc.gov.br/?r=ato/getHtml&id=5');
+});
+
+test('Diário dos Municípios: texto do ato e palavras dos alertas', () => {
+  const h = '<html><head><meta name="pdf:PDFVersion" content="1.7"/><title>x</title></head><body><p>PORTARIA Nº 1729/2026</p><p>Concede licen&ccedil;a</p></body><p>Munic&iacute;pio de Indaial</p></html>';
+  assert.equal(textoDom(h), 'PORTARIA Nº 1729/2026\nConcede licença\nMunicípio de Indaial');
+  assert.deepEqual(termosAchados('Secretaria de Saúde – VIGILÂNCIA  sanitária', ['vigilancia sanitaria', 'alimento', 'ab', 'Saúde']), ['vigilancia sanitaria', 'Saúde']);
 });

@@ -22,7 +22,7 @@ export function htmlParaLinhas(h) {
   s = s.replace(/<(strike|s|del)\b[^>]*>/gi, '\u0001').replace(/<\/(strike|s|del)\s*>/gi, '\u0002');
   s = s.replace(/<br\s*\/?>/gi, '\n').replace(/<\/?(p|div|h[1-6]|li|tr|table|blockquote|center|section|article)\b[^>]*>/gi, '\n');
   s = s.replace(/<[^>]+>/g, '');
-  s = decodificar(s).replace(/ /g, ' ');
+  s = decodificar(s).replace(/\u00a0/g, ' ');
   const linhas = [];
   let dentro = 0; // o riscado pode atravessar várias linhas
   for (const bruta of s.split('\n')) {
