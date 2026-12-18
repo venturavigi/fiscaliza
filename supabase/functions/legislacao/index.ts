@@ -392,11 +392,16 @@ async function coletarDom(db: DB, maxDias = 8) {
         if (!itens.length) continue;
         const { data: ja } = await w.from('dom_publicacoes').select('id').in('id', itens.map((p) => p.id));
         const conhecidos = new Set((ja || []).map((r: { id: number }) => Number(r.id)));
-        // Grava tudo (tipo, começo do texto e arquivo original atualizados); o texto inteiro e os alertas ficam.
-        const { error } = await w.from('dom_publicacoes').upsert(itens.map((p) => conhecidos.has(p.id) ? p
-          : { ...p, termos: termosAchados(`${p.titulo}\n${p.resumo}`, termos) }), { onConflict: 'id' });
-        if (error) throw new Error(error.message);
-        novas += itens.filter((p) => !conhecidos.has(p.id)).length;
+        // As novas entram com os alertas achados; as já guardadas só atualizam tipo, começo do texto e arquivo original
+        // (o texto inteiro e os alertas ficam). Dois envios: num envio só, a coluna que falta numa linha iria vazia.
+        const novos = itens.filter((p) => !conhecidos.has(p.id)).map((p) => ({ ...p, termos: termosAchados(`${p.titulo}\n${p.resumo}`, termos) }));
+        const velhos = itens.filter((p) => conhecidos.has(p.id));
+        for (const lote of [novos, velhos]) {
+          if (!lote.length) continue;
+          const { error } = await w.from('dom_publicacoes').upsert(lote, { onConflict: 'id' });
+          if (error) throw new Error(error.message);
+        }
+        novas += novos.length;
       } catch (e) { ok = false; erros.push(`${data.split('-').reverse().join('/')} ${ent.nome}: ${(e as Error).message}`); }
     }
     if (ok) { await w.from('dom_dias').upsert({ data, total, conferido_em: new Date().toISOString() }, { onConflict: 'data' }); dias++; }
