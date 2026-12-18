@@ -196,3 +196,74 @@ export function termosAchados(texto, termos) {
   const t = semAcento(texto).replace(/\s+/g, ' ');
   return [...new Set(termos.filter((x) => x && x.trim().length >= 3 && t.includes(semAcento(x.trim()).replace(/\s+/g, ' '))))];
 }
+
+/* Pesquisa por entidade num dia (a mesma página do "Município de Indaial" no site, ?r=pesquisa/municipio&id=170):
+   10 publicações por página, com o tipo (categoria) e o começo do texto. */
+export const DOM_MUNICIPIO_INDAIAL = 170;
+export const domEntidadeUrl = (entidade, data, pagina = 1) =>
+  `${DOM}/?r=pesquisa/entidade&id=${entidade}&data=${data}` + (pagina > 1 ? `&AtoASolrDocument_page=${pagina}` : '');
+const domOficial = (u) => /^https:\/\/(www\.)?diariomunicipal\.sc\.gov\.br\//.test(u);
+export function lerDomEntidade(htmlTxt) {
+  const s = String(htmlTxt || '');
+  const tot = s.match(/Fo(?:ram|i) encontrad[ao]s? (\d+) publica/);
+  const itens = []; const vistos = new Set();
+  const partes = s.split(/<h4><a href="\/atos\//).slice(1);
+  for (const p of partes) {
+    const id = Number((p.match(/^(\d+)"/) || [])[1]);
+    if (!id || vistos.has(id)) continue; vistos.add(id);
+    const titulo = limpo((p.match(/^\d+">([\s\S]*?)<\/a>/) || [])[1]);
+    const meta = limpo((p.match(/<span class="quiet">([\s\S]*?)<br\s*\/?>\s*<\/span>/) || [])[1]);
+    const d = meta.match(/(\d{2})\/(\d{2})\/(\d{4})/);
+    if (!d) continue;
+    const campos = meta.split(' - ').slice(2).map((x) => x.trim());
+    if (/^Autopublica/i.test(campos[0] || '')) campos.shift();
+    let orig = decodificar((p.match(/<a href="([^"]+)">\[Abrir\/Salvar Original\]/) || [])[1] || '');
+    if (orig.startsWith('/')) orig = DOM + orig;
+    const corpo = (p.match(/<p>([\s\S]*?)(?:<p\/>|<\/p>|$)/) || [])[1] || '';
+    itens.push({
+      id, titulo: titulo.slice(0, 500), categoria: (campos[0] || 'Outras publicações').slice(0, 200),
+      entidade: campos.slice(1).join(' - ').slice(0, 200), data: `${d[3]}-${d[2]}-${d[1]}`,
+      resumo: limpo(corpo).slice(0, 20000), original_url: orig && domOficial(orig) ? orig : null,
+    });
+  }
+  return { total: tot ? Number(tot[1]) : itens.length, itens };
+}
+
+/* Texto dos arquivos originais dos atos (Word .docx, LibreOffice .odt, Word antigo .doc). */
+const xmlTexto = (s) => decodificar(s.replace(/<[^>]+>/g, '')).replace(/[ \t]+/g, ' ');
+export function textoXmlWord(xml) {
+  return String(xml || '').replace(/<w:tab\/>/g, ' ').replace(/<w:br\/>/g, '\n').split(/<\/w:p>/)
+    .map(xmlTexto).map((l) => l.trim()).filter(Boolean).join('\n');
+}
+export function textoXmlOdt(xml) {
+  const corpo = String(xml || '').replace(/^[\s\S]*?<office:body>/, '');
+  return corpo.replace(/<text:tab\/>/g, ' ').replace(/<text:line-break\/>/g, '\n').replace(/<text:s(?: text:c="\d+")?\/>/g, ' ')
+    .split(/<\/text:(?:p|h)>/).map(xmlTexto).map((l) => l.trim()).filter(Boolean).join('\n');
+}
+/* Word antigo (.doc): sem ler a estrutura do arquivo, guarda os trechos que parecem texto em português. */
+function trechosDoc(texto) {
+  const out = [];
+  for (const t of texto.split(/[^\t\n\r -~\u00a0-\u00fe\u2013\u2014\u2018\u2019\u201c\u201d\u2022]+/)) {
+    const l = t.replace(/\r/g, '\n');
+    if (l.trim().length < 20 || !/[a-zà-ú]{3,} [a-zà-ú]{2,} [a-zà-ú]{2,}/i.test(l)) continue;
+    const comuns = (l.match(/[A-Za-zÀ-ú0-9\s.,;:()ºª°§/"“”'‘’%$*–—-]/g) || []).length;
+    if (comuns / l.length >= 0.93) out.push(l);
+  }
+  return out.join('\n');
+}
+export function textoDoc(bytes) {
+  const a = trechosDoc(new TextDecoder('utf-16le').decode(bytes));
+  const b = trechosDoc(new TextDecoder('windows-1252').decode(bytes));
+  return (a.length > b.length ? a : b).split('\n').filter((l) => !/Microsoft|Times New Roman|^Normal$/.test(l)).join('\n').replace(/[ \t]+/g, ' ').replace(/ *\n */g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+/* Linhas tiradas do PDF (pdf.js): junta a linha que continua a frase de cima. */
+export function textoLinhasPdf(paginas) {
+  const linhas = paginas.join('\n').split('\n').map((l) => l.replace(/\s+/g, ' ').trim()).filter(Boolean);
+  const out = [];
+  for (const l of linhas) {
+    const ant = out[out.length - 1];
+    if (ant && /^[a-zà-ú(]/.test(l) && !/[.:;!?]$/.test(ant)) out[out.length - 1] = ant + ' ' + l;
+    else out.push(l);
+  }
+  return out.join('\n');
+}

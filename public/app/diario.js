@@ -167,7 +167,7 @@ function DocumentoDom({ p, palavras, onFechar }) {
     <p class="note">Diário Oficial dos Municípios · ${nomeEntidade(p.entidade)} · ${p.categoria} · Código do ato ${p.id}</p>
     <div class="vs-linha" style="margin-bottom:10px">
       <a class="vs-btn" href=${'https://diariomunicipal.sc.gov.br/atos/' + p.id} target="_blank" rel="noopener noreferrer">Abrir no site do Diário</a>
-      ${p.pdf_url ? html`<a class="vs-btn" href=${p.pdf_url} target="_blank" rel="noopener noreferrer">PDF original</a>` : ''}
+      ${p.original_url || p.pdf_url ? html`<a class="vs-btn" href=${p.original_url || p.pdf_url} target="_blank" rel="noopener noreferrer">Arquivo original</a>` : ''}
     </div>
     ${carregando ? html`<p class="muted">Buscando o texto completo no Diário dos Municípios…</p>` : ''}
     ${erro ? html`<p class="note">${erro} Mostrando o resumo guardado.</p>` : ''}
@@ -175,24 +175,50 @@ function DocumentoDom({ p, palavras, onFechar }) {
   <//>`;
 }
 
+/* Tipos escondidos pelas caixas de seleção (guardado neste aparelho; tipo novo aparece marcado). */
+const lerOcultos = () => { try { return JSON.parse(localStorage.getItem('vs_dom_ocultos') || '[]'); } catch { return []; } };
+const LONGO_DOM = 2500;
+function TextoDom({ p, palavras }) {
+  const texto = String(p.texto || p.resumo || '').replace(/\n{3,}/g, '\n\n').trim();
+  const [todo, setTodo] = useState(false);
+  const longo = texto.length > LONGO_DOM;
+  const mostra = longo && !todo ? texto.slice(0, LONGO_DOM).replace(/\s+\S*$/, '') + '…' : texto;
+  return html`<div class="vs-dom-texto" dangerouslySetInnerHTML=${{ __html: marcar(mostra, palavras) }}></div>
+    ${longo ? html`<button class="link-btn" onClick=${() => setTodo(!todo)}>${todo ? 'Mostrar menos' : 'Mostrar o texto todo'}</button>` : ''}
+    ${!p.texto && /\.\.\.$/.test(p.resumo || '') ? html`<small class="muted">Texto inteiro ainda não lido: aparece depois da próxima busca, ou em "Ver documento".</small>` : ''}`;
+}
+
 function DiarioMunicipal() {
   const [escrito, setEscrito] = useState(''), [busca, setBusca] = useState(''), [entidade, setEntidade] = useState('');
   const [aberta, setAberta] = useState(null), [ocupado, setOcupado] = useState(false);
+  const [ocultos, setOcultosEst] = useState(lerOcultos), [verTipos, setVerTipos] = useState(false);
+  const setOcultos = (l) => { setOcultosEst(l); try { localStorage.setItem('vs_dom_ocultos', JSON.stringify(l)); } catch { /* sem localStorage */ } };
   useEffect(() => { const t = setTimeout(() => setBusca(escrito.trim()), 350); return () => clearTimeout(t); }, [escrito]);
-  const { dados, erro } = useDados(() => q(S.sb.rpc('buscar_dom', { q: busca || null, de: null, ate: null, limite: 300 })), ['dom_publicacoes'], [busca]);
+  const tipos = useDados(() => q(S.sb.rpc('dom_tipos')), ['dom_publicacoes']).dados || [];
+  const visiveis = tipos.map((t) => t.categoria).filter((c) => !ocultos.includes(c));
+  const filtrando = tipos.length > 0 && visiveis.length < tipos.length;
+  const chave = filtrando ? 'só:' + visiveis.join('|') : 'todos';
+  const { dados, erro } = useDados(() => filtrando && !visiveis.length ? Promise.resolve([])
+    : q(S.sb.rpc('buscar_dom', { q: busca || null, de: null, ate: null, limite: 300, categorias: filtrando ? visiveis : null })),
+  ['dom_publicacoes'], [busca, chave]);
   const extra = useDados(async () => {
-    const [pubs, col] = await Promise.all([
+    const [pubs, dia] = await Promise.all([
       q(S.sb.from('dom_publicacoes').select('termos,data').order('data', { ascending: false }).limit(3000)),
-      q(S.sb.from('legis_coletas').select('quando').order('quando', { ascending: false }).limit(1)),
+      q(S.sb.from('dom_dias').select('conferido_em').order('conferido_em', { ascending: false }).limit(1)),
     ]);
     const contagem = {}; for (const p of pubs) for (const t of p.termos || []) contagem[t.toLowerCase()] = (contagem[t.toLowerCase()] || 0) + 1;
-    return { contagem, total: pubs.length, ultimaData: pubs[0]?.data, ultima: col[0] };
-  }, ['dom_publicacoes', 'legis_coletas']).dados;
-  const coletar = async () => {
+    return { contagem, total: pubs.length, ultimaData: pubs[0]?.data, ultima: dia[0]?.conferido_em };
+  }, ['dom_publicacoes', 'dom_dias']).dados;
+  const buscar = async () => {
     setOcupado(true);
-    try { const r = await funcao({ acao: 'dom_coletar' }); toast(`Pronto: ${r.novas || 0} publicação(ões) nova(s) de Indaial.`); dispatchEvent(new Event('vs-mudou')); }
-    catch (e) { toast(msgErro(e)); } finally { setOcupado(false); }
+    try {
+      const r = await funcao({ acao: 'dom_coletar' });
+      toast(r.recente ? 'O Diário dos Municípios foi conferido agora há pouco. Tente de novo em 2 minutos.'
+        : `Pronto: ${r.novas || 0} publicação(ões) nova(s) de Indaial${r.textos ? `, texto inteiro de ${r.textos}` : ''}.`);
+      dispatchEvent(new Event('vs-mudou'));
+    } catch (e) { toast(msgErro(e)); } finally { setOcupado(false); }
   };
+  const alternar = (c) => setOcultos(ocultos.includes(c) ? ocultos.filter((x) => x !== c) : [...ocultos, c]);
   const lista = (dados || []).filter((p) => !entidade || nomeEntidade(p.entidade) === entidade);
   const palavras = busca.split(/\s+/);
   return html`<div>
@@ -200,7 +226,7 @@ function DiarioMunicipal() {
       <div class="vs-cab"><h2>Diário Oficial dos Municípios · Indaial</h2>
         <div class="vs-linha">
           <a class="vs-btn" href=${SITE_DOM} target="_blank" rel="noopener noreferrer">Abrir o site do Diário ↗</a>
-          ${veTudo() ? html`<button class="primary" onClick=${coletar} disabled=${ocupado}>${ocupado ? 'Buscando…' : 'Buscar agora'}</button>` : ''}
+          <button class="primary" onClick=${buscar} disabled=${ocupado} title="Procura agora no site do Diário dos Municípios as publicações novas de Indaial">${ocupado ? 'Buscando… (até 2 minutos)' : 'Buscar'}</button>
         </div></div>
       <div class="vs-doe-grade">
         <${Alertas} onVer=${(t) => { setEscrito(t); setBusca(t); }} contagem=${extra?.contagem} />
@@ -212,18 +238,28 @@ function DiarioMunicipal() {
             ${ENTIDADES_DOM.map((t) => html`<option value=${t}>${t}</option>`)}
           </select></div>
         <div class="vs-doe-item-topo"><span class="vs-doe-rot">Última atualização</span>
-          <span>${extra?.ultimaData ? html`Publicações até ${dataBR(extra.ultimaData)}` : 'Nada guardado ainda'}${extra?.ultima ? html`<br /><small class="muted">última busca ${quandoBR(extra.ultima.quando)} · sozinha às 6h e 18h</small>` : ''}</span></div>
+          <span>${extra?.ultimaData ? html`Publicações até ${dataBR(extra.ultimaData)}` : 'Nada guardado ainda'}${extra?.ultima ? html`<br /><small class="muted">última busca ${quandoBR(extra.ultima)} · sozinha às 6h e 18h</small>` : ''}</span></div>
+      </div>
+      <div class="vs-dom-tipos">
+        <button type="button" class="link-btn" onClick=${() => setVerTipos(!verTipos)} aria-expanded=${verTipos}>
+          ${verTipos ? '▾' : '▸'} Tipos de publicação: ${filtrando ? `${visiveis.length} de ${tipos.length} marcados` : 'todos'}</button>
+        ${verTipos ? html`<div class="vs-dom-tipos-lista">
+          ${tipos.map((t) => html`<label key=${t.categoria}><input type="checkbox" checked=${!ocultos.includes(t.categoria)} onChange=${() => alternar(t.categoria)} />
+            ${t.categoria} <small class="muted">${t.total}</small></label>`)}
+          <span class="vs-linha"><button type="button" class="link-btn" onClick=${() => setOcultos([])}>Marcar todos</button>
+            <button type="button" class="link-btn" onClick=${() => setOcultos(tipos.map((t) => t.categoria))}>Desmarcar todos</button></span>
+        </div>` : ''}
       </div>
     </div>
     <div class="panel">
-      <p class="note">${dados ? `${lista.length}${(dados || []).length === 300 ? '+' : ''} publicação(ões)${busca ? ' com "' + busca + '"' : ''}.` : 'Carregando…'} ${erro ? ' ' + erro : ''}</p>
-      ${dados && !lista.length ? html`<p class="vs-vazio">Nada guardado neste filtro. ${veTudo() ? 'Use "Buscar agora".' : 'Aguarde a próxima busca automática.'}</p>` : ''}
+      <p class="note">${dados ? `${lista.length}${(dados || []).length === 300 ? '+' : ''} publicação(ões)${busca ? ' com "' + busca + '"' : ''}${filtrando ? ' nos tipos marcados' : ''}.` : 'Carregando…'} ${erro ? ' ' + erro : ''}</p>
+      ${dados && !lista.length ? html`<p class="vs-vazio">${filtrando && !visiveis.length ? 'Nenhum tipo marcado: marque pelo menos um em "Tipos de publicação".' : 'Nada guardado neste filtro. Use "Buscar" para procurar agora no site.'}</p>` : ''}
       ${lista.map((p) => html`<article class="vs-doe-item" key=${p.id}>
-        <div class="vs-doe-meta"><b>${dataBR(p.data)}</b><span class="vs-tag" style="--tag:#0f766e">${nomeEntidade(p.entidade)}</span><span class="muted">${p.categoria}</span></div>
+        <div class="vs-doe-meta"><b>${dataBR(p.data)}</b><span class="vs-tag" style="--tag:#0f766e">${nomeEntidade(p.entidade)}</span><span class="vs-tag" style="--tag:#64748b">${p.categoria}</span></div>
         <p style="margin:6px 0 2px"><a href="#" onClick=${(e) => { e.preventDefault(); setAberta(p); }}><b dangerouslySetInnerHTML=${{ __html: marcar(p.titulo, palavras) }}></b></a></p>
-        <p dangerouslySetInnerHTML=${{ __html: marcar(curto(p.resumo), palavras) }}></p>
-        <div class="vs-linha"><button class="link-btn" onClick=${() => setAberta(p)}>Ver documento inteiro</button>
-          ${p.pdf_url ? html`<a href=${p.pdf_url} target="_blank" rel="noopener noreferrer" class="muted">PDF original</a>` : ''}</div>
+        <${TextoDom} p=${p} palavras=${palavras} />
+        <div class="vs-linha"><button class="link-btn" onClick=${() => setAberta(p)}>Ver documento</button>
+          ${p.original_url || p.pdf_url ? html`<a href=${p.original_url || p.pdf_url} target="_blank" rel="noopener noreferrer" class="muted">Arquivo original</a>` : ''}</div>
       </article>`)}
     </div>
     ${aberta ? html`<${DocumentoDom} p=${aberta} palavras=${palavras} onFechar=${() => setAberta(null)} />` : ''}

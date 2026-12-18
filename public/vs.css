@@ -499,3 +499,9 @@ button.vs-ag-hora:hover{color:var(--accent);background:color-mix(in srgb,var(--a
 .vs-arq-legenda i{display:inline-block;width:14px;height:14px;border-radius:4px;margin-left:6px}
 .vs-arq-legenda i.risco-alto{background:color-mix(in srgb,#dc2626 35%,transparent)}
 .vs-arq-legenda i.risco-medio{background:color-mix(in srgb,#eab308 45%,transparent)}
+/* Diário dos Municípios: texto inteiro na lista e caixas dos tipos */
+.vs-dom-texto{white-space:pre-line;line-height:1.5;margin:6px 0;overflow-wrap:anywhere}
+.vs-dom-tipos{margin-top:10px;border-top:1px solid var(--line);padding-top:8px}
+.vs-dom-tipos-lista{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;margin-top:8px}
+.vs-dom-tipos-lista label{display:inline-flex;gap:6px;align-items:center;font-size:14px;cursor:pointer}
+.vs-dom-tipos-lista input{width:auto;margin:0}
