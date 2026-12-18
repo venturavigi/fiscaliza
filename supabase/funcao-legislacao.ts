@@ -127,7 +127,7 @@ function metadados(linhas) {
     const s = semRisco(linhas[i]).trim();
     const t = TIPOS.find(([, re]) => re.test(s));
     if (!t) continue;
-    const m = s.match(/N[º°o.]?\s*([\d.]+(?:[-/][\dA-Z]+)?)/i);
+    const m = s.match(/N[º°o]?\.?\s*(\d[\d.]*(?:[-/][\dA-Z]+)?)/i);
     if (!m) continue;
     r.tipo = t[0]; r.numero = m[1].replace(/\.$/, ''); iTitulo = i;
     const d = s.match(/DE\s+(\d{1,2})\s*[º°o]?\s+DE\s+([A-ZÇa-zç]+)\s+DE\s+(\d{4})/i);
@@ -148,7 +148,37 @@ function metadados(linhas) {
     const s = semRisco(linhas[ini]).trim();
     if (s && !RE.artigo.test(s) && !NAO_EMENTA.test(s)) r.ementa = ementaDesde(linhas, ini);
   }
+  r.resumo = r.ementa || resumoSemEmenta(linhas, iTitulo);
   return r;
+}
+
+/* Norma sem ementa (algumas resoluções, portarias e as NR): o resumo é o subtítulo em maiúsculas logo abaixo do título
+   (NR 24: "Condições sanitárias e de conforto nos locais de trabalho.") ou, se não houver, o que o Art. 1º determina. */
+const NR = /\b(NR[ -]?\d+|NORMA REGULAMENTADORA)\b/i;
+const frase = (s) => { s = s.replace(/\s+/g, ' ').trim().replace(/[:;,]$/, ''); return s ? s[0].toUpperCase() + s.slice(1) + (/[.!?]$/.test(s) ? '' : '.') : ''; };
+function resumoSemEmenta(linhas, iTitulo) {
+  let ini = iTitulo + 1;
+  if (iTitulo < 0) { const k = linhas.slice(0, 15).findIndex((l) => NR.test(semRisco(l))); if (k < 0) return ''; ini = k + 1; }
+  for (let i = ini; i < Math.min(linhas.length, ini + 4); i++) {
+    const s = semRisco(linhas[i]).trim();
+    if (NR.test(s) && s.length < 80) continue; // o título repetido
+    if (MAIUSC(s) && s.length > 15 && !/^(SUM[ÁA]RIO|ANEXO|MINIST[ÉE]RIO|AG[ÊE]NCIA|GABINETE)/.test(s) && !RE.artigo.test(s) && !TIPOS.some(([, re]) => re.test(s)))
+      return frase(s.toLowerCase());
+    break;
+  }
+  for (let i = ini; i < Math.min(linhas.length, ini + 80); i++) {
+    const m = semRisco(linhas[i]).trim().match(/^Art\.?\s*1\s*[º°o]?\.?\s*[-–]?\s*(.*)$/i);
+    if (!m) continue;
+    const partes = [m[1]];
+    for (let j = i + 1; j < Math.min(linhas.length, i + 10) && !/[.;:]$/.test(partes[partes.length - 1]); j++) {
+      const s = semRisco(linhas[j]).trim();
+      if (!s || RE.artigo.test(s) || /^(§|Par[áa]grafo|[IVXL]+\s*[-–])/.test(s)) break;
+      partes.push(s);
+    }
+    const t = partes.join(' ').replace(/(\w)-\s+(\w)/g, (x, a, b) => (/[a-zà-ú]/.test(b) ? a + b : x));
+    return frase(t.length > 600 ? t.slice(0, 600).replace(/\s\S*$/, '') + '…' : t);
+  }
+  return '';
 }
 
 /* A ementa (o resumo no começo da norma) costuma ocupar várias linhas: junta da primeira até a linha que termina em ponto,

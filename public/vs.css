@@ -589,3 +589,4 @@ button.vs-ag-hora:hover{color:var(--accent);background:color-mix(in srgb,var(--a
 .vs-arq-painel>.vs-cab>.vs-arq-botoes{flex:none}
 @media (max-width:800px){.vs-arq-painel>.vs-cab{flex-wrap:wrap}}
 .vs-arq td:nth-child(2){min-width:240px}
+.vs-arq-topo{align-items:center;margin-bottom:12px}
