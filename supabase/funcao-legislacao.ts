@@ -4,6 +4,7 @@
 // Ações (corpo JSON):
 //   { acao: "importar", url, esfera }  → baixa a página, separa os artigos, acha alterações/revogações e guarda.
 //   { acao: "atualizar", id }          → confere se o texto da norma mudou na fonte e atualiza.
+//   { acao: "vigencia", ids }          → botão "Conferir se estão em vigor" (qualquer conta liberada): até 6 normas por pedido.
 //   { acao: "coletar" }                → confere as fontes cadastradas e guarda só as normas sanitárias novas
 //                                        (e as publicações novas do Diário Oficial de SC com as palavras da fonte, ex.: Indaial,
 //                                        e as de Indaial no Diário Oficial dos Municípios, DOM/SC).
@@ -139,12 +140,33 @@ function metadados(linhas) {
   }
   const ini = iTitulo + 1;
   for (let i = ini; i < Math.min(linhas.length, ini + 12); i++) {
-    const s = semRisco(linhas[i]).trim();
-    if (!r.ementa && VERBOS.test(s)) r.ementa = s.replace(/\s*\((Vide|Regulamento|Mensagem)[^)]*\)/gi, '').slice(0, 4000);
-    if (/^\(?\s*Revogad[ao]\s+pel[ao]/i.test(s) && i < ini + 6) r.revogada = true;
+    const s = semRisco(linhas[i]).trim().replace(/^ementa:\s*/i, '');
+    if (!r.ementa && VERBOS.test(s)) r.ementa = ementaDesde(linhas, i);
+    if (/^\(?\s*Revogad[ao]\s+pel[ao]/i.test(s) && i < ini + 6) { r.revogada = true; r.revogadaPor = (s.match(/Revogad[ao]\s+pel[ao]\s+([^)]{4,160})/i) || [])[1]?.trim() || ''; }
   }
-  if (!r.ementa && iTitulo >= 0 && linhas[ini] && !RE.artigo.test(semRisco(linhas[ini]))) r.ementa = semRisco(linhas[ini]).slice(0, 4000);
+  if (!r.ementa && iTitulo >= 0 && linhas[ini]) {
+    const s = semRisco(linhas[ini]).trim();
+    if (s && !RE.artigo.test(s) && !NAO_EMENTA.test(s)) r.ementa = ementaDesde(linhas, ini);
+  }
   return r;
+}
+
+/* A ementa (o resumo no começo da norma) costuma ocupar várias linhas: junta da primeira até a linha que termina em ponto,
+   pulando avisos no meio ("Mensagem de veto", "Vide") e tirando endereços de sites colados no texto. */
+const NAO_EMENTA = /^(\(|considerando|o\s+|a\s+(diretoria|presidente|governador)|mensagem de veto|vide\b|art\.?\s*\d|cap[ií]tulo|decreta|resolve|fa[çc]o saber)/i;
+const FIM_EMENTA = /^(\(?(publicad|republicad|revogad|vide\b|regulamento\b)|o\s+(presidente|governador|prefeit|ministro|diretor|secret)|a\s+(diretoria|presidente|c[âa]mara)|[A-ZÀ-Ú][A-ZÀ-Ú ]{5,},\s|art\.?\s*\d|cap[ií]tulo\b|t[ií]tulo\b|considerando|decreta|resolve|fa[çc]o saber)/i;
+function ementaDesde(linhas, i0) {
+  const partes = [];
+  for (let i = i0; i < Math.min(linhas.length, i0 + 12); i++) {
+    const s = semRisco(linhas[i]).trim().replace(/^ementa:\s*/i, '');
+    if (!s) { if (partes.length) break; continue; }
+    if (i > i0 && FIM_EMENTA.test(s)) break;
+    if (/^(mensagem de veto|vers[ãa]o para impress[ãa]o|enviar por e-?mail)$/i.test(s)) continue;
+    partes.push(s);
+    if (/[.;]$/.test(s) && !/\b(n[º°o]|art|inc|al|nº)\.$/i.test(s)) break;
+  }
+  return partes.join(' ').replace(/\s*\(https?:[^)]*\)/gi, '').replace(/\s*\((Vide|Regulamento|Mensagem)[^)]*\)/gi, '')
+    .replace(/(\w)-\s+(\w)/g, (m, a, b) => (/[a-zà-ú]/.test(b) ? a + b : m)).replace(/\s+/g, ' ').trim().slice(0, 4000);
 }
 
 /* Alterações citadas no texto → eventos da linha do tempo, um por ato que alterou. */
@@ -456,6 +478,54 @@ function textoLinhasPdf(paginas) {
   return out.join('\n');
 }
 
+/* ---------------------------------------------------------------- vigência */
+/* Endereços do texto oficial no Planalto onde dá para conferir se a lei ou o decreto federal está em vigor. */
+function enderecosVigencia(n) {
+  const out = [];
+  if (n.url && /planalto\.gov\.br/i.test(n.url)) out.push(n.url);
+  const num = String(n.numero || '').replace(/\D/g, '');
+  if (n.esfera !== 'federal' || !num) return out;
+  const ano = Number(n.ano) || 0;
+  const P = 'https://www.planalto.gov.br/ccivil_03/';
+  if (n.tipo === 'Lei Complementar') out.push(`${P}leis/lcp/lcp${num}.htm`, `${P}leis/lcp/Lcp${num}.htm`);
+  if (n.tipo === 'Decreto-Lei') out.push(`${P}decreto-lei/del${num.padStart(4, '0')}.htm`, `${P}decreto-lei/Del${num.padStart(4, '0')}.htm`);
+  if (n.tipo === 'Lei' || n.tipo === 'Decreto') {
+    const p = enderecoPlanalto(n.tipo, n.numero, ano);
+    if (p) out.push(p);
+    const [pasta, ini] = n.tipo === 'Lei' ? ['leis', 'l'] : ['decreto', 'd'];
+    if (ano && ano < 2000) out.push(`${P}${pasta}/${ini}${num}.htm`, `${P}${pasta}/${ini}${num}compilado.htm`);
+    else if (ano >= 2000 && ano < 2007) out.push(`${P}${pasta}/${ano}/${ini}${num}.htm`, `${P}${pasta}/${ano}/${ini.toUpperCase()}${num}.htm`);
+    else if (!ano) out.push(`${P}${pasta}/${ini}${num}.htm`);
+  }
+  return [...new Set(out)];
+}
+
+const TIPO_CITADO = {
+  RDC: '(?:rdc|resolucao(?: da diretoria colegiada)?(?:\\s*-?\\s*rdc)?)', Resolução: '(?:resolucao(?:\\s*-?\\s*(?:re|rdc))?|re)', Lei: 'lei(?! complementar)',
+  'Lei Complementar': 'lei complementar', Decreto: 'decreto(?:\\s*estadual|\\s*federal|\\s*municipal)?(?!-lei)', 'Decreto-Lei': 'decreto-lei', Portaria: 'portaria(?:\\s*[a-z/]{2,12})?',
+  'Instrução Normativa': '(?:instrucao normativa|in)', 'Norma Regulamentadora': '(?:nr|norma regulamentadora)',
+};
+/* O texto de um dispositivo revoga a norma n? 'total' (a norma toda), 'parcial' (artigos dela) ou null.
+   Só vale a forma ativa ("revoga", "fica revogada", "revogam-se"); "(Revogado pela …)" fala do próprio dispositivo. */
+function revogacaoCitada(texto, n) {
+  const t = semAcento(String(texto || '').replace(/~~/g, '')).replace(/\s+/g, ' ');
+  if (!/revog/.test(t)) return null;
+  const num = String(n.numero || '').replace(/\D/g, '').replace(/^0+/, '');
+  if (!num) return null;
+  const tipo = TIPO_CITADO[n.tipo] || semAcento(n.tipo).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const re = new RegExp(`(revoga(?:m|-se)?\\b|revogam-se|ficam?\\s+revogad[oa]s?)([^]{0,400}?)\\b${tipo}\\s*(?:n[o.º°]*\\s*)?0*${num.split('').join('\\.?')}(?![\\d])([^]{0,60})`, 'g');
+  let m, achou = null;
+  while ((m = re.exec(t))) {
+    const antes = m[2], depois = m[3];
+    if (/\brevogad[oa]s?\s+pel[oa]/.test(antes)) continue;
+    const ano = depois.match(/^[^;.]{0,40}?\b(19\d{2}|20\d{2})\b/);
+    if (ano && n.ano && Number(ano[1]) !== Number(n.ano)) continue;
+    const parcial = /(^|[^a-z])(arts?|artigos?|incisos?|paragrafos?|alineas?|itens?|anexos?|dispositivos?|capitulos?)([^a-z]|$)|§/.test(antes.split(';').pop() || '');
+    if (!parcial) return 'total';
+    achou = 'parcial';
+  }
+  return achou;
+}
 const CORS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-coleta-segredo',
@@ -497,8 +567,8 @@ async function pedirJSON(url: string, init: RequestInit = {}) {
   return await r.json();
 }
 
-async function baixar(url: string) {
-  const r = await pedir(url);
+async function baixar(url: string, segundos = 25) {
+  const r = await pedir(url, {}, segundos);
   {
     const tipo = r.headers.get('content-type') || '';
     if (/pdf/i.test(tipo)) throw new Error('Este endereço é um PDF. Baixe o arquivo e use a opção "Arquivo PDF".');
@@ -583,6 +653,73 @@ async function atualizar(db: DB, id: string, autor: string | null) {
   await db.from('norma_eventos').insert({ norma_id: id, tipo: 'texto_atualizado', data: agora.slice(0, 10), ano: Number(agora.slice(0, 4)), ato: 'Texto conferido na fonte oficial', criado_por: autor, atualizado_por: autor });
   await db.from('informes').insert({ texto: `Norma atualizada: ${titulo(n)}. O texto mudou na fonte oficial: confira a linha do tempo na aba Legislação.` });
   return { mudou: true };
+}
+
+type NormaV = { id: string; tipo: string; numero: string; ano: number | null; data: string | null; esfera: string; situacao: string; url: string | null; vigencia: string | null; vigencia_nota: string; vigencia_em: string | null };
+/* Botão "Conferir se estão em vigor" (qualquer pessoa liberada): para cada norma, procura nas normas guardadas um artigo que a
+   revogue e, nas leis e decretos federais, lê o texto oficial do Planalto ("Revogada pela…" e as alterações citadas).
+   Quem grava é a chave do servidor (só os campos de vigência, a situação e os acontecimentos achados). Até 6 normas por pedido. */
+async function conferirVigencia(db: DB, ids: string[], autor: string | null) {
+  const w = admin ?? db;
+  const { data: normas, error } = await w.from('normas').select('id,tipo,numero,ano,data,esfera,situacao,url,vigencia,vigencia_nota,vigencia_em').in('id', ids.slice(0, 6));
+  if (error) throw new Error(/vigencia/.test(error.message) ? 'Falta rodar o arquivo supabase/vigencia.sql no banco.' : error.message);
+  const { data: todas } = await w.from('normas').select('id,tipo,numero,ano,data').limit(5000);
+  const porId = new Map((todas || []).map((n: NormaV) => [n.id, n]));
+  const { data: revs } = await w.from('norma_dispositivos').select('norma_id,rotulo,texto').ilike('texto', '%revog%').limit(20000);
+  const agora = new Date().toISOString();
+  const out: { id: string; vigencia: string; nota: string; fonte: string | null }[] = [];
+  await Promise.all(((normas || []) as NormaV[]).map(async (n) => {
+    if (n.vigencia && n.vigencia_em && Date.now() - Date.parse(n.vigencia_em) < 10 * 60000) { out.push({ id: n.id, vigencia: n.vigencia, nota: n.vigencia_nota, fonte: null }); return; }
+    let vig = 'conferir', nota = '', fonte: string | null = null, revogadora: NormaV | null = null;
+    const notas: string[] = [];
+    // 1. Outra norma guardada que revoga esta (no todo ou em parte).
+    for (const d of (revs || []) as { norma_id: string; rotulo: string; texto: string }[]) {
+      if (d.norma_id === n.id) continue;
+      const r = revogacaoCitada(d.texto, n);
+      if (!r) continue;
+      const quem = porId.get(d.norma_id) as NormaV | undefined;
+      const nome = quem ? titulo(quem) : 'outra norma guardada';
+      if (r === 'total') { vig = 'revogada'; revogadora = quem || null; nota = `Revogada pela ${nome}${d.rotulo ? ' (' + d.rotulo + ')' : ''}, que está na Legislação.`; break; }
+      vig = 'alterada'; notas.push(`Partes revogadas pela ${nome}${d.rotulo ? ' (' + d.rotulo + ')' : ''}.`);
+    }
+    // 2. Texto oficial no Planalto (leis e decretos federais).
+    let eventos: ReturnType<typeof lerNorma>['eventos'] = [];
+    if (vig !== 'revogada') {
+      const num = String(n.numero || '').replace(/\D/g, '');
+      for (const u of enderecosVigencia(n)) {
+        try {
+          const pg = await baixar(u, 15);
+          const lido = lerNorma(pg.html, { html: true });
+          if (!lido.dispositivos.some((d) => d.tipo === 'artigo') || String(lido.meta.numero || '').replace(/\D/g, '') !== num) continue;
+          fonte = pg.url;
+          if (lido.meta.revogada) { vig = 'revogada'; nota = 'Revogada' + (lido.meta.revogadaPor ? ' pela ' + lido.meta.revogadaPor : '') + ', segundo o texto oficial do Planalto.'; }
+          else {
+            eventos = lido.eventos;
+            if (eventos.length) { vig = 'alterada'; notas.unshift(`Em vigor, com ${eventos.length} alteração(ões) no texto oficial do Planalto.`); }
+            else if (vig === 'conferir') { vig = 'vigente'; notas.unshift('Em vigor, segundo o texto oficial do Planalto.'); }
+          }
+          break;
+        } catch (_) { /* tenta o próximo endereço */ }
+      }
+    }
+    if (vig !== 'revogada') nota = notas.join(' ');
+    if (vig === 'conferir') nota = n.situacao === 'revogada' ? 'Marcada como revogada na Legislação.' : 'Nenhuma norma guardada revoga esta e não há texto oficial que o app consiga ler sozinho: confira no site do órgão (Anvisa, ALESC ou Prefeitura).';
+    if (vig === 'conferir' && n.situacao === 'revogada') vig = 'revogada';
+    // Grava: a situação só muda para "revogada" ou "alterada", nunca volta a "em vigor" sozinha.
+    const situacao = vig === 'revogada' ? 'revogada' : vig === 'alterada' && n.situacao === 'vigente' ? 'alterada' : n.situacao;
+    await w.from('normas').update({ vigencia: vig, vigencia_nota: nota.slice(0, 1000), vigencia_fonte: fonte, vigencia_em: agora, situacao, atualizado_por: autor }).eq('id', n.id);
+    const { data: ja } = await w.from('norma_eventos').select('tipo,ato').eq('norma_id', n.id);
+    const tem = new Set((ja || []).map((e: { tipo: string; ato: string }) => e.tipo + '|' + String(e.ato).toLowerCase()));
+    const novos: Record<string, unknown>[] = eventos.filter((e) => !tem.has(e.tipo + '|' + e.ato.toLowerCase())).map((e) => ({ norma_id: n.id, ...e }));
+    if (vig === 'revogada' && ![...tem].some((t) => t.startsWith('revoga|'))) {
+      const ato = revogadora ? titulo(revogadora) : nota.replace(/^Revogada( pela)?\s*/, '').replace(/[,.].*$/, '') || 'Revogação conferida';
+      novos.push({ norma_id: n.id, tipo: 'revoga', ato: ato.slice(0, 300), norma_relacionada_id: revogadora?.id || null, data: revogadora?.data || null, ano: revogadora?.ano || null,
+        descricao: 'Achado pelo botão "Conferir se estão em vigor".', ato_url: fonte });
+    }
+    if (novos.length) await w.from('norma_eventos').insert(novos.map((e) => ({ ...e, criado_por: autor, atualizado_por: autor })));
+    out.push({ id: n.id, vigencia: vig, nota, fonte });
+  }));
+  return { normas: out };
 }
 
 function linksDaPagina(htmlTxt: string, base: string, filtro: string) {
@@ -1073,6 +1210,7 @@ Deno.serve(async (req) => {
     }
     if (!liberado(perfil) || !db) return resp({ erro: 'Entre com uma conta liberada' + (motivo ? ' (' + motivo + ')' : ' (nível ' + (perfil?.nivel || '?') + ')') + '.' }, 401);
     if (corpo.acao === 'importar') return resp(await importar(db, String(corpo.url || '').trim(), String(corpo.esfera || 'federal'), autor));
+    if (corpo.acao === 'vigencia') return resp(await conferirVigencia(db, (Array.isArray(corpo.ids) ? corpo.ids : []).map(String).filter((x: string) => /^[0-9a-f-]{36}$/i.test(x)), autor));
     if (corpo.acao === 'atualizar') {
       const { data: n } = await db.from('normas').select('criado_por').eq('id', corpo.id).maybeSingle();
       if (!n) return resp({ erro: 'Norma não encontrada.' }, 404);

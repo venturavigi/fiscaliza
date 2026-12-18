@@ -158,7 +158,7 @@ mark{background:color-mix(in srgb,#facc15 55%,transparent);color:inherit;border-
 .vs-indice a.rev{color:var(--muted);text-decoration:line-through}
 .vs-indice input{margin-bottom:8px}
 .vs-texto{font-size:14.5px;line-height:1.7}
-.vs-disp{padding:10px 12px;border-radius:10px;scroll-margin-top:90px;white-space:pre-wrap}
+.vs-disp{padding:8px 12px;border-radius:10px;scroll-margin-top:90px;white-space:normal;text-align:justify;hyphens:auto;-webkit-hyphens:auto}
 .vs-disp.grupo{text-align:center;font-weight:800;letter-spacing:.02em;margin-top:14px;white-space:normal}
 .vs-disp.alvo{background:color-mix(in srgb,#facc15 18%,transparent);box-shadow:inset 3px 0 0 #eab308}
 .vs-disp.rev{color:var(--muted)}
@@ -562,3 +562,30 @@ button.vs-ag-hora:hover{color:var(--accent);background:color-mix(in srgb,var(--a
 .vs-dom-tipos-lista{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;margin-top:8px}
 .vs-dom-tipos-lista label{display:inline-flex;gap:6px;align-items:center;font-size:14px;cursor:pointer}
 .vs-dom-tipos-lista input{width:auto;margin:0}
+/* Legislação: linha do tempo ao clicar na linha, selo de vigência, arrastar arquivos, texto da norma como no documento */
+.vs-arq tr.clicavel{cursor:pointer}
+.vs-arq tr.aberta td{background:color-mix(in srgb,var(--accent) 6%,var(--surface))}
+.vs-arq-selo{display:flex;align-items:center;gap:6px;margin-top:4px}
+.vs-arq-selo .vs-sit{font-size:11px}
+.vs-sit.conferir{background:color-mix(in srgb,#64748b 16%,var(--surface));color:var(--muted)}
+.vs-arq-seta{margin-left:auto;color:var(--muted);font-size:12px}
+.vs-arvore-tr td{background:color-mix(in srgb,var(--accent) 4%,var(--surface-2))!important;padding-top:10px!important;padding-bottom:14px!important}
+.vs-arvore-linha{display:flex;gap:0;overflow-x:auto;padding:6px 2px 2px}
+.vs-arvore-ev{position:relative;flex:0 0 200px;padding:18px 14px 0 0;display:flex;flex-direction:column;gap:2px;font-size:12.5px;cursor:default}
+.vs-arvore-ev::before{content:"";position:absolute;left:0;right:0;top:6px;height:2px;background:var(--line-strong)}
+.vs-arvore-ev:last-child::before{right:auto;width:14px}
+.vs-arvore-ev::after{content:"";position:absolute;left:0;top:1px;width:12px;height:12px;border-radius:50%;background:var(--cor,var(--accent));box-shadow:0 0 0 3px var(--surface-2)}
+.vs-arvore-ev b{font-size:13px}
+.vs-arvore-ev small{color:var(--muted)}
+.vs-arq-botoes{gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.vs-arq-painel.soltando{outline:2px dashed var(--accent);outline-offset:-6px;background:color-mix(in srgb,var(--accent) 5%,var(--surface))}
+.vs-balao{width:min(460px,calc(100vw - 16px))}
+.vs-norma-corpo{align-items:stretch}
+.vs-norma-corpo>div:first-child{position:relative}
+.vs-texto{font-size:15px;line-height:1.75}
+.vs-texto .vs-disp.grupo{text-align:center}
+.vs-arq-painel>.vs-cab{flex-wrap:nowrap}
+.vs-arq-painel>.vs-cab>div:first-child{flex:1 1 auto;min-width:0}
+.vs-arq-painel>.vs-cab>.vs-arq-botoes{flex:none}
+@media (max-width:800px){.vs-arq-painel>.vs-cab{flex-wrap:wrap}}
+.vs-arq td:nth-child(2){min-width:240px}

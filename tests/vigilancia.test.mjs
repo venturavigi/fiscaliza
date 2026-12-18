@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { situacao, ordenarRetornos, lerPlanilha, trechoHTML, sugerirUsuario, linkMapa, comCidade } from '../public/app/regras.js';
 import { lerNorma, htmlParaLinhas } from '../public/app/legis-texto.js';
-import { lerSenado, lerAlesc, lerAnvisa, lerDoe, pdfsDoe, textoDoe, enderecoPlanalto, doeBusca, ruasOverpass, lerDomRss, textoDom, domRss, domTextoUrl, termosAchados, lerDomEntidade, domEntidadeUrl, textoXmlWord, textoXmlOdt, textoDoc, textoLinhasPdf } from '../supabase/functions/legislacao/fontes.js';
+import { lerSenado, lerAlesc, lerAnvisa, lerDoe, pdfsDoe, textoDoe, enderecoPlanalto, enderecosVigencia, revogacaoCitada, doeBusca, ruasOverpass, lerDomRss, textoDom, domRss, domTextoUrl, termosAchados, lerDomEntidade, domEntidadeUrl, textoXmlWord, textoXmlOdt, textoDoc, textoLinhasPdf } from '../supabase/functions/legislacao/fontes.js';
 
 test('situação do retorno junta status e dias em atraso', () => {
   assert.equal(situacao({ data_retorno: '2026-12-11' }, '2026-12-16').texto, 'Atrasado há 5 dias');
@@ -79,6 +79,34 @@ test('a função do servidor usa a mesma leitura de normas do app', () => {
 });
 
 // Regras de acesso e busca no banco: roda se houver um Postgres local (variável PGTESTE="host porta").
+test('ementa de várias linhas: junta até o ponto, pula avisos e tira endereços de sites', () => {
+  const ementa = (t) => lerNorma(t).meta.ementa;
+  assert.equal(ementa('RESOLUÇÃO DE DIRETORIA COLEGIADA – RDC Nº 275, DE 21 DE OUTUBRO DE 2002 (*)\n(Publicada em DOU nº 206, de 23 de outubro de 2002)\nDispõe sobre o Regulamento Técnico de\nProcedimentos Operacionais Padronizados\naplicados aos Estabelecimentos\nProdutores/Industrializadores de Alimentos\ne a Lista de Verificação das Boas Práticas\nde Fabricação em Estabelecimentos\nProdutores/Industrializadores de Alimentos.\nA Diretoria Colegiada da Agência Nacional de Vigilância Sanitária no uso da\nArt. 1º Aprovar.'),
+    'Dispõe sobre o Regulamento Técnico de Procedimentos Operacionais Padronizados aplicados aos Estabelecimentos Produtores/Industrializadores de Alimentos e a Lista de Verificação das Boas Práticas de Fabricação em Estabelecimentos Produtores/Industrializadores de Alimentos.');
+  assert.equal(ementa('DECRETO ESTADUAL No. 31.455, de 20 de fevereiro de 1987.\nRegulamenta os artigos 30 e 31 da Lei no. 6.320, de 20 de dezembro de\n1983, que dispõem sobre Alimentos e Bebidas.\nO GOVERNADOR DO ESTADO DE SANTA CATARINA, usando da competência\nDECRETA:\nArt. 1º - Para efeitos.'),
+    'Regulamenta os artigos 30 e 31 da Lei no. 6.320, de 20 de dezembro de 1983, que dispõem sobre Alimentos e Bebidas.');
+  assert.equal(ementa('LEI Nº 13.589, DE 4 DE JANEIRO DE 2018.\nDispõe sobre a manutenção de instalações e\nMensagem de veto\nequipamentos de sistemas de climatização de ambientes.\nO PRESIDENTE DA REPÚBLICA Faço saber que\nArt. 1º Todos.'),
+    'Dispõe sobre a manutenção de instalações e equipamentos de sistemas de climatização de ambientes.');
+  assert.equal(ementa('DECRETO Nº 24.980, DE 14 DE MARÇO DE 1985\nREGULAMENTA OS ARTIGOS 25, § 1º E 2º E 26 DA LEI Nº\n6.320 (http://leisestaduais.com.br/sc/lei-ordinaria-n-6320-\n1983-santa-catarina-dispoe)\nDE 20 DE DEZEMBRO DE 1983, QUE DISPÕEM SOBRE\nHABITAÇÃO URBANA E RURAL.\nO GOVERNADOR DO ESTADO DE SANTA CATARINA, usando\nArt. 1º Para.'),
+    'REGULAMENTA OS ARTIGOS 25, § 1º E 2º E 26 DA LEI Nº 6.320 DE 20 DE DEZEMBRO DE 1983, QUE DISPÕEM SOBRE HABITAÇÃO URBANA E RURAL.');
+  assert.equal(ementa('RESOLUÇÃO - RE Nº 09, DE 16 DE JANEIRO DE 2003\n(Publicada no DOU nº14, de 20 de janeiro de 2003)\nO Diretor da Diretoria Colegiada da Agência\nArt. 1º Determinar.'), '');
+});
+
+test('vigência: outra norma que revoga (no todo ou em parte) e endereços do Planalto', () => {
+  const rdc = { tipo: 'RDC', numero: '216', ano: 2004 };
+  assert.equal(revogacaoCitada('Art. 10. Fica revogada a Resolução RDC nº 216, de 15 de setembro de 2004.', rdc), 'total');
+  assert.equal(revogacaoCitada('Art. 30. Revoga-se a Resolução - RDC n° 216/2004.', rdc), 'total');
+  assert.equal(revogacaoCitada('Art. 9º Ficam revogados os arts. 5º e 6º da RDC nº 216, de 2004.', rdc), 'parcial');
+  assert.equal(revogacaoCitada('§ 2º (Revogado pela RDC nº 216, de 2004)', rdc), null, '"revogado pela" fala do próprio dispositivo');
+  assert.equal(revogacaoCitada('Art. 3º Revogam-se as disposições em contrário.', rdc), null);
+  assert.equal(revogacaoCitada('Art. 5º Fica revogada a RDC nº 2160, de 2004.', rdc), null, 'outro número');
+  assert.equal(revogacaoCitada('Art. 9º Revoga-se a RDC nº 216, de 1990.', rdc), null, 'outro ano');
+  assert.deepEqual(enderecosVigencia({ tipo: 'Lei', numero: '6.437', ano: 1977, esfera: 'federal' }),
+    ['https://www.planalto.gov.br/ccivil_03/leis/l6437.htm', 'https://www.planalto.gov.br/ccivil_03/leis/l6437compilado.htm']);
+  assert.deepEqual(enderecosVigencia({ tipo: 'Lei', numero: '13.589', ano: 2018, esfera: 'federal' }), ['https://www.planalto.gov.br/ccivil_03/_ato2015-2018/2018/lei/L13589.htm']);
+  assert.deepEqual(enderecosVigencia({ tipo: 'Decreto', numero: '31.455', ano: 1987, esfera: 'sc' }), []);
+});
+
 test('Senado: lista de leis vira normas com endereço do texto', () => {
   const j = { ListaDocumento: { documentos: { documento: [
     { id: '1', tipo: 'LEI-n', numero: '15587', ementa: 'Altera a Lei de crimes ambientais.', dataassinatura: '15/12/2026', anoassinatura: '2026' },

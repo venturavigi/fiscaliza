@@ -115,12 +115,33 @@ export function metadados(linhas) {
   }
   const ini = iTitulo + 1;
   for (let i = ini; i < Math.min(linhas.length, ini + 12); i++) {
-    const s = semRisco(linhas[i]).trim();
-    if (!r.ementa && VERBOS.test(s)) r.ementa = s.replace(/\s*\((Vide|Regulamento|Mensagem)[^)]*\)/gi, '').slice(0, 4000);
-    if (/^\(?\s*Revogad[ao]\s+pel[ao]/i.test(s) && i < ini + 6) r.revogada = true;
+    const s = semRisco(linhas[i]).trim().replace(/^ementa:\s*/i, '');
+    if (!r.ementa && VERBOS.test(s)) r.ementa = ementaDesde(linhas, i);
+    if (/^\(?\s*Revogad[ao]\s+pel[ao]/i.test(s) && i < ini + 6) { r.revogada = true; r.revogadaPor = (s.match(/Revogad[ao]\s+pel[ao]\s+([^)]{4,160})/i) || [])[1]?.trim() || ''; }
   }
-  if (!r.ementa && iTitulo >= 0 && linhas[ini] && !RE.artigo.test(semRisco(linhas[ini]))) r.ementa = semRisco(linhas[ini]).slice(0, 4000);
+  if (!r.ementa && iTitulo >= 0 && linhas[ini]) {
+    const s = semRisco(linhas[ini]).trim();
+    if (s && !RE.artigo.test(s) && !NAO_EMENTA.test(s)) r.ementa = ementaDesde(linhas, ini);
+  }
   return r;
+}
+
+/* A ementa (o resumo no começo da norma) costuma ocupar várias linhas: junta da primeira até a linha que termina em ponto,
+   pulando avisos no meio ("Mensagem de veto", "Vide") e tirando endereços de sites colados no texto. */
+const NAO_EMENTA = /^(\(|considerando|o\s+|a\s+(diretoria|presidente|governador)|mensagem de veto|vide\b|art\.?\s*\d|cap[ií]tulo|decreta|resolve|fa[çc]o saber)/i;
+const FIM_EMENTA = /^(\(?(publicad|republicad|revogad|vide\b|regulamento\b)|o\s+(presidente|governador|prefeit|ministro|diretor|secret)|a\s+(diretoria|presidente|c[âa]mara)|[A-ZÀ-Ú][A-ZÀ-Ú ]{5,},\s|art\.?\s*\d|cap[ií]tulo\b|t[ií]tulo\b|considerando|decreta|resolve|fa[çc]o saber)/i;
+function ementaDesde(linhas, i0) {
+  const partes = [];
+  for (let i = i0; i < Math.min(linhas.length, i0 + 12); i++) {
+    const s = semRisco(linhas[i]).trim().replace(/^ementa:\s*/i, '');
+    if (!s) { if (partes.length) break; continue; }
+    if (i > i0 && FIM_EMENTA.test(s)) break;
+    if (/^(mensagem de veto|vers[ãa]o para impress[ãa]o|enviar por e-?mail)$/i.test(s)) continue;
+    partes.push(s);
+    if (/[.;]$/.test(s) && !/\b(n[º°o]|art|inc|al|nº)\.$/i.test(s)) break;
+  }
+  return partes.join(' ').replace(/\s*\(https?:[^)]*\)/gi, '').replace(/\s*\((Vide|Regulamento|Mensagem)[^)]*\)/gi, '')
+    .replace(/(\w)-\s+(\w)/g, (m, a, b) => (/[a-zà-ú]/.test(b) ? a + b : m)).replace(/\s+/g, ' ').trim().slice(0, 4000);
 }
 
 /* Alterações citadas no texto → eventos da linha do tempo, um por ato que alterou. */
