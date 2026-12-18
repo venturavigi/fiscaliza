@@ -129,3 +129,20 @@ body.ca-arranging .wg-move,body.ca-arranging .wg-move *{pointer-events:auto!impo
 body.ca-arranging .wg-move{display:flex;gap:6px;position:absolute;top:50%;right:14px;transform:translateY(-50%);z-index:3}
 .wg-move button{width:34px;height:34px;min-height:0!important;padding:0!important;border-radius:9px;font-size:17px;font-weight:700;line-height:1;background:var(--accent);color:#fff;border:0;box-shadow:0 1px 3px rgba(0,0,0,.18)}
 .wg-move button:hover{filter:brightness(1.1)}
+/* Caixas de seleção e opções: o mesmo quadrado (e a mesma bolinha) em todo o site */
+input[type=checkbox],input[type=radio]{-webkit-appearance:none;appearance:none;width:18px!important;height:18px!important;min-width:18px;padding:0!important;margin:0;flex:none;display:inline-grid;place-content:center;vertical-align:middle;border:1.5px solid var(--line-strong);border-radius:5px;background:var(--surface);cursor:pointer;box-shadow:none;transition:background .12s,border-color .12s,opacity .12s}
+input[type=radio]{border-radius:50%}
+input[type=checkbox]::before{content:"";width:10px;height:10px;background:#fff;clip-path:polygon(14% 44%,0 62%,40% 100%,100% 18%,84% 4%,38% 68%);transform:scale(0);transition:transform .1s}
+input[type=radio]::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--chk,var(--accent));transform:scale(0);transition:transform .1s}
+input[type=checkbox]:checked{background:var(--chk,var(--accent));border-color:var(--chk,var(--accent))}
+input[type=radio]:checked{border-color:var(--chk,var(--accent))}
+input[type=checkbox]:checked::before,input[type=radio]:checked::before{transform:scale(1)}
+input[type=checkbox]:hover,input[type=radio]:hover{border-color:var(--chk,var(--accent))}
+input[type=checkbox]:focus-visible,input[type=radio]:focus-visible{outline:none;box-shadow:0 0 0 3px var(--accent-soft)}
+input[type=checkbox]:disabled,input[type=radio]:disabled{opacity:.5;cursor:default}
+.chk-group input{--chk:var(--cc)}
+/* Nas tabelas, a caixa da linha só aparece ao passar o mouse (ou quando já há algo marcado) */
+@media (hover:hover){
+  table td.sel input[type=checkbox]:not(:checked),table th.sel input[type=checkbox]:not(:checked){opacity:0}
+  table tr:hover td.sel input[type=checkbox],table:hover th.sel input[type=checkbox],table.com-marcados td.sel input[type=checkbox],table.com-marcados th.sel input[type=checkbox],table td.sel input[type=checkbox]:focus-visible,table th.sel input[type=checkbox]:focus-visible{opacity:1}
+}
