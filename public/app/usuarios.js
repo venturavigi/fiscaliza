@@ -1,6 +1,7 @@
 /* Aba Configurações (só Administrativo, Coordenação e Administrador): pessoas, senhas, equipes e histórico (só Administrador). As ruas ficam na aba Ruas. */
-import { html, useState, useEffect, S, q, tentar, confirmar, useDados, carregarBase, Janela, Campo, NIVEIS, podeModerar, quandoBR, dataBR, toast, msgErro, funcao, ICONES_EQUIPE, IconeEquipe, sugerirIcone, primeiroNome } from './base.js?v=7';
+import { html, useState, useEffect, S, q, tentar, confirmar, useDados, carregarBase, Janela, Campo, NIVEIS, podeModerar, quandoBR, dataBR, toast, msgErro, funcao, ICONES_EQUIPE, IconeEquipe, sugerirIcone } from './base.js?v=7';
 import { sugerirUsuario } from './regras.js?v=4';
+import { useRegistrosBackup, Situacao } from './backup.js?v=1';
 
 export const SENHA_PADRAO = '12345678';
 
@@ -95,7 +96,7 @@ function Pessoas() {
         <p class="note">Fiscal fica em uma equipe: vê e inclui agenda e retornos só dela. Administrativo, Coordenação e Administrador podem estar em qualquer equipe (ou em nenhuma) e continuam vendo e incluindo em todas; a equipe deles só decide os post-its da equipe. Só o Administrador dá o nível de Administrador.</p></div>
         <button class="primary" onClick=${() => setNova(true)}>+ Nova pessoa</button></div>
       <div class="scroll" style="max-height:none;margin-top:10px"><table class="vs-tab vs-usuarios">
-        <colgroup><col style="width:22%" /><col style="width:14%" /><col style="width:14%" /><col style="width:16%" /><col style="width:8%" /><col style="width:10%" /><col style="width:7%" /><col style="width:9%" /></colgroup>
+        <colgroup><col style="width:19%" /><col style="width:12%" /><col style="width:15%" /><col style="width:15%" /><col style="width:8%" /><col style="width:10%" /><col style="width:7%" /><col style="width:14%" /></colgroup>
         <thead><tr><th>Nome</th><th>Usuário</th><th>Nível</th><th>Equipe</th><th class="c">Senha</th>
           <th class="c" title="No dia do aniversário, o app posta um informe para todos (só o dia e o mês)">Aniversário</th>
           <th class="c" title="O programa de backup roda no computador das pessoas marcadas, nos horários escolhidos abaixo">Backup</th><th class="c">Situação</th></tr></thead><tbody>
@@ -135,6 +136,11 @@ function HorariosBackup() {
   useEffect(() => { if (dados) setHoras(dados); }, [dados]);
   const lista = horas || dados || [];
   const marcados = S.pessoas.filter((p) => p.backup && p.ativo);
+  const ult = useRegistrosBackup();
+  const salvarPasta = async (p, v) => {
+    await tentar(() => q(S.sb.from('perfis').update({ backup_pasta: v.trim() }).eq('id', p.id)), 'Pasta do backup salva.').catch(() => {});
+    await carregarBase();
+  };
   const salvar = async (l) => {
     const ord = [...new Set(l)].sort();
     setHoras(ord);
@@ -153,7 +159,16 @@ function HorariosBackup() {
           <option value="">Escolha a hora…</option>${HORAS.filter((h) => !lista.includes(h)).map((h) => html`<option value=${h}>${h}</option>`)}</select>
         <button type="submit" disabled=${!nova}>+ Incluir horário</button></form>` : ''}
     </div>
-    <p class="note">${marcados.length ? 'Marcados: ' + marcados.map((p) => primeiroNome(p.nome) || p.usuario).join(', ') + '.' : 'Ninguém marcado ainda.'}</p>
+    ${marcados.length ? html`<table class="vs-tab vs-usuarios" style="margin-top:12px">
+      <colgroup><col style="width:22%" /><col style="width:38%" /><col style="width:40%" /></colgroup>
+      <thead><tr><th>Pessoa</th><th title="Pasta no computador da pessoa ou na rede, como \\\\servidor\\backup. Em branco: Documentos\\Backup Fiscaliza">Pasta do backup</th><th>Último backup</th></tr></thead><tbody>
+      ${marcados.map((p) => html`<tr><td class="nome">${p.nome || p.usuario}</td>
+        <td>${pode ? html`<input key=${p.id + (p.backup_pasta || '')} defaultValue=${p.backup_pasta || ''} maxlength="260" placeholder="Documentos\\Backup Fiscaliza" spellcheck="false"
+          onChange=${(e) => salvarPasta(p, e.target.value)} />` : p.backup_pasta || html`<span class="muted">Documentos\\Backup Fiscaliza</span>`}</td>
+        <td><${Situacao} r=${ult[p.id]} /></td></tr>`)}
+      </tbody></table>
+      <p class="note">Cada pessoa marcada instala o programa uma vez, no próprio computador: Meu perfil (clique no nome, no alto da tela) → "Baixar o programa". A pasta pode ser da rede (ex.: \\\\servidor\\backup); a pessoa precisa conseguir abrir essa pasta no Windows.</p>`
+      : html`<p class="note">Ninguém marcado ainda.</p>`}
   </div>`;
 }
 

@@ -1,0 +1,144 @@
+// Função do servidor "backup" (Supabase Edge Function): entrega os dados do app ao programa de backup do Windows.
+// Só para quem a Coordenação ou o Administrador marcou com "Backup" em Configurações.
+// Ações (corpo JSON):
+//   { acao: "chave" }  (com o login da pessoa, pelo app) → cria a chave do programa (a anterior deixa de valer) e devolve.
+//   As outras vêm do programa, com o cabeçalho x-backup-chave:
+//   { acao: "plano" }               → horários, pasta, tabelas (com o total de linhas) e arquivos guardados.
+//   { acao: "tabela", nome, pagina } → 1000 linhas da tabela, na ordem da chave.
+//   { acao: "urls", caminhos }      → endereços temporários (1 hora) para baixar até 50 arquivos.
+//   { acao: "fim", situacao, pasta, detalhe } → registra o resultado (instalado, ok ou erro), mostrado em Configurações.
+// Fica de fora o que é particular: recibos da Folha, dados pessoais, Meus documentos do RH, mensagens,
+// post-its pessoais, alertas do Diário, histórico e exclusões.
+import { createClient } from 'npm:@supabase/supabase-js@2';
+
+const CORS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-backup-chave',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+};
+const resp = (corpo: unknown, status = 200) => new Response(JSON.stringify(corpo), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
+
+const URL_SB = Deno.env.get('SUPABASE_URL')!;
+const CHAVE_SERVIDOR = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '';
+const admin = createClient(URL_SB, CHAVE_SERVIDOR, { auth: { persistSession: false } });
+
+// Tabela → [colunas da ordem, filtro]. Só estas entram no backup.
+// deno-lint-ignore no-explicit-any
+const TABELAS: Record<string, { ordem: string[]; colunas?: string; filtro?: (q: any) => any }> = {
+  equipes: { ordem: ['id'] },
+  perfis: { ordem: ['id'], colunas: 'id,nome,usuario,email,nivel,equipe_id,ativo,aniversario,backup,criado_em' },
+  configuracoes: { ordem: ['chave'] },
+  informes: { ordem: ['id'] },
+  informe_reacoes: { ordem: ['informe_id', 'usuario_id'] },
+  avisos: { ordem: ['id'] },
+  postits: { ordem: ['id'], filtro: (q) => q.not('equipe_id', 'is', null) }, // só os da equipe; os pessoais são de quem criou
+  agendamentos: { ordem: ['id'] },
+  retornos: { ordem: ['id'] },
+  normas: { ordem: ['id'] },
+  norma_dispositivos: { ordem: ['id'] },
+  norma_eventos: { ordem: ['id'] },
+  sinonimos: { ordem: ['id'] },
+  legis_fontes: { ordem: ['id'] },
+  areas: { ordem: ['nome'] },
+  arquivos: { ordem: ['id'] },
+  colinhas: { ordem: ['id'] },
+  rh_modelos: { ordem: ['id'] },
+  dom_publicacoes: { ordem: ['id'] },
+  doe_publicacoes: { ordem: ['id'] },
+  enderecos: { ordem: ['id'] },
+  endereco_numeros: { ordem: ['id'] },
+  bairros: { ordem: ['id'] },
+};
+const POR_PAGINA = 1000;
+
+async function sha256(t: string) {
+  const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t));
+  return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join('');
+}
+const novaChave = () => { const b = new Uint8Array(32); crypto.getRandomValues(b); return 'fzb_' + [...b].map((x) => x.toString(16).padStart(2, '0')).join(''); };
+
+type Pessoa = { id: string; nome: string; nivel: string; ativo: boolean; backup: boolean; backup_pasta: string };
+async function pessoaDaChave(req: Request): Promise<Pessoa | null> {
+  const chave = req.headers.get('x-backup-chave') || '';
+  if (!/^fzb_[0-9a-f]{64}$/.test(chave)) return null;
+  const { data: c } = await admin.from('backup_chaves').select('perfil_id').eq('hash', await sha256(chave)).maybeSingle();
+  if (!c) return null;
+  const { data: p } = await admin.from('perfis').select('id,nome,nivel,ativo,backup,backup_pasta').eq('id', c.perfil_id).maybeSingle();
+  return p && p.ativo && p.backup && p.nivel !== 'pendente' ? p as Pessoa : null;
+}
+
+async function colunasDe(nome: string) {
+  const t = TABELAS[nome];
+  if (!t.colunas) return '*';
+  // Coluna que ainda não existe no banco não derruba o backup: tenta com todas e, se der erro, com '*'.
+  const { error } = await admin.from(nome).select(t.colunas).limit(1);
+  return error ? '*' : t.colunas;
+}
+
+async function plano(p: Pessoa) {
+  const { data: cfg } = await admin.from('configuracoes').select('valor').eq('chave', 'backup_horarios').maybeSingle();
+  const tabelas: { nome: string; total: number }[] = [];
+  for (const nome of Object.keys(TABELAS)) {
+    let q = admin.from(nome).select('*', { count: 'exact', head: true });
+    if (TABELAS[nome].filtro) q = TABELAS[nome].filtro!(q);
+    const { count, error } = await q;
+    if (!error) tabelas.push({ nome, total: count || 0 });
+  }
+  const arquivos: { caminho: string; nome: string; pasta: string; aba: string; tamanho: number }[] = [];
+  for (let i = 0; i < 50; i++) {
+    const { data, error } = await admin.from('arquivos').select('caminho,nome,pasta,aba,tamanho').order('id').range(i * 1000, i * 1000 + 999);
+    if (error || !data?.length) break;
+    arquivos.push(...data.map((a: Record<string, unknown>) => ({ caminho: String(a.caminho || ''), nome: String(a.nome || ''), pasta: String(a.pasta || ''), aba: String(a.aba || 'arquivos'), tamanho: Number(a.tamanho || 0) })));
+    if (data.length < 1000) break;
+  }
+  return { pessoa: String(p.nome || '').split(/\s+/)[0], pasta: p.backup_pasta || '', horarios: Array.isArray(cfg?.valor) ? cfg!.valor : ['12:00'], tabelas, arquivos: arquivos.filter((a) => a.caminho) };
+}
+
+async function tabela(nome: string, pagina: number) {
+  const t = TABELAS[nome];
+  if (!t) throw new Error('Tabela fora do backup.');
+  let q = admin.from(nome).select(await colunasDe(nome));
+  for (const o of t.ordem) q = q.order(o);
+  if (t.filtro) q = t.filtro(q);
+  const { data, error } = await q.range(pagina * POR_PAGINA, pagina * POR_PAGINA + POR_PAGINA - 1);
+  if (error) throw new Error(error.message);
+  return { nome, pagina, linhas: data || [], fim: (data || []).length < POR_PAGINA };
+}
+
+Deno.serve(async (req) => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
+  if (req.method !== 'POST') return resp({ erro: 'Use POST.' }, 405);
+  try {
+    const corpo = await req.json().catch(() => ({}));
+    if (corpo.acao === 'chave') {
+      // Pelo app: a pessoa logada, marcada com "Backup", baixa o programa com uma chave nova.
+      const token = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
+      const { data } = token ? await admin.auth.getUser(token) : { data: null };
+      if (!data?.user) return resp({ erro: 'Entre no app para baixar o programa.' }, 401);
+      const { data: p } = await admin.from('perfis').select('id,ativo,backup,nivel').eq('id', data.user.id).maybeSingle();
+      if (!p?.ativo || !p.backup || p.nivel === 'pendente') return resp({ erro: 'Só quem a Coordenação ou o Administrador marcou com "Backup" em Configurações baixa o programa.' }, 403);
+      const chave = novaChave();
+      const { error } = await admin.from('backup_chaves').upsert({ perfil_id: p.id, hash: await sha256(chave), criado_em: new Date().toISOString() });
+      if (error) throw new Error(error.message);
+      return resp({ chave });
+    }
+    const p = await pessoaDaChave(req);
+    if (!p) return resp({ erro: 'Este computador não está liberado para o backup (a caixa "Backup" foi desmarcada ou o programa foi baixado de novo em outro lugar).', desligado: true }, 403);
+    if (corpo.acao === 'plano') return resp(await plano(p));
+    if (corpo.acao === 'tabela') return resp(await tabela(String(corpo.nome || ''), Math.max(0, Math.floor(Number(corpo.pagina) || 0))));
+    if (corpo.acao === 'urls') {
+      const caminhos = (Array.isArray(corpo.caminhos) ? corpo.caminhos : []).map(String).slice(0, 50);
+      const { data, error } = await admin.storage.from('arquivos').createSignedUrls(caminhos, 3600);
+      if (error) throw new Error(error.message);
+      return resp({ urls: (data || []).map((u: { path: string | null; signedUrl: string }) => ({ caminho: u.path, url: u.signedUrl })) });
+    }
+    if (corpo.acao === 'fim') {
+      const situacao = ['ok', 'erro', 'instalado'].includes(corpo.situacao) ? corpo.situacao : 'erro';
+      await admin.from('backup_registros').insert({ perfil_id: p.id, situacao, pasta: String(corpo.pasta || '').slice(0, 300), detalhe: String(corpo.detalhe || '').slice(0, 1000) });
+      return resp({ ok: true });
+    }
+    return resp({ erro: 'Ação desconhecida.' }, 400);
+  } catch (e) {
+    return resp({ erro: (e as Error).message || 'Erro no servidor.' }, 400);
+  }
+});
