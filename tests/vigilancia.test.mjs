@@ -252,3 +252,22 @@ test('Diário dos Municípios: texto dos arquivos originais (Word, LibreOffice, 
   assert.equal(textoLinhasPdf(['DECRETO Nº 1\nABRE CRÉDITO\nno orçamento vigente,\ndestinados a atender\nArt. 2º - Fim.', 'Silvio\nPrefeito']),
     'DECRETO Nº 1\nABRE CRÉDITO no orçamento vigente, destinados a atender\nArt. 2º - Fim.\nSilvio\nPrefeito');
 });
+
+import { organizarPrevisao, horasDoGrafico, tempoDe, nomeDia, diaCurto } from '../public/app/tempo.js';
+test('previsão do tempo: agora, sensação térmica, 24 horas e 8 dias', () => {
+  const time = [], temp = [], chuva = [], vento = [], cod = [], dia = [];
+  for (let d = 19; d <= 20; d++) for (let h = 0; h < 24; h++) { time.push(`2026-12-${d}T${String(h).padStart(2, '0')}:00`); temp.push(20 + h / 2); chuva.push(h); vento.push(5); cod.push(3); dia.push(h >= 6 && h < 19 ? 1 : 0); }
+  const p = organizarPrevisao({
+    current: { time: '2026-12-19T21:15', temperature_2m: 24.4, apparent_temperature: 26.6, relative_humidity_2m: 87, wind_speed_10m: 2.2, weather_code: 0, is_day: 0 },
+    hourly: { time, temperature_2m: temp, precipitation_probability: chuva, wind_speed_10m: vento, weather_code: cod, is_day: dia },
+    daily: { time: ['2026-12-19', '2026-12-20'], weather_code: [95, 3], temperature_2m_max: [33.2, 26], temperature_2m_min: [21, 23.4], precipitation_probability_max: [80, 40] },
+  });
+  assert.deepEqual(p.atual, { quando: '2026-12-19T21:15', temp: 24, sensacao: 27, umidade: 87, vento: 2, codigo: 0, deDia: false, chuva: 21 });
+  assert.deepEqual(p.dias[0], { dia: '2026-12-19', codigo: 95, max: 33, min: 21, chuva: 80 });
+  const h = horasDoGrafico(p);
+  assert.equal(h.length, 24); assert.equal(h[0].t, '2026-12-19T21:00'); assert.equal(h[3].dia, '2026-12-20');
+  const amanha = horasDoGrafico(p, '2026-12-20');
+  assert.equal(amanha.length, 24); assert.equal(amanha[0].hora, 0);
+  assert.equal(tempoDe(0, false)[0], '🌙'); assert.equal(tempoDe(95)[1], 'Trovoadas');
+  assert.equal(nomeDia('2026-12-19'), 'sábado'); assert.equal(diaCurto('2026-12-21'), 'seg.');
+});

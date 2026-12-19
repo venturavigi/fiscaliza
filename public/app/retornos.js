@@ -170,10 +170,10 @@ export function Retornos() {
   const reabrir = async (r) => { await tentar(() => q(S.sb.from('retornos').update({ concluido_em: null }).eq('id', r.id)), 'Retorno reaberto.'); mudou(); };
 
   return html`<div>
-    <div class="vs-kpis">
-      <div class=${'vs-kpi' + (atrasados ? ' ruim' : '')}><small>Em atraso</small><strong>${atrasados}</strong><small>passaram da data de retorno</small></div>
-      <div class="vs-kpi"><small>Próximos 7 dias</small><strong>${semana}</strong><small>vencem até ${dataBR(somaDias(hoje, 7))}</small></div>
-      <div class="vs-kpi"><small>Abertos</small><strong>${lista.filter((r) => !r.concluido_em).length}</strong><small>${veTudo() ? 'de todas as equipes' : 'da sua equipe'}</small></div>
+    <div class="vs-kpis discreto">
+      <div class=${'vs-kpi' + (atrasados ? ' ruim' : '')} title="Passaram da data de retorno"><strong>${atrasados}</strong><b>Em atraso</b><small>· passaram da data</small></div>
+      <div class="vs-kpi" title=${'Vencem até ' + dataBR(somaDias(hoje, 7))}><strong>${semana}</strong><b>Próximos 7 dias</b><small>· até ${dataBR(somaDias(hoje, 7))}</small></div>
+      <div class="vs-kpi"><strong>${lista.filter((r) => !r.concluido_em).length}</strong><b>Abertos</b><small>· ${veTudo() ? 'todas as equipes' : 'da sua equipe'}</small></div>
     </div>
     <div class="panel">
       <div class="vs-cab">

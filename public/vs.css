@@ -53,6 +53,13 @@
 .vs-kpi{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px 16px;box-shadow:var(--shadow)}
 .vs-kpi small{color:var(--muted);font-size:12.5px}
 .vs-kpi strong{display:block;font-size:24px;margin:4px 0 2px;letter-spacing:-.4px}
+/* Resumo discreto (Retornos): uma faixa baixa, número e texto na mesma linha. */
+.vs-kpis.discreto{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.vs-kpis.discreto .vs-kpi{display:flex;align-items:baseline;gap:6px;padding:5px 12px;border-radius:999px;box-shadow:none;background:var(--surface)}
+.vs-kpis.discreto .vs-kpi strong{display:inline;font-size:15px;margin:0;order:-1}
+.vs-kpis.discreto .vs-kpi small{font-size:12px}
+.vs-kpis.discreto .vs-kpi b{font-size:12.5px;font-weight:600}
+.vs-kpis.discreto .vs-kpi.ruim{border-color:color-mix(in srgb,var(--red) 45%,var(--line));background:color-mix(in srgb,var(--red) 7%,var(--surface))}
 .vs-kpi.ruim strong{color:var(--red)}
 .danger-btn{background:var(--surface)}
 
@@ -205,7 +212,7 @@ a.vs-btn:hover{background:var(--surface-2)}
 .vs-teste-erro{color:#dc2626;font-weight:600}
 
 /* Ajustes: Visão geral, Agenda, Retornos, Diário Oficial */
-.vs-visao{grid-template-columns:minmax(0,2fr) minmax(280px,1fr)}
+.vs-visao{grid-template-columns:minmax(0,3fr) minmax(360px,2fr)}
 @media (max-width:900px){.vs-visao{grid-template-columns:1fr}}
 .vs-informes-lista{max-height:70vh;overflow:auto;padding-right:4px}
 .vs-informes{min-height:300px}
@@ -249,18 +256,6 @@ button.vs-ag-cab:hover{filter:brightness(.97);text-decoration:underline}
 .vs-estilo{display:inline-grid!important;place-items:center;width:42px;height:42px;border-radius:12px;border:2px solid transparent;background:color-mix(in srgb,var(--ic) 18%,var(--surface));font-size:20px;cursor:pointer}
 .vs-estilo input{position:absolute;opacity:0;pointer-events:none}
 .vs-estilo.ativo{border-color:var(--ic)}
-.vs-clima{display:flex;flex-direction:column;gap:8px;margin-top:16px;padding:10px 12px;border-top:1px solid var(--line);border-radius:10px;color:var(--text);text-decoration:none}
-.vs-clima:hover{background:var(--surface-2)}
-.vs-clima-rot{font-size:12px;color:var(--muted);font-weight:600}
-.vs-clima-hoje{display:flex;align-items:center;gap:12px}
-.vs-clima-ic{font-size:42px;line-height:1}
-.vs-clima-info{display:flex;flex-direction:column;line-height:1.3;font-size:13px}
-.vs-clima-info>small{color:var(--accent);font-weight:700;font-size:12px}
-.vs-clima-temp{font-size:24px;font-weight:700}
-.vs-clima-temp .muted{font-size:16px;font-weight:600}
-.vs-clima-semana{display:flex;gap:2px;padding-top:6px;border-top:1px dashed var(--line);font-size:11px;color:var(--muted)}
-.vs-clima-dia{flex:1;display:flex;flex-direction:column;align-items:center;min-width:34px;line-height:1.2}
-.vs-clima-dia>span{font-size:13px}
 .vs-postit .vs-pi-eq{position:static;display:inline-block;margin-bottom:2px;padding:1px 7px;border-radius:999px;background:rgba(255,255,255,.55)}
 .vs-botoes-eq{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 12px}
 .vs-botoes-eq button{border-radius:999px;padding:5px 14px;box-shadow:none;font-size:13px}
@@ -606,19 +601,11 @@ button.vs-ag-hora:hover{color:var(--accent);background:color-mix(in srgb,var(--a
 .vs .vs-dom-data{flex-wrap:nowrap;gap:6px}
 .vs .vs-dom-data input{height:36px;width:160px;flex:none}
 /* Painel "Hoje": não aumenta a linha; fica com a altura do quadro de informes (rola por dentro se precisar). */
-.vs-hoje{height:0;min-height:100%;overflow:auto;display:flex;flex-direction:column}
-@media (max-width:900px){.vs-hoje{height:auto;min-height:0}}
+.vs-hoje{display:flex;flex-direction:column}
 .vs-hoje .vs-cab{margin-bottom:0}
-.vs-hoje .vs-clima{margin-top:6px;padding:8px 10px;border-top:0;gap:6px}
-.vs-hoje .vs-clima-ic{font-size:34px}
-.vs-hoje .vs-clima-temp{font-size:21px}
-.vs-hoje .vs-clima-semana{overflow-x:auto}
 .vs-hoje .vs-inmet{margin-top:10px}
-.vs-rio{margin-top:10px;padding-top:10px;border-top:1px solid var(--line);display:grid;gap:4px}
-.vs-rio-links{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12.5px}
 .vs-visao{margin-bottom:16px}
 .vs-visao>.panel{margin-bottom:0}
-.vs-rio-links .link-btn{padding:2px 0}
 
 /* Meu perfil */
 .vs-perfil-grupo{border:1px solid var(--line);border-radius:12px;padding:10px 14px 14px;margin:0 0 12px;min-width:0}
@@ -626,3 +613,46 @@ button.vs-ag-hora:hover{color:var(--accent);background:color-mix(in srgb,var(--a
 .vs-perfil-nome{display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap;margin-top:10px}
 .vs-perfil-nome .vs-campo{flex:1 1 280px;max-width:460px}
 .vs-aniv{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+
+/* Previsão do tempo (Visão Geral), no modelo do quadro de clima do Google. */
+.vs-clima{margin-top:8px;display:flex;flex-direction:column;gap:8px}
+.vs-hoje>*,.vs-clima>*{flex-shrink:0}
+.vs-clima-vazio{padding:10px 0;color:var(--muted);text-decoration:none}
+.vs-clima-topo{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.vs-clima-agora{display:flex;align-items:center;gap:8px;min-width:0}
+.vs-clima-ic{font-size:40px;line-height:1}
+.vs-clima-temp{font-size:40px;font-weight:500;line-height:1;letter-spacing:-1px;display:flex;align-items:flex-start}
+.vs-clima-temp small{font-size:15px;font-weight:500;margin:3px 0 0 2px;letter-spacing:0;color:var(--muted)}
+.vs-clima-det{display:flex;flex-direction:column;white-space:nowrap;font-size:11.5px;color:var(--muted);line-height:1.35;margin-left:2px}
+.vs-clima-onde{display:flex;flex-direction:column;align-items:flex-end;text-align:right;font-size:12.5px;color:var(--muted);line-height:1.35}
+.vs-clima-onde a{font-size:15px;white-space:nowrap;color:var(--text);text-decoration:none;font-weight:600}
+.vs-clima-onde a:hover{text-decoration:underline}
+.vs-clima-onde span:first-letter{text-transform:uppercase}
+.vs-clima-sensacao{align-self:flex-start;font-size:12.5px;padding:3px 10px;border-radius:999px;background:color-mix(in srgb,#f5b400 16%,var(--surface));color:var(--text);border:1px solid color-mix(in srgb,#f5b400 40%,var(--line))}
+.vs-clima-sensacao b{font-size:14px;margin-left:2px}
+.vs-clima-abas{display:flex;gap:0;font-size:13px}
+.vs-clima-abas button{background:none!important;border:0!important;box-shadow:none!important;border-radius:0!important;padding:2px 10px 5px!important;color:var(--muted);border-left:1px solid var(--line)!important;font-weight:500}
+.vs-clima-abas button:first-child{border-left:0!important;padding-left:0!important}
+.vs-clima-abas button.ativo{color:var(--text);box-shadow:inset 0 -3px 0 #f5b400!important}
+.vs-clima-graf{padding-top:4px}
+.vs-clima-area{position:relative;height:74px}
+.vs-clima-area svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.vs-graf-temp polygon{fill:color-mix(in srgb,#f5b400 22%,transparent)}
+.vs-graf-temp polyline{fill:none;stroke:#f5b400;stroke-width:2}
+.vs-graf-vento polygon{fill:color-mix(in srgb,var(--muted) 14%,transparent)}
+.vs-graf-vento polyline{fill:none;stroke:var(--muted);stroke-width:2}
+.vs-graf-chuva rect{fill:#5b9cf6}
+.vs-clima-val{position:absolute;transform:translate(-50%,-125%);font-size:10.5px;font-weight:600;color:var(--muted);white-space:nowrap}
+.vs-clima-horas{position:relative;height:16px;margin-top:4px;font-size:11px;color:var(--muted)}
+.vs-clima-horas span{position:absolute;transform:translateX(-50%);white-space:nowrap}
+.vs-clima-dias{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:2px;margin-top:2px}
+.vs-clima-dia{display:flex!important;flex-direction:column;align-items:center;gap:2px;padding:6px 0!important;background:none!important;border:0!important;box-shadow:none!important;border-radius:10px!important;font-size:12px;color:var(--text);min-width:0}
+.vs-clima-dia:hover{background:var(--surface-2)!important}
+.vs-clima-dia.ativo{background:var(--surface-2)!important}
+.vs-clima-dia-ic{font-size:21px;line-height:1.2}
+.vs-clima-dia b{font-weight:600}
+.vs-clima-dia .muted{font-size:11px}
+/* Diário dos Municípios: exibir só do dia ou contínuo, e o "Mostrar mais 100" no fim da lista. */
+.vs-dom-modo{display:flex;gap:14px;font-size:13px;margin-bottom:4px}
+.vs-dom-modo label{display:flex;align-items:center;gap:5px;cursor:pointer;white-space:nowrap}
+.vs-dom-mais{display:flex;flex-direction:column;align-items:center;gap:4px;padding:14px 0 4px}

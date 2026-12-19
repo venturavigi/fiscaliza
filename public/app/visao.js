@@ -1,7 +1,8 @@
-/* Aba Visão Geral: previsão do tempo, informes gerais (com curtidas), o resumo do dia e os post-its (meus e da equipe). */
+/* Aba Visão Geral: previsão do tempo (tempo.js), informes gerais (com curtidas), o resumo do dia e os post-its (meus e da equipe). */
 import { html, useState, useEffect, S, q, tentar, confirmar, useDados, Autor, Janela, Campo, Etiqueta, equipesGravaveis, souAutor, podeModerar,
   hojeISO, dataBR, deISO, DIAS_SEMANA, nomePessoa, nomeEquipe, funcao, msgErro, toast, quandoBR } from './base.js?v=6';
 import { carregar as carregarMensagens, marcarLida, CORES_MSG } from './mensagens.js?v=4';
+import { URL_TEMPO, organizarPrevisao, horasDoGrafico, tempoDe, nomeDia, diaCurto } from './tempo.js?v=1';
 
 const CORES = { amarelo: '#fde68a', verde: '#bbf7d0', azul: '#bfdbfe', rosa: '#fbcfe8', laranja: '#fed7aa', vermelho: '#fca5a5' };
 const podeMexer = (r) => souAutor(r) || podeModerar();
@@ -87,26 +88,14 @@ function Informes() {
   </div>`;
 }
 
-/* Previsão do tempo de Indaial para hoje, com as horas até as 17h (Open-Meteo, sem cadastro; só as coordenadas da cidade são enviadas). */
-const TEMPO = { 0: ['☀️', 'Céu limpo'], 1: ['🌤️', 'Poucas nuvens'], 2: ['⛅', 'Parcialmente nublado'], 3: ['☁️', 'Nublado'], 45: ['🌫️', 'Neblina'], 48: ['🌫️', 'Neblina'],
-  51: ['🌦️', 'Garoa fraca'], 53: ['🌦️', 'Garoa'], 55: ['🌧️', 'Garoa forte'], 61: ['🌦️', 'Chuva fraca'], 63: ['🌧️', 'Chuva'], 65: ['🌧️', 'Chuva forte'],
-  80: ['🌦️', 'Pancadas de chuva'], 81: ['🌧️', 'Pancadas de chuva'], 82: ['⛈️', 'Pancadas fortes'], 95: ['⛈️', 'Trovoadas'], 96: ['⛈️', 'Trovoadas com granizo'], 99: ['⛈️', 'Trovoadas com granizo'] };
-const URL_TEMPO = 'https://api.open-meteo.com/v1/forecast?latitude=-26.8978&longitude=-49.2317&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max'
-  + '&hourly=temperature_2m,precipitation_probability,weather_code&timezone=America%2FSao_Paulo&forecast_days=1';
-export const ATE_HORA = 17;
-/* Organiza a resposta do Open-Meteo: o dia de hoje e as horas de hoje até as 17h. */
-export function organizarPrevisao(j) {
-  const d = j.daily, h = j.hourly || { time: [] };
-  const dia = d.time.length ? { dia: d.time[0], codigo: d.weather_code[0], max: Math.round(d.temperature_2m_max[0]), min: Math.round(d.temperature_2m_min[0]), chuva: d.precipitation_probability_max?.[0] } : null;
-  const horas = h.time.map((t, i) => ({ t, hora: Number(t.slice(11, 13)), codigo: h.weather_code[i], temp: Math.round(h.temperature_2m[i]), chuva: h.precipitation_probability?.[i] }))
-    .filter((x) => dia && x.t.slice(0, 10) === dia.dia && x.hora <= ATE_HORA);
-  return { dia, horas };
-}
-async function previsao() {
-  try { const c = JSON.parse(sessionStorage.getItem('vs_tempo_hoje') || 'null'); if (c && Date.now() - c.t < 1800000) return c.d; } catch (e) { /* sem cache */ }
+/* Previsão do tempo de Indaial, no modelo do quadro de clima do Google: agora, sensação térmica, gráfico por hora
+   (temperatura, chuva ou vento) e os próximos 8 dias. Atualiza sozinha a cada hora. */
+const UMA_HORA = 3600000;
+async function previsao(forcar) {
+  try { const c = JSON.parse(sessionStorage.getItem('vs_tempo_v2') || 'null'); if (!forcar && c && Date.now() - c.t < UMA_HORA - 60000) return c.d; } catch (e) { /* sem cache */ }
   const r = await fetch(URL_TEMPO); if (!r.ok) throw new Error('sem previsão');
   const d = organizarPrevisao(await r.json());
-  try { sessionStorage.setItem('vs_tempo_hoje', JSON.stringify({ t: Date.now(), d })); } catch (e) { /* sem espaço */ }
+  try { sessionStorage.setItem('vs_tempo_v2', JSON.stringify({ t: Date.now(), d })); } catch (e) { /* sem espaço */ }
   return d;
 }
 /* Avisos meteorológicos do INMET para Indaial (lidos pela função do servidor; guardados 10 minutos nesta aba). */
@@ -134,47 +123,68 @@ function AlertasInmet() {
 }
 
 const CLIMATEMPO = 'https://www.climatempo.com.br/previsao-do-tempo/cidade/378/indaial-sc';
-/* No fim do painel "Hoje": a previsão do dia e, menores, as horas de agora até as 17h.
-   Clicar abre a previsão completa de Indaial no Climatempo (nova aba). */
-function Tempo() {
-  const [p, setP] = useState(null), [erro, setErro] = useState(false);
-  useEffect(() => { let vivo = true; previsao().then((d) => vivo && setP(d)).catch(() => vivo && setErro(true)); return () => { vivo = false; }; }, []);
-  const h = p?.dia && p.dia.dia === hojeISO() ? p.dia : null;
-  const agora = new Date().getHours();
-  const horas = h ? p.horas.filter((x) => x.hora >= agora) : [];
-  const [icH, txtH] = h ? TEMPO[h.codigo] || ['🌡️', ''] : [];
-  return html`<a class="vs-clima" href=${CLIMATEMPO} target="_blank" rel="noopener noreferrer" title="Abrir a previsão completa de Indaial no Climatempo">
-    <span class="vs-clima-rot">Tempo em Indaial hoje ↗</span>
-    ${erro ? html`<small class="muted">Ver previsão no Climatempo</small>` : !p ? html`<small class="muted">Carregando…</small>` : !h ? html`<small class="muted">Ver previsão no Climatempo</small>` : html`
-      <div class="vs-clima-hoje">
-        <span class="vs-clima-ic">${icH}</span>
-        <div class="vs-clima-info">
-          <b class="vs-clima-temp">${h.max}° <span class="muted">/ ${h.min}°</span></b>
-          <span>${txtH}${h.chuva != null ? html` · 💧 ${h.chuva}% de chuva` : ''}</span>
-        </div>
-      </div>
-      ${horas.length ? html`<div class="vs-clima-semana">${horas.map((x) => {
-        const [ic, txt] = TEMPO[x.codigo] || ['🌡️', ''];
-        return html`<span class="vs-clima-dia" title=${txt + (x.chuva != null ? ' · chance de chuva ' + x.chuva + '%' : '')}>
-          <small>${x.hora}h</small><span>${ic}</span><small>${x.temp}°</small></span>`; })}</div>`
-        : html`<small class="muted">Previsão por hora só até as ${ATE_HORA}h.</small>`}`}
-  </a>`;
+const GRAFICOS = [['temp', 'Temperatura'], ['chuva', 'Chuva'], ['vento', 'Vento']];
+/* Gráfico das 24 horas: a linha e a área em SVG; os números e as horas por cima, em HTML (não esticam). */
+function GraficoHoras({ horas, tipo }) {
+  if (!horas.length) return html`<small class="muted">Sem previsão por hora.</small>`;
+  const n = horas.length, xs = (i) => (n === 1 ? 50 : 4 + (i / (n - 1)) * 92); // margem nas pontas para os números
+  const valor = (x) => (tipo === 'temp' ? x.temp : tipo === 'chuva' ? x.chuva : x.vento) ?? 0;
+  const vs = horas.map(valor);
+  let lo = Math.min(...vs), hi = Math.max(...vs);
+  if (tipo === 'chuva') { lo = 0; hi = 100; } else if (tipo === 'vento') { lo = 0; hi = Math.max(hi, 10); } else { lo -= 2; hi += 2; }
+  // 0 a 100, de cima para baixo, deixando espaço para os números; na chuva, 0% fica sem barra.
+  const ys = (v) => (tipo === 'chuva' ? 100 - v * 0.72 : 92 - ((v - lo) / (hi - lo || 1)) * 62);
+  const marca = (i) => i % 3 === 0;
+  const linha = horas.map((x, i) => `${xs(i).toFixed(2)},${ys(valor(x)).toFixed(2)}`).join(' ');
+  const rot = (x) => (tipo === 'temp' ? x.temp + '' : tipo === 'chuva' ? (x.chuva ?? 0) + '%' : (x.vento ?? 0) + ' km/h');
+  return html`<div class=${'vs-clima-graf vs-graf-' + tipo}>
+    <div class="vs-clima-area">
+      <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+        ${tipo === 'chuva' ? horas.map((x, i) => html`<rect x=${xs(i) - 50 / n} width=${(100 / n) * 0.7} y=${ys(valor(x))} height=${100 - ys(valor(x))} />`)
+          : html`<polygon points=${`0,100 0,${ys(valor(horas[0])).toFixed(2)} ${linha} 100,${ys(valor(horas[n - 1])).toFixed(2)} 100,100`} /><polyline points=${`0,${ys(valor(horas[0])).toFixed(2)} ${linha} 100,${ys(valor(horas[n - 1])).toFixed(2)}`} vector-effect="non-scaling-stroke" />`}
+      </svg>
+      ${horas.map((x, i) => marca(i) ? html`<span class="vs-clima-val" style=${`left:${xs(i)}%;top:${ys(valor(x))}%`}>${rot(x)}</span>` : '')}
+    </div>
+    <div class="vs-clima-horas">${horas.map((x, i) => marca(i) ? html`<span style=${'left:' + xs(i) + '%'}>${String(x.hora).padStart(2, '0')}:00</span>` : '')}</div>
+  </div>`;
 }
 
-/* Rio Itajaí-Açu em Indaial: não há leitura pública aberta da régua de Indaial que o app possa ler sozinho,
-   por isso o quadro leva às fontes oficiais (Defesa Civil de Indaial e Defesa Civil de SC). */
-const RIO_COTAS = 'https://indaial.atende.net/cidadao/pagina/cotas-de-enchente';
-const RIO_DEFESA = 'https://indaial.atende.net/cidadao/pagina/defesa-civil';
-const RIO_MAPA_SC = 'https://monitoramento.defesacivil.sc.gov.br/';
-function Rio() {
-  return html`<div class="vs-rio">
-    <div class="vs-inmet-cab"><span>🌊 Rio Itajaí-Açu · Indaial</span></div>
-    <small class="muted">Nível do rio e avisos de cheia pela Defesa Civil.</small>
-    <div class="vs-rio-links">
-      <a href=${RIO_MAPA_SC} target="_blank" rel="noopener noreferrer" class="link-btn">Nível agora (Defesa Civil SC) ↗</a>
-      <a href=${RIO_DEFESA} target="_blank" rel="noopener noreferrer" class="link-btn">Defesa Civil de Indaial ↗</a>
-      <a href=${RIO_COTAS} target="_blank" rel="noopener noreferrer" class="link-btn">Cotas de enchente ↗</a>
+function Tempo() {
+  const [p, setP] = useState(null), [erro, setErro] = useState(false), [tipo, setTipo] = useState('temp'), [dia, setDia] = useState(null);
+  useEffect(() => {
+    let vivo = true;
+    const ler = (forcar) => previsao(forcar).then((d) => { if (vivo) { setP(d); setErro(false); } }).catch(() => vivo && setErro(true));
+    ler(false);
+    const t = setInterval(() => ler(true), UMA_HORA); // a cada hora busca de novo
+    return () => { vivo = false; clearInterval(t); };
+  }, []);
+  if (erro && !p) return html`<a class="vs-clima vs-clima-vazio" href=${CLIMATEMPO} target="_blank" rel="noopener noreferrer">Não consegui ler a previsão agora. Ver no Climatempo ↗</a>`;
+  if (!p?.atual) return html`<div class="vs-clima vs-clima-vazio"><small class="muted">Carregando a previsão…</small></div>`;
+  const a = p.atual, hoje = a.quando.slice(0, 10), escolhido = dia && dia !== hoje ? p.dias.find((x) => x.dia === dia) : null;
+  const [ic, txt] = escolhido ? tempoDe(escolhido.codigo) : tempoDe(a.codigo, a.deDia);
+  const horas = horasDoGrafico(p, escolhido?.dia);
+  return html`<div class="vs-clima">
+    <div class="vs-clima-topo">
+      <div class="vs-clima-agora">
+        <span class="vs-clima-ic" title=${txt}>${ic}</span>
+        ${escolhido ? html`<b class="vs-clima-temp">${escolhido.max}<small>°C</small></b>
+          <div class="vs-clima-det"><span>Mínima: ${escolhido.min}°</span>${escolhido.chuva != null ? html`<span>Chuva: ${escolhido.chuva}%</span>` : ''}</div>`
+        : html`<b class="vs-clima-temp">${a.temp}<small>°C</small></b>
+          <div class="vs-clima-det">${a.chuva != null ? html`<span>Chuva: ${a.chuva}%</span>` : ''}<span>Umidade: ${a.umidade}%</span><span>Vento: ${a.vento} km/h</span></div>`}
+      </div>
+      <div class="vs-clima-onde">
+        <a href=${CLIMATEMPO} target="_blank" rel="noopener noreferrer" title="Abrir a previsão completa de Indaial no Climatempo">Tempo em Indaial ↗</a>
+        <span>${escolhido ? nomeDia(escolhido.dia) : nomeDia(hoje) + ', ' + a.quando.slice(11, 13) + ':00'}</span>
+        <span>${txt}</span>
+      </div>
     </div>
+    ${!escolhido && a.sensacao != null ? html`<div class="vs-clima-sensacao" title="Como o corpo sente a temperatura, com a umidade e o vento">Sensação térmica <b>${a.sensacao}°</b></div>` : ''}
+    <div class="vs-clima-abas" role="tablist">${GRAFICOS.map(([k, nome]) => html`<button type="button" role="tab" aria-selected=${tipo === k} class=${tipo === k ? 'ativo' : ''} onClick=${() => setTipo(k)}>${nome}</button>`)}</div>
+    <${GraficoHoras} horas=${horas} tipo=${tipo} />
+    <div class="vs-clima-dias">${p.dias.map((x) => {
+      const [icD, txtD] = tempoDe(x.codigo), ativo = (escolhido?.dia || hoje) === x.dia;
+      return html`<button type="button" class=${'vs-clima-dia' + (ativo ? ' ativo' : '')} title=${txtD + (x.chuva != null ? ' · chuva ' + x.chuva + '%' : '')} onClick=${() => setDia(x.dia === hoje ? null : x.dia)}>
+        <span>${diaCurto(x.dia)}</span><span class="vs-clima-dia-ic">${icD}</span><span><b>${x.max}°</b> <span class="muted">${x.min}°</span></span></button>`; })}</div>
   </div>`;
 }
 
@@ -238,7 +248,6 @@ function ResumoDia() {
   return html`<div class="panel vs-hoje">
     <div class="vs-cab"><h2>Hoje, ${dataBR(hojeISO())}</h2></div>
     <${Tempo} />
-    <${Rio} />
     <${AlertasInmet} />
   </div>`;
 }
