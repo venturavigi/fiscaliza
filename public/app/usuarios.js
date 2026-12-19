@@ -1,7 +1,7 @@
 /* Aba Configurações (só Administrativo, Coordenação e Administrador): pessoas, senhas, equipes e histórico (só Administrador). As ruas ficam na aba Ruas. */
-import { html, useState, useEffect, S, q, tentar, confirmar, useDados, carregarBase, Janela, Campo, NIVEIS, podeModerar, quandoBR, dataBR, toast, msgErro, funcao, ICONES_EQUIPE, IconeEquipe, sugerirIcone } from './base.js?v=7';
+import { html, useState, useEffect, S, q, tentar, confirmar, useDados, carregarBase, Janela, Campo, NIVEIS, podeModerar, quandoBR, dataBR, toast, msgErro, funcao, ICONES_EQUIPE, IconeEquipe, sugerirIcone, pessoasVisiveis } from './base.js?v=8';
 import { sugerirUsuario } from './regras.js?v=4';
-import { useRegistrosBackup, Situacao } from './backup.js?v=2';
+import { useRegistrosBackup, Situacao, PastaDoBackup } from './backup.js?v=3';
 
 export const SENHA_PADRAO = '12345678';
 
@@ -81,8 +81,8 @@ function Pessoas() {
     if (p.ativo && !(await confirmar(`Desativar ${p.nome || p.email}? A pessoa não verá mais nada do app (a Folha dela continua guardada).`, { ok: 'Desativar', danger: true }))) return;
     mudar(p, 'ativo', !p.ativo);
   };
-  const pend = S.pessoas.filter((p) => p.nivel === 'pendente' && p.ativo);
-  const outros = S.pessoas.filter((p) => !(p.nivel === 'pendente' && p.ativo));
+  const pend = pessoasVisiveis().filter((p) => p.nivel === 'pendente' && p.ativo);
+  const outros = pessoasVisiveis().filter((p) => !(p.nivel === 'pendente' && p.ativo));
   const niveis = Object.entries(NIVEIS).filter(([k]) => k !== 'pendente' && (souAdmin || k !== 'administrador'));
   return html`<div>
     ${pend.length ? html`<div class="panel" style="border-color:var(--accent)">
@@ -135,7 +135,7 @@ function HorariosBackup() {
   const [horas, setHoras] = useState(null), [nova, setNova] = useState('');
   useEffect(() => { if (dados) setHoras(dados); }, [dados]);
   const lista = horas || dados || [];
-  const marcados = S.pessoas.filter((p) => p.backup && p.ativo);
+  const marcados = pessoasVisiveis().filter((p) => p.backup && p.ativo);
   const ult = useRegistrosBackup();
   const salvar = async (l) => {
     const ord = [...new Set(l)].sort();
@@ -145,7 +145,7 @@ function HorariosBackup() {
   const incluir = (e) => { e.preventDefault(); if (!/^\d{2}:\d{2}$/.test(nova) || lista.includes(nova)) return; if (lista.length >= 6) { toast('No máximo 6 horários.'); return; } salvar([...lista, nova]); setNova(''); };
   return html`<div class="panel">
     <h2>Backup</h2>
-    <p class="note">Marque na coluna "Backup" quem guarda a cópia de segurança no próprio computador. Não precisa instalar nada: com o Fiscaliza aberto no Chrome ou no Edge, o backup sai sozinho nos horários abaixo, todo dia, na pasta que a pessoa escolheu.
+    <p class="note">Marque na coluna "Backup" quem guarda a cópia de segurança no próprio computador. Não precisa instalar nada: com o Fiscaliza aberto no Chrome ou no Edge, o backup sai sozinho nos horários abaixo, todo dia, na pasta escolhida aqui embaixo (só Administrativo, Coordenação e Administrador escolhem).
       ${pode ? '' : ' Só a Coordenação e o Administrador mudam os horários e as pessoas marcadas.'}</p>
     <div class="vs-backup-horas">
       <b>Horários:</b>
@@ -161,27 +161,57 @@ function HorariosBackup() {
       ${marcados.map((p) => html`<tr><td class="nome">${p.nome || p.usuario}</td>
         <td><${Situacao} r=${ult[p.id]} /></td></tr>`)}
       </tbody></table>
-      <p class="note">Cada pessoa marcada escolhe a pasta uma vez, no próprio computador: Meu perfil (clique no nome, no alto da tela) → "Escolher a pasta". Pode ser uma pasta da rede que apareça no Windows.</p>`
+      <p class="note">O backup guarda só as informações do app: Retornos e Agenda em Excel (um arquivo por equipe, com o nome da equipe), os arquivos da Legislação sempre em PDF, os arquivos da aba Arquivos e as colinhas em PDF.</p>`
       : html`<p class="note">Ninguém marcado ainda.</p>`}
+    <${PastaDoBackup} />
   </div>`;
 }
 
 function Equipes() {
   const [form, setForm] = useState(null);
-  const sem = S.pessoas.filter((p) => p.ativo && p.nivel === 'fiscal' && !p.equipe_id);
+  const sem = pessoasVisiveis().filter((p) => p.ativo && p.nivel === 'fiscal' && !p.equipe_id);
+  // Arrastar uma pessoa para outra equipe (ou para "Sem equipe") muda a equipe dela.
+  const [arrastando, setArrastando] = useState(null), [sobre, setSobre] = useState(undefined);
+  const souAdmin = S.perfil?.nivel === 'administrador';
+  const podeMover = (p) => p && (souAdmin || p.nivel !== 'administrador');
+  const soltar = async (ev, equipeId) => {
+    ev.preventDefault(); setSobre(undefined);
+    const p = S.pessoas.find((x) => x.id === (ev.dataTransfer.getData('text/x-pessoa') || arrastando));
+    setArrastando(null);
+    if (!podeMover(p) || (p.equipe_id || null) === equipeId) return;
+    const nomeEq = equipeId ? S.equipes.find((e) => e.id === equipeId)?.nome : '';
+    await tentar(() => q(S.sb.from('perfis').update({ equipe_id: equipeId }).eq('id', p.id)), `${p.nome || p.usuario} ${equipeId ? 'agora está na equipe ' + nomeEq : 'ficou sem equipe'}.`).catch(() => {});
+    await carregarBase();
+  };
+  const alvo = (equipeId) => ({
+    onDragOver: (ev) => { if (!arrastando) return; ev.preventDefault(); ev.dataTransfer.dropEffect = 'move'; if (sobre !== equipeId) setSobre(equipeId); },
+    onDragLeave: (ev) => { if (!ev.currentTarget.contains(ev.relatedTarget)) setSobre(undefined); },
+    onDrop: (ev) => soltar(ev, equipeId),
+  });
+  const item = (p, cor) => html`<li draggable=${podeMover(p) ? 'true' : 'false'} class=${'vs-arrastavel' + (arrastando === p.id ? ' arrastando' : '')}
+      title="Segure e arraste para outra equipe"
+      onDragStart=${(ev) => { ev.dataTransfer.setData('text/x-pessoa', p.id); ev.dataTransfer.effectAllowed = 'move'; setArrastando(p.id); }}
+      onDragEnd=${() => { setArrastando(null); setSobre(undefined); }}>
+    <span class="vs-ini" style=${'background:' + cor}>${(p.nome || '?')[0].toUpperCase()}</span>
+    <span>${p.nome || p.usuario}</span><small class="muted">${NIVEIS[p.nivel]}</small></li>`;
+  const semEquipe = pessoasVisiveis().filter((p) => !p.equipe_id && p.ativo && p.nivel !== 'pendente');
   return html`<div class="panel">
-    <div class="vs-cab"><div><h2>Equipes</h2><p class="note">Áreas de atuação. Cada Fiscal fica em uma equipe; quem vê todas as equipes pode estar em uma ou em nenhuma.</p></div>
+    <div class="vs-cab"><div><h2>Equipes</h2><p class="note">Áreas de atuação. Cada Fiscal fica em uma equipe; quem vê todas as equipes pode estar em uma ou em nenhuma.
+      Para mudar alguém de equipe, segure o nome com o mouse e arraste para a outra equipe.</p></div>
       <button class="primary" onClick=${() => setForm({})}>+ Nova equipe</button></div>
     <div class="vs-equipes">
       ${S.equipes.map((e) => {
-        const membros = S.pessoas.filter((p) => p.equipe_id === e.id && p.ativo && p.nivel !== 'pendente');
-        return html`<div class="vs-equipe" style=${'--tag:' + e.cor}>
-          <div class="vs-equipe-top"><${IconeEquipe} icone=${e.icone} tamanho="20" /><b>${e.nome}</b><span>${membros.length} pessoa(s)</span>
+        const membros = pessoasVisiveis().filter((p) => p.equipe_id === e.id && p.ativo && p.nivel !== 'pendente');
+        return html`<div class=${'vs-equipe' + (sobre === e.id ? ' soltar' : '')} style=${'--tag:' + e.cor} ...${alvo(e.id)}>
+          <div class="vs-equipe-top"><b>${e.nome}</b><span>${membros.length} pessoa(s)</span>
             <button class="link-btn" onClick=${() => setForm(e)}>Editar</button></div>
-          <ul>${membros.length ? membros.map((p) => html`<li><span class="vs-ini" style=${'background:' + e.cor}>${(p.nome || '?')[0].toUpperCase()}</span>
-            <span>${p.nome || p.usuario}</span><small class="muted">${NIVEIS[p.nivel]}</small></li>`) : html`<li class="muted">Ninguém ainda.</li>`}</ul>
+          <ul>${membros.length ? membros.map((p) => item(p, e.cor)) : html`<li class="muted">Ninguém ainda.</li>`}</ul>
         </div>`;
       })}
+      <div class=${'vs-equipe vs-sem-equipe' + (sobre === null ? ' soltar' : '')} style="--tag:#94a3b8" ...${alvo(null)}>
+        <div class="vs-equipe-top"><b>Sem equipe</b><span>${semEquipe.length} pessoa(s)</span></div>
+        <ul>${semEquipe.length ? semEquipe.map((p) => item(p, '#94a3b8')) : html`<li class="muted">Ninguém.</li>`}</ul>
+      </div>
     </div>
     ${sem.length ? html`<p class="note red">Fiscais sem equipe: ${sem.map((p) => p.nome || p.usuario).join(', ')}.</p>` : ''}
     ${form ? html`<${FormEquipe} e=${form} onFechar=${() => setForm(null)} />` : ''}

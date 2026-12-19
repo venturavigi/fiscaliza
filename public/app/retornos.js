@@ -1,12 +1,12 @@
 /* Aba Retornos: a planilha de controle, com a Situação calculada todo dia. A linha fica vermelha só quando atrasa. */
 import { html, useState, S, q, carregarBase, tentar, confirmar, useDados, Autor, Janela, Campo, SeletorEquipe, Etiqueta, veTudo, equipesGravaveis,
-  hojeISO, somaDias, dataBR, nomePessoa, CampoEndereco, LinkMapa, BotoesEquipe, CampoData } from './base.js?v=7';
+  hojeISO, somaDias, dataBR, nomePessoa, CampoEndereco, LinkMapa, BotoesEquipe, CampoData, pessoasVisiveis } from './base.js?v=8';
 import { situacao, ordenarRetornos, lerPlanilha } from './regras.js?v=4';
 
 const mudou = () => dispatchEvent(new Event('vs-retornos-mudou'));
 
 function Fiscais({ equipeId, valor, onTroca }) {
-  const lista = S.pessoas.filter((p) => p.ativo && p.nivel !== 'pendente' && (!equipeId || p.equipe_id === equipeId || p.nivel !== 'fiscal'));
+  const lista = pessoasVisiveis().filter((p) => p.ativo && p.nivel !== 'pendente' && (!equipeId || p.equipe_id === equipeId || p.nivel !== 'fiscal'));
   return html`<select value=${valor || ''} onChange=${(e) => onTroca(e.target.value || null)}>
     <option value="">— ninguém —</option>${lista.map((p) => html`<option value=${p.id}>${p.nome || p.email}</option>`)}</select>`;
 }

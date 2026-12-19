@@ -3,7 +3,7 @@
 // Ações (corpo JSON), com o login da pessoa (ou o cabeçalho x-backup-chave, de um programa com chave própria):
 //   { acao: "chave" }  (só com o login) → cria uma chave para programa (a anterior deixa de valer) e devolve.
 //   { acao: "plano" }               → horários, pasta, tabelas (com o total de linhas) e arquivos guardados.
-//   { acao: "tabela", nome, pagina } → 1000 linhas da tabela, na ordem da chave.
+//   { acao: "tabela", nome, pagina } → uma página da tabela (1000 linhas; menos nas de texto grande), na ordem da chave.
 //   { acao: "urls", caminhos }      → endereços temporários (1 hora) para baixar até 50 arquivos.
 //   { acao: "fim", situacao, pasta, detalhe } → registra o resultado (instalado, ok ou erro), mostrado em Configurações.
 // Fica de fora o que é particular: recibos da Folha, dados pessoais, Meus documentos do RH, mensagens,
@@ -23,7 +23,7 @@ const admin = createClient(URL_SB, CHAVE_SERVIDOR, { auth: { persistSession: fal
 
 // Tabela → [colunas da ordem, filtro]. Só estas entram no backup.
 // deno-lint-ignore no-explicit-any
-const TABELAS: Record<string, { ordem: string[]; colunas?: string; filtro?: (q: any) => any }> = {
+const TABELAS: Record<string, { ordem: string[]; colunas?: string; filtro?: (q: any) => any; porPagina?: number }> = {
   equipes: { ordem: ['id'] },
   perfis: { ordem: ['id'], colunas: 'id,nome,usuario,email,nivel,equipe_id,ativo,aniversario,backup,criado_em' },
   configuracoes: { ordem: ['chave'] },
@@ -33,15 +33,15 @@ const TABELAS: Record<string, { ordem: string[]; colunas?: string; filtro?: (q: 
   postits: { ordem: ['id'], filtro: (q) => q.not('equipe_id', 'is', null) }, // só os da equipe; os pessoais são de quem criou
   agendamentos: { ordem: ['id'] },
   retornos: { ordem: ['id'] },
-  normas: { ordem: ['id'] },
+  normas: { ordem: ['id'], porPagina: 100 },
   norma_dispositivos: { ordem: ['id'] },
   norma_eventos: { ordem: ['id'] },
   sinonimos: { ordem: ['id'] },
   legis_fontes: { ordem: ['id'] },
   areas: { ordem: ['nome'] },
-  arquivos: { ordem: ['id'] },
+  arquivos: { ordem: ['id'], porPagina: 40 }, // o texto lido de cada arquivo pode ser grande
   arquivo_pastas: { ordem: ['nome'] },
-  colinhas: { ordem: ['id'] },
+  colinhas: { ordem: ['id'], porPagina: 100 },
   rh_modelos: { ordem: ['id'] },
   dom_publicacoes: { ordem: ['id'] },
   doe_publicacoes: { ordem: ['id'] },
@@ -108,9 +108,10 @@ async function tabela(nome: string, pagina: number) {
   let q = admin.from(nome).select(await colunasDe(nome));
   for (const o of t.ordem) q = q.order(o);
   if (t.filtro) q = t.filtro(q);
-  const { data, error } = await q.range(pagina * POR_PAGINA, pagina * POR_PAGINA + POR_PAGINA - 1);
+  const n = t.porPagina || POR_PAGINA;
+  const { data, error } = await q.range(pagina * n, pagina * n + n - 1);
   if (error) throw new Error(error.message);
-  return { nome, pagina, linhas: data || [], fim: (data || []).length < POR_PAGINA };
+  return { nome, pagina, por_pagina: n, linhas: data || [], fim: (data || []).length < n };
 }
 
 Deno.serve(async (req) => {

@@ -1,6 +1,6 @@
 /* Mensagens entre usuários: envelope no topo com o número de não lidas, caixa de recebidas e enviadas e nova mensagem
    (para uma pessoa, uma equipe ou todos). Não é conversa: para responder, envia outra mensagem. */
-import { html, useState, useMemo, S, q, useDados, Janela, Campo, nomePessoa, nomeCompleto, nomeEquipe, quandoBR, toast, msgErro, confirmar, tentar } from './base.js?v=7';
+import { html, useState, useMemo, S, pessoasVisiveis, q, useDados, Janela, Campo, nomePessoa, nomeCompleto, nomeEquipe, quandoBR, toast, msgErro, confirmar, tentar } from './base.js?v=8';
 
 const ENVELOPE = 'M3 6h18v12H3zM3 7l9 7 9-7';
 /* Cores do aviso que aparece na Visão Geral de quem recebe (as mesmas dos post-its). */
@@ -27,7 +27,7 @@ export async function carregar() {
   return { recebidas, enviadas };
 }
 
-const ativos = () => S.pessoas.filter((p) => p.ativo !== false && p.nivel && p.nivel !== 'pendente');
+const ativos = () => pessoasVisiveis().filter((p) => p.ativo !== false && p.nivel && p.nivel !== 'pendente');
 /* Quem deve receber a mensagem (para mostrar ao remetente quem já leu). */
 function destinatarios(m) {
   if (m.destino === 'pessoa') return S.pessoas.filter((p) => p.id === m.para_pessoa);

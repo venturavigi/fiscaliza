@@ -691,7 +691,7 @@ button.vs-ag-hora:hover{color:var(--accent);background:color-mix(in srgb,var(--a
 .vs-texto mark.atual{background:#f97316;color:#fff;box-shadow:0 0 0 2px #f97316}
 
 /* Barra de progresso do canto inferior (progresso.js) */
-.vs-progresso{position:fixed;right:18px;bottom:18px;z-index:9999;display:flex;flex-direction:column;gap:6px;min-width:210px;max-width:min(320px,calc(100vw - 36px));padding:10px 14px 12px;border-radius:12px;background:var(--surface);color:var(--text);border:1px solid var(--line);box-shadow:0 8px 26px rgba(0,0,0,.18);font-size:12.5px;font-weight:600;opacity:0;transform:translateY(10px);pointer-events:none;transition:opacity .18s,transform .18s}
+.vs-progresso{position:fixed;right:18px;bottom:18px;z-index:9999;display:flex;flex-direction:column;gap:6px;min-width:210px;max-width:min(380px,calc(100vw - 36px));padding:10px 14px 12px;border-radius:12px;background:var(--surface);color:var(--text);border:1px solid var(--line);box-shadow:0 8px 26px rgba(0,0,0,.18);font-size:12.5px;font-weight:600;opacity:0;transform:translateY(10px);pointer-events:none;transition:opacity .18s,transform .18s}
 .vs-progresso.vis{opacity:1;transform:none}
 .vs-progresso-barra{position:relative;display:block;height:5px;border-radius:999px;overflow:hidden;background:color-mix(in srgb,var(--accent) 16%,transparent)}
 .vs-progresso-barra i{position:absolute;top:0;bottom:0;left:-40%;width:40%;border-radius:999px;background:linear-gradient(90deg,var(--accent),color-mix(in srgb,var(--accent) 55%,#22d3ee));animation:vs-prog 1.15s ease-in-out infinite}
@@ -740,3 +740,15 @@ button.vs-ag-hora:hover{color:var(--accent);background:color-mix(in srgb,var(--a
 .vs-backup-topo{font-size:13px;white-space:nowrap}
 button.vs-backup-permitir{background:#facc15;color:#3b2f00;border-color:#eab308;font-weight:600}
 .vs-backup-botoes{display:flex;flex-direction:column;gap:8px;align-items:stretch}
+.vs-progresso{pointer-events:none}
+.vs-progresso.vis{pointer-events:auto}
+.vs-progresso-linha{display:flex;align-items:center;gap:10px;justify-content:space-between}
+.vs-progresso-txt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.vs-progresso-cancelar{flex:none;padding:2px 9px;font-size:12px;font-weight:600;border-radius:8px}
+.vs-progresso-cancelar[hidden]{display:none}
+.vs-equipe li.vs-arrastavel[draggable="true"]{cursor:grab;border-radius:8px;padding:2px 4px;margin:0 -4px}
+.vs-equipe li.vs-arrastavel[draggable="true"]:hover{background:color-mix(in srgb,var(--tag) 12%,transparent)}
+.vs-equipe li.arrastando{opacity:.45}
+.vs-equipe.soltar{outline:2px dashed var(--tag);outline-offset:2px;background:color-mix(in srgb,var(--tag) 16%,var(--surface))}
+.vs-backup-pasta{margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
+.vs-backup-pasta .vs-backup-botoes{flex-direction:row;flex-wrap:wrap}

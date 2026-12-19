@@ -1,9 +1,12 @@
 /* Backup feito pelo próprio navegador (Chrome ou Edge), sem instalar programa.
-   Quem a Coordenação ou o Administrador marcou com "Backup" em Configurações escolhe uma pasta uma vez no Meu perfil.
-   Com o Fiscaliza aberto, nos horários de Configurações (ou logo ao abrir, se um horário passou com o app fechado),
-   o app grava uma pasta nova com a data: dados (JSON por tabela, pela função do servidor "backup") e arquivos guardados.
+   Em Configurações, quem é Administrativo ou acima e está marcado com "Backup" escolhe uma pasta do computador
+   ("Escolha a pasta de destino do backup"). Com o Fiscaliza aberto, nos horários de Configurações (ou logo ao abrir,
+   se um horário passou com o app fechado), o app grava uma pasta nova com a data, só com as informações do app:
+   Retornos e Agenda em Excel por equipe, Legislação em PDF, Arquivos e Colinhas (pela função do servidor "backup").
    O que não mudou desde o último backup é copiado da pasta anterior, sem baixar de novo. No fim, um aviso no canto da tela. */
-import { html, useState, useEffect, S, q, useDados, quandoBR, toast, msgErro, comProgresso } from './base.js?v=7';
+import { html, useState, useEffect, S, q, useDados, quandoBR, toast, msgErro, comProgresso, hojeISO, veTudo } from './base.js?v=8';
+import { planilhasDoBackup } from './backup-planilhas.js?v=1';
+import { gerarColinhaPDF } from './colinha-pdf.js?v=1';
 
 export const temPastaNoNavegador = () => typeof window !== 'undefined' && typeof window.showDirectoryPicker === 'function';
 
@@ -88,67 +91,116 @@ async function arquivoAnterior(raiz, rel) {
   } catch (e) { return null; }
 }
 
-/* Faz o backup na pasta escolhida. Devolve { nome, linhas, baixados, copiados, falhas }. */
-async function fazerBackup(raiz, plano, estado) {
+/* Todas as linhas de uma tabela, pela função do servidor. */
+async function tabelaToda(plano, nome, ctl) {
+  const total = plano.tabelas.find((t) => t.nome === nome)?.total ?? 0;
+  const linhas = [];
+  for (let p = 0; p <= total + 1; p++) { // até a função dizer que acabou
+    if (ctl?.signal?.aborted) throw new DOMException('Cancelado pelo usuário.', 'AbortError');
+    const r = await pedir({ acao: 'tabela', nome, pagina: p });
+    linhas.push(...(r.linhas || []));
+    if (r.fim) break;
+  }
+  return linhas;
+}
+const semExtensao = (n) => n.replace(/\.[^.]{1,8}$/, '');
+const ehPdf = (a) => /\.pdf$/i.test(a.nome || '') || /pdf/i.test(a.tipo || '');
+
+/* Faz o backup na pasta escolhida: só as informações que as pessoas puseram no app.
+   Retornos e Agenda em Excel (um arquivo por equipe), Legislação sempre em PDF, Arquivos como foram enviados,
+   Colinhas em PDF. Devolve { nome, planilhas, baixados, copiados, gerados, falhas }. */
+async function fazerBackup(raiz, plano, estado, ctl) {
+  const passo = (t) => ctl?.texto?.('Backup: ' + t);
+  const parar = () => { if (ctl?.signal?.aborted) throw new DOMException('Cancelado pelo usuário.', 'AbortError'); };
   const agora = new Date();
   let nome = nomeDaPasta(agora);
   try { await raiz.getDirectoryHandle(nome); nome += '-' + dd(agora.getSeconds()); } catch (e) { /* ainda não existe */ }
   const destino = await raiz.getDirectoryHandle(nome, { create: true });
   try {
-    // 1. Dados do app: uma pasta por tabela, 1000 linhas por arquivo.
-    let linhas = 0;
-    for (const t of plano.tabelas) {
-      const dir = await subpasta(destino, ['dados', t.nome]);
-      const paginas = Math.max(1, Math.ceil(t.total / 1000));
-      for (let p = 0; p < paginas; p++) {
-        const r = await pedir({ acao: 'tabela', nome: t.nome, pagina: p });
-        await escrever(dir, `pagina-${String(p + 1).padStart(3, '0')}.json`, JSON.stringify(r));
-      }
-      linhas += t.total;
-    }
-    // 2. Arquivos guardados, com o nome e a pasta que têm no app.
+    // 1. Retornos e Agenda: um Excel por equipe.
+    passo('lendo as equipes e as pessoas…');
+    const [equipes, perfis] = [await tabelaToda(plano, 'equipes', ctl), await tabelaToda(plano, 'perfis', ctl)];
+    passo('lendo os retornos…'); const retornos = await tabelaToda(plano, 'retornos', ctl);
+    passo('lendo a agenda…'); const agendamentos = await tabelaToda(plano, 'agendamentos', ctl);
+    parar();
+    const planilhas = planilhasDoBackup({ equipes, perfis, retornos, agendamentos, hoje: hojeISO() });
+    for (const x of planilhas) { passo(`gravando ${x.pasta}\\${x.nome}…`); await escrever(await subpasta(destino, [x.pasta]), x.nome, x.bytes); }
+
+    // 2. Arquivos e Legislação.
+    passo('lendo a lista de arquivos…');
+    const arquivos = (await tabelaToda(plano, 'arquivos', ctl)).filter((a) => a.caminho);
     const usados = new Set(), novos = {}, faltam = [], falhas = [];
-    let copiados = 0, baixados = 0;
-    for (const a of plano.arquivos) {
-      const aba = a.aba === 'legislacao' ? 'Legislação' : 'Arquivos';
-      let arq = nomeLimpo(a.nome);
-      const pasta = a.pasta ? nomeLimpo(a.pasta) : 'Sem pasta';
+    let copiados = 0, baixados = 0, gerados = 0;
+    const lugar = (aba, pasta, arq) => {
       const ext = /\.[^.]{1,8}$/.exec(arq)?.[0] || '', raizNome = arq.slice(0, arq.length - ext.length);
       for (let n = 2; usados.has((aba + '/' + pasta + '/' + arq).toLowerCase()); n++) arq = `${raizNome} (${n})${ext}`;
       usados.add((aba + '/' + pasta + '/' + arq).toLowerCase());
-      const rel = ['arquivos', aba, pasta, arq];
+      return [aba, pasta, arq];
+    };
+    const pdfDoTexto = (a) => gerarColinhaPDF({ titulo: a.titulo || semExtensao(a.nome), categoria: a.area || 'Legislação', atualizado: a.atualizado_em || a.criado_em,
+      linhas: String(a.texto).split(/\r?\n/).map((l) => ({ t: 'p', p: [{ x: l }] })) });
+    for (const a of arquivos) {
+      parar();
+      const leg = a.aba === 'legislacao';
+      const pasta = nomeLimpo(leg ? (a.area || a.pasta || 'Sem área') : (a.pasta || 'Sem pasta'));
+      // Legislação sempre em PDF: o que não é PDF vira PDF com o texto lido do arquivo.
+      if (leg && !ehPdf(a) && String(a.texto || '').trim()) {
+        const rel = lugar('Legislação', pasta, nomeLimpo(semExtensao(a.nome)) + '.pdf');
+        passo(`gerando o PDF de ${a.nome}…`);
+        try { await escrever(await subpasta(destino, rel.slice(0, 2)), rel[2], await pdfDoTexto(a)); gerados++; }
+        catch (e) { faltam.push({ a, rel: lugar('Legislação', pasta, nomeLimpo(a.nome)) }); }
+        continue;
+      }
+      const rel = lugar(leg ? 'Legislação' : 'Arquivos', pasta, nomeLimpo(a.nome));
       const antes = estado.arquivos?.[a.caminho];
       const velho = antes ? await arquivoAnterior(raiz, antes) : null;
-      if (velho && (!a.tamanho || velho.size === a.tamanho)) {
-        await escrever(await subpasta(destino, rel.slice(0, 3)), arq, velho);
+      if (velho && (!a.tamanho || velho.size === Number(a.tamanho))) {
+        passo(`copiando ${a.nome} do backup anterior…`);
+        await escrever(await subpasta(destino, rel.slice(0, 2)), rel[2], velho);
         copiados++; novos[a.caminho] = nome + '/' + rel.join('/');
       } else faltam.push({ a, rel });
     }
     for (let i = 0; i < faltam.length; i += 50) {
+      parar();
       const lote = faltam.slice(i, i + 50);
       const { urls } = await pedir({ acao: 'urls', caminhos: lote.map((f) => f.a.caminho) });
       const mapa = Object.fromEntries((urls || []).filter((u) => u.caminho).map((u) => [u.caminho, u.url]));
       for (const { a, rel } of lote) {
+        parar();
         try {
           if (!mapa[a.caminho]) throw new Error('sem endereço');
-          const r = await fetch(mapa[a.caminho]);
+          passo(`baixando ${a.nome}…`);
+          const r = await fetch(mapa[a.caminho], { signal: ctl?.signal });
           if (!r.ok || !r.body) throw new Error('resposta ' + r.status);
-          await escrever(await subpasta(destino, rel.slice(0, 3)), rel[3], r.body);
+          await escrever(await subpasta(destino, rel.slice(0, 2)), rel[2], r.body);
           baixados++; novos[a.caminho] = nome + '/' + rel.join('/');
-        } catch (e) { falhas.push(a.nome); }
+        } catch (e) { if (e?.name === 'AbortError') throw e; falhas.push(a.nome); }
       }
     }
-    // 3. Explicação, por último: a pasta só tem o LEIA-ME quando terminou.
+
+    // 3. Colinhas em PDF.
+    passo('gerando as colinhas…');
+    const colinhas = await tabelaToda(plano, 'colinhas', ctl);
+    for (const c of colinhas) {
+      parar();
+      const rel = lugar('Colinhas', nomeLimpo(c.categoria || 'Sem categoria'), nomeLimpo(c.titulo || 'Colinha') + '.pdf');
+      try { await escrever(await subpasta(destino, rel.slice(0, 2)), rel[2], await gerarColinhaPDF({ titulo: c.titulo, categoria: c.categoria, linhas: c.linhas || [], atualizado: c.atualizado_em })); gerados++; }
+      catch (e) { falhas.push('Colinha ' + (c.titulo || '')); }
+    }
+
+    // 4. Explicação, por último: a pasta só tem o LEIA-ME quando terminou.
     await escrever(destino, 'LEIA-ME.txt', [
       'Backup do Fiscaliza', '',
       'Feito em ' + agora.toLocaleString('pt-BR') + ' por ' + (plano.pessoa || '') + ', pelo navegador.',
-      'Pasta "dados": uma pasta por tabela do app, com arquivos JSON de até 1000 linhas.',
-      'Pasta "arquivos": os arquivos das abas Arquivos e Legislação, nas mesmas pastas do app.',
-      'Ficam de fora: recibos da Folha, dados pessoais, Meus documentos, mensagens, post-its pessoais, alertas do Diário e o histórico.',
-      falhas.length ? '\nNão consegui baixar: ' + falhas.join(', ') : '',
+      'Retornos e Agenda: um arquivo do Excel por equipe, com o nome da equipe.',
+      'Legislação: os arquivos da aba Legislação, sempre em PDF, separados por área.',
+      'Arquivos: os arquivos da aba Arquivos, como foram enviados, nas mesmas pastas do app.',
+      'Colinhas: cada colinha em PDF, separadas por categoria.',
+      'Ficam de fora: recibos da Folha, dados pessoais, Meus documentos, mensagens, post-its, informes e o histórico.',
+      falhas.length ? '\r\nNão consegui guardar: ' + falhas.join(', ') : '',
     ].join('\r\n'));
     estado.arquivos = novos;
-    return { nome, linhas, baixados, copiados, falhas };
+    return { nome, planilhas: planilhas.length, baixados, copiados, gerados, falhas };
   } catch (e) {
     // Backup pela metade não fica na pasta.
     try { await raiz.removeEntry(nome, { recursive: true }); } catch (e2) { /* fica como está */ }
@@ -197,11 +249,11 @@ export async function rodarBackup({ agora = false, pedirPermissao = false } = {}
     E.precisaPermitir = false; E.rodando = true; mudou();
     try {
       const plano = await pedir({ acao: 'plano' });
-      const r = await comProgresso(fazerBackup(raiz, plano, estado), 'Fazendo o backup…');
+      const r = await comProgresso((ctl) => fazerBackup(raiz, plano, estado, ctl), 'Backup: começando…');
       estado.ultimo = new Date().toISOString(); estado.pasta = raiz.name;
       await gravar(chEstado(), estado);
       const onde = raiz.name + '\\' + r.nome;
-      const det = `${r.linhas} linhas; ${r.baixados} arquivos baixados e ${r.copiados} copiados do backup anterior` + (r.falhas.length ? `; não baixou: ${r.falhas.slice(0, 10).join(', ')}` : '');
+      const det = `${r.planilhas} planilhas; ${r.gerados} PDFs gerados; ${r.baixados} arquivos baixados e ${r.copiados} copiados do backup anterior` + (r.falhas.length ? `; não baixou: ${r.falhas.slice(0, 10).join(', ')}` : '');
       await registrar('ok', onde, det);
       avisarNoCanto('Backup do Fiscaliza', `Backup salvo na pasta ${onde}.` + (r.falhas.length ? ` ${r.falhas.length} arquivo(s) não baixaram.` : ''));
     } catch (e) {
@@ -246,17 +298,15 @@ export function useRegistrosBackup() {
 export const Situacao = ({ r }) => (r ? html`<span class=${r.situacao === 'erro' ? 'red' : ''} title=${r.detalhe}>${quandoBR(r.quando)}: ${SIT[r.situacao] || r.situacao}${r.pasta ? (r.situacao === 'erro' ? ' (' : ' em ') + r.pasta + (r.situacao === 'erro' ? ')' : '') : ''}</span>`
   : html`<span class="muted">pasta ainda não escolhida</span>`);
 
-/* Quadro do Meu perfil para quem está marcado com "Backup". */
-export function MeuBackup() {
-  const ult = useRegistrosBackup();
+/* Em Configurações (Administrativo ou acima): escolher a pasta deste computador onde o backup é gravado. */
+export function PastaDoBackup() {
   const e = useEstadoBackup();
   const [pasta, setPasta] = useState(null);
   const [ultimo, setUltimo] = useState('');
-  useEffect(() => { if (S.perfil?.backup) { pegarPasta().then((h) => setPasta(h || null)); pegarEstado().then((s) => setUltimo(s.ultimo)); } }, [e.rodando]);
-  if (!S.perfil?.backup) return null;
-  if (!temPastaNoNavegador()) return html`<div class="panel"><h2>Backup neste computador</h2>
-    <p class="note">A Coordenação escolheu você para guardar a cópia de segurança do app, mas este navegador não grava em pastas do computador.
-      Abra o Fiscaliza no <b>Google Chrome</b> ou no <b>Microsoft Edge</b> e volte aqui no Meu perfil.</p></div>`;
+  useEffect(() => { if (S.user) { pegarPasta().then((h) => setPasta(h || null)); pegarEstado().then((x) => setUltimo(x.ultimo)); } }, [e.rodando]);
+  if (!veTudo()) return null;
+  if (!temPastaNoNavegador()) return html`<p class="note red">Este navegador não grava em pastas do computador. Para escolher a pasta do backup, abra o Fiscaliza no <b>Google Chrome</b> ou no <b>Microsoft Edge</b>.</p>`;
+  const marcado = !!S.perfil?.backup;
   const escolher = async () => {
     let h;
     try { h = await window.showDirectoryPicker({ id: 'fiscaliza-backup', mode: 'readwrite', startIn: 'documents' }); }
@@ -269,24 +319,16 @@ export function MeuBackup() {
       toast('Pasta do backup escolhida: ' + h.name + '.');
     } catch (er) { toast(msgErro(er)); }
   };
-  return html`<div class="panel">
-    <div class="vs-cab"><div><h2>Backup neste computador</h2>
-      <p class="note">A Coordenação escolheu você para guardar a cópia de segurança do app. Não precisa instalar nada:
-        com o Fiscaliza aberto no Chrome ou no Edge, nos horários escolhidos em Configurações, o app grava uma pasta nova com a data
-        dentro da pasta que você escolher. Se o computador estava desligado no horário, o backup sai assim que você abrir o Fiscaliza.</p>
-      <ol class="note" style="margin:6px 0 0 18px;padding:0">
-        <li>Crie, se quiser, uma pasta só para isso (por exemplo, em Documentos, "Backup Fiscaliza").</li>
-        <li>Clique em <b>Escolher a pasta</b>, abra a pasta e clique em <b>Selecionar pasta</b>. Quando o navegador perguntar, clique em <b>Editar arquivos</b> (ou <b>Permitir</b>).</li>
-        <li>Se aparecer a pergunta sobre notificações, clique em <b>Permitir</b>: é o aviso de "backup salvo" no canto da tela.</li>
-        <li>Deixe o Fiscaliza aberto (pode ficar minimizado). Às vezes, ao abrir o app de novo, o navegador pede licença outra vez:
-          aparece o botão amarelo <b>Permitir o backup</b> no alto da tela; clique nele e depois em <b>Permitir</b>.</li>
-      </ol>
-      <p class="note">Pasta: ${pasta ? html`<b>${pasta.name}</b>` : html`<span class="muted">ainda não escolhida</span>`}.
-        Último backup neste computador: ${ultimo ? quandoBR(ultimo) : 'nenhum'}.
-        ${ult[S.user.id]?.situacao === 'erro' ? html`<span class="red">O último backup não terminou: ${ult[S.user.id].detalhe}</span>` : ''}</p></div>
-      <div class="vs-backup-botoes">
-        <button type="button" class=${pasta ? '' : 'primary'} onClick=${escolher}>${pasta ? 'Trocar a pasta' : 'Escolher a pasta'}</button>
-        ${pasta ? html`<button type="button" class="primary" disabled=${e.rodando} onClick=${() => rodarBackup({ agora: true, pedirPermissao: true })}>${e.rodando ? 'Fazendo o backup…' : 'Fazer o backup agora'}</button>` : ''}
-      </div></div>
+  return html`<div class="vs-backup-pasta">
+    <div class="vs-backup-botoes">
+      <button type="button" class="primary" disabled=${!marcado} onClick=${escolher}
+        title=${marcado ? 'A pasta fica guardada neste navegador, neste computador' : 'Marque antes a caixa "Backup" na sua linha da tabela de pessoas'}>Escolha a pasta de destino do backup</button>
+      ${pasta && marcado ? html`<button type="button" disabled=${e.rodando} onClick=${() => rodarBackup({ agora: true, pedirPermissao: true })}>${e.rodando ? 'Fazendo o backup…' : 'Fazer o backup agora'}</button>` : ''}
+    </div>
+    <p class="note">${marcado
+      ? html`Pasta neste computador: ${pasta ? html`<b>${pasta.name}</b>` : html`<span class="muted">ainda não escolhida</span>`}. Último backup daqui: ${ultimo ? quandoBR(ultimo) : 'nenhum'}.
+        Com o Fiscaliza aberto no Chrome ou no Edge (pode ficar minimizado), o backup sai sozinho nos horários acima. Se o navegador pedir licença de novo para a pasta,
+        aparece o botão amarelo <b>Permitir o backup</b> no alto da tela.`
+      : html`Para gravar o backup neste computador, a Coordenação ou o Administrador marca a caixa <b>Backup</b> na sua linha da tabela de pessoas.`}</p>
   </div>`;
 }

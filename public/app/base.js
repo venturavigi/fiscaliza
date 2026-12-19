@@ -21,9 +21,11 @@ export const souAutor = (r) => r?.criado_por && r.criado_por === S.user?.id;
 export const equipe = (id) => S.equipes.find((e) => e.id === id);
 export const nomeEquipe = (id) => equipe(id)?.nome || 'Sem equipe';
 export const pessoa = (id) => S.pessoas.find((p) => p.id === id);
-/* Quem criou ou mudou aparece só com o primeiro nome; quem é Administrador aparece só como "Administrador". */
+/* Quem criou ou mudou aparece só com o primeiro nome; quem é Administrador aparece só como "Bot" e some das listas de pessoas
+   para os outros (só ele mesmo se vê). */
+export const pessoasVisiveis = () => (S.perfil?.nivel === 'administrador' ? S.pessoas : S.pessoas.filter((p) => p.nivel !== 'administrador'));
 export const primeiroNome = (n) => String(n || '').trim().split(/\s+/)[0] || '';
-export const nomeCompleto = (id) => { if (!id) return 'Coleta automática'; const p = pessoa(id); return !p ? 'Usuário removido' : p.nivel === 'administrador' ? 'Administrador' : (p.nome || p.email); };
+export const nomeCompleto = (id) => { if (!id) return 'Coleta automática'; const p = pessoa(id); return !p ? 'Usuário removido' : p.nivel === 'administrador' ? 'Bot' : (p.nome || p.email); };
 export const nomePessoa = (id) => { const p = pessoa(id); return p && p.nivel !== 'administrador' && p.nome ? primeiroNome(p.nome) : nomeCompleto(id); };
 /* Equipes em que a pessoa pode gravar: a própria (Fiscal) ou todas. */
 export const equipesGravaveis = () => (veTudo() ? S.equipes : S.equipes.filter((e) => e.id === S.perfil?.equipe_id));
@@ -51,6 +53,7 @@ export async function q(promessa) {
 }
 export function msgErro(e) {
   const m = String(e?.message || e || '');
+  if (e?.name === 'AbortError' || /AbortError|aborted|Cancelado pelo usu/i.test(m)) return 'Cancelado.';
   if (/row-level security|permission denied|violates row-level/i.test(m)) return 'Sem permissão para isso.';
   if (/Failed to fetch|NetworkError|Load failed|network/i.test(m)) return 'Sem conexão com o servidor. Tente de novo. (detalhe: ' + m.slice(0, 120) + ')';
   if (/duplicate key|unique/i.test(m)) return 'Já existe um registro igual.';
@@ -163,7 +166,7 @@ export const IconeEquipe = ({ icone, cor, tamanho = 16 }) => {
   const d = (ICONES_EQUIPE[icone] || ICONES_EQUIPE.grupo)[1];
   return html`<svg class="vs-ic-eq" viewBox="0 0 24 24" width=${tamanho} height=${tamanho} aria-hidden="true" style=${cor ? 'color:' + cor : ''}><path d=${d} /></svg>`;
 };
-export const Etiqueta = ({ equipeId }) => { const e = equipe(equipeId); return e ? html`<span class="vs-tag" style=${'--tag:' + e.cor}><${IconeEquipe} icone=${e.icone} tamanho="13" />${e.nome}</span>` : null; };
+export const Etiqueta = ({ equipeId }) => { const e = equipe(equipeId); return e ? html`<span class="vs-tag" style=${'--tag:' + e.cor}>${e.nome}</span>` : null; };
 
 /* Carrega dados e recarrega quando algo muda no banco (tempo real do Supabase). */
 export function useDados(carregar, tabelas, deps = []) {

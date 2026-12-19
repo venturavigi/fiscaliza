@@ -1,6 +1,6 @@
 /* Aba Ruas (só Administrador): ruas, endereços, bairros e rodovias de Indaial guardados no banco (fonte: OpenStreetMap).
    São usados nas sugestões dos campos de endereço. A busca no OpenStreetMap roda neste navegador, no botão daqui ou em "Atualizar o site". */
-import { html, useState, S, q, useDados, carregarRuas, semAcento, toast, quandoBR } from './base.js?v=7';
+import { html, useState, S, q, useDados, carregarRuas, semAcento, toast, quandoBR } from './base.js?v=8';
 import { buscarIndaial, gravarIndaial } from './osm.js?v=1';
 
 export const ehAdministrador = () => S.perfil?.nivel === 'administrador';

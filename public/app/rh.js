@@ -3,13 +3,13 @@
    O que a pessoa escrever num documento e ainda não estava nos dados dela é guardado para os próximos.
    Cada PDF gerado fica em "Meus documentos" (tabela rh_documentos, só a pessoa vê): baixar de novo, editar ou excluir.
    Administrativo, Coordenação e Administrador incluem modelos novos a partir de um arquivo Word/LibreOffice (rh_modelos). */
-import { html, useState, useEffect, useMemo, useRef, S, q, tentar, confirmar, Campo, Janela, hojeISO, useDados, toast, msgErro, veTudo, quandoBR } from './base.js?v=7';
+import { html, useState, useEffect, useMemo, useRef, S, q, tentar, confirmar, Campo, Janela, hojeISO, useDados, toast, msgErro, veTudo, quandoBR, CampoData } from './base.js?v=8';
 import { MODELOS, CAMPOS_PERFIL, valoresIniciais, partes } from './rh-modelos.js?v=2';
 import { IMAGENS, baixarPDF } from './rh-pdf.js?v=2';
 import { baixarDOCX } from './rh-docx.js?v=1';
 import { textoDoModelo, modeloDeTexto } from './rh-importar.js?v=2';
 import { lerArquivo, extensao } from './ler-arquivo.js?v=3';
-import { useMeusDados, guardarDados, mascara } from './perfil.js?v=3';
+import { useMeusDados, guardarDados, mascara } from './perfil.js?v=4';
 
 const tipoInput = (c) => (c.tipo === 'data' ? 'date' : c.tipo === 'hora' ? 'time' : c.tipo === 'numero' ? 'number' : 'text');
 const CABECALHOS = { saude: 'Secretaria de Saúde (com rodapé da Vigilância)', prefeitura: 'Prefeitura de Indaial (brasão)', nenhum: 'Sem cabeçalho' };
@@ -35,6 +35,7 @@ function Linhas({ campo, valor, onTroca }) {
       ${lista.map((l, i) => html`<div class="vs-rh-linha">
         ${campo.colunas.map((c) => html`<label class="vs-campo"><small>${c.rotulo}</small>${c.opcoes
           ? html`<select value=${l[c.k] || ''} onChange=${(e) => mudar(i, c.k, e.target.value)}>${c.opcoes.map((o) => html`<option value=${o} selected=${l[c.k] === o}>${o}</option>`)}</select>`
+          : c.tipo === 'data' ? html`<${CampoData} valor=${l[c.k] || ''} aria=${c.rotulo} onTroca=${(x) => mudar(i, c.k, x)} />`
           : html`<input type=${tipoInput(c)} value=${l[c.k] || ''} placeholder=${c.dica || ''} onInput=${(e) => mudar(i, c.k, e.target.value)} />`}</label>`)}
         <button type="button" class="link-btn danger-btn" title="Tirar esta linha" disabled=${lista.length < 2} onClick=${() => onTroca(lista.filter((_, j) => j !== i))}>✕</button>
       </div>`)}
@@ -71,6 +72,7 @@ function Formulario({ modelo, v, set }) {
     ${campos.map((c) => c.tipo === 'linhas' ? html`<${Linhas} campo=${c} valor=${v[c.k]} onTroca=${(x) => set({ ...v, [c.k]: x })} />`
       : html`<${Campo} rotulo=${(c.perfil ? '👤 ' : '') + c.rotulo} dica=${c.dica}>${c.opcoes
         ? html`<select value=${v[c.k] || ''} onChange=${(e) => set({ ...v, [c.k]: e.target.value })}>${c.opcoes.map((o) => html`<option value=${o} selected=${v[c.k] === o}>${o || '—'}</option>`)}</select>`
+        : c.tipo === 'data' ? html`<${CampoData} valor=${v[c.k] || ''} aria=${c.rotulo} onTroca=${(x) => set({ ...v, [c.k]: x })} />`
         : html`<input type=${tipoInput(c)} min=${c.tipo === 'numero' ? 0 : undefined} value=${v[c.k] || ''} onInput=${(e) => set({ ...v, [c.k]: mascara(c.k, e.target.value) })} />`}<//>`)}
   </div>`;
 }
