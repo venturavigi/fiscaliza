@@ -1,6 +1,7 @@
 -- Configurações, ícones das equipes e exclusões que esperam o Administrador (rodar depois do aniversarios.sql).
 -- 1. "Aniversário" vem marcado para todas as pessoas (as novas e as que já existem).
--- 2. Caixa "Backup" em cada pessoa e os horários do backup (configuracoes.backup_horarios): só Coordenação e Administrador mudam.
+-- 2. Caixa "Backup" e pasta do backup em cada pessoa, e os horários (configuracoes.backup_horarios): só Coordenação e Administrador mudam.
+--    O programa do Windows (public/backup/) usa a chave de backup_chaves; cada resultado entra em backup_registros.
 -- 3. Ícone de cada equipe (equipes.icone): quem cria a equipe escolhe; depois só Coordenação e Administrador mudam.
 -- 4. Exclusões: o que uma pessoa apaga some para todos na hora, mas fica guardado em "exclusoes" até o Administrador
 --    confirmar (apaga de vez) ou restaurar (volta como estava). O que o servidor apaga (coleta, limpeza) não entra.
@@ -10,20 +11,46 @@
 alter table public.perfis alter column aniversario set default true;
 update public.perfis set aniversario = true where not aniversario;
 
--- 2. Backup
+-- 2. Backup (o programa do Windows fala com a função "backup", que confere a chave do programa)
 alter table public.perfis add column if not exists backup boolean not null default false;
+alter table public.perfis add column if not exists backup_pasta text not null default '' check (char_length(backup_pasta) <= 260);
+
+-- Chave do programa de backup de cada pessoa (só o resumo sha-256; só o servidor lê e grava).
+create table if not exists public.backup_chaves (
+  perfil_id uuid primary key references public.perfis (id) on delete cascade,
+  hash text not null unique,
+  criado_em timestamptz not null default now()
+);
+alter table public.backup_chaves enable row level security;
+revoke all on public.backup_chaves from anon, authenticated;
+
+-- Resultado de cada backup (e da instalação do programa), mostrado em Configurações.
+create table if not exists public.backup_registros (
+  id bigint generated always as identity primary key,
+  perfil_id uuid references public.perfis (id) on delete cascade,
+  quando timestamptz not null default now(),
+  situacao text not null check (situacao in ('ok', 'erro', 'instalado')),
+  pasta text not null default '',
+  detalhe text not null default ''
+);
+create index if not exists backup_registros_idx on public.backup_registros (perfil_id, quando desc);
+alter table public.backup_registros enable row level security;
+drop policy if exists "backup_registros: ver" on public.backup_registros;
+create policy "backup_registros: ver" on public.backup_registros for select to authenticated using (public.ve_tudo() or perfil_id = (select auth.uid()));
+revoke insert, update, delete on public.backup_registros from anon, authenticated;
+grant select on public.backup_registros to authenticated;
 
 create or replace function public.guarda_perfil_backup() returns trigger
 language plpgsql security definer set search_path = '' as $$
 begin
   if auth.uid() is null then return new; end if;
-  if new.backup is distinct from old.backup and not public.pode_moderar() then
-    raise exception 'Só a Coordenação e o Administrador marcam o backup.';
+  if (new.backup is distinct from old.backup or new.backup_pasta is distinct from old.backup_pasta) and not public.pode_moderar() then
+    raise exception 'Só a Coordenação e o Administrador marcam o backup e escolhem a pasta.';
   end if;
   return new;
 end $$;
 drop trigger if exists guarda_perfil_backup on public.perfis;
-create trigger guarda_perfil_backup before update of backup on public.perfis for each row execute function public.guarda_perfil_backup();
+create trigger guarda_perfil_backup before update of backup, backup_pasta on public.perfis for each row execute function public.guarda_perfil_backup();
 
 insert into public.configuracoes (chave, valor) values ('backup_horarios', '["12:00"]'::jsonb) on conflict (chave) do nothing;
 
@@ -151,6 +178,9 @@ grant execute on function public.restaurar_exclusao(bigint), public.confirmar_ex
 do $$ begin
   if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and tablename = 'exclusoes') then
     alter publication supabase_realtime add table public.exclusoes;
+  end if;
+  if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and tablename = 'backup_registros') then
+    alter publication supabase_realtime add table public.backup_registros;
   end if;
   if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and tablename = 'equipes') then
     alter publication supabase_realtime add table public.equipes;
