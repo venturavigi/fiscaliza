@@ -58,21 +58,29 @@ async function sha256(t: string) {
 const novaChave = () => { const b = new Uint8Array(32); crypto.getRandomValues(b); return 'fzb_' + [...b].map((x) => x.toString(16).padStart(2, '0')).join(''); };
 
 type Pessoa = { id: string; nome: string; nivel: string; ativo: boolean; backup: boolean; backup_pasta: string };
+let motivo = '';
 async function pessoaDaChave(req: Request): Promise<Pessoa | null> {
+  motivo = '';
   const chave = req.headers.get('x-backup-chave') || '';
   let id = '';
   if (/^fzb_[0-9a-f]{64}$/.test(chave)) {
     const { data: c } = await admin.from('backup_chaves').select('perfil_id').eq('hash', await sha256(chave)).maybeSingle();
     id = c?.perfil_id || '';
   } else {
-    // Pelo navegador: o login da própria pessoa.
+    // Pelo navegador: o login da própria pessoa (como na função legislacao: cliente com a chave pública e o token).
     const token = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
-    const { data } = token && token.split('.').length === 3 ? await admin.auth.getUser(token) : { data: null };
-    id = data?.user?.id || '';
+    const chavePub = req.headers.get('apikey') || Deno.env.get('SUPABASE_ANON_KEY') || '';
+    if (!token) { motivo = 'sem login'; return null; }
+    let r = chavePub ? await createClient(URL_SB, chavePub, { auth: { persistSession: false }, global: { headers: { Authorization: 'Bearer ' + token } } }).auth.getUser(token) : null;
+    if (!r?.data?.user) r = await admin.auth.getUser(token);
+    id = r?.data?.user?.id || '';
+    if (!id) { motivo = 'login não reconhecido (' + (r?.error?.message || 'sem usuário') + ')'; return null; }
   }
-  if (!id) return null;
-  const { data: p } = await admin.from('perfis').select('id,nome,nivel,ativo,backup,backup_pasta').eq('id', id).maybeSingle();
-  return p && p.ativo && p.backup && p.nivel !== 'pendente' ? p as Pessoa : null;
+  if (!id) { motivo = 'chave do programa não reconhecida'; return null; }
+  const { data: p, error } = await admin.from('perfis').select('id,nome,nivel,ativo,backup,backup_pasta').eq('id', id).maybeSingle();
+  if (!p) { motivo = 'perfil não lido (' + (error?.message || 'vazio') + ')'; return null; }
+  if (!(p.ativo && p.backup && p.nivel !== 'pendente')) { motivo = 'desmarcado'; return null; }
+  return p as Pessoa;
 }
 
 async function colunasDe(nome: string) {
@@ -132,7 +140,9 @@ Deno.serve(async (req) => {
       return resp({ chave });
     }
     const p = await pessoaDaChave(req);
-    if (!p) return resp({ erro: 'Você não está marcado para o backup em Configurações (a caixa "Backup" foi desmarcada).', desligado: true }, 403);
+    if (!p) return motivo === 'desmarcado'
+      ? resp({ erro: 'Você não está marcado para o backup em Configurações (a caixa "Backup" foi desmarcada).', desligado: true }, 403)
+      : resp({ erro: 'O servidor não reconheceu o seu login para o backup: ' + motivo + '. Saia e entre de novo no app.' }, 401);
     if (corpo.acao === 'plano') return resp(await plano(p));
     if (corpo.acao === 'tabela') return resp(await tabela(String(corpo.nome || ''), Math.max(0, Math.floor(Number(corpo.pagina) || 0))));
     if (corpo.acao === 'urls') {
