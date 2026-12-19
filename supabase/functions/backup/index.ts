@@ -41,6 +41,7 @@ const TABELAS: Record<string, { ordem: string[]; colunas?: string; filtro?: (q: 
   legis_fontes: { ordem: ['id'] },
   areas: { ordem: ['nome'] },
   arquivos: { ordem: ['id'] },
+  arquivo_pastas: { ordem: ['nome'] },
   colinhas: { ordem: ['id'] },
   rh_modelos: { ordem: ['id'] },
   dom_publicacoes: { ordem: ['id'] },

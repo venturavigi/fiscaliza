@@ -4,7 +4,7 @@ import { html, useState, useMemo, S, q, useDados, Janela, nomePessoa, quandoBR, 
 
 const NOMES = { informes: 'Informe', avisos: 'Aviso', postits: 'Post-it', agendamentos: 'Agendamento', retornos: 'Retorno', arquivos: 'Arquivo',
   colinhas: 'Colinha', rh_modelos: 'Modelo de Documento RH', normas: 'Norma', norma_dispositivos: 'Artigo da norma', norma_eventos: 'Fato da linha do tempo',
-  sinonimos: 'Sinônimos', legis_fontes: 'Fonte da coleta', doe_alertas: 'Alerta do Diário Oficial', equipes: 'Equipe', areas: 'Área', informe_reacoes: 'Curtida' };
+  sinonimos: 'Sinônimos', legis_fontes: 'Fonte da coleta', doe_alertas: 'Alerta do Diário Oficial', equipes: 'Equipe', areas: 'Área', informe_reacoes: 'Curtida', arquivo_pastas: 'Pasta de arquivos' };
 const ondeFica = (x) => (x.tabela === 'arquivos' ? (x.dados?.aba === 'legislacao' ? 'Legislação' : 'Arquivos') : '');
 
 function useExclusoes() {

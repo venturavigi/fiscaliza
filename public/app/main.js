@@ -4,10 +4,10 @@ import { html, render, useState, useEffect, S, avisar, useSessao, carregarBase, 
 import { VisaoGeral } from './visao.js?v=16';
 import { Agenda } from './agenda.js?v=10';
 import { Retornos } from './retornos.js?v=11';
-import { Legislacao } from './legislacao.js?v=16';
+import { Legislacao } from './legislacao.js?v=17';
 import { DiarioOficial } from './diario.js?v=12';
 import { Usuarios, SENHA_PADRAO } from './usuarios.js?v=11';
-import { Arquivos } from './arquivos.js?v=9';
+import { Arquivos } from './arquivos.js?v=10';
 import { Ruas, ehAdministrador, atualizarRuas } from './ruas.js?v=4';
 import { DocumentosRH } from './rh.js?v=10';
 import { Envelope } from './mensagens.js?v=5';
@@ -39,7 +39,6 @@ const ABAS = [
   { id: 'rh', nome: 'Documentos RH' },
   { id: 'arquivos', nome: 'Arquivos' },
   { id: 'legislacao', nome: 'Legislação' },
-  { id: 'colinha', nome: 'Colinha' },
   { id: 'diario', nome: 'Diário Oficial' },
   { id: 'ruas', nome: 'Ruas' },
   { id: 'folha', nome: 'Folha de Pagamento' },
@@ -54,8 +53,12 @@ const senhaFraca = (s) => s.length < 8;
 const rota = () => (location.hash.replace(/^#\/?/, '').split('/')[0] || 'visao');
 
 function useRota() {
+  if (rota() === 'colinha') location.replace('#/arquivos/colinhas'); // a Colinha virou uma pasta da aba Arquivos
   const [r, set] = useState(rota());
-  useEffect(() => { const f = () => set(rota()); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);
+  useEffect(() => {
+    const f = () => { if (rota() === 'colinha') location.replace('#/arquivos/colinhas'); else set(rota()); };
+    addEventListener('hashchange', f); return () => removeEventListener('hashchange', f);
+  }, []);
   return r;
 }
 
@@ -218,7 +221,6 @@ function App() {
   else if (atual.id === 'arquivos') corpo = html`<${Arquivos} />`;
   else if (atual.id === 'rh') corpo = html`<${DocumentosRH} />`;
   else if (atual.id === 'ruas') corpo = html`<${Ruas} />`;
-  else if (atual.id === 'colinha') corpo = html`<${Colinha} />`;
 
   return html`
     <aside class=${'vs-side' + (menu ? ' aberto' : '')}>

@@ -130,7 +130,7 @@ do $$
 declare t text;
 begin
   foreach t in array array['informes', 'avisos', 'postits', 'agendamentos', 'retornos', 'arquivos', 'colinhas', 'rh_modelos',
-    'normas', 'norma_dispositivos', 'norma_eventos', 'sinonimos', 'legis_fontes', 'doe_alertas', 'equipes', 'areas', 'informe_reacoes'] loop
+    'normas', 'norma_dispositivos', 'norma_eventos', 'sinonimos', 'legis_fontes', 'doe_alertas', 'equipes', 'areas', 'informe_reacoes', 'arquivo_pastas'] loop
     execute format('drop trigger if exists guardar_exclusao on public.%I', t);
     execute format('create trigger guardar_exclusao before delete on public.%I for each row execute function public.guardar_exclusao()', t);
   end loop;

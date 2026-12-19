@@ -1,17 +1,15 @@
 /* Arquivos de legislação (dentro da aba Legislação): leis, decretos, RDC, portarias etc. enviados pelos usuários.
    Ficam na tabela "arquivos" com aba = 'legislacao' (armazenamento privado "arquivos", até 25 MB cada). Ao enviar, o app lê o texto do arquivo no navegador (PDF, Word, LibreOffice, texto) e sugere área, tipo e título.
    Antes de enviar, confere se já há um arquivo com o mesmo conteúdo (função arquivos_iguais no banco).
-   A tabela é editável (área, tipo e título) e aceita apagar vários de uma vez. As normas (leis, decretos, RDC…)
+   A tabela é editável (área, tipo e título) e aceita apagar vários de uma vez. Clicar na linha abre a norma (ou o arquivo). As normas (leis, decretos, RDC…)
    viram também normas da Legislação, com a busca por artigo. A busca e o filtro por área ficam no alto da aba (legislacao.js). */
-import { html, useState, useEffect, useRef, S, q, tentar, confirmar, useDados, toast, msgErro, quandoBR, dataBR, nomePessoa, souAutor, podeModerar, semAcento, Janela, Campo } from './base.js?v=7';
+import { html, useState, useEffect, useRef, S, q, tentar, confirmar, useDados, toast, msgErro, quandoBR, nomePessoa, souAutor, podeModerar, semAcento, Janela, Campo } from './base.js?v=7';
 import { lerArquivo, classificar, ehNorma, AREAS, TIPOS_DOC } from './ler-arquivo.js?v=3';
 import { lerNorma, decodificar } from './legis-texto.js?v=3';
-import { gravarNorma, montarLinhaDoTempo, EVENTOS, SITUACOES } from './legislacao.js?v=16';
+import { gravarNorma } from './legislacao.js?v=17';
 
 const LIMITE = 25 * 1024 * 1024;
-const COLUNAS_BASE = 'id,nome,pasta,caminho,tamanho,tipo,criado_por,criado_em,area,tipo_doc,titulo,norma_id,norma:norma_id(id,tipo,numero,ano,data,ementa,situacao';
-const COLUNAS = COLUNAS_BASE + ',vigencia,vigencia_nota,vigencia_em,vigencia_fonte)';
-const VIGENCIA = { vigente: 'Em vigor', alterada: 'Em vigor, com alterações', revogada: 'Revogada', conferir: 'Conferir no site do órgão' };
+const COLUNAS = 'id,nome,pasta,caminho,tamanho,tipo,criado_por,criado_em,area,tipo_doc,titulo,norma_id,norma:norma_id(id,tipo,numero,ano,data,ementa)';
 const tamanho = (b) => (b < 1024 ? b + ' B' : b < 1048576 ? Math.round(b / 1024) + ' KB' : (b / 1048576).toFixed(1).replace('.', ',') + ' MB');
 const extensao = (nome) => { const e = String(nome).includes('.') ? String(nome).split('.').pop().toUpperCase() : ''; return e.length <= 4 ? e : ''; };
 /* Nome guardado no armazenamento: sem acentos nem símbolos (o nome original fica na tabela). */
@@ -75,7 +73,7 @@ export function SeletorArea({ valor, onTroca, areas, primeira = '—', contar, s
 
 /* ------------------------------------------------------------------ balão com o resumo (ementa) */
 const resumos = new Map();
-async function resumoDe(a) {
+export async function resumoDe(a) {
   if (resumos.has(a.id)) return resumos.get(a.id);
   const p = (async () => {
     const r = await q(S.sb.from('arquivos').select('texto').eq('id', a.id).maybeSingle()).catch(() => null);
@@ -90,51 +88,36 @@ async function resumoDe(a) {
   resumos.set(a.id, p);
   return p;
 }
-/* Parar o mouse na linha por mais de 1 segundo abre um balão com a ementa completa da lei. */
-function useBalao(a) {
+/* Resumo de uma norma da busca: a ementa guardada na hora; se a norma veio de um arquivo, a ementa lida do arquivo (às vezes mais completa). */
+const doArquivo = new Map();
+export function resumoNorma(n) {
+  if (!doArquivo.has(n.id)) doArquivo.set(n.id, q(S.sb.from('arquivos').select('id').eq('norma_id', n.id).limit(1)).then((r) => (r[0] ? resumoDe({ ...r[0], norma: n }) : '')).catch(() => ''));
+  return { agora: n.ementa || '', depois: doArquivo.get(n.id) };
+}
+/* Balão com o resumo ao parar o mouse: abre bem rápido (o resumo começa a ser lido assim que o mouse entra).
+   carregar() devolve { agora, depois } (texto já conhecido e uma promessa com o texto completo) ou só a promessa. */
+const ESPERA_BALAO = 200;
+export function useBalao(carregar, seletor) {
   const [b, setB] = useState(null);
   const tm = useRef(null), vivo = useRef(true);
   useEffect(() => () => { vivo.current = false; clearTimeout(tm.current); }, []);
   const entrar = (e) => {
     const el = e.currentTarget;
     clearTimeout(tm.current);
-    tm.current = setTimeout(async () => {
-      const cel = el.querySelector('td:nth-child(2)') || el;
+    const r0 = carregar();
+    const { agora = null, depois = null } = r0 && typeof r0.then === 'function' ? { depois: r0 } : r0 || {};
+    tm.current = setTimeout(() => {
+      const cel = (seletor && el.querySelector(seletor)) || el;
       const r = cel.getBoundingClientRect(), acima = r.bottom + 220 > innerHeight;
-      setB({ x: Math.max(8, Math.min(r.left, innerWidth - 470)), y: acima ? innerHeight - r.top + 6 : r.bottom + 6, acima, texto: null });
-      const texto = await resumoDe(a);
-      if (vivo.current) setB((x) => (x ? { ...x, texto } : x));
-    }, 1000);
+      setB({ x: Math.max(8, Math.min(r.left, innerWidth - 470)), y: acima ? innerHeight - r.top + 6 : r.bottom + 6, acima, texto: agora || null });
+      depois?.then((texto) => { if (vivo.current) setB((x) => (x ? { ...x, texto: texto && texto.length >= (x.texto || '').length ? texto : x.texto ?? texto } : x)); });
+    }, ESPERA_BALAO);
   };
   const sair = () => { clearTimeout(tm.current); setB(null); };
   const el = b && b.texto !== '' ? html`<div class="vs-balao" role="tooltip" style=${`left:${b.x}px;` + (b.acima ? `bottom:${b.y}px` : `top:${b.y}px`)}>
     <b>Ementa</b>${b.texto === null ? html`<span class="muted">Carregando…</span>` : html`<span>${b.texto}</span>`}</div>` : '';
   return { entrar, sair, el };
 }
-
-/* Linha do tempo da lei (publicação, alterações, revogações), aberta ao clicar na linha da tabela. */
-function Arvore({ a }) {
-  const n = a.norma;
-  const { dados, erro } = useDados(async () => (n ? {
-    evs: await q(S.sb.from('norma_eventos').select('*').eq('norma_id', n.id)),
-    citada: await q(S.sb.from('norma_eventos').select('*, alvo:norma_id(id,tipo,numero,ano,data)').eq('norma_relacionada_id', n.id)),
-  } : null), ['norma_eventos', 'normas'], [n?.id]);
-  if (!n) return html`<p class="muted" style="margin:0">Este arquivo não virou norma da busca (não tem artigos), por isso não tem linha do tempo.</p>`;
-  if (erro) return html`<p class="red" style="margin:0">${erro}</p>`;
-  if (!dados) return html`<p class="muted" style="margin:0">Carregando a linha do tempo…</p>`;
-  const lista = montarLinhaDoTempo(n, dados.evs, dados.citada);
-  return html`<div class="vs-arvore">
-    <div class="vs-arvore-linha">${lista.map((e) => html`<div class="vs-arvore-ev" style=${'--cor:' + EVENTOS[e.tipo].cor}>
-      <small>${e.data ? dataBR(e.data) : e.ano || 'sem data'}</small>
-      <b>${EVENTOS[e.tipo].nome}${e.cita ? ' de outra norma' : ''}</b>
-      <span>${e.cita ? html`Esta norma ${e.tipo.startsWith('revoga') ? 'revogou' : 'alterou'} <a href=${'#/legislacao/' + e.cita.id}>${tituloNorma(e.cita)}</a>`
-        : e.auto ? tituloNorma(n) : e.norma_relacionada_id ? html`<a href=${'#/legislacao/' + e.norma_relacionada_id}>${e.ato}</a>` : e.ato_url ? html`<a href=${e.ato_url} target="_blank" rel="noopener noreferrer">${e.ato}</a>` : e.ato}</span>
-      ${e.dispositivos ? html`<small class="muted">${e.dispositivos.length > 90 ? e.dispositivos.slice(0, 90) + '…' : e.dispositivos}</small>` : ''}
-    </div>`)}</div>
-    ${n.vigencia ? html`<p class="note" style="margin:8px 0 0">Conferida ${quandoBR(n.vigencia_em)}: ${n.vigencia_nota || VIGENCIA[n.vigencia]}${n.vigencia_fonte ? html` <a href=${n.vigencia_fonte} target="_blank" rel="noopener noreferrer">Ver texto oficial ↗</a>` : ''}</p>` : ''}
-  </div>`;
-}
-const tituloNorma = (n) => `${n.tipo}${n.numero ? ' nº ' + n.numero : ''}${n.data ? ', de ' + dataBR(n.data) : n.ano ? ', de ' + n.ano : ''}`;
 
 /* Guarda o arquivo como norma na aba Legislação (artigos separados para a busca). */
 async function guardarNaLegislacao(texto, c) {
@@ -161,49 +144,42 @@ async function acharIguais(texto, f, dados) {
   catch (e) { if (!faltaTabela(e)) console.warn('Conferência de arquivo igual:', msgErro(e)); return []; }
 }
 
-function Selo({ n }) {
-  if (!n) return '';
-  const v = n.vigencia || n.situacao;
-  const nome = n.vigencia ? VIGENCIA[v] : SITUACOES[v];
-  const dica = n.vigencia ? `Conferida ${quandoBR(n.vigencia_em)}. ${n.vigencia_nota || ''}` : 'Ainda não conferida pelo botão "Conferir se estão em vigor".';
-  return html`<span class=${'vs-sit ' + v} title=${dica}>${nome}</span>`;
-}
-
 function Linha({ a, trecho, palavras, marcado, onMarcar, onAbrir, onBaixar, onApagar, areas }) {
-  const [titulo, setTitulo] = useState(a.titulo || ''), [aberta, setAberta] = useState(false);
-  const balao = useBalao(a);
+  const [titulo, setTitulo] = useState(a.titulo || '');
+  const balao = useBalao(() => resumoDe(a), 'td:nth-child(2)');
   const mudar = (campo, valor) => tentar(() => q(S.sb.from('arquivos').update({ [campo]: valor }).eq('id', a.id))).catch(() => {});
   const pode = souAutor(a) || podeModerar();
   const ext = extensao(a.nome);
-  const clicar = (e) => { if (e.target.closest('a,button,input,select,textarea,label,.vs-balao')) return; balao.sair(); setAberta(!aberta); };
-  return html`<tr class=${'clicavel' + (marcado ? ' marcado' : '') + (aberta ? ' aberta' : '')} onClick=${clicar} onMouseEnter=${balao.entrar} onMouseLeave=${balao.sair}
-      title=${aberta ? 'Clique para recolher a linha do tempo' : 'Clique para ver a linha do tempo da lei'}>
+  const clicar = (e) => {
+    if (e.target.closest('a,button,input,select,textarea,label,.vs-balao')) return;
+    balao.sair();
+    if (a.norma_id) location.hash = '#/legislacao/' + a.norma_id + (palavras?.trim() ? '?q=' + encodeURIComponent(palavras.trim()) : ''); else onAbrir();
+  };
+  return html`<tr class=${'clicavel' + (marcado ? ' marcado' : '')} onClick=${clicar} onMouseEnter=${balao.entrar} onMouseLeave=${balao.sair}
+      title=${a.norma_id ? 'Clique para abrir a norma' : 'Clique para abrir o arquivo'}>
     <td class="sel">${pode ? html`<input type="checkbox" checked=${marcado} onChange=${(e) => onMarcar(e.target.checked)} aria-label="Selecionar" />` : ''}</td>
     <td><button type="button" class="link-btn vs-arq-nome" onClick=${onAbrir} title="Abrir o arquivo">${ext ? html`<span class=${'vs-ext ' + ext.toLowerCase()}>${ext}</span>` : ''}${a.nome}</button>
       <input class="vs-arq-titulo" value=${titulo} maxlength="200" placeholder="Título (para achar mais fácil)" onInput=${(e) => setTitulo(e.target.value)}
         onBlur=${() => titulo !== (a.titulo || '') && mudar('titulo', titulo.trim())} onKeyDown=${(e) => e.key === 'Enter' && e.target.blur()} />
-      <div class="vs-arq-selo"><${Selo} n=${a.norma} /><span class="vs-arq-seta" aria-hidden="true">${aberta ? '▴' : '▾'}</span></div>
       ${trecho ? html`<div class="vs-arq-trecho" dangerouslySetInnerHTML=${{ __html: marcarTrecho(trecho, palavras) }}></div>` : ''}${balao.el}</td>
     <td><${SeletorArea} valor=${areaDe(a)} areas=${areas} onTroca=${(v) => mudar('area', v)} /></td>
     <td><select value=${a.tipo_doc || ''} onChange=${(e) => mudar('tipo_doc', e.target.value)}>
       <option value="" selected=${!a.tipo_doc}>—</option>${[...new Set([...TIPOS_DOC, a.tipo_doc].filter(Boolean))].map((x) => html`<option value=${x} selected=${a.tipo_doc === x}>${x}</option>`)}</select></td>
     <td class="num">${tamanho(Number(a.tamanho || 0))}</td>
     <td>${nomePessoa(a.criado_por)}<br /><small class="muted">${quandoBR(a.criado_em)}</small></td>
-    <td class="acoes">${a.norma_id ? html`<a class="vs-ver-norma" href=${'#/legislacao/' + a.norma_id}>Ver norma</a>` : ''}
+    <td class="acoes">${a.norma_id ? html`<a class="vs-ver-norma" href=${'#/legislacao/' + a.norma_id + (palavras?.trim() ? '?q=' + encodeURIComponent(palavras.trim()) : '')}>Ver norma</a>` : ''}
       <button onClick=${onBaixar} title="Baixar o arquivo">Baixar</button>
       ${pode ? html`<button class="danger-btn" onClick=${onApagar} title="Apagar o arquivo">Apagar</button>` : ''}</td>
-  </tr>
-  ${aberta ? html`<tr class="vs-arvore-tr"><td></td><td colspan="6"><${Arvore} a=${a} /></td></tr>` : ''}`;
+  </tr>`;
 }
 
 /* busca e area vêm do alto da aba (uma busca só para as normas e os arquivos). */
 export function ArquivosLegislacao({ busca = '', area = '', areas, onContar }) {
   const [noTexto, setNoTexto] = useState(null);
-  const [enviando, setEnviando] = useState(''), [marcados, setMarcados] = useState(new Set()), [conferindo, setConferindo] = useState(''), [soltando, setSoltando] = useState(false);
+  const [enviando, setEnviando] = useState(''), [marcados, setMarcados] = useState(new Set()), [soltando, setSoltando] = useState(false);
   const entrada = useRef(null);
   const ler = (cols) => q(S.sb.from('arquivos').select(cols).eq('aba', 'legislacao').order('criado_em', { ascending: false }).limit(2000));
-  // Sem o supabase/vigencia.sql no banco, lê sem os campos de vigência.
-  const { dados, erro } = useDados(() => ler(COLUNAS).catch((e) => (/vigencia/.test(msgErro(e)) ? ler(COLUNAS_BASE + ')') : Promise.reject(e))), ['arquivos', 'normas']);
+  const { dados, erro } = useDados(() => ler(COLUNAS), ['arquivos', 'normas']);
   useEffect(() => { onContar?.(dados); }, [dados]);
   const t = semAcento(busca.trim());
   const lista = (dados || []).filter((a) => (!area || (area === '_' ? !areaDe(a) : areaDe(a) === area))
@@ -289,28 +265,12 @@ export function ArquivosLegislacao({ busca = '', area = '', areas, onContar }) {
   const sobre = (e) => { if (!temArquivos(e)) return; e.preventDefault(); if (!soltando) setSoltando(true); };
   const saiu = (e) => { if (!e.currentTarget.contains(e.relatedTarget)) setSoltando(false); };
   const soltar = (e) => { if (!temArquivos(e)) return; e.preventDefault(); setSoltando(false); if (!enviando && e.dataTransfer.files.length) enviar([...e.dataTransfer.files]); };
-  // Botão "Conferir se estão em vigor": o servidor confere as normas de 5 em 5.
-  const conferir = async () => {
-    try {
-      const ids = (await q(S.sb.from('normas').select('id').limit(2000))).map((x) => x.id);
-      const conta = { vigente: 0, alterada: 0, revogada: 0, conferir: 0 };
-      for (let i = 0; i < ids.length; i += 5) {
-        setConferindo(`${i} de ${ids.length}`);
-        const { data, error } = await S.sb.functions.invoke('legislacao', { body: { acao: 'vigencia', ids: ids.slice(i, i + 5) } });
-        if (error || data?.erro) throw new Error(data?.erro || (await error?.context?.json?.().catch(() => null))?.erro || 'A função de legislação não respondeu.');
-        for (const x of data.normas || []) conta[x.vigencia] = (conta[x.vigencia] || 0) + 1;
-      }
-      dispatchEvent(new Event('vs-mudou'));
-      toast(`Conferência feita: ${conta.vigente} em vigor, ${conta.alterada} em vigor com alterações, ${conta.revogada} revogada(s)${conta.conferir ? `, ${conta.conferir} para conferir no site do órgão` : ''}. Clique numa linha para ver a linha do tempo.`);
-    } catch (e) { toast(msgErro(e)); } finally { setConferindo(''); }
-  };
   const filtrando = busca.trim() || area;
 
   return html`<div class=${'panel vs-arq-painel' + (soltando ? ' soltando' : '')} onDragOver=${sobre} onDragEnter=${sobre} onDragLeave=${saiu} onDrop=${soltar}>
     <div class="vs-cab vs-arq-topo">
       ${dados ? html`<small class="muted">${filtrando ? `${lista.length} de ${dados.length} arquivo(s)${noTexto && noTexto.termo === busca.trim() ? ` com "${noTexto.termo}"` : ''}${area ? ` na área ${area === '_' ? 'sem área' : area}` : ''}.` : `${dados.length} arquivo(s).`}</small>` : html`<span></span>`}
       <div class="vs-linha vs-arq-botoes">
-        <button type="button" disabled=${!!conferindo} onClick=${conferir} title="Confere nas normas guardadas e no texto oficial (Planalto) se cada norma continua em vigor">${conferindo ? 'Conferindo ' + conferindo + '…' : 'Conferir se estão em vigor'}</button>
         <button class="primary" type="button" disabled=${!!enviando} onClick=${() => entrada.current?.click()}>${enviando ? 'Arquivo ' + enviando + '…' : '+ Incluir arquivos'}</button>
         <input ref=${entrada} type="file" multiple hidden onChange=${(e) => enviar([...e.target.files])} />
       </div></div>

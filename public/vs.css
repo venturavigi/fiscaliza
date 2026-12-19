@@ -615,7 +615,6 @@ button.vs-ag-hora:hover{color:var(--accent);background:color-mix(in srgb,var(--a
 .vs-perfil-nome .vs-campo{flex:1 1 280px;max-width:460px}
 .vs-aniv{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
 
-<<<<<<< HEAD
 /* Previsão do tempo (Visão Geral), no modelo do quadro de clima do Google. */
 .vs-clima{margin-top:8px;display:flex;flex-direction:column;gap:8px}
 .vs-hoje>*,.vs-clima>*{flex-shrink:0}
@@ -658,7 +657,39 @@ button.vs-ag-hora:hover{color:var(--accent);background:color-mix(in srgb,var(--a
 .vs-dom-modo{display:flex;gap:14px;font-size:13px;margin-bottom:4px}
 .vs-dom-modo label{display:flex;align-items:center;gap:5px;cursor:pointer;white-space:nowrap}
 .vs-dom-mais{display:flex;flex-direction:column;align-items:center;gap:4px;padding:14px 0 4px}
-=======
+/* ---------------------------------------------------------------- Arquivos: pastas e sugestões da busca no documento */
+.vs-arq-numeros button{padding:5px 12px}
+.vs-arq-pastas{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:12px;margin:14px 0 4px}
+.vs-arq-pasta{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--surface);text-align:left;font-weight:400;box-shadow:none;transition:border-color .15s,transform .15s}
+.vs-arq-pasta:hover{border-color:var(--accent);transform:translateY(-1px)}
+.vs-arq-pasta b{font-size:14px;overflow-wrap:anywhere}
+.vs-arq-pasta small{font-size:12px}
+.vs-arq-pasta-ico{font-size:24px;line-height:1.1}
+.vs-arq-pasta.colinha{border-color:color-mix(in srgb,#f59e0b 45%,var(--line));background:color-mix(in srgb,#f59e0b 7%,var(--surface))}
+.vs-arq-pasta.nova{border-style:dashed;color:var(--muted)}
+.vs-arq-pasta-cab{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:6px 0 12px}
+.vs-arq-pasta-cab h3{margin:0;font-size:17px}
+.vs-arq-com-colinha{display:flex;flex-direction:column;gap:16px}
+.vs-arq-com-colinha>.panel{margin:0}
+.vs-sug-caixa{position:relative}
+.vs-sug-caixa textarea{width:100%}
+.vs-sug{position:absolute;left:0;right:0;top:calc(100% + 2px);z-index:5;list-style:none;margin:0;padding:4px;max-height:280px;overflow:auto;background:var(--surface);border:1px solid var(--line-strong);border-radius:10px;box-shadow:0 10px 26px rgba(0,0,0,.16)}
+.vs-sug li{padding:6px 9px;border-radius:7px;cursor:pointer;font-size:13px;line-height:1.35}
+.vs-sug li:hover,.vs-sug li.ativo{background:var(--surface-2)}
+.vs-sug li.ativo{outline:2px solid var(--accent);outline-offset:-2px}
+.vs-sug li.risco-alto{border-left:4px solid #dc2626}
+.vs-sug li.risco-medio{border-left:4px solid #eab308}
+.vs-sug li small{color:var(--muted)}
+.vs-sug .vs-sug-dica{cursor:default;font-size:11.5px;padding:3px 9px}
+.vs-sug .vs-sug-dica:hover{background:none}
+
+/* ---------------------------------------------------------------- Legislação: procurar dentro do texto da norma */
+.vs-acha{position:sticky;top:72px;z-index:4;display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:-4px -4px 14px;padding:8px;border:1px solid var(--line);border-radius:10px;background:color-mix(in srgb,var(--surface) 94%,transparent);backdrop-filter:blur(6px);box-shadow:0 4px 14px rgba(0,0,0,.06)}
+.vs-acha input{flex:1;min-width:180px}
+.vs-acha button{padding:6px 12px;white-space:nowrap}
+.vs-acha-conta{font-size:12.5px;color:var(--muted);min-width:74px;text-align:center;font-variant-numeric:tabular-nums}
+.vs-texto mark.atual{background:#f97316;color:#fff;box-shadow:0 0 0 2px #f97316}
+
 /* Barra de progresso do canto inferior (progresso.js) */
 .vs-progresso{position:fixed;right:18px;bottom:18px;z-index:9999;display:flex;flex-direction:column;gap:6px;min-width:210px;max-width:min(320px,calc(100vw - 36px));padding:10px 14px 12px;border-radius:12px;background:var(--surface);color:var(--text);border:1px solid var(--line);box-shadow:0 8px 26px rgba(0,0,0,.18);font-size:12.5px;font-weight:600;opacity:0;transform:translateY(10px);pointer-events:none;transition:opacity .18s,transform .18s}
 .vs-progresso.vis{opacity:1;transform:none}
@@ -706,4 +737,3 @@ button.vs-ag-hora:hover{color:var(--accent);background:color-mix(in srgb,var(--a
 .vs-excl-txt b{overflow-wrap:anywhere}
 .vs-excl .vs-linha{flex:none}
 .vs-campo{align-content:start}
->>>>>>> 3037a86 (Configurações: tabela alinhada, aniversário marcado, backup e ícone das equipes; exclusões confirmadas pelo Administrador; primeiro nome; barra de progresso; datas dd/mm/aaaa; Folha e Ruas só do Administrador)
