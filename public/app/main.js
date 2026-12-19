@@ -1,7 +1,7 @@
 /* Estrutura do app: barra lateral com as abas, barra do topo e a aba aberta.
    O login fica no shell.js, que avisa com o evento "app-user" quando alguém entra. */
 import { html, render, useState, useEffect, S, avisar, useSessao, carregarBase, carregarRuas, NIVEIS, veTudo, IconeEquipe, q, hojeISO, Janela, Campo, tentar, toast, msgErro, funcao } from './base.js?v=8';
-import { VisaoGeral } from './visao.js?v=17';
+import { VisaoGeral } from './visao.js?v=20';
 import { Agenda } from './agenda.js?v=11';
 import { Retornos } from './retornos.js?v=12';
 import { Legislacao } from './legislacao.js?v=18';
@@ -168,7 +168,7 @@ function AtualizarSite() {
       try { const r = await atualizarRuas((m) => setPasso(m)); feito.push(`${r.ruas} ruas, ${r.rodovias} rodovias, ${r.numeros} endereços e ${r.bairros} bairros de Indaial`); }
       catch (e) { falhas.push('ruas: ' + msgErro(e)); }
       setPasso('Recarregando…');
-      try { sessionStorage.removeItem('vs_tempo'); } catch (e) { /* sem cache */ }
+      try { sessionStorage.removeItem('vs_tempo_v2'); sessionStorage.removeItem('vs_inmet'); } catch (e) { /* sem cache */ }
       await carregarBase().catch(() => {}); await carregarRuas(true).catch(() => {});
       dispatchEvent(new Event('vs-mudou')); dispatchEvent(new Event('vs-retornos-mudou'));
       toast((feito.length ? 'Site atualizado: ' + feito.join('; ') + '.' : '') + (falhas.length ? ' Não deu certo: ' + falhas.join('; ') : ''));
