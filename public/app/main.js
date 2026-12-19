@@ -8,7 +8,7 @@ import { Legislacao } from './legislacao.js?v=18';
 import { DiarioOficial } from './diario.js?v=13';
 import { Usuarios, SENHA_PADRAO } from './usuarios.js?v=13';
 import { Arquivos } from './arquivos.js?v=11';
-import { Ruas, ehAdministrador, atualizarRuas } from './ruas.js?v=5';
+import { Ruas, ehAdministrador } from './ruas.js?v=6';
 import { DocumentosRH } from './rh.js?v=12';
 import { Envelope } from './mensagens.js?v=6';
 import { Colinha } from './colinha.js?v=3';
@@ -155,7 +155,7 @@ function Conta() {
   </div>`;
 }
 
-/* Botão do Administrador no topo: roda todas as buscas do site (normas novas, Diário Oficial de SC, ruas de Indaial) e recarrega as telas. */
+/* Botão do Administrador no topo: roda a coleta (normas novas e Diário Oficial) e recarrega as telas. As ruas de Indaial ficam só na aba Ruas. */
 function AtualizarSite() {
   const [passo, setPasso] = useState('');
   const rodar = async () => {
@@ -164,9 +164,6 @@ function AtualizarSite() {
       setPasso('Buscando normas e Diário Oficial…');
       try { const r = await funcao({ acao: 'coletar' }); feito.push(`${r.novas || 0} norma(s) nova(s), ${r.doe || 0} publicação(ões) nova(s) no Diário Oficial`); }
       catch (e) { falhas.push('coleta: ' + msgErro(e)); }
-      setPasso('Buscando ruas de Indaial…');
-      try { const r = await atualizarRuas((m) => setPasso(m)); feito.push(`${r.ruas} ruas, ${r.rodovias} rodovias, ${r.numeros} endereços e ${r.bairros} bairros de Indaial`); }
-      catch (e) { falhas.push('ruas: ' + msgErro(e)); }
       setPasso('Recarregando…');
       try { sessionStorage.removeItem('vs_tempo_v2'); sessionStorage.removeItem('vs_inmet'); } catch (e) { /* sem cache */ }
       await carregarBase().catch(() => {}); await carregarRuas(true).catch(() => {});
@@ -175,7 +172,7 @@ function AtualizarSite() {
     } finally { setPasso(''); }
   };
   return html`<button type="button" class="vs-atualizar" disabled=${!!passo} onClick=${rodar}
-    title="Busca normas novas, o Diário Oficial de SC e as ruas, endereços, bairros e rodovias de Indaial (OpenStreetMap), e recarrega as telas">${I(ICONES.atualizar)} ${passo || 'Atualizar o site'}</button>`;
+    title="Busca normas novas e o Diário Oficial e recarrega as telas (as ruas e os CEPs de Indaial são buscados na aba Ruas)">${I(ICONES.atualizar)} ${passo || 'Atualizar o site'}</button>`;
 }
 
 function Pendente() {
