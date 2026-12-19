@@ -353,6 +353,8 @@ button.vs-ag-hora:hover{color:var(--accent);background:color-mix(in srgb,var(--a
 .vs-rh-imp{grid-template-columns:1fr 1fr;align-items:start}
 .vs-rh-imp .vs-doc-folha{transform:scale(.82);transform-origin:top left;width:122%;margin-top:10px}
 .vs-rh-texto{font-family:ui-monospace,Consolas,monospace;font-size:12.5px;line-height:1.5;font-weight:400!important}
+.vs-rh-marcar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:6px;font-size:13px}
+.vs-rh-marcar select,.vs-rh-marcar input{width:auto;padding:4px 6px}
 .vs-rh-hist td.acoes{white-space:nowrap}
 @media (max-width:900px){.vs-rh-imp{grid-template-columns:1fr}.vs-rh-imp .vs-doc-folha{transform:none;width:auto}}
 /* Arquivos: áreas, tabela editável, seleção */

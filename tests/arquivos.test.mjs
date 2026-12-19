@@ -81,6 +81,37 @@ test('modelo RH a partir de arquivo: campos adivinhados', () => {
   assert.ok(!/undefined|NaN/.test(j));
 });
 
+test('modelo RH a partir de arquivo já preenchido: acha os dados de alguém', () => {
+  const P = (...l) => l.map((texto) => ({ texto, alinhar: '' }));
+  const t = textoDoModelo(P('Eu Ana Teste da Silva, brasileiro(a), estado civil: casado(a), residente e domiciliado(a) na cidade de Indaial, inscrito(a) no CPF sob n° 123.456.789-00, servidor(a) público(a) municipal, ocupante do cargo de Fiscal Sanitário, venho requerer 30 (trinta) dias de férias em gozo, de acordo com o artigo 93º da Lei 105/10, com início em 05/01/2027.',
+    'Telefone: (47) 99123-4567', 'Indaial, 18 de dezembro de 2026.'));
+  assert.match(t, /^Eu \{\{Nome completo\}\}, \{\{Nacionalidade\}\}, estado civil: \{\{Estado civil\}\}, .* cidade de \{\{Cidade onde mora\}\}, .* CPF sob n° \{\{CPF\}\}, .* cargo de \{\{Cargo\}\}, venho requerer \{\{Dias:numero\}\} \(\{\{Dias:extenso\}\}\) dias .* Lei 105\/10, com início em \{\{Início:data\}\}\./);
+  assert.match(t, /Telefone: \{\{Telefone\}\}/); assert.match(t, /Indaial, \{\{hoje\}\}\./);
+  const m = modeloDeTexto({ id: 'u2', nome: 'Férias', texto: t });
+  const ks = m.campos.map((c) => c.k);
+  for (const k of ['nome_completo', 'nacionalidade', 'estado_civil', 'cidade', 'cpf', 'cargo', 'telefone']) assert.ok(m.campos.find((c) => c.k === k)?.perfil, k);
+  assert.ok(ks.includes('c_dias') && ks.includes('c_inicio'));
+});
+
+test('modelo RH: formulário com rótulos, datas, horários e os dados de quem envia', () => {
+  const P = (...l) => l.map((texto) => ({ texto, alinhar: '' }));
+  const f = textoDoModelo(P('Nome: Maria Souza', 'CPF:              RG:', 'Data de nascimento: 12/03/1985', 'Endereço: Rua das Flores, 123', 'E-mail: maria@exemplo.com', 'Matrícula: 12345',
+    'Nome do servidor: ………………', 'Cargo: [CARGO]', 'Conforme Lei Complementar nº 121/2011, processo 1234-2026.', 'Trabalhei 8 (oito) horas no dia 10/12/2026, das 18:00 às 22:00, no período de 05/01/2027 a 03/02/2027.'));
+  for (const c of ['Nome: {{Nome completo}}', 'CPF: {{CPF}} RG: {{RG}}', 'Data de nascimento: {{Data de nascimento}}', 'Endereço: {{Endereço (rua e número)}}', 'E-mail: {{E-mail pessoal}}',
+    'Matrícula: {{Matrícula}}', 'Nome do servidor: {{Nome completo}}', 'Cargo: {{Cargo}}', 'Lei Complementar nº 121/2011, processo 1234-2026.',
+    '{{Horas:numero}} ({{Horas:extenso}}) horas no dia {{Dia:data}}, das {{Entrada:hora}} às {{Saída:hora}}', 'período de {{Início:data}} a {{Término:data}}']) assert.ok(f.includes(c), c);
+  const m = modeloDeTexto({ id: 'u3', nome: 'x', texto: f });
+  assert.equal(m.campos.find((c) => c.k === 'nascimento').tipo, 'data');
+  assert.equal(m.campos.find((c) => c.k === 'c_entrada').tipo, 'hora');
+  // Dados de quem envia, escritos iguais no arquivo, e o nome debaixo da assinatura.
+  const d = textoDoModelo(P('A servidora ANA TESTE DA SILVA, Fiscal Sanitário, CPF 12345678900, fone 47 98888-7777.', '____________________', 'Ana Teste da Silva'),
+    { nome_completo: 'Ana Teste da Silva', cpf: '123.456.789-00', telefone: '(47) 98888-7777', cargo: 'Fiscal Sanitário' });
+  assert.equal(d, 'A servidora {{Nome completo}}, {{Cargo}}, CPF {{CPF}}, fone {{Telefone}}.\n\n[assinatura: {{Nome completo}}]');
+  const ma = modeloDeTexto({ id: 'u4', nome: 'x', texto: d });
+  const ass = ma.montar({ nome_completo: 'Bruno Lima' }).find((b) => b.t === 'assinatura');
+  assert.equal(ass.texto, 'Bruno Lima');
+});
+
 test('texto do modelo: blocos especiais', () => {
   const { blocos } = analisarTexto('# TÍTULO\n\n>> Indaial, {{hoje}}.\n\n[nota: só com carimbo]\n\n[assinatura: Servidor]');
   assert.deepEqual(blocos.map((b) => b.t), ['titulo', 'direita', 'nota', 'espaco', 'assinatura']);

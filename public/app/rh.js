@@ -3,11 +3,11 @@
    O que a pessoa escrever num documento e ainda não estava nos dados dela é guardado para os próximos.
    Cada PDF gerado fica em "Meus documentos" (tabela rh_documentos, só a pessoa vê): baixar de novo, editar ou excluir.
    Administrativo, Coordenação e Administrador incluem modelos novos a partir de um arquivo Word/LibreOffice (rh_modelos). */
-import { html, useState, useEffect, useMemo, S, q, tentar, confirmar, Campo, Janela, hojeISO, useDados, toast, msgErro, veTudo, quandoBR } from './base.js?v=6';
+import { html, useState, useEffect, useMemo, useRef, S, q, tentar, confirmar, Campo, Janela, hojeISO, useDados, toast, msgErro, veTudo, quandoBR } from './base.js?v=6';
 import { MODELOS, CAMPOS_PERFIL, valoresIniciais, partes } from './rh-modelos.js?v=2';
 import { IMAGENS, baixarPDF } from './rh-pdf.js?v=2';
 import { baixarDOCX } from './rh-docx.js?v=1';
-import { textoDoModelo, modeloDeTexto } from './rh-importar.js?v=1';
+import { textoDoModelo, modeloDeTexto } from './rh-importar.js?v=2';
 import { lerArquivo, extensao } from './ler-arquivo.js?v=3';
 import { useMeusDados, guardarDados, mascara } from './perfil.js?v=1';
 
@@ -116,25 +116,29 @@ const AJUDA = `Como funciona o texto do modelo: cada parágrafo fica separado po
 [assinatura: Chefia Imediata], [tabela: Data | Horário | Motivo] e [nota: texto pequeno].`;
 function ParagrafosDeTexto(t) { return String(t || '').split('\n').map((texto) => ({ texto, alinhar: '' })); }
 
-function ImportarModelo({ registro, onFechar }) {
+/* Campos que a pessoa pode escolher ao marcar um trecho do texto. */
+const CAMPOS_MARCAR = [...CAMPOS_PERFIL.map(([, l]) => l), 'Data:data', 'Início:data', 'Término:data', 'Horário:hora', 'Dias:numero', 'Motivo'];
+
+function ImportarModelo({ registro, dados, onFechar }) {
   const [f, set] = useState(() => (registro ? { nome: registro.nome, icone: registro.icone, descricao: registro.descricao, cabecalho: registro.cabecalho, texto: registro.texto, arquivo_nome: registro.arquivo_nome }
     : { nome: '', icone: '📝', descricao: '', cabecalho: 'saude', texto: '', arquivo_nome: '' }));
   const [lendo, setLendo] = useState(''), [ocupado, setOcupado] = useState(false);
   const modelo = useMemo(() => { try { return modeloDeTexto({ id: 'previa', ...f }); } catch (e) { return null; } }, [f.texto, f.cabecalho, f.nome]);
   const [v, setV] = useState({});
-  useEffect(() => { if (modelo) setV((x) => ({ ...valoresIniciais(modelo, {}, hojeISO()), ...x })); }, [modelo]);
+  useEffect(() => { if (modelo) setV((x) => ({ ...valoresIniciais(modelo, dados || {}, hojeISO()), ...x })); }, [modelo]);
   const arquivo = async (e) => {
     const a = e.target.files?.[0]; if (!a) return;
     setLendo('Lendo ' + a.name + '…');
     try {
       const r = await lerArquivo(a);
       const ps = r.paragrafos || ParagrafosDeTexto(r.texto);
-      const texto = textoDoModelo(ps);
+      const texto = textoDoModelo(ps, dados);
       if (!texto.trim()) throw new Error('Não achei texto neste arquivo. Salve como .docx, .odt ou PDF com texto e tente de novo.');
       const primeiro = (texto.match(/^#{1,2}\s+(.+)$/m) || [])[1];
       set({ ...f, texto, arquivo_nome: a.name, cabecalho: r.cabecalhoImagem === false && extensao(a.name) !== 'pdf' ? 'nenhum' : f.cabecalho,
         nome: f.nome || (primeiro ? primeiro.charAt(0) + primeiro.slice(1).toLowerCase() : a.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim()).slice(0, 120) });
-      toast('Arquivo lido. Confira os campos achados e o texto do modelo.');
+      const n = (texto.match(/\{\{[^}]+\}\}/g) || []).length;
+      toast(n ? 'Arquivo lido. Achei ' + n + ' lugares para preencher. Confira os campos achados e o texto do modelo.' : 'Arquivo lido, mas não achei campos. Selecione no texto o que muda de pessoa para pessoa e use "Virar campo".');
     } catch (err) { toast(msgErro(err)); } finally { setLendo(''); e.target.value = ''; }
   };
   const salvar = async (e) => {
@@ -146,9 +150,23 @@ function ImportarModelo({ registro, onFechar }) {
     } catch (err) { toast(/rh_modelos/.test(msgErro(err)) ? 'Falta rodar o arquivo supabase/rh-arquivos-areas.sql no SQL Editor do Supabase.' : msgErro(err)); } finally { setOcupado(false); }
   };
   const campos = modelo?.campos || [];
+  // Virar campo: troca o trecho selecionado no texto do modelo por {{Campo}}.
+  const caixa = useRef(null);
+  const [marca, setMarca] = useState('Nome completo'), [outro, setOutro] = useState('');
+  const virarCampo = () => {
+    const el = caixa.current; if (!el) return;
+    const [a, b] = [el.selectionStart, el.selectionEnd];
+    const nome = (marca === 'outro' ? outro.trim().replace(/[{}:]/g, '') : marca);
+    if (!nome) { toast('Escreva o nome do campo.'); return; }
+    if (a === b) { toast('Primeiro selecione no texto do modelo o trecho que muda de pessoa para pessoa (por exemplo, o nome ou o CPF de alguém).'); return; }
+    const sel = f.texto.slice(a, b), lim = sel.match(/^(\s*)[\s\S]*?(\s*)$/);
+    const novo = f.texto.slice(0, a) + lim[1] + '{{' + nome + '}}' + lim[2] + f.texto.slice(b);
+    set({ ...f, texto: novo });
+    requestAnimationFrame(() => { el.focus(); const p = a + lim[1].length + nome.length + 4; el.setSelectionRange(p, p); });
+  };
   return html`<${Janela} larga titulo=${registro ? 'Editar modelo' : 'Novo modelo de documento'} onFechar=${onFechar}>
     <form class="vs-form" onSubmit=${salvar}>
-      <${Campo} rotulo="Arquivo do modelo (Word .docx, LibreOffice .odt, .doc, PDF ou texto)" dica="O app lê o arquivo e troca as linhas em branco (____) por campos, como nos modelos que já existem. Confira e corrija abaixo.">
+      <${Campo} rotulo="Arquivo do modelo (Word .docx, LibreOffice .odt, .doc, PDF ou texto)" dica="O app lê o arquivo e acha sozinho o que muda de pessoa para pessoa: linhas em branco (____), rótulos como CPF: e Cargo:, e também nome, CPF, RG, datas, cargo, telefone e endereço já escritos de alguém (pode enviar um documento preenchido). Confira e corrija abaixo.">
         <input type="file" accept=".docx,.odt,.doc,.pdf,.txt,.rtf" onChange=${arquivo} /><//>
       ${lendo ? html`<p class="muted">${lendo}</p>` : ''}
       <div class="vs-2c">
@@ -159,10 +177,17 @@ function ImportarModelo({ registro, onFechar }) {
         <${Campo} rotulo="Descrição curta (opcional)"><input maxlength="300" value=${f.descricao} onInput=${(e) => set({ ...f, descricao: e.target.value })} /><//>
       </div>
       ${campos.length ? html`<div class="vs-campo"><span>Campos achados (${campos.length})</span><div class="vs-rh-chips">
-        ${campos.map((c) => html`<span class=${'vs-rh-chip' + (c.perfil ? ' perfil' : '')} title=${c.perfil ? 'Vem de Meus dados' : 'A pessoa preenche'}>${c.perfil ? '👤 ' : ''}${c.rotulo}${c.tipo && c.tipo !== 'linhas' ? ' · ' + c.tipo : ''}</span>`)}
+        ${campos.map((c) => html`<span class=${'vs-rh-chip' + (c.perfil ? ' perfil' : '')} title=${c.perfil ? 'Vem sozinho dos dados de cada pessoa (Meu perfil)' : 'A pessoa preenche na hora'}>${c.perfil ? '👤 ' : ''}${c.rotulo}${c.tipo && c.tipo !== 'linhas' ? ' · ' + c.tipo : ''}</span>`)}
       </div></div>` : ''}
       <div class="vs-grade vs-rh-imp">
-        <${Campo} rotulo="Texto do modelo" dica=${AJUDA}><textarea rows="22" required value=${f.texto} onInput=${(e) => set({ ...f, texto: e.target.value })} class="vs-rh-texto"></textarea><//>
+        <${Campo} rotulo="Texto do modelo" dica=${AJUDA}><textarea ref=${caixa} rows="22" required value=${f.texto} onInput=${(e) => set({ ...f, texto: e.target.value })} class="vs-rh-texto"></textarea>
+          <div class="vs-rh-marcar" title="Selecione no texto acima o trecho que muda de pessoa para pessoa, escolha o campo e clique em Virar campo">
+            <span class="muted">Faltou algum? Selecione o trecho no texto e</span>
+            <select value=${marca} onChange=${(e) => setMarca(e.target.value)} aria-label="Campo">
+              ${CAMPOS_MARCAR.map((c) => html`<option value=${c} selected=${marca === c}>${c.split(':')[0]}</option>`)}<option value="outro" selected=${marca === 'outro'}>Outro…</option></select>
+            ${marca === 'outro' ? html`<input placeholder="Nome do campo" value=${outro} onInput=${(e) => setOutro(e.target.value)} maxlength="40" style="width:150px" />` : ''}
+            <button type="button" onMouseDown=${(e) => e.preventDefault()} onClick=${virarCampo}>Virar campo</button>
+          </div><//>
         <div>${modelo ? html`<${Formulario} modelo=${modelo} v=${v} set=${setV} /><${Previa} cabecalho=${f.cabecalho} blocos=${modelo.montar(v)} />` : ''}</div>
       </div>
       <div class="vs-acoes"><button type="button" onClick=${onFechar}>Cancelar</button><button class="primary" disabled=${ocupado || !f.texto.trim()}>${ocupado ? 'Salvando…' : 'Salvar modelo'}</button></div>
@@ -226,6 +251,6 @@ export function DocumentosRH() {
         <p class="note">🔒 Só você vê estes dados. ${faltam ? faltam + ' campo(s) em branco.' : 'Tudo preenchido.'} O que você escrever num documento também fica guardado no seu perfil.</p></div>
         <a class="vs-btn" href="#/perfil">Preencher no Meu perfil</a></div>
     </div>
-    ${importar ? html`<${ImportarModelo} registro=${importar.registro} onFechar=${() => setImportar(null)} />` : ''}
+    ${importar ? html`<${ImportarModelo} registro=${importar.registro} dados=${dados} onFechar=${() => setImportar(null)} />` : ''}
   </div>`;
 }
