@@ -2,6 +2,8 @@
 import { html, render, useState, useEffect, useRef, useMemo, useCallback } from '../vendor/preact-htm.mjs?v=1';
 import { linkMapa, comCidade } from './regras.js?v=4';
 export { html, render, useState, useEffect, useRef, useMemo, useCallback };
+/* Barra de progresso do canto inferior (progresso.js): await comProgresso(trabalho, 'Gerando o PDF…'). */
+export const comProgresso = (p, texto) => (window.VS_PROGRESSO ? window.VS_PROGRESSO.comProgresso(p, texto) : (typeof p === 'function' ? p() : p));
 
 export const NIVEIS = { pendente: 'Aguardando liberação', fiscal: 'Fiscal', administrativo: 'Administrativo', coordenacao: 'Coordenação', administrador: 'Administrador' };
 
@@ -19,8 +21,10 @@ export const souAutor = (r) => r?.criado_por && r.criado_por === S.user?.id;
 export const equipe = (id) => S.equipes.find((e) => e.id === id);
 export const nomeEquipe = (id) => equipe(id)?.nome || 'Sem equipe';
 export const pessoa = (id) => S.pessoas.find((p) => p.id === id);
-/* Quem é Administrador aparece só como "Administrador" no que criou ou mudou. */
-export const nomePessoa = (id) => { if (!id) return 'Coleta automática'; const p = pessoa(id); return !p ? 'Usuário removido' : p.nivel === 'administrador' ? 'Administrador' : (p.nome || p.email); };
+/* Quem criou ou mudou aparece só com o primeiro nome; quem é Administrador aparece só como "Administrador". */
+export const primeiroNome = (n) => String(n || '').trim().split(/\s+/)[0] || '';
+export const nomeCompleto = (id) => { if (!id) return 'Coleta automática'; const p = pessoa(id); return !p ? 'Usuário removido' : p.nivel === 'administrador' ? 'Administrador' : (p.nome || p.email); };
+export const nomePessoa = (id) => { const p = pessoa(id); return p && p.nivel !== 'administrador' && p.nome ? primeiroNome(p.nome) : nomeCompleto(id); };
 /* Equipes em que a pessoa pode gravar: a própria (Fiscal) ou todas. */
 export const equipesGravaveis = () => (veTudo() ? S.equipes : S.equipes.filter((e) => e.id === S.perfil?.equipe_id));
 
@@ -73,6 +77,35 @@ export const quandoBR = (ts) => {
   if (dia === somaDias(hoje, -1)) return 'ontem às ' + h;
   return d.toLocaleDateString('pt-BR') + ' às ' + h;
 };
+/* Campo de data sempre em dd/mm/aaaa (o campo nativo do navegador segue o idioma do computador e pode vir em mm/dd/aaaa).
+   valor e onTroca usam "2026-12-16"; o botão do calendário abre o seletor do próprio navegador. */
+export const isoParaBR = (s) => (/^\d{4}-\d{2}-\d{2}/.test(String(s || '')) ? String(s).slice(8, 10) + '/' + String(s).slice(5, 7) + '/' + String(s).slice(0, 4) : '');
+export const brParaISO = (t) => {
+  const m = String(t || '').trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{2}|\d{4})$/); if (!m) return '';
+  const a = m[3].length === 2 ? 2000 + Number(m[3]) : Number(m[3]), d = new Date(a, m[2] - 1, m[1]);
+  return d.getDate() === Number(m[1]) && d.getMonth() === m[2] - 1 ? iso(d) : '';
+};
+const mascaraData = (t) => { const n = String(t).replace(/\D/g, '').slice(0, 8); return n.length > 4 ? n.slice(0, 2) + '/' + n.slice(2, 4) + '/' + n.slice(4) : n.length > 2 ? n.slice(0, 2) + '/' + n.slice(2) : n; };
+export function CampoData({ valor, onTroca, required, min, max, title, aria, autofocus }) {
+  const [txt, setTxt] = useState(isoParaBR(valor));
+  const nativo = useRef(null);
+  useEffect(() => { if (brParaISO(txt) !== (valor || '')) setTxt(isoParaBR(valor)); }, [valor]);
+  const digitar = (e) => {
+    const t = mascaraData(e.target.value); setTxt(t);
+    const v = brParaISO(t);
+    if (v && (!min || v >= min) && (!max || v <= max)) onTroca(v); else if (!t) onTroca('');
+    e.target.setCustomValidity(t && !v ? 'Use o formato dd/mm/aaaa.' : '');
+  };
+  const abrir = () => { const n = nativo.current; if (!n) return; try { n.showPicker(); } catch (err) { n.click(); } };
+  return html`<span class="vs-data" title=${title}>
+    <input type="text" inputmode="numeric" placeholder="dd/mm/aaaa" maxlength="10" autocomplete="off" required=${required} autofocus=${autofocus} aria-label=${aria || title}
+      value=${txt} onInput=${digitar} onBlur=${() => { if (txt && !brParaISO(txt)) setTxt(isoParaBR(valor)); }} />
+    <button type="button" class="vs-data-cal" aria-label="Abrir o calendário" title="Abrir o calendário" onClick=${abrir}>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v15H5zM5 9h14M9 3v4M15 3v4" /></svg></button>
+    <input ref=${nativo} type="date" tabindex="-1" aria-hidden="true" class="vs-data-nativo" min=${min} max=${max} value=${valor || ''}
+      onChange=${(e) => { if (e.target.value) { onTroca(e.target.value); setTxt(isoParaBR(e.target.value)); } }} />
+  </span>`;
+}
 export const DIAS_SEMANA = ['DOMINGO', 'SEGUNDA', 'TERÇA', 'QUARTA', 'QUINTA', 'SEXTA', 'SÁBADO'];
 /* Quem fez: "por Ana, hoje às 10:12" e, se mudou, "mudado por Bruno". */
 export function Autor({ r, curto }) {
@@ -104,7 +137,33 @@ export function SeletorEquipe({ valor, onTroca, todas, vazio }) {
   </select>`;
 }
 
-export const Etiqueta = ({ equipeId }) => { const e = equipe(equipeId); return e ? html`<span class="vs-tag" style=${'--tag:' + e.cor}>${e.nome}</span>` : null; };
+/* Ícones das equipes (desenhos simples, um traço). Quem cria a equipe escolhe; Coordenação e Administrador mudam depois. */
+export const ICONES_EQUIPE = {
+  grupo: ['Pessoas', 'M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 20a6 6 0 0 1 12 0M16 5a3 3 0 0 1 0 6M18 14a5 5 0 0 1 3 6'],
+  talheres: ['Talheres', 'M7 3v8M5 3v5a2 2 0 0 0 4 0V3M7 11v10M16 3c-2 1-3 4-3 7h3v11M16 3v18'],
+  cruz: ['Cruz da saúde', 'M9 3h6v6h6v6h-6v6H9v-6H3V9h6z'],
+  predio: ['Estabelecimento', 'M4 21V8l8-5 8 5v13M9 21v-6h6v6M8 11h2M14 11h2'],
+  coracao: ['Coração', 'M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z'],
+  gota: ['Água', 'M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z'],
+  lupa: ['Lupa', 'M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM15.5 15.5 21 21'],
+  escudo: ['Escudo', 'M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z'],
+  prancheta: ['Prancheta', 'M8 4h8v3H8zM6 5H5v16h14V5h-1M9 12l2 2 4-4'],
+  frasco: ['Medicamento', 'M9 3h6v4H9zM7 7h10v14H7zM10 14h4M12 12v4'],
+  folha: ['Planta', 'M5 19c0-8 5-14 15-14 0 10-6 15-14 15M5 19l7-7'],
+  inseto: ['Inseto', 'M12 7a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0v-5a3 3 0 0 1 3-3zM10 5l-2-2M14 5l2-2M9 11H5M15 11h4M9 15l-4 2M15 15l4 2'],
+  casa: ['Casa', 'M3 11l9-7 9 7M5 9v11h14V9M10 20v-6h4v6'],
+  carro: ['Veículo', 'M4 16v-4l2-5h12l2 5v4zM4 16v2M20 16v2M7 13h1M16 13h1'],
+  maleta: ['Escritório', 'M3 8h18v12H3zM9 8V5h6v3M3 13h18'],
+};
+const ICONE_POR_NOME = [[/aliment|cozinha|restaurante/, 'talheres'], [/interesse|comerc|estabelec/, 'predio'], [/saude|hospital|clinica/, 'cruz'],
+  [/agua|esgoto|sanea/, 'gota'], [/zoonose|vetor|dengue|inseto/, 'inseto'], [/farmac|medicament/, 'frasco'], [/ambient/, 'folha'],
+  [/administr|escritorio|rh/, 'maleta'], [/transporte|veicul/, 'carro'], [/fiscal|vistoria/, 'lupa']];
+export const sugerirIcone = (nome) => { const t = semAcento(nome); return (ICONE_POR_NOME.find(([r]) => r.test(t)) || [0, 'grupo'])[1]; };
+export const IconeEquipe = ({ icone, cor, tamanho = 16 }) => {
+  const d = (ICONES_EQUIPE[icone] || ICONES_EQUIPE.grupo)[1];
+  return html`<svg class="vs-ic-eq" viewBox="0 0 24 24" width=${tamanho} height=${tamanho} aria-hidden="true" style=${cor ? 'color:' + cor : ''}><path d=${d} /></svg>`;
+};
+export const Etiqueta = ({ equipeId }) => { const e = equipe(equipeId); return e ? html`<span class="vs-tag" style=${'--tag:' + e.cor}><${IconeEquipe} icone=${e.icone} tamanho="13" />${e.nome}</span>` : null; };
 
 /* Carrega dados e recarrega quando algo muda no banco (tempo real do Supabase). */
 export function useDados(carregar, tabelas, deps = []) {

@@ -2,7 +2,7 @@
    Clicar e arrastar nos horários de um dia marca o período inteiro. Cada agendamento é um bloco que ocupa todos os
    horários dele (como numa agenda de calendário); agendamentos no mesmo horário ficam lado a lado. */
 import { html, useState, useRef, useEffect, S, q, tentar, confirmar, useDados, Autor, Janela, Campo, SeletorEquipe, Etiqueta, equipe, veTudo, equipesGravaveis,
-  hojeISO, iso, deISO, somaDias, dataBR, DIAS_SEMANA, CampoEndereco, LinkMapa, BotoesEquipe } from './base.js?v=6';
+  hojeISO, iso, deISO, somaDias, dataBR, DIAS_SEMANA, CampoEndereco, LinkMapa, BotoesEquipe, CampoData } from './base.js?v=7';
 
 const manha = ['08:00', '08:30', '09:00', '09:30', '10:00', '10:30', '11:00', '11:30'];
 const tarde = ['13:00', '13:30', '14:00', '14:30', '15:00', '15:30', '16:00', '16:30'];
@@ -39,7 +39,7 @@ function FormAgendamento({ ag, onFechar }) {
     <form class="vs-form" onSubmit=${salvar}>
       <${Campo} rotulo="O quê" dica="Ex.: Vistoria Padaria Central, LT Valmir, Hospital, Retornos"><input value=${f.titulo} maxlength="160" required autofocus onInput=${(e) => set({ ...f, titulo: e.target.value })} /><//>
       <div class="vs-2c">
-        <${Campo} rotulo="Dia"><input type="date" required value=${f.dia} onInput=${(e) => set({ ...f, dia: e.target.value })} /><//>
+        <${Campo} rotulo="Dia"><${CampoData} required valor=${f.dia} onTroca=${(v) => set({ ...f, dia: v })} /><//>
         <${Campo} rotulo="Horário"><select value=${f.hora} onChange=${(e) => set({ ...f, hora: e.target.value })}>${HORARIOS.map((h) => html`<option value=${h} selected=${h === f.hora}>${h}</option>`)}</select><//>
         <${Campo} rotulo="Duração"><select value=${f.duracao_min} onChange=${(e) => set({ ...f, duracao_min: e.target.value })}>
           ${[...new Set([30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330, 360, 390, 420, 450, 480, 510, 540, Number(f.duracao_min)])].sort((a, b) => a - b).map((m) => html`<option value=${m}>${m < 60 ? m + ' min' : (m / 60).toString().replace('.', ',') + ' h'}</option>`)}</select><//>
@@ -67,7 +67,7 @@ export function Agenda() {
   const dias = Array.from({ length: 7 }, (_, i) => somaDias(ini, i));
   const lista = (dados || []).filter((a) => !filtro || (a.equipes?.length ? a.equipes : [a.equipe_id]).includes(filtro));
   const seletor = useRef(null);
-  const escolherDia = () => { const i = seletor.current; if (!i) return; try { i.showPicker(); } catch (e) { i.focus(); i.click(); } };
+  const escolherDia = () => { const i = seletor.current?.querySelector('.vs-data-nativo'); if (!i) return; try { i.showPicker(); } catch (e) { i.focus(); i.click(); } };
   const cores = (a) => (a.equipes?.length ? a.equipes : [a.equipe_id]).map((id) => equipe(id)?.cor || '#2563eb');
 
   // Linha da grade de cada horário: 1 = cabeçalho, 2–9 manhã, 10 = almoço, 11–18 tarde.
@@ -131,7 +131,7 @@ export function Agenda() {
         <button onClick=${() => setIni(somaDias(ini, -7))} aria-label="Semana anterior">◀</button>
         <button onClick=${() => setIni(segunda(hoje))}>Hoje</button>
         <button onClick=${() => setIni(somaDias(ini, 7))} aria-label="Próxima semana">▶</button>
-        <input ref=${seletor} type="date" value=${ini} onInput=${(e) => e.target.value && setIni(segunda(e.target.value))} title="Ir para a semana do dia" />
+        <span ref=${seletor}><${CampoData} valor=${ini} onTroca=${(v) => v && setIni(segunda(v))} title="Ir para a semana do dia" /></span>
         <button class="primary" onClick=${() => setForm({ dia: dias.includes(hoje) ? hoje : ini, hora: '08:00' })}>+ Agendar</button>
       </div>
     </div>

@@ -1,6 +1,6 @@
 /* Mensagens entre usuários: envelope no topo com o número de não lidas, caixa de recebidas e enviadas e nova mensagem
    (para uma pessoa, uma equipe ou todos). Não é conversa: para responder, envia outra mensagem. */
-import { html, useState, useMemo, S, q, useDados, Janela, Campo, nomePessoa, nomeEquipe, quandoBR, toast, msgErro, confirmar, tentar } from './base.js?v=6';
+import { html, useState, useMemo, S, q, useDados, Janela, Campo, nomePessoa, nomeCompleto, nomeEquipe, quandoBR, toast, msgErro, confirmar, tentar } from './base.js?v=7';
 
 const ENVELOPE = 'M3 6h18v12H3zM3 7l9 7 9-7';
 /* Cores do aviso que aparece na Visão Geral de quem recebe (as mesmas dos post-its). */
@@ -122,7 +122,7 @@ function NovaMensagem({ inicial, onFechar, onEnviada }) {
   const [destino, setDestino] = useState(inicial.destino || 'pessoa');
   const [pessoaId, setPessoaId] = useState(inicial.para_pessoa || ''), [equipeId, setEquipeId] = useState(S.perfil?.equipe_id || S.equipes[0]?.id || '');
   const [assunto, setAssunto] = useState(inicial.assunto || ''), [texto, setTexto] = useState(''), [enviando, setEnviando] = useState(false), [cor, setCor] = useState('amarelo');
-  const pessoas = useMemo(() => ativos().filter((p) => p.id !== S.user?.id).sort((a, b) => nomePessoa(a.id).localeCompare(nomePessoa(b.id), 'pt-BR')), []);
+  const pessoas = useMemo(() => ativos().filter((p) => p.id !== S.user?.id).sort((a, b) => nomeCompleto(a.id).localeCompare(nomeCompleto(b.id), 'pt-BR')), []);
   const enviar = async (e) => {
     e.preventDefault();
     if (!texto.trim()) return toast('Escreva a mensagem.');
@@ -141,7 +141,7 @@ function NovaMensagem({ inicial, onFechar, onEnviada }) {
           ${[['pessoa', 'Uma pessoa'], ['equipe', 'Uma equipe'], ['todos', 'Todos']].map(([v, n]) => html`<button type="button" role="radio" aria-checked=${destino === v} class=${destino === v ? 'ativo' : ''} onClick=${() => setDestino(v)}>${n}</button>`)}
         </div></div>
       ${destino === 'pessoa' ? html`<${Campo} rotulo="Pessoa"><select value=${pessoaId} onChange=${(e) => setPessoaId(e.target.value)}>
-          <option value="">Escolha…</option>${pessoas.map((p) => html`<option value=${p.id}>${nomePessoa(p.id)}${p.equipe_id ? ' · ' + nomeEquipe(p.equipe_id) : ''}</option>`)}</select></${Campo}>` : ''}
+          <option value="">Escolha…</option>${pessoas.map((p) => html`<option value=${p.id}>${nomeCompleto(p.id)}${p.equipe_id ? ' · ' + nomeEquipe(p.equipe_id) : ''}</option>`)}</select></${Campo}>` : ''}
       ${destino === 'equipe' ? html`<${Campo} rotulo="Equipe"><select value=${equipeId} onChange=${(e) => setEquipeId(e.target.value)}>
           ${S.equipes.map((x) => html`<option value=${x.id}>${x.nome}</option>`)}</select></${Campo}>` : ''}
       ${destino === 'todos' ? html`<p class="muted">Vai para todas as pessoas do app.</p>` : ''}

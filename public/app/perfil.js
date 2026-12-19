@@ -2,7 +2,7 @@
    todos opcionais, usados para preencher os Documentos RH. Os dados pessoais ficam na tabela dados_pessoais, que só a própria
    pessoa vê. A data de nascimento também serve ao aviso de aniversário (perfis.aniversario, marcado em Configurações):
    no dia, o banco posta um informe com o dia e o mês (supabase/aniversarios.sql). */
-import { html, useState, useEffect, S, q, tentar, Campo, useDados, carregarBase, NIVEIS } from './base.js?v=6';
+import { html, useState, useEffect, S, q, tentar, Campo, useDados, carregarBase, NIVEIS } from './base.js?v=7';
 import { CAMPOS_PERFIL } from './rh-modelos.js?v=2';
 
 const mascaraCPF = (v) => v.replace(/\D/g, '').slice(0, 11).replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d{1,2})$/, '$1-$2');
