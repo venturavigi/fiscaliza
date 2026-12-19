@@ -71,9 +71,11 @@ async function pessoaDaChave(req: Request): Promise<Pessoa | null> {
     const token = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
     const chavePub = req.headers.get('apikey') || Deno.env.get('SUPABASE_ANON_KEY') || '';
     if (!token) { motivo = 'sem login'; return null; }
-    let r = chavePub ? await createClient(URL_SB, chavePub, { auth: { persistSession: false }, global: { headers: { Authorization: 'Bearer ' + token } } }).auth.getUser(token) : null;
-    if (!r?.data?.user) r = await admin.auth.getUser(token);
+    const doUsuario = chavePub ? createClient(URL_SB, chavePub, { auth: { persistSession: false }, global: { headers: { Authorization: 'Bearer ' + token } } }) : null;
+    const r = await admin.auth.getUser(token);
     id = r?.data?.user?.id || '';
+    // Sessão antiga que o login já não acha: o banco ainda confere a assinatura do token (quem_sou = auth.uid()).
+    if (!id && doUsuario) { const { data: u } = await doUsuario.rpc('quem_sou'); id = typeof u === 'string' ? u : ''; }
     if (!id) { motivo = 'login não reconhecido (' + (r?.error?.message || 'sem usuário') + ')'; return null; }
   }
   if (!id) { motivo = 'chave do programa não reconhecida'; return null; }
