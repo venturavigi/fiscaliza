@@ -1,5 +1,5 @@
 /* Aba Configurações (só Administrativo, Coordenação e Administrador): pessoas, senhas, equipes e histórico (só Administrador). As ruas ficam na aba Ruas. */
-import { html, useState, S, q, tentar, confirmar, useDados, carregarBase, Janela, Campo, NIVEIS, podeModerar, quandoBR, dataBR, toast, msgErro, funcao } from './base.js?v=6';
+import { html, useState, useEffect, S, q, tentar, confirmar, useDados, carregarBase, Janela, Campo, NIVEIS, podeModerar, quandoBR, dataBR, toast, msgErro, funcao, ICONES_EQUIPE, IconeEquipe, sugerirIcone, primeiroNome } from './base.js?v=7';
 import { sugerirUsuario } from './regras.js?v=4';
 
 export const SENHA_PADRAO = '12345678';
@@ -94,25 +94,66 @@ function Pessoas() {
       <div class="vs-cab"><div><h2>Usuários</h2>
         <p class="note">Fiscal fica em uma equipe: vê e inclui agenda e retornos só dela. Administrativo, Coordenação e Administrador podem estar em qualquer equipe (ou em nenhuma) e continuam vendo e incluindo em todas; a equipe deles só decide os post-its da equipe. Só o Administrador dá o nível de Administrador.</p></div>
         <button class="primary" onClick=${() => setNova(true)}>+ Nova pessoa</button></div>
-      <div class="scroll" style="max-height:none;margin-top:10px"><table class="vs-tab"><thead><tr><th>Nome</th><th>Usuário</th><th>Nível</th><th>Equipe</th><th>Senha</th><th title="No dia do aniversário, o app posta um informe para todos (só o dia e o mês)">Aniversário</th><th>Situação</th></tr></thead><tbody>
+      <div class="scroll" style="max-height:none;margin-top:10px"><table class="vs-tab vs-usuarios">
+        <colgroup><col style="width:22%" /><col style="width:14%" /><col style="width:14%" /><col style="width:16%" /><col style="width:8%" /><col style="width:10%" /><col style="width:7%" /><col style="width:9%" /></colgroup>
+        <thead><tr><th>Nome</th><th>Usuário</th><th>Nível</th><th>Equipe</th><th class="c">Senha</th>
+          <th class="c" title="No dia do aniversário, o app posta um informe para todos (só o dia e o mês)">Aniversário</th>
+          <th class="c" title="O programa de backup roda no computador das pessoas marcadas, nos horários escolhidos abaixo">Backup</th><th class="c">Situação</th></tr></thead><tbody>
         ${outros.map((p) => {
           const eu = p.id === S.user.id, travado = eu || (p.nivel === 'administrador' && !souAdmin);
-          return html`<tr><td>${p.nome || '—'}${eu ? html` <small class="muted">(você)</small>` : ''}</td><td>${p.usuario || html`<span class="muted">${p.email}</span>`}</td>
+          return html`<tr><td class="nome">${p.nome || '—'}${eu ? html` <small class="muted">(você)</small>` : ''}</td><td class="nome">${p.usuario || html`<span class="muted">${p.email}</span>`}</td>
             <td>${travado ? NIVEIS[p.nivel] : html`<select value=${p.nivel} onChange=${(e) => mudar(p, 'nivel', e.target.value)}>
               ${p.nivel === 'pendente' ? html`<option value="pendente">${NIVEIS.pendente}</option>` : ''}${niveis.map(([k, v]) => html`<option value=${k}>${v}</option>`)}</select>`}</td>
             <td><select value=${p.equipe_id || ''} onChange=${(e) => mudar(p, 'equipe_id', e.target.value || null)}>
               <option value="">— nenhuma —</option>${S.equipes.map((e) => html`<option value=${e.id}>${e.nome}</option>`)}</select></td>
-            <td>${eu || (p.nivel === 'administrador' && !souAdmin) ? '' : html`<button class="link-btn" onClick=${() => resetarSenha(p)}>Resetar</button>`}</td>
-            <td><label class="vs-aniv" title=${aniv[p.id]?.tem_data ? 'Posta um informe no dia do aniversário' : 'A pessoa ainda não preencheu a data de nascimento no Meu perfil'}>
+            <td class="c">${eu || (p.nivel === 'administrador' && !souAdmin) ? '' : html`<button class="link-btn" onClick=${() => resetarSenha(p)}>Resetar</button>`}</td>
+            <td class="c"><label class="vs-aniv" title=${aniv[p.id]?.tem_data ? 'Posta um informe no dia do aniversário' : 'A pessoa ainda não preencheu a data de nascimento no Meu perfil'}>
               <input type="checkbox" checked=${!!p.aniversario} onChange=${(e) => marcarAniversario(p, e.target.checked)} />
               ${p.aniversario ? (aniv[p.id]?.dia_mes ? html`<small>${diaMes(aniv[p.id].dia_mes)}</small>` : html`<small class="red">sem data</small>`) : ''}</label></td>
-            <td>${eu ? 'ativo' : html`<button class=${p.ativo ? 'danger-btn' : ''} disabled=${travado} onClick=${() => desativar(p)}>${p.ativo ? 'Desativar' : 'Reativar'}</button>`}</td></tr>`;
+            <td class="c"><input type="checkbox" checked=${!!p.backup} disabled=${!podeModerar()} aria-label=${'Backup no computador de ' + (p.nome || p.usuario)}
+              title=${podeModerar() ? 'Marque quem roda o programa de backup no próprio computador' : 'Só a Coordenação e o Administrador mudam'} onChange=${(e) => mudar(p, 'backup', e.target.checked)} /></td>
+            <td class="c">${eu ? 'ativo' : html`<button class=${p.ativo ? 'danger-btn' : ''} disabled=${travado} onClick=${() => desativar(p)}>${p.ativo ? 'Desativar' : 'Reativar'}</button>`}</td></tr>`;
         })}
       </tbody></table></div>
       <p class="note">As contas são criadas aqui. Toda conta nova e todo reset usam a senha ${SENHA_PADRAO}, e a pessoa troca no primeiro acesso.
-        Com "Aniversário" marcado, o app posta um informe para todos no dia do aniversário da pessoa (só o dia e o mês), usando a data de nascimento que ela preencheu no Meu perfil. É o único informe que o app posta sozinho.</p>
+        Com "Aniversário" marcado (vem marcado em toda conta nova), o app posta um informe para todos no dia do aniversário da pessoa (só o dia e o mês), usando a data de nascimento que ela preencheu no Meu perfil. É o único informe que o app posta sozinho.</p>
     </div>
+    <${HorariosBackup} />
     ${nova ? html`<${NovaPessoa} onFechar=${() => setNova(false)} />` : ''}
+  </div>`;
+}
+
+/* Horários do backup (configuracoes.backup_horarios): todos de Configurações veem; só Coordenação e Administrador mudam. */
+const HORAS = Array.from({ length: 48 }, (_, i) => String(Math.floor(i / 2)).padStart(2, '0') + (i % 2 ? ':30' : ':00'));
+function HorariosBackup() {
+  const pode = podeModerar();
+  const { dados } = useDados(async () => {
+    const d = await q(S.sb.from('configuracoes').select('valor').eq('chave', 'backup_horarios').maybeSingle());
+    return Array.isArray(d?.valor) ? d.valor : ['12:00'];
+  }, ['configuracoes']);
+  const [horas, setHoras] = useState(null), [nova, setNova] = useState('');
+  useEffect(() => { if (dados) setHoras(dados); }, [dados]);
+  const lista = horas || dados || [];
+  const marcados = S.pessoas.filter((p) => p.backup && p.ativo);
+  const salvar = async (l) => {
+    const ord = [...new Set(l)].sort();
+    setHoras(ord);
+    await tentar(() => q(S.sb.from('configuracoes').update({ valor: ord }).eq('chave', 'backup_horarios').select('chave')), 'Horários do backup salvos.').catch(() => setHoras(dados));
+  };
+  const incluir = (e) => { e.preventDefault(); if (!/^\d{2}:\d{2}$/.test(nova) || lista.includes(nova)) return; if (lista.length >= 6) { toast('No máximo 6 horários.'); return; } salvar([...lista, nova]); setNova(''); };
+  return html`<div class="panel">
+    <h2>Backup</h2>
+    <p class="note">Marque na coluna "Backup" quem guarda a cópia de segurança no próprio computador. O backup roda sozinho nos horários abaixo, todo dia.
+      ${pode ? '' : ' Só a Coordenação e o Administrador mudam os horários e as pessoas marcadas.'}</p>
+    <div class="vs-backup-horas">
+      <b>Horários:</b>
+      ${lista.length ? lista.map((h) => html`<span class="vs-rh-chip">${h}${pode ? html`<button type="button" class="link-btn" style="padding:0 2px" aria-label=${'Tirar ' + h}
+        onClick=${() => salvar(lista.filter((x) => x !== h))}>✕</button>` : ''}</span>`) : html`<span class="muted">nenhum</span>`}
+      ${pode ? html`<form class="vs-linha" onSubmit=${incluir}><select value=${nova} onChange=${(e) => setNova(e.target.value)} aria-label="Novo horário" style="width:auto">
+          <option value="">Escolha a hora…</option>${HORAS.filter((h) => !lista.includes(h)).map((h) => html`<option value=${h}>${h}</option>`)}</select>
+        <button type="submit" disabled=${!nova}>+ Incluir horário</button></form>` : ''}
+    </div>
+    <p class="note">${marcados.length ? 'Marcados: ' + marcados.map((p) => primeiroNome(p.nome) || p.usuario).join(', ') + '.' : 'Ninguém marcado ainda.'}</p>
   </div>`;
 }
 
@@ -126,7 +167,7 @@ function Equipes() {
       ${S.equipes.map((e) => {
         const membros = S.pessoas.filter((p) => p.equipe_id === e.id && p.ativo && p.nivel !== 'pendente');
         return html`<div class="vs-equipe" style=${'--tag:' + e.cor}>
-          <div class="vs-equipe-top"><b>${e.nome}</b><span>${membros.length} pessoa(s)</span>
+          <div class="vs-equipe-top"><${IconeEquipe} icone=${e.icone} tamanho="20" /><b>${e.nome}</b><span>${membros.length} pessoa(s)</span>
             <button class="link-btn" onClick=${() => setForm(e)}>Editar</button></div>
           <ul>${membros.length ? membros.map((p) => html`<li><span class="vs-ini" style=${'background:' + e.cor}>${(p.nome || '?')[0].toUpperCase()}</span>
             <span>${p.nome || p.usuario}</span><small class="muted">${NIVEIS[p.nivel]}</small></li>`) : html`<li class="muted">Ninguém ainda.</li>`}</ul>
@@ -140,9 +181,14 @@ function Equipes() {
 
 function FormEquipe({ e: eq, onFechar }) {
   const [nome, setNome] = useState(eq.nome || ''), [cor, setCor] = useState(eq.cor || '#2563eb');
+  const [icone, setIcone] = useState(eq.icone || ''), [escolheu, setEscolheu] = useState(!!eq.id);
+  // Equipe nova: o ícone acompanha o nome até a pessoa escolher um. Depois de criada, só Coordenação e Administrador mudam.
+  const podeIcone = !eq.id || podeModerar();
+  const ic = icone || sugerirIcone(nome);
   const salvar = async (ev) => {
     ev.preventDefault();
-    await tentar(() => q(eq.id ? S.sb.from('equipes').update({ nome: nome.trim(), cor }).eq('id', eq.id) : S.sb.from('equipes').insert({ nome: nome.trim(), cor })), 'Equipe salva.');
+    const dados = { nome: nome.trim(), cor, ...(podeIcone ? { icone: ic } : {}) };
+    await tentar(() => q(eq.id ? S.sb.from('equipes').update(dados).eq('id', eq.id) : S.sb.from('equipes').insert(dados)), 'Equipe salva.');
     await carregarBase(); onFechar();
   };
   const apagar = async () => {
@@ -151,7 +197,12 @@ function FormEquipe({ e: eq, onFechar }) {
   };
   return html`<${Janela} titulo=${eq.id ? 'Editar equipe' : 'Nova equipe'} onFechar=${onFechar}>
     <form class="vs-form" onSubmit=${salvar}>
-      <${Campo} rotulo="Nome"><input value=${nome} required maxlength="60" onInput=${(e) => setNome(e.target.value)} /><//>
+      <${Campo} rotulo="Nome"><input value=${nome} required maxlength="60" onInput=${(e) => { setNome(e.target.value); if (!escolheu) setIcone(''); }} /><//>
+      <div class="vs-campo"><span>Ícone${podeIcone ? '' : ' (só a Coordenação e o Administrador mudam)'}</span>
+        <div class="vs-icones" role="radiogroup" aria-label="Ícone da equipe" style=${'--tag:' + cor}>
+          ${Object.entries(ICONES_EQUIPE).map(([k, [rot]]) => html`<button type="button" role="radio" aria-checked=${ic === k} class=${ic === k ? 'ativo' : ''} title=${rot} aria-label=${rot}
+            disabled=${!podeIcone} onClick=${() => { setIcone(k); setEscolheu(true); }}><${IconeEquipe} icone=${k} tamanho="22" /></button>`)}
+        </div></div>
       <${Campo} rotulo="Cor na agenda"><input type="color" value=${cor} onInput=${(e) => setCor(e.target.value)} style="height:40px;padding:2px" /><//>
       <div class="vs-acoes">${eq.id && podeModerar() ? html`<button type="button" class="danger-btn esq" onClick=${apagar}>Apagar</button>` : ''}<button type="button" onClick=${onFechar}>Cancelar</button><button class="primary">Salvar</button></div>
     </form>

@@ -1,11 +1,11 @@
 /* Aba Legislação: busca inteligente (sinônimos, sem acento, por radical), ficha visual da norma com linha do tempo
    de alterações e revogações, texto com o revogado riscado, inclusão de normas pelos usuários e coleta das novas. */
 import { html, useState, useEffect, useRef, useMemo, S, q, tentar, confirmar, useDados, Autor, Janela, Campo, veTudo, podeModerar, souAutor,
-  dataBR, quandoBR, nomePessoa, msgErro, toast } from './base.js?v=6';
+  dataBR, quandoBR, nomePessoa, msgErro, toast, CampoData } from './base.js?v=7';
 import { trechoHTML } from './regras.js?v=4';
 import { lerNorma } from './legis-texto.js?v=3';
 import { AREAS } from './ler-arquivo.js?v=3';
-import { ArquivosLegislacao, SeletorArea, useAreas, areaDe } from './legis-arquivos.js?v=7';
+import { ArquivosLegislacao, SeletorArea, useAreas, areaDe } from './legis-arquivos.js?v=8';
 
 const ESFERAS = { federal: 'Federal', sc: 'Santa Catarina', municipal: 'Municipal' };
 export const SITUACOES = { vigente: 'Em vigor', alterada: 'Em vigor, com alterações', revogada: 'Revogada' };
@@ -236,7 +236,7 @@ function IncluirNorma({ onFechar }) {
       <div class="vs-2c">
         <${Campo} rotulo="Tipo"><select value=${meta.tipo} onChange=${M('tipo')}>${TIPOS.map((t) => html`<option value=${t}>${t}</option>`)}</select><//>
         <${Campo} rotulo="Número"><input value=${meta.numero} maxlength="40" onInput=${M('numero')} /><//>
-        <${Campo} rotulo="Data"><input type="date" value=${meta.data} onInput=${(e) => setMeta({ ...meta, data: e.target.value, ano: e.target.value ? e.target.value.slice(0, 4) : meta.ano })} /><//>
+        <${Campo} rotulo="Data"><${CampoData} valor=${meta.data} onTroca=${(v) => setMeta({ ...meta, data: v, ano: v ? v.slice(0, 4) : meta.ano })} /><//>
         <${Campo} rotulo="Ano"><input type="number" min="1800" max="2200" value=${meta.ano} onInput=${M('ano')} /><//>
         <${Campo} rotulo="Esfera"><select value=${meta.esfera} onChange=${M('esfera')}>${Object.entries(ESFERAS).map(([k, v]) => html`<option value=${k}>${v}</option>`)}</select><//>
         <${Campo} rotulo="Situação"><select value=${meta.situacao} onChange=${M('situacao')}>${Object.entries(SITUACOES).map(([k, v]) => html`<option value=${k}>${v}</option>`)}</select><//>
@@ -270,7 +270,7 @@ function FormEvento({ norma, ev, onFechar }) {
       <${Campo} rotulo="Por qual norma" dica="Ex.: Lei nº 13.097, de 2015"><input value=${f.ato} maxlength="300" required onInput=${M('ato')} /><//>
       <${Campo} rotulo="Ligar a uma norma guardada (opcional)"><select value=${f.norma_relacionada_id} onChange=${M('norma_relacionada_id')}><option value="">—</option>${(normas || []).map((n) => html`<option value=${n.id}>${tituloNorma(n)}</option>`)}</select><//>
       <div class="vs-2c">
-        <${Campo} rotulo="Data"><input type="date" value=${f.data} onInput=${M('data')} /><//>
+        <${Campo} rotulo="Data"><${CampoData} valor=${f.data} onTroca=${(v) => M('data')({ target: { value: v } })} /><//>
         <${Campo} rotulo="Quais artigos (opcional)"><input value=${f.dispositivos} maxlength="2000" placeholder="Ex.: Art. 5º, Art. 7º" onInput=${M('dispositivos')} /><//>
       </div>
       <${Campo} rotulo="Observação (opcional)"><textarea rows="2" maxlength="2000" value=${f.descricao} onInput=${M('descricao')}></textarea><//>
@@ -298,7 +298,7 @@ function EditarNorma({ n, onFechar }) {
       <div class="vs-2c">
         <${Campo} rotulo="Tipo"><select value=${f.tipo} onChange=${M('tipo')}>${[...new Set([f.tipo, ...TIPOS])].map((t) => html`<option value=${t}>${t}</option>`)}</select><//>
         <${Campo} rotulo="Número"><input value=${f.numero} maxlength="40" onInput=${M('numero')} /><//>
-        <${Campo} rotulo="Data"><input type="date" value=${f.data} onInput=${M('data')} /><//>
+        <${Campo} rotulo="Data"><${CampoData} valor=${f.data} onTroca=${(v) => M('data')({ target: { value: v } })} /><//>
         <${Campo} rotulo="Ano"><input type="number" value=${f.ano} onInput=${M('ano')} /><//>
         <${Campo} rotulo="Esfera"><select value=${f.esfera} onChange=${M('esfera')}>${Object.entries(ESFERAS).map(([k, v]) => html`<option value=${k}>${v}</option>`)}</select><//>
         <${Campo} rotulo="Situação"><select value=${f.situacao} onChange=${M('situacao')}>${Object.entries(SITUACOES).map(([k, v]) => html`<option value=${k}>${v}</option>`)}</select><//>

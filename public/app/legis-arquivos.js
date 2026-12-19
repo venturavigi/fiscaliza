@@ -3,10 +3,10 @@
    Antes de enviar, confere se já há um arquivo com o mesmo conteúdo (função arquivos_iguais no banco).
    A tabela é editável (área, tipo e título) e aceita apagar vários de uma vez. As normas (leis, decretos, RDC…)
    viram também normas da Legislação, com a busca por artigo. A busca e o filtro por área ficam no alto da aba (legislacao.js). */
-import { html, useState, useEffect, useRef, S, q, tentar, confirmar, useDados, toast, msgErro, quandoBR, dataBR, nomePessoa, souAutor, podeModerar, semAcento, Janela, Campo } from './base.js?v=6';
+import { html, useState, useEffect, useRef, S, q, tentar, confirmar, useDados, toast, msgErro, quandoBR, dataBR, nomePessoa, souAutor, podeModerar, semAcento, Janela, Campo } from './base.js?v=7';
 import { lerArquivo, classificar, ehNorma, AREAS, TIPOS_DOC } from './ler-arquivo.js?v=3';
 import { lerNorma, decodificar } from './legis-texto.js?v=3';
-import { gravarNorma, montarLinhaDoTempo, EVENTOS, SITUACOES } from './legislacao.js?v=15';
+import { gravarNorma, montarLinhaDoTempo, EVENTOS, SITUACOES } from './legislacao.js?v=16';
 
 const LIMITE = 25 * 1024 * 1024;
 const COLUNAS_BASE = 'id,nome,pasta,caminho,tamanho,tipo,criado_por,criado_em,area,tipo_doc,titulo,norma_id,norma:norma_id(id,tipo,numero,ano,data,ementa,situacao';
@@ -278,8 +278,7 @@ export function ArquivosLegislacao({ busca = '', area = '', areas, onContar }) {
     await tentar(async () => {
       const ids = itens.map((a) => a.id);
       for (let i = 0; i < ids.length; i += 100) await q(S.sb.from('arquivos').delete().in('id', ids.slice(i, i + 100)));
-      const caminhos = itens.map((a) => a.caminho);
-      for (let i = 0; i < caminhos.length; i += 100) await S.sb.storage.from('arquivos').remove(caminhos.slice(i, i + 100));
+      // Os arquivos guardados só saem do armazenamento quando o Administrador confirma a exclusão (exclusoes.js).
       setMarcados(new Set());
     }, itens.length === 1 ? 'Arquivo apagado.' : itens.length + ' arquivos apagados.').catch(() => {});
   };

@@ -5,7 +5,7 @@
      Quadro de cima curto: alertas de palavras, cidade, última atualização, baixar o PDF de qualquer edição desde 03/10/2011
      e abrir o site do Diário. Clicar numa publicação abre o documento inteiro. */
 export const PRIMEIRA_EDICAO = '2011-10-03';
-import { html, useState, useEffect, S, q, useDados, veTudo, toast, msgErro, dataBR, hojeISO, somaDias, Janela, quandoBR, nomePessoa, esc, souAutor, confirmar, tentar } from './base.js?v=6';
+import { html, useState, useEffect, S, q, useDados, veTudo, toast, msgErro, dataBR, hojeISO, somaDias, Janela, quandoBR, nomePessoa, esc, souAutor, confirmar, tentar, CampoData } from './base.js?v=7';
 
 export const PADRAO = 'Indaial';
 const SITE_DOE = 'https://portal.doe.sea.sc.gov.br/';
@@ -59,7 +59,7 @@ function Baixar({ ultima }) {
   };
   useEffect(() => { buscar(ultima || hojeISO()); }, [ultima]);
   return html`<div class="vs-doe-item-topo"><span class="vs-doe-rot">Baixar</span>
-    <div class="vs-linha"><input type="date" title="Dia da edição (desde 03/10/2011)" min=${PRIMEIRA_EDICAO} max=${hojeISO()} value=${dia} onChange=${(e) => buscar(e.target.value)} style="width:auto" />
+    <div class="vs-linha"><${CampoData} title="Dia da edição (desde 03/10/2011)" min=${PRIMEIRA_EDICAO} max=${hojeISO()} valor=${dia} onTroca=${(v) => v && buscar(v)} />
       ${ocupado ? html`<span class="muted">Procurando…</span>` : eds && !eds.length ? html`<span class="muted">Sem edição neste dia.</span>`
       : (eds || []).map((e) => html`<a class="vs-btn" href=${e.pdf_url} target="_blank" rel="noopener noreferrer" download>⬇ Edição ${e.numero}${e.tipo && e.tipo !== 'Ordinária' ? ' (' + e.tipo + ')' : ''}</a>`)}</div>
   </div>`;
@@ -252,7 +252,7 @@ function DiarioMunicipal() {
           </div>
           ${modo === 'dia' ? html`<div class="vs-linha vs-dom-data">
             <button type="button" title="Dia anterior" aria-label="Dia anterior" onClick=${() => setDia(somaDias(dia || hojeISO(), -1))}>‹</button>
-            <input type="date" max=${hojeISO()} value=${dia} onChange=${(e) => e.target.value && setDia(e.target.value)} aria-label="Data das publicações" />
+            <${CampoData} max=${hojeISO()} valor=${dia} onTroca=${(v) => v && setDia(v)} aria="Data das publicações" />
             <button type="button" title="Dia seguinte" aria-label="Dia seguinte" disabled=${!dia || dia >= hojeISO()} onClick=${() => setDia(somaDias(dia, 1))}>›</button>
           </div>
           <button type="button" class="link-btn" onClick=${() => setDia(hojeISO())} disabled=${dia === hojeISO()}>Hoje</button>` : ''}</div>

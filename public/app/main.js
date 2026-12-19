@@ -1,18 +1,19 @@
 /* Estrutura do app: barra lateral com as abas, barra do topo e a aba aberta.
    O login fica no shell.js, que avisa com o evento "app-user" quando alguém entra. */
-import { html, render, useState, useEffect, S, avisar, useSessao, carregarBase, carregarRuas, NIVEIS, veTudo, q, hojeISO, Janela, Campo, tentar, toast, msgErro, funcao } from './base.js?v=6';
+import { html, render, useState, useEffect, S, avisar, useSessao, carregarBase, carregarRuas, NIVEIS, veTudo, IconeEquipe, q, hojeISO, Janela, Campo, tentar, toast, msgErro, funcao } from './base.js?v=7';
 import { VisaoGeral } from './visao.js?v=15';
-import { Agenda } from './agenda.js?v=9';
+import { Agenda } from './agenda.js?v=10';
 import { Retornos } from './retornos.js?v=10';
-import { Legislacao } from './legislacao.js?v=15';
+import { Legislacao } from './legislacao.js?v=16';
 import { DiarioOficial } from './diario.js?v=11';
-import { Usuarios, SENHA_PADRAO } from './usuarios.js?v=10';
-import { Arquivos } from './arquivos.js?v=8';
-import { Ruas, ehAdministrador, atualizarRuas } from './ruas.js?v=3';
+import { Usuarios, SENHA_PADRAO } from './usuarios.js?v=11';
+import { Arquivos } from './arquivos.js?v=9';
+import { Ruas, ehAdministrador, atualizarRuas } from './ruas.js?v=4';
 import { DocumentosRH } from './rh.js?v=9';
-import { Envelope } from './mensagens.js?v=4';
-import { Colinha } from './colinha.js?v=1';
-import { Perfil } from './perfil.js?v=1';
+import { Envelope } from './mensagens.js?v=5';
+import { Colinha } from './colinha.js?v=2';
+import { Perfil } from './perfil.js?v=2';
+import { AvisoExclusoes } from './exclusoes.js?v=1';
 
 const I = (d) => html`<svg viewBox="0 0 24 24" aria-hidden="true"><path d=${d} /></svg>`;
 const ICONES = {
@@ -45,6 +46,8 @@ const ABAS = [
 ];
 const ADMIN = [{ id: 'usuarios', nome: 'Configurações' }];
 const SO_ADMINISTRADOR = [];
+// Abas que só o Administrador vê (as outras pessoas nem veem no menu).
+const SO_DO_ADMINISTRADOR = new Set(['folha', 'ruas']);
 const FORA_DO_MENU = [{ id: 'perfil', nome: 'Meu perfil' }]; // aberto pelo menu do nome, no topo
 const senhaFraca = (s) => s.length < 8;
 
@@ -175,7 +178,6 @@ function Pendente() {
   return html`<div class="panel vs-pendente">
     <h2>Conta aguardando liberação</h2>
     <p>Sua conta foi criada. Peça a alguém da Coordenação, do Administrativo ou ao Administrador para liberar o seu acesso e colocar você na sua equipe.</p>
-    <p class="muted">Enquanto isso, você já pode usar a aba Folha de pagamento, que é só sua.</p>
     <p><button type="button" onClick=${() => carregarBase().catch(() => {})}>Já fui liberado</button></p>
   </div>`;
 }
@@ -185,7 +187,7 @@ function App() {
   const r = useRota();
   const [menu, setMenu] = useState(false);
   const pend = !S.perfil || S.perfil.nivel === 'pendente' || !S.perfil.ativo;
-  const abas = pend ? ABAS.filter((a) => a.id === 'folha' || a.id === 'visao') : ABAS;
+  const abas = (pend ? ABAS.filter((a) => a.id === 'folha' || a.id === 'visao') : ABAS).filter((a) => !SO_DO_ADMINISTRADOR.has(a.id) || ehAdministrador());
   const admin = pend ? [] : [...(veTudo() ? ADMIN : []), ...(ehAdministrador() ? SO_ADMINISTRADOR : [])];
   const atual = [...abas, ...admin, ...FORA_DO_MENU].find((a) => a.id === r) || abas[0];
   const [trocarSenha, setTrocarSenha] = useState(false);
@@ -233,8 +235,10 @@ function App() {
       <button type="button" class="vs-menu-btn" aria-label="Abrir menu" onClick=${() => setMenu(!menu)}>${I(ICONES.menu)}</button>
       <h1>${atual.nome}</h1>
       <div class="vs-top-dir">
-        ${S.perfil?.equipe_id ? html`<span class="muted vs-top-equipe">Equipe ${S.equipes.find((e) => e.id === S.perfil.equipe_id)?.nome || ''}</span>` : ''}
+        ${S.perfil?.equipe_id ? (() => { const e = S.equipes.find((x) => x.id === S.perfil.equipe_id);
+          return html`<span class="muted vs-top-equipe">${e ? html`<${IconeEquipe} icone=${e.icone} cor=${e.cor} />` : ''}Equipe ${e?.nome || ''}</span>`; })() : ''}
         ${!pend && ehAdministrador() ? html`<${AtualizarSite} />` : ''}
+        ${!pend && ehAdministrador() && !S.perfil?.trocar_senha ? html`<${AvisoExclusoes} />` : ''}
         ${!pend && !S.perfil?.trocar_senha ? html`<${Envelope} />` : ''}
         <${Conta} />
       </div>

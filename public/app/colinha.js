@@ -1,7 +1,7 @@
 /* Aba Colinha: colinhas de legislação (resumo dos artigos mais usados na fiscalização) separadas por categoria.
    Qualquer pessoa liberada edita; o PDF sai sempre da versão que está na tela (colinha-pdf.js).
    O editor é um contenteditable com poucos botões; o que entra (digitado ou colado do Word) é limpo por colinha-texto.js. */
-import { html, useState, useRef, useEffect, S, q, tentar, confirmar, useDados, toast, msgErro, quandoBR, dataBR, nomePessoa, souAutor, veTudo, semAcento, hojeISO } from './base.js?v=6';
+import { html, useState, useRef, useEffect, S, q, tentar, confirmar, useDados, toast, msgErro, quandoBR, dataBR, nomePessoa, souAutor, veTudo, semAcento, hojeISO } from './base.js?v=7';
 import { CORES, lerDOM, limpar, paraHTML, iguais } from './colinha-texto.js?v=1';
 import { baixarColinhaPDF, nomeArquivo } from './colinha-pdf.js?v=1';
 

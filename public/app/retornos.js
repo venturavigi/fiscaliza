@@ -1,6 +1,6 @@
 /* Aba Retornos: a planilha de controle, com a Situação calculada todo dia. A linha fica vermelha só quando atrasa. */
 import { html, useState, S, q, carregarBase, tentar, confirmar, useDados, Autor, Janela, Campo, SeletorEquipe, Etiqueta, veTudo, equipesGravaveis,
-  hojeISO, somaDias, dataBR, nomePessoa, CampoEndereco, LinkMapa, BotoesEquipe } from './base.js?v=6';
+  hojeISO, somaDias, dataBR, nomePessoa, CampoEndereco, LinkMapa, BotoesEquipe, CampoData } from './base.js?v=7';
 import { situacao, ordenarRetornos, lerPlanilha } from './regras.js?v=4';
 
 const mudou = () => dispatchEvent(new Event('vs-retornos-mudou'));
@@ -26,7 +26,7 @@ function FormRetorno({ r, onFechar }) {
     mudou(); onFechar();
   };
   const apagar = async () => {
-    if (!(await confirmar('Apagar o retorno de "' + r.estabelecimento + '"? Não dá para desfazer.', { ok: 'Apagar', danger: true }))) return;
+    if (!(await confirmar('Apagar o retorno de "' + r.estabelecimento + '"? Ele some para todos; o Administrador ainda pode restaurar.', { ok: 'Apagar', danger: true }))) return;
     await tentar(() => q(S.sb.from('retornos').delete().eq('id', r.id)), 'Retorno apagado.'); mudou(); onFechar();
   };
   return html`<${Janela} titulo=${r.id ? 'Retorno' : 'Novo retorno'} onFechar=${onFechar}>
@@ -34,7 +34,7 @@ function FormRetorno({ r, onFechar }) {
       <${Campo} rotulo="Estabelecimento"><input value=${f.estabelecimento} maxlength="200" required autofocus onInput=${(e) => set({ ...f, estabelecimento: e.target.value })} /><//>
       <${CampoEndereco} rotulo="Endereço" valor=${f.endereco} onTroca=${(v) => set({ ...f, endereco: v })} />
       <div class="vs-2c">
-        <${Campo} rotulo="Data da vistoria"><input type="date" required value=${f.data_vistoria} onInput=${(e) => set({ ...f, data_vistoria: e.target.value })} /><//>
+        <${Campo} rotulo="Data da vistoria"><${CampoData} required valor=${f.data_vistoria} onTroca=${(v) => set({ ...f, data_vistoria: v })} /><//>
         <${Campo} rotulo="Dias para retorno" dica=${retorno ? 'Retorno em ' + dataBR(retorno) : ''}><input type="number" min="0" max="3650" required value=${f.dias_retorno} onInput=${(e) => set({ ...f, dias_retorno: e.target.value })} /><//>
         <${Campo} rotulo="Equipe">${veTudo() ? html`<${SeletorEquipe} valor=${f.equipe_id} onTroca=${(v) => set({ ...f, equipe_id: v })} />` : html`<div><${Etiqueta} equipeId=${f.equipe_id} /></div>`}<//>
         <${Campo} rotulo="Fiscal responsável"><${Fiscais} equipeId=${f.equipe_id} valor=${f.fiscal_id} onTroca=${(v) => set({ ...f, fiscal_id: v })} /><//>
@@ -60,7 +60,7 @@ function Concluir({ r, onFechar }) {
   };
   return html`<${Janela} titulo=${'Concluir: ' + r.estabelecimento} onFechar=${onFechar}>
     <form class="vs-form" onSubmit=${salvar}>
-      <${Campo} rotulo="Retorno feito em"><input type="date" required value=${data} onInput=${(e) => setData(e.target.value)} /><//>
+      <${Campo} rotulo="Retorno feito em"><${CampoData} required valor=${data} onTroca=${setData} /><//>
       <label class="vs-linha" style="font-weight:600"><input type="checkbox" checked=${novo} onChange=${(e) => setNovo(e.target.checked)} /> Dar um novo prazo (cria outro retorno ligado a este)</label>
       ${novo ? html`<div class="vs-2c">
         <${Campo} rotulo="Novo prazo (dias)" dica=${'Retorno em ' + dataBR(somaDias(data, (Number(dias) || 0) + S.diasExtra))}><input type="number" min="0" max="3650" value=${dias} onInput=${(e) => setDias(e.target.value)} /><//>
@@ -126,7 +126,7 @@ function Historico({ eq, busca, onAbrir }) {
   const apagar = async (ids) => {
     if (!ids.length) return;
     const nome = ids.length === 1 ? '"' + (lista.find((r) => r.id === ids[0])?.estabelecimento || '') + '"' : ids.length + ' retornos';
-    if (!(await confirmar('Excluir ' + nome + ' do histórico? Não dá para desfazer.', { ok: 'Excluir', danger: true }))) return;
+    if (!(await confirmar('Excluir ' + nome + ' do histórico? O Administrador ainda pode restaurar.', { ok: 'Excluir', danger: true }))) return;
     await tentar(async () => { for (let i = 0; i < ids.length; i += 100) await q(S.sb.from('retornos').delete().in('id', ids.slice(i, i + 100))); },
       ids.length === 1 ? 'Retorno excluído.' : ids.length + ' retornos excluídos.').catch(() => {});
     setSel(new Set()); mudou();

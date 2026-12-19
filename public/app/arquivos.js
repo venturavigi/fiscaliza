@@ -2,7 +2,7 @@
    em pastas. Ao enviar, o app lê o texto do arquivo no navegador (PDF, Word, Excel, LibreOffice, PowerPoint, texto) e guarda junto,
    para procurar dentro dele e para a busca de vários itens no visualizador (busca-itens.js). Nome e descrição: só quem não é Fiscal muda.
    Os arquivos de legislação ficam na aba Legislação (aba = 'legislacao'). */
-import { html, useState, useRef, useEffect, useMemo, S, q, tentar, confirmar, useDados, toast, msgErro, quandoBR, nomePessoa, souAutor, podeModerar, veTudo, Janela, Campo } from './base.js?v=6';
+import { html, useState, useRef, useEffect, useMemo, S, q, tentar, confirmar, useDados, toast, msgErro, quandoBR, nomePessoa, souAutor, podeModerar, veTudo, Janela, Campo } from './base.js?v=7';
 import { lerArquivo, extensao } from './ler-arquivo.js?v=3';
 import { itensDaBusca, buscarItens, destacar, riscoDasLinhas } from './busca-itens.js?v=2';
 
@@ -80,8 +80,8 @@ export function Arquivos() {
   const apagar = async (a) => {
     if (!(await confirmar(`Apagar "${a.nome}"? Ele some para todos.`, { ok: 'Apagar', danger: true }))) return;
     await tentar(async () => {
+      // O arquivo guardado só sai do armazenamento quando o Administrador confirma a exclusão (exclusoes.js).
       await q(S.sb.from('arquivos').delete().eq('id', a.id));
-      await S.sb.storage.from('arquivos').remove([a.caminho]);
     }, 'Arquivo apagado.').catch(() => {});
   };
   const soltar = (e) => { e.preventDefault(); e.currentTarget.classList.remove('sobre'); if (e.dataTransfer?.files?.length) enviar([...e.dataTransfer.files]); };

@@ -508,7 +508,7 @@
   #folha table.fp-years th:first-child,#folha table.fp-years td:first-child{min-width:56px!important}
   #folha table.fp-years th,#folha table.fp-years td{padding:7px 10px}
   #folha .fp-mi{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600}
-  #folha .fp-mi input{width:auto;min-width:150px}
+  #folha .fp-mi select{width:auto;min-width:110px}
   #folha .fp-period .fp-opt{margin-left:0}
   #folha .fp-dupwarn{border-color:var(--warn)!important;background:var(--warn-bg)}
   #folha .fp-dupwarn h3{color:var(--warn)}
@@ -865,7 +865,10 @@
     for (const m of pMonths) { sum.bruto += m.bruto; sum.desc += m.desc; sum.liq += m.liq; for (const [g, v] of Object.entries(m.g)) sum.g[g] = (sum.g[g] || 0) + v; }
     const nMonths = pMonths.length;
     const sel = P.kind;
-    const mIn = (id, v, lab) => `<label class="fp-mi">${lab}<input type="month" id="${id}" value="${v}" min="${firstComp || ''}" max="${lastComp || ''}"></label>`;
+    // Mês em mm/aaaa (o campo "month" do navegador segue o idioma do computador e pode vir em inglês).
+    const meses = []; if (firstComp && lastComp) { let [y, m] = lastComp.split('-').map(Number); const [y0, m0] = firstComp.split('-').map(Number);
+      while (y > y0 || (y === y0 && m >= m0)) { meses.push(`${y}-${String(m).padStart(2, '0')}`); if (--m < 1) { m = 12; y--; } } }
+    const mIn = (id, v, lab) => `<label class="fp-mi">${lab}<select id="${id}">${(meses.includes(v) ? meses : [v, ...meses]).map((c) => `<option value="${c}"${c === v ? ' selected' : ''}>${c.slice(5)}/${c.slice(0, 4)}</option>`).join('')}</select></label>`;
     html += `<div class="fp-period"><label>Período <select id="fpPeriod" aria-label="Período dos gráficos e da conferência">
         <option value="last12"${sel === 'last12' ? ' selected' : ''}>Últimos 12 meses</option>
         <option value="last24"${sel === 'last24' ? ' selected' : ''}>Últimos 24 meses</option>
