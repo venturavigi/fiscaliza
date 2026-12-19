@@ -84,3 +84,35 @@ test('esfera das rodovias e consulta do Overpass', () => {
   assert.equal(esferaRodovia('Estrada Geral do Warnow', [], 'unclassified'), 'Municipal');
   assert.match(consultaOverpass(), /area\(3600296781\)/);
 });
+
+// CEPs das ruas pelo ViaCEP (public/app/ceps.js).
+import { casarCeps, termoDaRua, parecenca } from '../public/app/ceps.js';
+const vc = (logradouro, cep, complemento = '', bairro = 'Centro') => ({ logradouro, cep, complemento, bairro });
+
+test('termo do ViaCEP: tira o tipo da rua e pula trilhas, pontes e códigos', () => {
+  assert.equal(termoDaRua('Rua Bahia'), 'Bahia');
+  assert.equal(termoDaRua('Avenida Getúlio Vargas'), 'Getúlio Vargas');
+  assert.equal(termoDaRua('Trilha do Morro'), '');
+  assert.equal(termoDaRua('IDL-030'), '');
+  assert.equal(termoDaRua('Rua A'), '');
+});
+
+test('CEPs: nome igual, um por trecho, sem repetir', () => {
+  const r = casarCeps('Rua Bahia', [vc('Rua Bahia', '89086-690', 'lado par'), vc('Rua Bahia', '89080-015', 'lado ímpar'), vc('Travessa Bahia', '89080-999'), vc('Rua Bahia', '89086-690', 'lado par')]);
+  assert.deepEqual(r.map((x) => x.cep), ['89086-690', '89080-015']);
+  assert.equal(r[0].complemento, 'lado par');
+});
+
+test('CEPs: mesmo nome com outro tipo só se a rua for a única com esse nome', () => {
+  const resp = [vc('Rua Minas Gerais', '89086-823', 'até 698/699')];
+  assert.equal(casarCeps('Avenida Minas Gerais', resp, true).length, 1);
+  assert.equal(casarCeps('Avenida Minas Gerais', resp, false).length, 0);
+  assert.equal(casarCeps('Beco Angola', [vc('Rua Angola', '89082-200'), vc('Travessa Angola', '89082-201')]).length, 0);
+});
+
+test('CEPs: nome quase igual (Maas/Maass), se for um só', () => {
+  assert.ok(parecenca('augusto maas', 'augusto maass') >= 0.88);
+  assert.deepEqual(casarCeps('Rua Augusto Maas', [vc('Rua Augusto Maass', '89083-715', 'até 998/999')]).map((x) => x.cep), ['89083-715']);
+  assert.equal(casarCeps('Rua Alfredo', [vc('Rua Alfeu', '89083-000')]).length, 0);
+  assert.equal(casarCeps('Rua X', { erro: true }).length, 0);
+});

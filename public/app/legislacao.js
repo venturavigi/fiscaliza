@@ -4,7 +4,7 @@
 import { html, useState, useEffect, useRef, S, q, tentar, confirmar, useDados, Autor, Janela, Campo, veTudo, podeModerar, souAutor,
   dataBR, msgErro, toast } from './base.js?v=8';
 import { trechoHTML } from './regras.js?v=4';
-import { ArquivosLegislacao, SeletorArea, useAreas, areaDe, useBalao, resumoNorma } from './legis-arquivos.js?v=10';
+import { ArquivosLegislacao, SeletorArea, useAreas, areaDe, useBalao, resumoNorma, resumoDe, marcarTrecho } from './legis-arquivos.js?v=11';
 
 const ESFERAS = { federal: 'Federal', sc: 'Santa Catarina', municipal: 'Municipal' };
 const TIPOS = ['Lei', 'Lei Complementar', 'Decreto', 'Decreto-Lei', 'RDC', 'Resolução', 'Portaria', 'Instrução Normativa', 'Medida Provisória', 'Nota Técnica', 'Outro'];
@@ -16,17 +16,45 @@ const podeEditar = (n) => souAutor(n) || veTudo();
 function lerRota() {
   const [cam, qs] = location.hash.replace(/^#\/?/, '').split('?');
   const p = cam.split('/');
-  return { norma: p[1] || '', disp: p[2] || '', q: new URLSearchParams(qs || '').get('q') || '' };
+  const u = new URLSearchParams(qs || '');
+  return { norma: p[1] || '', disp: p[2] || '', q: u.get('q') || '', exata: u.get('m') === 'exata' };
 }
 function useRotaLegis() {
   const [r, set] = useState(lerRota());
   useEffect(() => { const f = () => set(lerRota()); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);
   return r;
 }
-const ir = (norma, disp, busca) => { location.hash = '#/legislacao' + (norma ? '/' + norma + (disp ? '/' + disp : '') : '') + (busca ? '?q=' + encodeURIComponent(busca) : ''); };
+const sufixo = (busca, exata) => (busca ? '?q=' + encodeURIComponent(busca) + (exata ? '&m=exata' : '') : '');
+const ir = (norma, disp, busca, exata) => { location.hash = '#/legislacao' + (norma ? '/' + norma + (disp ? '/' + disp : '') : '') + sufixo(busca, exata); };
+
+/* Modo da busca: "Com sinônimos" (padrão: sinônimos, sem acento e pelo radical) ou "Palavra exata" (só as palavras escritas, inteiras). Guardado no aparelho. */
+const CHAVE_MODO = 'vs_legis_modo';
+const lerModo = () => { try { return localStorage.getItem(CHAVE_MODO) === 'exata'; } catch { return false; } };
+const gravarModo = (exata) => { try { localStorage.setItem(CHAVE_MODO, exata ? 'exata' : 'sinonimos'); } catch { /* sem espaço */ } };
+function ModoBusca({ exata, onTroca }) {
+  return html`<div class="vs-modo" role="radiogroup" aria-label="Modo da busca">
+    <button type="button" role="radio" aria-checked=${!exata} class=${!exata ? 'ativo' : ''} onClick=${() => onTroca(false)} title="Acha também palavras de mesmo sentido e outras formas da palavra">Com sinônimos</button>
+    <button type="button" role="radio" aria-checked=${exata} class=${exata ? 'ativo' : ''} onClick=${() => onTroca(true)} title="Acha só as palavras escritas, inteiras">Palavra exata</button>
+  </div>`;
+}
+/* Palavras da busca sem acento, para conferir a palavra exata. */
+const semAc = (x) => String(x || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const palavrasDe = (t) => semAc(t).split(/[^a-z0-9]+/).filter((w) => w.length >= 2);
+const temPalavra = (base, w) => new RegExp('(^|[^a-z0-9])' + w + '($|[^a-z0-9])').test(base);
+/* Trecho (com as marcas \x01 \x02 que o trechoHTML entende) em volta da primeira palavra achada, marcando todas. */
+function trechoExato(texto, ws) {
+  const t = String(texto || '').replace(/~~/g, '').replace(/\s+/g, ' ').trim(), base = semAc(t);
+  const re = new RegExp('(^|[^a-z0-9])(' + ws.join('|') + ')(?=$|[^a-z0-9])', 'g');
+  const marcas = []; let m;
+  while ((m = re.exec(base))) marcas.push([m.index + m[1].length, m.index + m[1].length + m[2].length]);
+  const ini = Math.max(0, (marcas[0]?.[0] || 0) - 90), fim = Math.min(t.length, ini + 260);
+  let out = '', pos = ini;
+  for (const [a, b] of marcas) { if (a < ini || b > fim) continue; out += t.slice(pos, a) + '\x01' + t.slice(a, b) + '\x02'; pos = b; }
+  return (ini ? '…' : '') + out + t.slice(pos, fim) + (fim < t.length ? '…' : '');
+}
 
 /* Texto do dispositivo: escapa, risca o que está entre ~~ e destaca as palavras buscadas. */
-function textoHTML(t, termos) {
+function textoHTML(t, termos, exata) {
   let s = juntarLinhas(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   s = s.replace(/~~([\s\S]*?)~~/g, '<s>$1</s>');
   s = s.replace(/\((Reda[çc][ãa]o dada|Inclu[íi]d[oa]|Acrescid[oa]|Revogad[oa]|Renumerad[oa]|Vide|Regulamento)([^()]*)\)/gi, '<span class="nota">($1$2)</span>');
@@ -36,7 +64,8 @@ function textoHTML(t, termos) {
     if (alvo.length) {
       // compara sem acento, mas marca o texto original
       const base = tira(s).toLowerCase();
-      const re = new RegExp('(' + alvo.map((a) => a.length > 5 ? a.slice(0, a.length - 2) + '\\w*' : a).join('|') + ')', 'g');
+      const re = exata ? new RegExp('(?<![a-z0-9])(' + alvo.join('|') + ')(?![a-z0-9])', 'g')
+        : new RegExp('(' + alvo.map((a) => a.length > 5 ? a.slice(0, a.length - 2) + '\\w*' : a).join('|') + ')', 'g');
       const marcas = []; let m;
       while ((m = re.exec(base))) { const antes = base.slice(0, m.index); if (antes.lastIndexOf('<') > antes.lastIndexOf('>')) continue; marcas.push([m.index, m.index + m[0].length]); }
       for (const [a, b] of marcas.reverse()) s = s.slice(0, a) + '<mark>' + s.slice(a, b) + '</mark>' + s.slice(b);
@@ -47,36 +76,62 @@ function textoHTML(t, termos) {
 
 /* ------------------------------------------------------------------ busca */
 /* Uma busca só no alto da aba: procura nas normas (artigo por artigo) e filtra os arquivos de legislação logo abaixo. */
-function Busca({ texto, setTexto, area, setArea, areas, contar }) {
+function Busca({ texto, setTexto, area, setArea, areas, contar, exata, setExata }) {
   const [res, setRes] = useState(null), [termos, setTermos] = useState([]), [carregando, setCarregando] = useState(false);
   const pedido = useRef(0);
   const buscar = async (e, t = texto) => {
     e?.preventDefault(); if (!t.trim()) { setRes(null); setTermos([]); return; }
-    const meu = ++pedido.current;
+    const meu = ++pedido.current, b = t.trim();
     setCarregando(true);
     try {
-      const [hits, sin] = await Promise.all([
-        q(S.sb.rpc('buscar_normas', { q: t.trim(), f_esfera: null, f_situacao: null, limite: 120 })),
-        q(S.sb.rpc('termos_da_busca', { q: t.trim() })),
+      const [hits0, sin] = await Promise.all([
+        q(S.sb.rpc('buscar_normas', { q: b, f_esfera: null, f_situacao: null, limite: exata ? 300 : 120 })),
+        exata ? Promise.resolve([]) : q(S.sb.rpc('termos_da_busca', { q: b })).catch(() => []),
       ]);
-      const ids = [...new Set(hits.map((h) => h.norma_id))];
+      let hits = hits0;
+      const ws = palavrasDe(b);
+      if (exata) {
+        // Palavra exata: só os artigos que têm todas as palavras escritas, inteiras (sem sinônimo nem outra forma da palavra).
+        const dids = [...new Set(hits.map((h) => h.dispositivo_id).filter(Boolean))];
+        const textos = new Map();
+        for (let i = 0; i < dids.length; i += 150) for (const d of await q(S.sb.from('norma_dispositivos').select('id,texto').in('id', dids.slice(i, i + 150)))) textos.set(d.id, d.texto);
+        hits = hits.filter((h) => { const tx = semAc(textos.get(h.dispositivo_id)); return tx && ws.every((w) => temPalavra(tx, w)); })
+          .map((h) => ({ ...h, trecho: trechoExato(textos.get(h.dispositivo_id), ws) }));
+      }
+      // Arquivos de legislação com as palavras no nome ou no texto (com sinônimos: também com cada sinônimo).
+      const procurar = exata ? [b] : [...new Set([b, ...sin.filter((x) => semAc(x) !== semAc(b))])].slice(0, 6);
+      const achados = new Map();
+      for (const r of await Promise.all(procurar.map((p) => q(S.sb.rpc('buscar_arquivos', { termo: p, p_aba: 'legislacao' })).catch(() => []))))
+        for (const x of r) if (!achados.has(x.id)) achados.set(x.id, x);
+      const arqs = achados.size ? await q(S.sb.from('arquivos').select('id,nome,titulo,area,pasta,tipo_doc,caminho,norma_id').in('id', [...achados.keys()])) : [];
+      let docs = arqs.map((a) => ({ a, trecho: achados.get(a.id)?.trecho || '' }));
+      if (exata) docs = docs.filter(({ a, trecho }) => { const tx = semAc(a.nome + ' ' + (a.titulo || '') + ' ' + trecho); return ws.every((w) => temPalavra(tx, w)); });
+      // Normas: as achadas artigo por artigo e as dos arquivos achados.
+      const ids = [...new Set([...hits.map((h) => h.norma_id), ...docs.map((d) => d.a.norma_id).filter(Boolean)])];
       const normas = ids.length ? await q(S.sb.from('normas').select('id,tipo,numero,ano,data,esfera,ementa,area').in('id', ids)) : [];
       const porId = new Map(normas.map((n) => [n.id, { n, hits: [], nota: 0 }]));
       for (const h of hits) { const g = porId.get(h.norma_id); if (g) { g.hits.push(h); g.nota = Math.max(g.nota, h.nota) + h.nota * 0.1; } }
+      const soArquivo = [];
+      for (const d of docs) {
+        const g = d.a.norma_id && porId.get(d.a.norma_id);
+        if (g) { if (!g.hits.length) { g.hits.push({ rotulo: 'No arquivo', trecho: d.trecho, sem: true }); g.nota = 0.05; } g.arquivo = d.a; }
+        else soArquivo.push({ arquivo: d.a, hits: [{ rotulo: 'No arquivo', trecho: d.trecho, sem: true }], nota: 0.01 });
+      }
       if (meu !== pedido.current) return;
-      setRes([...porId.values()].sort((a, b) => b.nota - a.nota));
+      setRes([...[...porId.values()].filter((g) => g.hits.length), ...soArquivo].sort((x, y) => y.nota - x.nota));
       setTermos(sin);
     } catch (err) { toast(msgErro(err)); } finally { if (meu === pedido.current) setCarregando(false); }
   };
-  // Busca enquanto a pessoa escreve (a partir de 3 letras) e quando muda um filtro.
+  // Busca enquanto a pessoa escreve (a partir de 3 letras) e quando muda o modo.
   useEffect(() => {
     const t = texto.trim();
     if (t.length < 3) { pedido.current++; setRes(null); setTermos([]); setCarregando(false); return; }
     const tm = setTimeout(() => buscar(null, texto), 500);
     return () => clearTimeout(tm);
-  }, [texto]);
-  const outros = termos.filter((t) => t.toLowerCase() !== texto.trim().toLowerCase());
-  const lista = (res || []).filter(({ n }) => !area || (area === '_' ? !n.area : n.area === area));
+  }, [texto, exata]);
+  const outros = exata ? [] : termos.filter((t) => t.toLowerCase() !== texto.trim().toLowerCase());
+  const areaDoRes = (g) => (g.n ? g.n.area || areaDe(g.arquivo || {}) : areaDe(g.arquivo));
+  const lista = (res || []).filter((g) => !area || (area === '_' ? !areaDoRes(g) : areaDoRes(g) === area));
   return html`<div class="panel">
     <h2>Buscar na legislação</h2>
     <form class="vs-busca vs-busca-leg" onSubmit=${buscar} style="margin-top:10px">
@@ -84,24 +139,36 @@ function Busca({ texto, setTexto, area, setArea, areas, contar }) {
       <${SeletorArea} valor=${area} onTroca=${setArea} areas=${areas} primeira="Todas as áreas" contar=${contar} semArea classe="vs-busca-area" rotulo="Filtrar por área" />
       <button class="primary" disabled=${carregando}>${carregando ? 'Buscando…' : 'Buscar'}</button>
     </form>
+    <div class="vs-linha vs-modo-linha"><span class="muted">Mostrar:</span><${ModoBusca} exata=${exata} onTroca=${setExata} />
+      ${res && lista.length ? html`<small class="muted">${lista.length} resultado(s)${exata ? ' com a palavra exata' : ' com sinônimos'}</small>` : ''}</div>
     ${outros.length ? html`<p class="vs-sin">Também procurei por: ${outros.slice(0, 18).map((t) => html`<span>${t}</span>`)}</p>` : ''}
-    ${res && !lista.length ? html`<p class="vs-vazio" style="margin-top:12px">Nenhuma norma encontrada${area ? ' nesta área' : ''}. Veja os arquivos abaixo, tente outras palavras ou inclua um sinônimo no fim da página.</p>` : ''}
-    ${lista.map(({ n, hits }) => html`<${Resultado} key=${n.id} n=${n} hits=${hits} texto=${texto} />`)}
+    ${res && !lista.length ? html`<p class="vs-vazio" style="margin-top:12px">Nada encontrado${area ? ' nesta área' : ''}${exata ? ' com a palavra exata. Experimente "Com sinônimos"' : '. Tente outras palavras ou inclua um sinônimo no fim da página'}.</p>` : ''}
+    ${lista.map((g) => html`<${Resultado} key=${g.n ? g.n.id : g.arquivo.id} n=${g.n} arquivo=${g.arquivo} hits=${g.hits} texto=${texto} exata=${exata} />`)}
   </div>`;
 }
 
-/* Uma norma achada na busca. Parar o mouse no nome da lei abre o balão com a ementa completa. */
-function Resultado({ n, hits, texto }) {
-  const balao = useBalao(() => resumoNorma(n));
-  const link = '#/legislacao/' + n.id + '?q=' + encodeURIComponent(texto);
+/* Uma norma (ou um arquivo de legislação que não virou norma) achada na busca, no mesmo modelo nos dois modos.
+   Parar o mouse no nome da lei abre o balão com a ementa completa. */
+async function abrirArquivo(a) {
+  const { data, error } = await S.sb.storage.from('arquivos').createSignedUrl(a.caminho, 300);
+  if (error) { toast(msgErro(error)); return; }
+  window.open(data.signedUrl, '_blank', 'noopener');
+}
+function Resultado({ n, arquivo, hits, texto, exata }) {
+  const balao = useBalao(() => (n ? resumoNorma(n) : resumoDe(arquivo)));
+  const link = n ? '#/legislacao/' + n.id + sufixo(texto, exata) : null;
+  const abrir = (h) => (n ? ir(n.id, h.dispositivo_id || '', texto, exata) : abrirArquivo(arquivo));
+  const area = n ? n.area || areaDe(arquivo || {}) : areaDe(arquivo);
+  const nArt = hits.filter((h) => h.dispositivo_id).length;
   return html`<div class="vs-res">
-    <div class="vs-linha"><span class="vs-esf">${ESFERAS[n.esfera]}</span>${n.area ? html`<span class="vs-esf">${n.area}</span>` : ''}
-      <small class="muted">${hits.filter((h) => h.dispositivo_id).length} trecho(s)</small>
-      <a class="vs-ver-norma esq" href=${link}>Ver norma</a></div>
-    <h4 style="margin-top:6px"><a href=${link} onMouseEnter=${balao.entrar} onMouseLeave=${balao.sair} onClick=${balao.sair}>${tituloNorma(n)}</a>${balao.el}</h4>
-    <p class="ementa">${n.ementa}</p>
-    ${hits.slice(0, 4).map((h) => html`<button type="button" class="vs-trecho" onClick=${() => ir(n.id, h.dispositivo_id || '', texto)}>
-      <b>${h.rotulo || 'Texto'}</b> · <span dangerouslySetInnerHTML=${{ __html: trechoHTML(h.trecho) }}></span></button>`)}
+    <div class="vs-linha">${n ? html`<span class="vs-esf">${ESFERAS[n.esfera]}</span>` : html`<span class="vs-esf">${arquivo.tipo_doc || 'Arquivo'}</span>`}${area ? html`<span class="vs-esf">${area}</span>` : ''}
+      <small class="muted">${nArt ? nArt + ' trecho(s)' : 'achado no arquivo'}</small>
+      ${n ? html`<a class="vs-ver-norma esq" href=${link}>Ver norma</a>` : html`<button type="button" class="vs-ver-norma esq" onClick=${() => abrirArquivo(arquivo)}>Abrir arquivo</button>`}</div>
+    <h4 style="margin-top:6px">${n ? html`<a href=${link} onMouseEnter=${balao.entrar} onMouseLeave=${balao.sair} onClick=${balao.sair}>${tituloNorma(n)}</a>`
+      : html`<a href="#" onClick=${(e) => { e.preventDefault(); abrirArquivo(arquivo); }}>${arquivo.titulo || arquivo.nome}</a>`}${balao.el}</h4>
+    ${n ? html`<p class="ementa">${n.ementa}</p>` : arquivo.titulo ? html`<p class="ementa">${arquivo.nome}</p>` : ''}
+    ${hits.slice(0, 4).map((h) => html`<button type="button" class="vs-trecho" onClick=${() => abrir(h)}>
+      <b>${h.rotulo || 'Texto'}</b> · <span dangerouslySetInnerHTML=${{ __html: h.sem ? marcarTrecho(h.trecho || '', texto) : trechoHTML(h.trecho) }}></span></button>`)}
     ${hits.length > 4 ? html`<p class="note" style="margin:6px 0 0"><a href=${link}>Mais ${hits.length - 4} trecho(s) nesta norma</a></p>` : ''}
   </div>`;
 }
@@ -169,7 +236,7 @@ export function juntarLinhas(t) {
 }
 
 /* Busca dentro do texto da norma: as palavras (e os sinônimos) marcadas no texto, com anterior / próxima. */
-function useBuscaNoTexto(inicial) {
+function useBuscaNoTexto(inicial, exata) {
   const [escrito, setEscrito] = useState(inicial || ''), [termos, setTermos] = useState([]);
   useEffect(() => {
     const b = escrito.trim();
@@ -177,13 +244,16 @@ function useBuscaNoTexto(inicial) {
     let vivo = true;
     const palavras = b.split(/\s+/);
     setTermos(palavras); // marca já as palavras escritas; os sinônimos chegam logo depois
+    if (exata) return () => { vivo = false; };
     const tm = setTimeout(() => S.sb.rpc('termos_da_busca', { q: b }).then(({ data }) => { if (vivo) setTermos([...new Set([...palavras, ...(data || [])])]); }), 350);
     return () => { vivo = false; clearTimeout(tm); };
-  }, [escrito]);
+  }, [escrito, exata]);
   return { escrito, setEscrito, termos };
 }
 
-function Ficha({ id, disp, busca }) {
+function Ficha({ id, disp, busca, exata: exata0 }) {
+  const [exata, setExata] = useState(exata0);
+  const trocarModo = (x) => { gravarModo(x); setExata(x); };
   const [filtroIdx, setFiltroIdx] = useState(''), [editar, setEditar] = useState(false), [ocupado, setOcupado] = useState(false);
   const { dados, erro, recarregar } = useDados(async () => {
     const [n, ds] = await Promise.all([
@@ -192,7 +262,7 @@ function Ficha({ id, disp, busca }) {
     ]);
     return { n, ds };
   }, ['normas'], [id]);
-  const { escrito, setEscrito, termos } = useBuscaNoTexto(busca);
+  const { escrito, setEscrito, termos } = useBuscaNoTexto(busca, exata);
   const [atual, setAtual] = useState(-1), [total, setTotal] = useState(0);
   const texto = useRef(null), ancora = useRef(disp || '');
   const marcas = () => [...(texto.current?.querySelectorAll('mark') || [])];
@@ -239,7 +309,7 @@ function Ficha({ id, disp, busca }) {
   const teclas = (e) => { if (e.key === 'Enter') { e.preventDefault(); mostrar(atual + (e.shiftKey ? -1 : 1)); } };
 
   return html`<div>
-    <p style="margin:0 0 12px"><a href=${'#/legislacao' + (voltar ? '?q=' + encodeURIComponent(voltar) : '')} class="link-btn">← ${busca ? 'Voltar à busca' : 'Voltar à Legislação'}</a></p>
+    <p style="margin:0 0 12px"><a href=${'#/legislacao' + sufixo(voltar, exata)} class="link-btn">← ${busca ? 'Voltar à busca' : 'Voltar à Legislação'}</a></p>
     <div class="panel">
       <div class="vs-norma-cab">
         <div class="vs-norma-ico">${sigla(n.tipo)}<br />${n.ano || ''}</div>
@@ -262,13 +332,14 @@ function Ficha({ id, disp, busca }) {
         <div class="panel vs-indice">
           <h3>Índice</h3>
           <input type="search" placeholder="Filtrar artigos" value=${filtroIdx} onInput=${(e) => setFiltroIdx(e.target.value)} />
-          ${indice.slice(0, 600).map((d) => html`<a href=${'#/legislacao/' + n.id + '/' + d.id + (voltar ? '?q=' + encodeURIComponent(voltar) : '')} class=${(d.tipo === 'artigo' ? '' : 'grupo') + (d.revogado ? ' rev' : '')}>
+          ${indice.slice(0, 600).map((d) => html`<a href=${'#/legislacao/' + n.id + '/' + d.id + sufixo(voltar, exata)} class=${(d.tipo === 'artigo' ? '' : 'grupo') + (d.revogado ? ' rev' : '')}>
             ${d.tipo === 'artigo' ? d.rotulo : d.texto.replace(/~~/g, '').split('\n').join(' · ').slice(0, 80)}</a>`)}
         </div>
       </div>
       <div class="panel vs-texto">
         ${ds.length ? html`<div class="vs-acha" role="search">
           <input type="search" placeholder="Procurar neste texto" aria-label="Procurar neste texto" value=${escrito} onInput=${(e) => escrever(e.target.value)} onKeyDown=${teclas} />
+          <${ModoBusca} exata=${exata} onTroca=${trocarModo} />
           <span class="vs-acha-conta" aria-live="polite">${escrito.trim().length < 3 ? '' : total ? `${atual + 1} de ${total}` : 'nada encontrado'}</span>
           <button type="button" disabled=${!total} onClick=${() => mostrar(atual - 1)} title="Ocorrência anterior (Shift+Enter)" aria-label="Ocorrência anterior">▲ Anterior</button>
           <button type="button" disabled=${!total} onClick=${() => mostrar(atual + 1)} title="Próxima ocorrência (Enter)" aria-label="Próxima ocorrência">▼ Próxima</button>
@@ -277,7 +348,7 @@ function Ficha({ id, disp, busca }) {
           ${!ds.length ? html`<p class="vs-vazio">Esta norma não tem o texto guardado. ${podeEditar(n) && n.url ? 'Use "Conferir texto na fonte".' : ''}</p>` : ''}
           ${ds.map((d) => html`<div id=${'d-' + d.id} key=${d.id}
             class=${'vs-disp' + (['titulo', 'capitulo', 'secao', 'anexo'].includes(d.tipo) ? ' grupo' : '') + (d.revogado ? ' rev' : '') + (d.id === disp ? ' alvo' : '')}
-            dangerouslySetInnerHTML=${{ __html: textoHTML(d.texto, termos) }}></div>`)}
+            dangerouslySetInnerHTML=${{ __html: textoHTML(d.texto, termos, exata) }}></div>`)}
         </div>
       </div>
     </div>
@@ -307,13 +378,16 @@ function Sinonimos() {
 export function Legislacao() {
   const r = useRotaLegis();
   const [texto, setTexto] = useState(r.q || ''), [area, setArea] = useState(''), [arquivos, setArquivos] = useState(null);
-  useEffect(() => { if (r.q && !r.norma) setTexto(r.q); }, [r.q, r.norma]);
+  const [exata, setExata] = useState(() => (r.q ? r.exata : lerModo()));
+  const trocarModo = (x) => { gravarModo(x); setExata(x); };
+  useEffect(() => { if (r.q && !r.norma) setTexto(r.q); if (!r.norma) setExata(r.q ? r.exata : lerModo()); }, [r.q, r.norma, r.exata]);
+  const buscando = texto.trim().length >= 3;
   const areas = useAreas((arquivos || []).map(areaDe));
   const contar = (x) => (arquivos || []).filter((a) => (x === '_' ? !areaDe(a) : areaDe(a) === x)).length;
-  if (r.norma) return html`<${Ficha} key=${r.norma} id=${r.norma} disp=${r.disp} busca=${r.q} />`;
+  if (r.norma) return html`<${Ficha} key=${r.norma} id=${r.norma} disp=${r.disp} busca=${r.q} exata=${r.q ? r.exata : lerModo()} />`;
   return html`<div>
-    <${Busca} texto=${texto} setTexto=${setTexto} area=${area} setArea=${setArea} areas=${areas} contar=${arquivos ? contar : null} />
-    <${ArquivosLegislacao} busca=${texto} area=${area} areas=${areas} onContar=${setArquivos} />
+    <${Busca} texto=${texto} setTexto=${setTexto} area=${area} setArea=${setArea} areas=${areas} contar=${arquivos ? contar : null} exata=${exata} setExata=${trocarModo} />
+    <${ArquivosLegislacao} busca=${buscando ? '' : texto} escondido=${buscando} area=${area} areas=${areas} onContar=${setArquivos} />
     <${Sinonimos} />
   </div>`;
 }

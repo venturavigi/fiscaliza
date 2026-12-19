@@ -1,19 +1,25 @@
 /* Aba Ruas (só Administrador): ruas, endereços, bairros e rodovias de Indaial guardados no banco (fonte: OpenStreetMap).
-   São usados nas sugestões dos campos de endereço. A busca no OpenStreetMap roda neste navegador, no botão daqui ou em "Atualizar o site". */
+   São usados nas sugestões dos campos de endereço. A busca no OpenStreetMap e nos CEPs (ViaCEP) roda neste navegador, só no botão daqui. */
 import { html, useState, S, q, useDados, carregarRuas, semAcento, toast, quandoBR } from './base.js?v=8';
 import { buscarIndaial, gravarIndaial } from './osm.js?v=1';
+import { buscarCeps } from './ceps.js?v=1';
 
 export const ehAdministrador = () => S.perfil?.nivel === 'administrador';
 
-/* Busca tudo de Indaial no OpenStreetMap e guarda no banco. Usada aqui e no botão "Atualizar o site". */
-export async function atualizarRuas(aviso = () => {}) {
+/* Busca tudo de Indaial no OpenStreetMap, guarda no banco e depois procura no ViaCEP os CEPs das ruas que ainda não têm. */
+export async function atualizarRuas(aviso = () => {}, sinal) {
   const r = await buscarIndaial(aviso);
   if (!r.ruas.length) throw new Error('O OpenStreetMap não devolveu nenhuma rua de Indaial.');
   const total = await gravarIndaial(S.sb, r, aviso);
+  let ceps = null;
+  try { ceps = await buscarCeps(S.sb, aviso, sinal); } catch (e) { ceps = { erro: e.message || String(e) }; }
   await carregarRuas(true).catch(() => {});
   dispatchEvent(new Event('vs-mudou'));
-  return { ...total, fonte: r.fonte };
+  return { ...total, fonte: r.fonte, ceps };
 }
+const textoCeps = (c) => (!c ? '' : c.erro ? ` CEPs: não deu certo (${c.erro}).`
+  : !c.procuradas ? ' Todas as ruas já tinham CEP.'
+  : ` CEPs: ${c.ganharam} de ${c.procuradas} ruas sem CEP ganharam${c.falhas ? ` (${c.falhas} sem resposta do ViaCEP, tente de novo depois)` : ''}.`);
 
 async function tudo(tabela, colunas, ordem) {
   const out = [];
@@ -31,33 +37,52 @@ const Mapa = ({ href }) => (href ? html`<a href=${href} target="_blank" rel="noo
 const ABAS = [['ruas', 'Ruas'], ['numeros', 'Endereços'], ['bairros', 'Bairros'], ['rodovias', 'Rodovias']];
 
 export function Ruas() {
-  const [aba, setAba] = useState('ruas'), [busca, setBusca] = useState(''), [limite, setLimite] = useState(200), [passo, setPasso] = useState('');
+  const [aba, setAba] = useState('ruas'), [busca, setBusca] = useState(''), [limite, setLimite] = useState(200), [passo, setPasso] = useState(''), [parar, setParar] = useState(null);
   const { dados, erro } = useDados(async () => {
     const [ruas, numeros, bairros] = await Promise.all([
       tudo('enderecos', 'id,logradouro,bairro,bairros,tipo,ref,rodovia,extensao_m,osm_ids,atualizado_em', 'logradouro'),
       tudo('endereco_numeros', 'id,osm_id,rua,numero,cep,complemento,bairro,nome,lat,lon', 'rua'),
       tudo('bairros', 'id,osm_id,nome,tipo,limites,area_km2,lat,lon,ruas', 'nome'),
     ]);
-    // CEPs de cada rua, tirados dos endereços com número que têm CEP no mapa.
-    const ceps = new Map();
-    for (const n of numeros) if (n.cep) { const k = semAcento(n.rua); if (!ceps.has(k)) ceps.set(k, []); if (!ceps.get(k).includes(n.cep)) ceps.get(k).push(n.cep); }
-    return { ruas, numeros, bairros, ceps };
-  }, ['enderecos']);
+    // CEPs de cada rua: primeiro os do ViaCEP (base dos Correios, um por trecho nas ruas longas, tabela ruas_ceps);
+    // a rua que não está lá usa os CEPs dos endereços com número do mapa.
+    const viacep = await tudo('ruas_ceps', 'id,rua,cep,complemento', 'cep').catch(() => []);
+    const ceps = new Map(), junta = (rua, cep, complemento = '') => {
+      const k = semAcento(rua); if (!ceps.has(k)) ceps.set(k, []);
+      if (!ceps.get(k).some((c) => c.cep === cep)) ceps.get(k).push({ cep, complemento });
+    };
+    for (const c of viacep) junta(c.rua, c.cep, c.complemento);
+    const doViacep = new Set(ceps.keys());
+    for (const n of numeros) if (n.cep && !doViacep.has(semAcento(n.rua))) junta(n.rua, n.cep);
+    // Trechos em ordem de número ("até 299" primeiro, depois "de 301 a …").
+    const inicio = (c) => (/^até/i.test(c.complemento) ? 0 : parseInt((c.complemento.match(/\d+/) || [])[0], 10) || 0);
+    for (const l of ceps.values()) l.sort((a, b) => inicio(a) - inicio(b) || a.cep.localeCompare(b.cep));
+    return { ruas, numeros, bairros, ceps, comCep: ceps.size };
+  }, ['enderecos', 'ruas_ceps']);
+  const cepsDa = (rua) => dados?.ceps.get(semAcento(rua)) || [];
   const faltaSql = /column|exist|schema cache|relation/i.test(erro || '');
-  const buscar = async () => {
-    try { const r = await atualizarRuas(setPasso); toast(`Indaial atualizada: ${r.ruas} ruas, ${r.rodovias} rodovias, ${r.numeros} endereços e ${r.bairros} bairros (fonte: ${r.fonte}).`); }
-    catch (e) { toast('Não deu certo: ' + e.message); }
-    finally { setPasso(''); }
+  const rodar = async (f) => {
+    const c = new AbortController(); setParar(c);
+    try { await f(c.signal); } catch (e) { toast('Não deu certo: ' + e.message); }
+    finally { setPasso(''); setParar(null); }
   };
+  const buscar = () => rodar(async (sinal) => {
+    const r = await atualizarRuas(setPasso, sinal);
+    toast(`Indaial atualizada: ${r.ruas} ruas, ${r.rodovias} rodovias, ${r.numeros} endereços e ${r.bairros} bairros (fonte: ${r.fonte}).` + textoCeps(r.ceps));
+  });
+  const soCeps = () => rodar(async (sinal) => {
+    const c = await buscarCeps(S.sb, setPasso, sinal);
+    dispatchEvent(new Event('vs-mudou')); toast(textoCeps(c).trim());
+  });
   const t = semAcento(busca.trim());
   const casa = (...c) => !t || semAcento(c.filter(Boolean).join(' ')).includes(t);
   let linhas = [], cab = [], linha = null;
   if (dados) {
     if (aba === 'ruas') {
-      linhas = dados.ruas.filter((r) => casa(r.logradouro, r.bairro, (r.bairros || []).join(' '), r.tipo, r.ref, (dados.ceps.get(semAcento(r.logradouro)) || []).join(' ')));
+      linhas = dados.ruas.filter((r) => casa(r.logradouro, r.bairro, (r.bairros || []).join(' '), r.tipo, r.ref, cepsDa(r.logradouro).map((c) => c.cep + ' ' + c.cep.replace('-', '')).join(' ')));
       cab = ['Rua', 'Tipo', 'CEP', 'Bairro(s)', 'Extensão', 'Mapa'];
       linha = (r) => html`<tr><td>${r.logradouro}${r.ref && r.ref !== r.logradouro ? html` <small class="muted">${r.ref}</small>` : ''}</td><td>${r.tipo || '—'}</td>
-        <td>${(dados.ceps.get(semAcento(r.logradouro)) || []).join(', ') || '—'}</td>
+        <td>${cepsDa(r.logradouro).length ? cepsDa(r.logradouro).map((c) => html`<div>${c.cep}${c.complemento ? html` <small class="muted">${c.complemento}</small>` : ''}</div>`) : '—'}</td>
         <td>${(r.bairros?.length ? r.bairros : r.bairro ? [r.bairro] : []).join(', ') || '—'}</td><td class="num">${km(r.extensao_m)}</td><td><${Mapa} href=${r.osm_ids?.length ? 'https://www.openstreetmap.org/way/' + r.osm_ids[0] : null} /></td></tr>`;
     } else if (aba === 'numeros') {
       linhas = dados.numeros.filter((n) => casa(n.rua, n.numero, n.cep, n.bairro, n.complemento, n.nome));
@@ -80,9 +105,11 @@ export function Ruas() {
   const ultima = dados?.ruas.reduce((m, r) => (r.atualizado_em > m ? r.atualizado_em : m), '');
   return html`<div class="panel">
     <div class="vs-cab"><div><h2>Indaial no OpenStreetMap</h2>
-      <p class="note">${dados ? `${conta.ruas} ruas, ${conta.rodovias} rodovias, ${conta.numeros} endereços com número e ${conta.bairros} bairros guardados no banco.${ultima ? ' Última busca: ' + quandoBR(ultima) + '.' : ''} ` : 'Carregando… '}
+      <p class="note">${dados ? `${conta.ruas} ruas (${dados.comCep} com CEP), ${conta.rodovias} rodovias, ${conta.numeros} endereços com número e ${conta.bairros} bairros guardados no banco.${ultima ? ' Última busca: ' + quandoBR(ultima) + '.' : ''} ` : 'Carregando… '}
         Eles aparecem como sugestão nos campos de endereço (primeiro a rua; depois da vírgula, o número com CEP e bairro, quando o mapa tem).</p></div>
-      ${ehAdministrador() ? html`<button type="button" class="primary" disabled=${!!passo || faltaSql} onClick=${buscar}>${passo ? '⏳ ' + passo : 'Buscar no OpenStreetMap agora'}</button>` : ''}</div>
+      ${ehAdministrador() ? html`<div class="vs-acoes">${passo ? html`<span class="muted">${passo}</span>${parar ? html`<button type="button" onClick=${() => parar.abort()}>Parar</button>` : ''}`
+        : html`<button type="button" disabled=${faltaSql} onClick=${soCeps} title="Pergunta ao ViaCEP só pelas ruas que ainda não têm CEP">Buscar os CEPs que faltam</button>
+          <button type="button" class="primary" disabled=${faltaSql} onClick=${buscar} title="Busca de novo as ruas, endereços, bairros e rodovias de Indaial e, depois, os CEPs que faltam">Buscar no OpenStreetMap e os CEPs</button>`}</div>` : ''}</div>
     ${faltaSql ? html`<p class="red">Falta rodar o arquivo supabase/ruas-postits.sql no SQL Editor do Supabase.</p>` : erro ? html`<p class="red">${erro}</p>` : ''}
     <div class="vs-botoes-eq" role="tablist">${ABAS.map(([id, nome]) => html`<button type="button" role="tab" aria-selected=${aba === id} class=${aba === id ? 'ativo' : ''}
       onClick=${() => { setAba(id); setLimite(200); }}>${nome}${dados ? ` (${conta[id]})` : ''}</button>`)}</div>
@@ -92,6 +119,6 @@ export function Ruas() {
     ${linhas.length ? html`<div class="scroll" style="max-height:none"><table class="vs-tab vs-ruas"><thead><tr>${cab.map((c) => html`<th>${c}</th>`)}</tr></thead>
       <tbody>${linhas.slice(0, limite).map(linha)}</tbody></table></div>
       ${linhas.length > limite ? html`<p><button type="button" onClick=${() => setLimite(limite + 500)}>Mostrar mais (${linhas.length - limite} restantes)</button></p>` : ''}` : ''}
-    <p class="note">Dados © colaboradores do OpenStreetMap (licença ODbL).</p>
+    <p class="note">Dados © colaboradores do OpenStreetMap (licença ODbL). CEPs das ruas: ViaCEP (base pública dos Correios).</p>
   </div>`;
 }
