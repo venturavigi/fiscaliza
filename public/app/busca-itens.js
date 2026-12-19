@@ -80,3 +80,34 @@ export function riscoDasLinhas(linhas) {
     return nivelDe(l);
   };
 }
+
+/* Sugestões enquanto a pessoa escreve um item (a partir de 3 letras): pedaços do próprio documento que contêm o que foi escrito.
+   Em planilha (células separadas por " | ", ";" ou tabulação) sugere a célula achada, com o código CNAE da linha na frente
+   quando ele está em outra célula. Sem repetir; até "max" sugestões. Devolve [{ texto, n }] (n = linha do documento). */
+const RE_SO_COD = /^\s*\d{4}[.\-\s]?\d\s*[\/\-.\s]?\s*\d{2}(?:\s*[.\-\s]?\s*\d{2})?\s*$/;
+export function sugestoesDoItem(linhas, escrito, max = 8) {
+  const alvo = soLetras(escrito);
+  if (alvo.replace(/\s/g, '').length < 3) return [];
+  const digitos = /^\d[\d\s]*$/.test(alvo) ? alvo.replace(/\s/g, '') : '';
+  const vistos = new Set(), out = [];
+  for (let n = 0; n < linhas.length && out.length < max; n++) {
+    const l = String(linhas[n] || '');
+    if (!l.trim() || l.startsWith('### ')) continue;
+    const cs = celulas(l).map((c) => c.replace(/\s+/g, ' ').trim()).filter(Boolean);
+    const acha = (c) => (digitos ? c.replace(/\D/g, '').includes(digitos) : soLetras(c).includes(alvo));
+    const k = cs.findIndex(acha);
+    if (k < 0) continue;
+    let texto = cs[k];
+    const cod = cs.find((c, i) => i !== k && RE_SO_COD.test(c));
+    if (cod && !RE_SO_COD.test(texto)) texto = cod + ' - ' + texto;
+    else if (RE_SO_COD.test(texto)) { const desc = cs.find((c, i) => i !== k && c.length > 6 && /[a-zà-ú]{3}/i.test(c) && !nivelDe(c)); if (desc) texto += ' - ' + desc; }
+    if (texto.length > 160) {
+      const i = Math.max(0, normal(texto).indexOf(normal(escrito).trim()) - 40);
+      texto = (i ? '…' : '') + texto.slice(i, i + 150).trim() + '…';
+    }
+    const chave = soLetras(texto);
+    if (vistos.has(chave) || chave === alvo) continue;
+    vistos.add(chave); out.push({ texto, n });
+  }
+  return out;
+}

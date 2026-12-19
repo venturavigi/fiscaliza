@@ -4,7 +4,8 @@
    Os arquivos de legislação ficam na aba Legislação (aba = 'legislacao'). */
 import { html, useState, useRef, useEffect, useMemo, S, q, tentar, confirmar, useDados, toast, msgErro, quandoBR, nomePessoa, souAutor, podeModerar, veTudo, Janela, Campo } from './base.js?v=6';
 import { lerArquivo, extensao } from './ler-arquivo.js?v=3';
-import { itensDaBusca, buscarItens, destacar, riscoDasLinhas } from './busca-itens.js?v=2';
+import { itensDaBusca, buscarItens, destacar, riscoDasLinhas, sugestoesDoItem } from './busca-itens.js?v=3';
+import { Colinha } from './colinha.js?v=1';
 
 const LIMITE = 25 * 1024 * 1024, MAX_TEXTO = 200000;
 const tamanho = (b) => (b < 1024 ? b + ' B' : b < 1048576 ? Math.round(b / 1024) + ' KB' : (b / 1048576).toFixed(1).replace('.', ',') + ' MB');
@@ -29,12 +30,22 @@ const semAc = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g
 const nomeSeguro = (n) => String(n).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w.-]+/g, '_').slice(-120) || 'arquivo';
 const lerTexto = async (f) => { try { return (await lerArquivo(f)).texto.slice(0, MAX_TEXTO); } catch { return ''; } };
 
+/* Pasta aberta: #/arquivos/<pasta>. A pasta "Colinhas" é a antiga aba Colinha (colinha.js). */
+export const PASTA_COLINHAS = 'colinhas';
+const pastaDaRota = () => { const p = location.hash.replace(/^#\/?/, '').split('?')[0].split('/'); return p[0] === 'arquivos' && p[1] ? decodeURIComponent(p[1]) : ''; };
+const abrirPasta = (p) => { location.hash = '#/arquivos' + (p ? '/' + encodeURIComponent(p) : ''); };
+const faltaTabela = (e) => /arquivo_pastas|renomear_pasta|PGRST20[25]|42P01|42883|schema cache/i.test(String(e?.message || e?.code || e));
+
 export function Arquivos() {
-  const [pasta, setPasta] = useState(''), [busca, setBusca] = useState(''), [novaPasta, setNovaPasta] = useState(''), [enviando, setEnviando] = useState('');
-  const [aberto, setAberto] = useState(null), [editando, setEditando] = useState(null), [noTexto, setNoTexto] = useState(null);
+  const [pasta, setPasta] = useState(pastaDaRota()), [busca, setBusca] = useState(''), [enviando, setEnviando] = useState('');
+  const [aberto, setAberto] = useState(null), [editando, setEditando] = useState(null), [noTexto, setNoTexto] = useState(null), [janelaPasta, setJanelaPasta] = useState(null);
   const entrada = useRef(null);
+  useEffect(() => { const f = () => setPasta(pastaDaRota()); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);
   const { dados, erro } = useDados(() => q(S.sb.from('arquivos').select('id,nome,descricao,pasta,caminho,tamanho,tipo,criado_por,criado_em').eq('aba', 'arquivos').order('criado_em', { ascending: false }).limit(1000)), ['arquivos']);
-  const pastas = [...new Set((dados || []).map((a) => a.pasta).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+  // Pastas criadas (também as vazias). Sem o supabase/arquivo-pastas.sql no banco, ficam só as pastas que já têm arquivos.
+  const { dados: criadas } = useDados(() => q(S.sb.from('arquivo_pastas').select('nome,criado_por')).catch(() => []), ['arquivo_pastas']);
+  const pastas = [...new Set([...(criadas || []).map((p) => p.nome), ...(dados || []).map((a) => a.pasta)].filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+  const naColinha = pasta === PASTA_COLINHAS;
   const t = semAc(busca.trim());
 
   // Procura também dentro do texto dos arquivos (a partir de 3 letras).
@@ -48,12 +59,15 @@ export function Arquivos() {
     return () => { vivo = false; clearTimeout(tm); };
   }, [busca]);
 
-  const lista = (dados || []).filter((a) => (!pasta || a.pasta === pasta)
-    && (!t || semAc(a.nome + ' ' + a.descricao).includes(t) || (noTexto && a.id in noTexto)));
+  // Com busca, procura em todas as pastas; sem busca, mostra só o que está na pasta aberta (no Início, os arquivos sem pasta).
+  const lista = (dados || []).filter((a) => (t ? (semAc(a.nome + ' ' + a.descricao).includes(t) || (noTexto && a.id in noTexto)) : (a.pasta || '') === pasta));
   const total = (dados || []).reduce((s, a) => s + Number(a.tamanho || 0), 0);
+  const quantos = (p) => (dados || []).filter((a) => a.pasta === p).length;
+  const criadaPor = (p) => (criadas || []).find((x) => x.nome === p);
+  const podeApagarPasta = (p) => !quantos(p) && (veTudo() || souAutor(criadaPor(p)));
 
   const enviar = async (arquivos) => {
-    const destino = (novaPasta.trim() || pasta).slice(0, 80);
+    const destino = pasta.slice(0, 80);
     for (let i = 0; i < arquivos.length; i++) {
       const f = arquivos[i], passo = arquivos.length > 1 ? `${i + 1} de ${arquivos.length}: ` : '';
       if (f.size > LIMITE) { toast(`"${f.name}" passa de 25 MB e não foi enviado.`); continue; }
@@ -69,7 +83,7 @@ export function Arquivos() {
         toast(`"${f.name}" enviado${texto ? ' e lido' : ''}.`);
       } catch (e) { toast(`Não consegui enviar "${f.name}": ${msgErro(e)}`); }
     }
-    setEnviando(''); setNovaPasta(''); dispatchEvent(new Event('vs-mudou'));
+    setEnviando(''); dispatchEvent(new Event('vs-mudou'));
     if (entrada.current) entrada.current.value = '';
   };
   const baixar = async (a) => {
@@ -84,32 +98,48 @@ export function Arquivos() {
       await S.sb.storage.from('arquivos').remove([a.caminho]);
     }, 'Arquivo apagado.').catch(() => {});
   };
+  const apagarPasta = async (p) => {
+    if (!(await confirmar(`Apagar a pasta "${p}"? Ela está vazia e some para todos.`, { ok: 'Apagar', danger: true }))) return;
+    await tentar(() => q(S.sb.from('arquivo_pastas').delete().eq('nome', p)), 'Pasta apagada.').then(() => abrirPasta('')).catch(() => {});
+  };
   const soltar = (e) => { e.preventDefault(); e.currentTarget.classList.remove('sobre'); if (e.dataTransfer?.files?.length) enviar([...e.dataTransfer.files]); };
+  const chip = (p, rotulo) => html`<button type="button" class=${pasta === p && !t ? 'ativo' : ''} onClick=${() => { setBusca(''); abrirPasta(p); }}>${rotulo}</button>`;
 
-  return html`<div class="panel vs-arqs">
-    <div class="vs-cab"><div><h2>🗂️ Arquivos da equipe</h2>
+  const cabeca = html`<div class="vs-cab"><div><h2>🗂️ Arquivos da equipe</h2>
       <p class="note">Todos do app veem e baixam. Clique em um arquivo para abrir e procurar dentro dele. Até 25 MB por arquivo.</p></div>
-      <div class="vs-arq-numeros"><span><b>${(dados || []).length}</b> arquivo(s)</span><span><b>${pastas.length}</b> pasta(s)</span><span><b>${tamanho(total)}</b> de 1 GB</span></div></div>
-    <div class="vs-arq-envio" onDragOver=${(e) => { e.preventDefault(); e.currentTarget.classList.add('sobre'); }} onDragLeave=${(e) => e.currentTarget.classList.remove('sobre')} onDrop=${soltar}>
+      <div class="vs-arq-numeros"><span><b>${(dados || []).length}</b> arquivo(s)</span><span><b>${pastas.length + 1}</b> pasta(s)</span><span><b>${tamanho(total)}</b> de 1 GB</span>
+        <button type="button" onClick=${() => setJanelaPasta({})}>📁 + Nova pasta</button></div></div>
+    <div class="vs-linha vs-arq-filtros">
+      ${!naColinha ? html`<input type="search" placeholder="🔎 Procurar em todas as pastas: nome, descrição ou dentro do arquivo" value=${busca} onInput=${(e) => setBusca(e.target.value)} />` : ''}
+      <div class="vs-botoes-eq">${chip('', '🏠 Início')}${chip(PASTA_COLINHAS, '📒 Colinhas')}${pastas.map((p) => chip(p, '📁 ' + p))}</div>
+    </div>`;
+
+  if (naColinha) return html`<div class="vs-arq-com-colinha"><div class="panel vs-arqs">${cabeca}</div><${Colinha} />
+    ${janelaPasta ? html`<${JanelaPasta} antigo=${janelaPasta.nome} pastas=${pastas} onFechar=${(p) => { setJanelaPasta(null); if (p) abrirPasta(p); }} />` : ''}</div>`;
+
+  const raiz = !pasta && !t;
+  return html`<div class="panel vs-arqs">
+    ${cabeca}
+    ${pasta && !t ? html`<div class="vs-arq-pasta-cab"><button type="button" class="link-btn" onClick=${() => abrirPasta('')}>← Início</button>
+      <h3>📁 ${pasta}</h3><span class="muted">${lista.length} arquivo(s)</span>
+      ${veTudo() ? html`<button type="button" onClick=${() => setJanelaPasta({ nome: pasta })}>✏️ Renomear</button>` : ''}
+      ${podeApagarPasta(pasta) && criadaPor(pasta) ? html`<button type="button" class="danger-btn" onClick=${() => apagarPasta(pasta)}>🗑 Apagar pasta</button>` : ''}</div>` : ''}
+    ${!t ? html`<div class="vs-arq-envio" onDragOver=${(e) => { e.preventDefault(); e.currentTarget.classList.add('sobre'); }} onDragLeave=${(e) => e.currentTarget.classList.remove('sobre')} onDrop=${soltar}>
       <div class="vs-arq-envio-emoji">${enviando ? '⏳' : '📤'}</div>
       <div class="vs-arq-envio-txt"><b>${enviando ? enviando.charAt(0).toUpperCase() + enviando.slice(1) + '…' : 'Arraste os arquivos para cá'}</b>
-        <small class="muted">PDF, Word, Excel, LibreOffice, PowerPoint, imagens… O app lê o texto para você procurar dentro.</small></div>
+        <small class="muted">${pasta ? `Eles entram na pasta "${pasta}".` : 'Eles ficam no Início, fora das pastas.'} PDF, Word, Excel, LibreOffice, PowerPoint, imagens… O app lê o texto para você procurar dentro.</small></div>
       <button class="primary" type="button" disabled=${!!enviando} onClick=${() => entrada.current?.click()}>Escolher arquivos</button>
       <input ref=${entrada} type="file" multiple hidden onChange=${(e) => enviar([...e.target.files])} />
-      <label class="vs-linha"><span class="muted">📁 Pasta:</span>
-        <input list="vs-pastas" placeholder=${pasta || 'Sem pasta'} value=${novaPasta} maxlength="80" onInput=${(e) => setNovaPasta(e.target.value)} style="width:170px" />
-        <datalist id="vs-pastas">${pastas.map((p) => html`<option value=${p} />`)}</datalist></label>
-    </div>
-    <div class="vs-linha vs-arq-filtros">
-      <input type="search" placeholder="🔎 Procurar pelo nome, descrição ou dentro do arquivo" value=${busca} onInput=${(e) => setBusca(e.target.value)} />
-      <div class="vs-botoes-eq">
-        <button type="button" class=${!pasta ? 'ativo' : ''} onClick=${() => setPasta('')}>🌟 Todas</button>
-        ${pastas.map((p) => html`<button type="button" class=${pasta === p ? 'ativo' : ''} onClick=${() => setPasta(p)}>📁 ${p}</button>`)}
-      </div>
-    </div>
+    </div>` : ''}
+    ${raiz ? html`<div class="vs-arq-pastas">
+      <button type="button" class="vs-arq-pasta colinha" onClick=${() => abrirPasta(PASTA_COLINHAS)}><span class="vs-arq-pasta-ico">📒</span><b>Colinhas</b><small class="muted">Resumos da legislação</small></button>
+      ${pastas.map((p) => html`<button type="button" class="vs-arq-pasta" key=${p} onClick=${() => abrirPasta(p)}><span class="vs-arq-pasta-ico">📁</span><b>${p}</b><small class="muted">${quantos(p) ? quantos(p) + ' arquivo(s)' : 'vazia'}</small></button>`)}
+      <button type="button" class="vs-arq-pasta nova" onClick=${() => setJanelaPasta({})}><span class="vs-arq-pasta-ico">＋</span><b>Nova pasta</b><small class="muted">Para organizar os arquivos</small></button>
+    </div>` : ''}
     ${erro ? html`<p class="red">${erro}</p>` : ''}
-    ${!dados ? html`<p class="vs-vazio">Carregando…</p>` : !lista.length ? html`<div class="vs-arq-nada"><div>${busca || pasta ? '🔍' : '📭'}</div>
-      <p>${busca || pasta ? 'Nenhum arquivo encontrado aqui.' : 'Nenhum arquivo ainda. Que tal enviar o primeiro?'}</p></div>` : ''}
+    ${!dados ? html`<p class="vs-vazio">Carregando…</p>` : !lista.length ? (raiz ? '' : html`<div class="vs-arq-nada"><div>${t ? '🔍' : '📭'}</div>
+      <p>${t ? 'Nenhum arquivo encontrado.' : 'Esta pasta ainda está vazia. Arraste arquivos para o quadro acima.'}</p></div>`) : ''}
+    ${t && lista.length ? html`<p class="muted" style="margin:10px 0 0">${lista.length} arquivo(s) encontrado(s) em todas as pastas.</p>` : ''}
     <div class="vs-arq-grade">
       ${lista.map((a) => {
         const tp = tipoDe(a.nome, a.tipo), trecho = noTexto?.[a.id];
@@ -122,10 +152,10 @@ export function Arquivos() {
             ${trecho ? html`<span class="vs-arq-trecho">“${trecho}”</span>` : ''}
           </button>
           <div class="vs-arq-rodape">
-            <span class="muted">${a.pasta ? '📁 ' + a.pasta + ' · ' : ''}${nomePessoa(a.criado_por)} · ${quandoBR(a.criado_em)}</span>
+            <span class="muted">${a.pasta && (t || a.pasta !== pasta) ? '📁 ' + a.pasta + ' · ' : ''}${nomePessoa(a.criado_por)} · ${quandoBR(a.criado_em)}</span>
             <span class="vs-arq-botoes">
               <button type="button" title="Baixar" onClick=${() => baixar(a)}>⬇</button>
-              ${veTudo() ? html`<button type="button" title="Mudar nome e descrição" onClick=${() => setEditando(a)}>✏️</button>` : ''}
+              ${veTudo() ? html`<button type="button" title="Mudar nome, descrição e pasta" onClick=${() => setEditando(a)}>✏️</button>` : ''}
               ${souAutor(a) || podeModerar() ? html`<button type="button" class="danger-btn" title="Apagar" onClick=${() => apagar(a)}>🗑</button>` : ''}
             </span>
           </div>
@@ -134,7 +164,39 @@ export function Arquivos() {
     </div>
     ${aberto ? html`<${Visualizador} a=${aberto} onFechar=${() => setAberto(null)} onBaixar=${() => baixar(aberto)} />` : ''}
     ${editando ? html`<${EditarArquivo} a=${editando} pastas=${pastas} onFechar=${() => setEditando(null)} />` : ''}
+    ${janelaPasta ? html`<${JanelaPasta} antigo=${janelaPasta.nome} pastas=${pastas} onFechar=${(p) => { setJanelaPasta(null); if (p) abrirPasta(p); }} />` : ''}
   </div>`;
+}
+
+/* Criar pasta (qualquer pessoa liberada) ou renomear (quem vê tudo: muda também a pasta dos arquivos que estão nela). */
+function JanelaPasta({ antigo, pastas, onFechar }) {
+  const [nome, setNome] = useState(antigo || ''), [ocupado, setOcupado] = useState(false);
+  const salvar = async (e) => {
+    e.preventDefault();
+    const n = nome.trim().replace(/\s+/g, ' ').slice(0, 80);
+    if (n.length < 2) { toast('Escreva o nome da pasta.'); return; }
+    if (semAc(n) === PASTA_COLINHAS) { toast('Já existe a pasta Colinhas. Escolha outro nome.'); return; }
+    const existe = pastas.find((p) => semAc(p) === semAc(n) && p !== antigo);
+    if (existe && !antigo) { toast(`A pasta "${existe}" já existe.`); onFechar(existe); return; }
+    if (existe) { toast(`Já existe uma pasta "${existe}".`); return; }
+    setOcupado(true);
+    try {
+      if (antigo) await q(S.sb.rpc('renomear_pasta', { p_antigo: antigo, p_novo: n }));
+      else await q(S.sb.from('arquivo_pastas').insert({ nome: n }));
+      dispatchEvent(new Event('vs-mudou'));
+      toast(antigo ? 'Pasta renomeada.' : `Pasta "${n}" criada. Ela aparece para todos.`);
+      onFechar(n);
+    } catch (err) {
+      toast(faltaTabela(err) ? 'As pastas ainda não foram ligadas no banco. Peça ao Administrador para publicar a atualização.' : msgErro(err));
+    } finally { setOcupado(false); }
+  };
+  return html`<${Janela} titulo=${antigo ? '✏️ Renomear pasta' : '📁 Nova pasta'} onFechar=${() => onFechar(null)}>
+    <form class="vs-form" onSubmit=${salvar}>
+      <${Campo} rotulo="Nome da pasta" dica=${antigo ? 'Os arquivos que estão nela continuam nela.' : 'Ex.: Roteiros de inspeção. A pasta aparece para todos.'}>
+        <input autofocus required minlength="2" maxlength="80" value=${nome} onInput=${(e) => setNome(e.target.value)} /><//>
+      <div class="vs-acoes"><button type="button" onClick=${() => onFechar(null)}>Cancelar</button><button class="primary" disabled=${ocupado}>${antigo ? 'Renomear' : 'Criar pasta'}</button></div>
+    </form>
+  <//>`;
 }
 
 /* Nome, descrição e pasta (Administrativo, Coordenação e Administrador). */
@@ -165,7 +227,8 @@ function Visualizador({ a, onFechar, onBaixar }) {
   const [texto, setTexto] = useState(null), [falha, setFalha] = useState('');
   const [pedido, setPedido] = useState(() => { try { return localStorage.getItem(CHAVE_BUSCA) || ''; } catch { return ''; } });
   const [feito, setFeito] = useState(''), [aba, setAba] = useState('busca'), [linhaAlvo, setLinhaAlvo] = useState(-1);
-  const doc = useRef(null);
+  const [sug, setSug] = useState({ itens: [], i: -1 });
+  const doc = useRef(null), caixa = useRef(null);
   const tp = tipoDe(a.nome, a.tipo);
 
   useEffect(() => {
@@ -204,6 +267,31 @@ function Visualizador({ a, onFechar, onBaixar }) {
     try { localStorage.setItem(CHAVE_BUSCA, p); } catch { /* sem espaço */ }
     setFeito(p); setAba('busca');
   };
+  /* Sugestões do próprio documento para a linha em que está o cursor (a partir do 3º caractere). */
+  const linhaDoCursor = (el) => {
+    const v = el.value, c = el.selectionStart ?? v.length;
+    const ini = v.lastIndexOf('\n', c - 1) + 1, fimN = v.indexOf('\n', c), fim = fimN < 0 ? v.length : fimN;
+    return { ini, fim, texto: v.slice(ini, fim) };
+  };
+  const sugerir = (el) => {
+    const l = linhaDoCursor(el);
+    setSug({ itens: linhas.length ? sugestoesDoItem(linhas, l.texto, 8) : [], i: -1 });
+  };
+  const escolher = (x) => {
+    const el = caixa.current; if (!el) return;
+    const l = linhaDoCursor(el), texto = x.texto.replace(/^…|…$/g, '');
+    const novo = el.value.slice(0, l.ini) + texto + el.value.slice(l.fim);
+    setPedido(novo); setSug({ itens: [], i: -1 });
+    requestAnimationFrame(() => { el.focus(); const pos = l.ini + texto.length; el.setSelectionRange(pos, pos); });
+  };
+  const teclas = (e) => {
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); setSug({ itens: [], i: -1 }); buscar(); return; }
+    if (!sug.itens.length) return;
+    if (e.key === 'ArrowDown') { e.preventDefault(); setSug({ ...sug, i: (sug.i + 1) % sug.itens.length }); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); setSug({ ...sug, i: sug.i <= 0 ? sug.itens.length - 1 : sug.i - 1 }); }
+    else if ((e.key === 'Enter' || e.key === 'Tab') && sug.i >= 0) { e.preventDefault(); escolher(sug.itens[sug.i]); }
+    else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); setSug({ itens: [], i: -1 }); }
+  };
   const abrirOriginal = async () => {
     const { data, error } = await S.sb.storage.from('arquivos').createSignedUrl(a.caminho, 300);
     if (error) { toast(msgErro(error)); return; }
@@ -228,12 +316,20 @@ function Visualizador({ a, onFechar, onBaixar }) {
       : !linhas.length ? html`<div class="vs-arq-nada"><div>🙈</div><p>${falha ? 'Não consegui ler: ' + falha : 'Este arquivo não tem texto para ler (imagem, arquivo compactado ou PDF escaneado). Use "Abrir o arquivo original".'}</p></div>`
       : html`
       <div class="vs-arq-busca">
-        <label class="vs-campo"><span>🔎 Procurar no documento: um item por linha (pode colar uma lista de códigos CNAE)</span>
-          <textarea rows="4" placeholder=${EXEMPLO} value=${pedido} onInput=${(e) => setPedido(e.target.value)}
-            onKeyDown=${(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); buscar(); } }}></textarea></label>
+        <div class="vs-campo"><span>🔎 Procurar no documento: um item por linha (pode colar uma lista de códigos CNAE)</span>
+          <div class="vs-sug-caixa">
+            <textarea ref=${caixa} rows="4" placeholder=${EXEMPLO} value=${pedido} autocomplete="off"
+              onInput=${(e) => { setPedido(e.target.value); sugerir(e.target); }} onKeyDown=${teclas}
+              onClick=${(e) => sugerir(e.target)} onBlur=${() => setTimeout(() => setSug({ itens: [], i: -1 }), 150)}></textarea>
+            ${sug.itens.length ? html`<ul class="vs-sug" role="listbox" aria-label="Sugestões do documento">
+              <li class="vs-sug-dica muted">Sugestões do documento: clique ou use as setas e Enter</li>
+              ${sug.itens.map((x, i) => html`<li key=${x.n + ':' + i} role="option" aria-selected=${i === sug.i} class=${(i === sug.i ? 'ativo ' : '') + (risco(x.n) ? 'risco-' + risco(x.n) : '')}
+                onMouseDown=${(e) => { e.preventDefault(); escolher(x); }}>${x.texto}${risco(x.n) ? html`<small> · risco ${risco(x.n) === 'alto' ? 'alto' : 'médio'}</small>` : ''}</li>`)}
+            </ul>` : ''}
+          </div></div>
         <div class="vs-linha"><button class="primary" type="button" onClick=${buscar}>Buscar</button>
           ${pedido ? html`<button type="button" onClick=${() => { setPedido(''); setFeito(''); }}>Limpar</button>` : ''}
-          <small class="muted">Ctrl+Enter também busca. Código CNAE acha com ou sem pontos, traço e barra.</small></div>
+          <small class="muted">A partir da 3ª letra o app sugere o que existe no documento. Ctrl+Enter também busca. Código CNAE acha com ou sem pontos, traço e barra.</small></div>
       </div>
       <div class="vs-abas-mini">
         <button type="button" class=${aba === 'busca' ? 'ativo' : ''} onClick=${() => setAba('busca')}>🎯 Resultado${resultados ? ` (${achadas})` : ''}</button>

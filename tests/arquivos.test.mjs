@@ -168,6 +168,18 @@ test('linha da busca colorida pelo nível de risco', async () => {
   assert.deepEqual([1, 2, 3, 4, 6, 8].map(r), ['alto', 'medio', 'medio', '', 'alto', 'medio']);
 });
 
+test('sugestões do documento enquanto escreve o item (a partir de 3 letras)', async () => {
+  const { sugestoesDoItem } = await import('../public/app/busca-itens.js');
+  const linhas = ['Código | Atividade | Grau de risco', '4721-1/02 | Padaria e confeitaria com predominância de revenda | Médio',
+    '4723-7/00 | Comércio varejista de bebidas | Baixo', '4721-1/04 | Padaria (fabricação própria) | Alto', 'Texto solto sobre padaria artesanal'];
+  assert.deepEqual(sugestoesDoItem(linhas, 'pa'), []);
+  assert.deepEqual(sugestoesDoItem(linhas, 'PADA').map((x) => x.texto), ['4721-1/02 - Padaria e confeitaria com predominância de revenda',
+    '4721-1/04 - Padaria (fabricação própria)', 'Texto solto sobre padaria artesanal']);
+  assert.deepEqual(sugestoesDoItem(linhas, '47237').map((x) => x.texto), ['4723-7/00 - Comércio varejista de bebidas']);
+  assert.deepEqual(sugestoesDoItem(linhas, 'grau').map((x) => x.n), [0]);
+  assert.equal(sugestoesDoItem(linhas, 'padaria', 1).length, 1);
+});
+
 test('página .html antiga (Windows-1252) é lida sem perder os acentos', () => {
   const latin = Uint8Array.from([...'<p>Minist\xe9rio da Sa\xfade</p>'].map((c) => c.charCodeAt(0)));
   assert.equal(textoHtml(latin.buffer), '<p>Ministério da Saúde</p>');
