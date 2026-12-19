@@ -765,3 +765,10 @@ button.vs-backup-permitir{background:#facc15;color:#3b2f00;border-color:#eab308;
 .vs-informe-inteiro{white-space:pre-line;line-height:1.55;padding:12px 14px;border-left:5px solid var(--ic);border-radius:10px;background:color-mix(in srgb,var(--ic) 8%,var(--surface));margin-bottom:12px;overflow-wrap:anywhere}
 .vs-informe-inteiro a{color:var(--accent);text-decoration:underline}
 .vs-clima-lida{font-size:11px;text-align:right}
+
+/* ---------------------------------------------------------------- Legislação: modo da busca (com sinônimos ou palavra exata) */
+.vs-modo-linha{margin:10px 0 2px;gap:8px}
+.vs-modo{display:inline-flex;border:1px solid var(--line);border-radius:999px;padding:2px;background:var(--surface-2)}
+.vs-modo button{border:0;box-shadow:none;background:none;border-radius:999px;padding:4px 12px;font-size:12.5px;font-weight:600;color:var(--muted)}
+.vs-modo button.ativo{background:var(--surface);color:var(--accent);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.vs-acha .vs-modo button{padding:4px 10px}

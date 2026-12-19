@@ -4,7 +4,7 @@ import { html, render, useState, useEffect, S, avisar, useSessao, carregarBase, 
 import { VisaoGeral } from './visao.js?v=20';
 import { Agenda } from './agenda.js?v=11';
 import { Retornos } from './retornos.js?v=12';
-import { Legislacao } from './legislacao.js?v=18';
+import { Legislacao } from './legislacao.js?v=19';
 import { DiarioOficial } from './diario.js?v=13';
 import { Usuarios, SENHA_PADRAO } from './usuarios.js?v=13';
 import { Arquivos } from './arquivos.js?v=11';
@@ -51,7 +51,7 @@ const SO_DO_ADMINISTRADOR = new Set(['folha', 'ruas']);
 const FORA_DO_MENU = [{ id: 'perfil', nome: 'Meu perfil' }]; // aberto pelo menu do nome, no topo
 const senhaFraca = (s) => s.length < 8;
 
-const rota = () => (location.hash.replace(/^#\/?/, '').split('/')[0] || 'visao');
+const rota = () => (location.hash.replace(/^#\/?/, '').split(/[/?]/)[0] || 'visao');
 
 function useRota() {
   if (rota() === 'colinha') location.replace('#/arquivos/colinhas'); // a Colinha virou uma pasta da aba Arquivos

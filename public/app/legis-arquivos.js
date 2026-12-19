@@ -6,7 +6,7 @@
 import { html, useState, useEffect, useRef, S, q, tentar, confirmar, useDados, toast, msgErro, quandoBR, nomePessoa, souAutor, podeModerar, semAcento, Janela, Campo } from './base.js?v=8';
 import { lerArquivo, classificar, ehNorma, AREAS, TIPOS_DOC } from './ler-arquivo.js?v=3';
 import { lerNorma, decodificar } from './legis-texto.js?v=3';
-import { gravarNorma } from './legislacao.js?v=18';
+import { gravarNorma } from './legislacao.js?v=19';
 
 const LIMITE = 25 * 1024 * 1024;
 const COLUNAS = 'id,nome,pasta,caminho,tamanho,tipo,criado_por,criado_em,area,tipo_doc,titulo,norma_id,norma:norma_id(id,tipo,numero,ano,data,ementa)';
@@ -16,7 +16,7 @@ const extensao = (nome) => { const e = String(nome).includes('.') ? String(nome)
 const nomeSeguro = (n) => String(n).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w.-]+/g, '_').slice(-120) || 'arquivo';
 /* Trecho achado, com as palavras procuradas marcadas (sem acento; HTML seguro). */
 const escHTML = (t) => String(t).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-function marcarTrecho(trecho, palavras) {
+export function marcarTrecho(trecho, palavras) {
   const ws = semAcento(palavras || '').split(/\s+/).filter((w) => w.length >= 2);
   const base = semAcento(trecho);
   const marca = new Array(trecho.length).fill(false);
@@ -174,7 +174,8 @@ function Linha({ a, trecho, palavras, marcado, onMarcar, onAbrir, onBaixar, onAp
 }
 
 /* busca e area vêm do alto da aba (uma busca só para as normas e os arquivos). */
-export function ArquivosLegislacao({ busca = '', area = '', areas, onContar }) {
+/* escondido: com uma busca no alto, os arquivos achados aparecem nos resultados da busca (mesmo modelo das normas) e a tabela fica escondida. */
+export function ArquivosLegislacao({ busca = '', area = '', areas, onContar, escondido }) {
   const [noTexto, setNoTexto] = useState(null);
   const [enviando, setEnviando] = useState(''), [marcados, setMarcados] = useState(new Set()), [soltando, setSoltando] = useState(false);
   const entrada = useRef(null);
@@ -269,14 +270,15 @@ export function ArquivosLegislacao({ busca = '', area = '', areas, onContar }) {
 
   return html`<div class=${'panel vs-arq-painel' + (soltando ? ' soltando' : '')} onDragOver=${sobre} onDragEnter=${sobre} onDragLeave=${saiu} onDrop=${soltar}>
     <div class="vs-cab vs-arq-topo">
-      ${dados ? html`<small class="muted">${filtrando ? `${lista.length} de ${dados.length} arquivo(s)${noTexto && noTexto.termo === busca.trim() ? ` com "${noTexto.termo}"` : ''}${area ? ` na área ${area === '_' ? 'sem área' : area}` : ''}.` : `${dados.length} arquivo(s).`}</small>` : html`<span></span>`}
+      ${escondido ? html`<small class="muted">Os arquivos encontrados aparecem nos resultados da busca, acima. Apague a busca para ver a tabela de todos os arquivos.</small>`
+        : dados ? html`<small class="muted">${filtrando ? `${lista.length} de ${dados.length} arquivo(s)${noTexto && noTexto.termo === busca.trim() ? ` com "${noTexto.termo}"` : ''}${area ? ` na área ${area === '_' ? 'sem área' : area}` : ''}.` : `${dados.length} arquivo(s).`}</small>` : html`<span></span>`}
       <div class="vs-linha vs-arq-botoes">
         <button class="primary" type="button" disabled=${!!enviando} onClick=${() => entrada.current?.click()}>${enviando ? 'Arquivo ' + enviando + '…' : '+ Incluir arquivos'}</button>
         <input ref=${entrada} type="file" multiple hidden onChange=${(e) => enviar([...e.target.files])} />
       </div></div>
     ${selecionados.length ? html`<div class="vs-linha" style="margin:0 0 12px"><button class="danger-btn" onClick=${() => apagarLista(selecionados)}>Apagar ${selecionados.length} selecionado(s)</button></div>` : ''}
     ${erro ? html`<p class="red">${/area|titulo|tipo_doc|norma_id|column/i.test(erro) ? 'Falta rodar o arquivo supabase/rh-arquivos-areas.sql no SQL Editor do Supabase.' : erro}</p>` : ''}
-    <div class="scroll" style="max-height:none"><table class=${'vs-tab vs-arq' + (selecionados.length ? ' com-marcados' : '')}>
+    ${escondido ? '' : html`<div class="scroll" style="max-height:none"><table class=${'vs-tab vs-arq' + (selecionados.length ? ' com-marcados' : '')}>
       <thead><tr><th class="sel">${apagaveis.length ? html`<input type="checkbox" aria-label="Selecionar todos" checked=${apagaveis.length > 0 && selecionados.length === apagaveis.length}
         onChange=${(e) => setMarcados(e.target.checked ? new Set(apagaveis.map((a) => a.id)) : new Set())} />` : ''}</th>
         <th>Arquivo e título</th><th>Área</th><th>Tipo</th><th>Tamanho</th><th>Enviado por</th><th></th></tr></thead>
@@ -284,6 +286,6 @@ export function ArquivosLegislacao({ busca = '', area = '', areas, onContar }) {
         ${!dados ? html`<tr><td colspan="7" class="vs-vazio">Carregando…</td></tr>` : !lista.length ? html`<tr><td colspan="7" class="vs-vazio">Nenhum arquivo${filtrando ? ' aqui' : ' ainda'}.</td></tr>` : ''}
         ${lista.map((a) => html`<${Linha} key=${a.id} a=${a} areas=${areas} trecho=${noTexto?.trechos[a.id]} palavras=${busca} marcado=${marcados.has(a.id)} onMarcar=${(s) => marcar(a.id, s)}
           onAbrir=${() => abrir(a)} onBaixar=${() => baixar(a)} onApagar=${() => apagarLista([a])} />`)}
-      </tbody></table></div>
+      </tbody></table></div>`}
   </div>`;
 }
