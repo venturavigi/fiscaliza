@@ -6,14 +6,15 @@ import { Agenda } from './agenda.js?v=10';
 import { Retornos } from './retornos.js?v=11';
 import { Legislacao } from './legislacao.js?v=17';
 import { DiarioOficial } from './diario.js?v=12';
-import { Usuarios, SENHA_PADRAO } from './usuarios.js?v=11';
+import { Usuarios, SENHA_PADRAO } from './usuarios.js?v=12';
 import { Arquivos } from './arquivos.js?v=10';
 import { Ruas, ehAdministrador, atualizarRuas } from './ruas.js?v=4';
-import { DocumentosRH } from './rh.js?v=10';
+import { DocumentosRH } from './rh.js?v=11';
 import { Envelope } from './mensagens.js?v=5';
 import { Colinha } from './colinha.js?v=2';
-import { Perfil } from './perfil.js?v=2';
+import { Perfil } from './perfil.js?v=3';
 import { AvisoExclusoes } from './exclusoes.js?v=1';
+import { BackupAutomatico } from './backup.js?v=2';
 
 const I = (d) => html`<svg viewBox="0 0 24 24" aria-hidden="true"><path d=${d} /></svg>`;
 const ICONES = {
@@ -241,6 +242,7 @@ function App() {
           return html`<span class="muted vs-top-equipe">${e ? html`<${IconeEquipe} icone=${e.icone} cor=${e.cor} />` : ''}Equipe ${e?.nome || ''}</span>`; })() : ''}
         ${!pend && ehAdministrador() ? html`<${AtualizarSite} />` : ''}
         ${!pend && ehAdministrador() && !S.perfil?.trocar_senha ? html`<${AvisoExclusoes} />` : ''}
+        ${!pend && S.perfil?.backup && !S.perfil?.trocar_senha ? html`<${BackupAutomatico} />` : ''}
         ${!pend && !S.perfil?.trocar_senha ? html`<${Envelope} />` : ''}
         <${Conta} />
       </div>

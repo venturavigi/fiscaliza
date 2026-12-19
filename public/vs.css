@@ -737,3 +737,6 @@ button.vs-ag-hora:hover{color:var(--accent);background:color-mix(in srgb,var(--a
 .vs-excl-txt b{overflow-wrap:anywhere}
 .vs-excl .vs-linha{flex:none}
 .vs-campo{align-content:start}
+.vs-backup-topo{font-size:13px;white-space:nowrap}
+button.vs-backup-permitir{background:#facc15;color:#3b2f00;border-color:#eab308;font-weight:600}
+.vs-backup-botoes{display:flex;flex-direction:column;gap:8px;align-items:stretch}

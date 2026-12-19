@@ -9,7 +9,7 @@ import { IMAGENS, baixarPDF } from './rh-pdf.js?v=2';
 import { baixarDOCX } from './rh-docx.js?v=1';
 import { textoDoModelo, modeloDeTexto } from './rh-importar.js?v=2';
 import { lerArquivo, extensao } from './ler-arquivo.js?v=3';
-import { useMeusDados, guardarDados, mascara } from './perfil.js?v=2';
+import { useMeusDados, guardarDados, mascara } from './perfil.js?v=3';
 
 const tipoInput = (c) => (c.tipo === 'data' ? 'date' : c.tipo === 'hora' ? 'time' : c.tipo === 'numero' ? 'number' : 'text');
 const CABECALHOS = { saude: 'Secretaria de Saúde (com rodapé da Vigilância)', prefeitura: 'Prefeitura de Indaial (brasão)', nenhum: 'Sem cabeçalho' };

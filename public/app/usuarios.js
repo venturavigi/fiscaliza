@@ -1,7 +1,7 @@
 /* Aba Configurações (só Administrativo, Coordenação e Administrador): pessoas, senhas, equipes e histórico (só Administrador). As ruas ficam na aba Ruas. */
 import { html, useState, useEffect, S, q, tentar, confirmar, useDados, carregarBase, Janela, Campo, NIVEIS, podeModerar, quandoBR, dataBR, toast, msgErro, funcao, ICONES_EQUIPE, IconeEquipe, sugerirIcone } from './base.js?v=7';
 import { sugerirUsuario } from './regras.js?v=4';
-import { useRegistrosBackup, Situacao } from './backup.js?v=1';
+import { useRegistrosBackup, Situacao } from './backup.js?v=2';
 
 export const SENHA_PADRAO = '12345678';
 
@@ -99,7 +99,7 @@ function Pessoas() {
         <colgroup><col style="width:19%" /><col style="width:12%" /><col style="width:15%" /><col style="width:15%" /><col style="width:8%" /><col style="width:10%" /><col style="width:7%" /><col style="width:14%" /></colgroup>
         <thead><tr><th>Nome</th><th>Usuário</th><th>Nível</th><th>Equipe</th><th class="c">Senha</th>
           <th class="c" title="No dia do aniversário, o app posta um informe para todos (só o dia e o mês)">Aniversário</th>
-          <th class="c" title="O programa de backup roda no computador das pessoas marcadas, nos horários escolhidos abaixo">Backup</th><th class="c">Situação</th></tr></thead><tbody>
+          <th class="c" title="O Fiscaliza aberto no Chrome ou Edge das pessoas marcadas grava o backup numa pasta do computador, nos horários escolhidos abaixo">Backup</th><th class="c">Situação</th></tr></thead><tbody>
         ${outros.map((p) => {
           const eu = p.id === S.user.id, travado = eu || (p.nivel === 'administrador' && !souAdmin);
           return html`<tr><td class="nome">${p.nome || '—'}${eu ? html` <small class="muted">(você)</small>` : ''}</td><td class="nome">${p.usuario || html`<span class="muted">${p.email}</span>`}</td>
@@ -112,7 +112,7 @@ function Pessoas() {
               <input type="checkbox" checked=${!!p.aniversario} onChange=${(e) => marcarAniversario(p, e.target.checked)} />
               ${p.aniversario ? (aniv[p.id]?.dia_mes ? html`<small>${diaMes(aniv[p.id].dia_mes)}</small>` : html`<small class="red">sem data</small>`) : ''}</label></td>
             <td class="c"><input type="checkbox" checked=${!!p.backup} disabled=${!podeModerar()} aria-label=${'Backup no computador de ' + (p.nome || p.usuario)}
-              title=${podeModerar() ? 'Marque quem roda o programa de backup no próprio computador' : 'Só a Coordenação e o Administrador mudam'} onChange=${(e) => mudar(p, 'backup', e.target.checked)} /></td>
+              title=${podeModerar() ? 'Marque quem guarda o backup no próprio computador' : 'Só a Coordenação e o Administrador mudam'} onChange=${(e) => mudar(p, 'backup', e.target.checked)} /></td>
             <td class="c">${eu ? 'ativo' : html`<button class=${p.ativo ? 'danger-btn' : ''} disabled=${travado} onClick=${() => desativar(p)}>${p.ativo ? 'Desativar' : 'Reativar'}</button>`}</td></tr>`;
         })}
       </tbody></table></div>
@@ -137,10 +137,6 @@ function HorariosBackup() {
   const lista = horas || dados || [];
   const marcados = S.pessoas.filter((p) => p.backup && p.ativo);
   const ult = useRegistrosBackup();
-  const salvarPasta = async (p, v) => {
-    await tentar(() => q(S.sb.from('perfis').update({ backup_pasta: v.trim() }).eq('id', p.id)), 'Pasta do backup salva.').catch(() => {});
-    await carregarBase();
-  };
   const salvar = async (l) => {
     const ord = [...new Set(l)].sort();
     setHoras(ord);
@@ -149,7 +145,7 @@ function HorariosBackup() {
   const incluir = (e) => { e.preventDefault(); if (!/^\d{2}:\d{2}$/.test(nova) || lista.includes(nova)) return; if (lista.length >= 6) { toast('No máximo 6 horários.'); return; } salvar([...lista, nova]); setNova(''); };
   return html`<div class="panel">
     <h2>Backup</h2>
-    <p class="note">Marque na coluna "Backup" quem guarda a cópia de segurança no próprio computador. O backup roda sozinho nos horários abaixo, todo dia.
+    <p class="note">Marque na coluna "Backup" quem guarda a cópia de segurança no próprio computador. Não precisa instalar nada: com o Fiscaliza aberto no Chrome ou no Edge, o backup sai sozinho nos horários abaixo, todo dia, na pasta que a pessoa escolheu.
       ${pode ? '' : ' Só a Coordenação e o Administrador mudam os horários e as pessoas marcadas.'}</p>
     <div class="vs-backup-horas">
       <b>Horários:</b>
@@ -160,14 +156,12 @@ function HorariosBackup() {
         <button type="submit" disabled=${!nova}>+ Incluir horário</button></form>` : ''}
     </div>
     ${marcados.length ? html`<table class="vs-tab vs-usuarios" style="margin-top:12px">
-      <colgroup><col style="width:22%" /><col style="width:38%" /><col style="width:40%" /></colgroup>
-      <thead><tr><th>Pessoa</th><th title="Pasta no computador da pessoa ou na rede, como \\\\servidor\\backup. Em branco: Documentos\\Backup Fiscaliza">Pasta do backup</th><th>Último backup</th></tr></thead><tbody>
+      <colgroup><col style="width:30%" /><col style="width:70%" /></colgroup>
+      <thead><tr><th>Pessoa</th><th>Último backup</th></tr></thead><tbody>
       ${marcados.map((p) => html`<tr><td class="nome">${p.nome || p.usuario}</td>
-        <td>${pode ? html`<input key=${p.id + (p.backup_pasta || '')} defaultValue=${p.backup_pasta || ''} maxlength="260" placeholder="Documentos\\Backup Fiscaliza" spellcheck="false"
-          onChange=${(e) => salvarPasta(p, e.target.value)} />` : p.backup_pasta || html`<span class="muted">Documentos\\Backup Fiscaliza</span>`}</td>
         <td><${Situacao} r=${ult[p.id]} /></td></tr>`)}
       </tbody></table>
-      <p class="note">Cada pessoa marcada instala o programa uma vez, no próprio computador: Meu perfil (clique no nome, no alto da tela) → "Baixar o programa". A pasta pode ser da rede (ex.: \\\\servidor\\backup); a pessoa precisa conseguir abrir essa pasta no Windows.</p>`
+      <p class="note">Cada pessoa marcada escolhe a pasta uma vez, no próprio computador: Meu perfil (clique no nome, no alto da tela) → "Escolher a pasta". Pode ser uma pasta da rede que apareça no Windows.</p>`
       : html`<p class="note">Ninguém marcado ainda.</p>`}
   </div>`;
 }

@@ -4,7 +4,7 @@
    no dia, o banco posta um informe com o dia e o mês (supabase/aniversarios.sql). */
 import { html, useState, useEffect, S, q, tentar, Campo, useDados, carregarBase, NIVEIS } from './base.js?v=7';
 import { CAMPOS_PERFIL } from './rh-modelos.js?v=2';
-import { MeuBackup } from './backup.js?v=1';
+import { MeuBackup } from './backup.js?v=2';
 
 const mascaraCPF = (v) => v.replace(/\D/g, '').slice(0, 11).replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d{1,2})$/, '$1-$2');
 const mascaraTel = (v) => { const d = v.replace(/\D/g, '').slice(0, 11); return d.length <= 2 ? d : d.length <= 6 ? `(${d.slice(0, 2)}) ${d.slice(2)}` : d.length <= 10 ? `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}` : `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`; };

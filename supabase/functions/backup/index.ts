@@ -1,8 +1,7 @@
-// Função do servidor "backup" (Supabase Edge Function): entrega os dados do app ao programa de backup do Windows.
-// Só para quem a Coordenação ou o Administrador marcou com "Backup" em Configurações.
-// Ações (corpo JSON):
-//   { acao: "chave" }  (com o login da pessoa, pelo app) → cria a chave do programa (a anterior deixa de valer) e devolve.
-//   As outras vêm do programa, com o cabeçalho x-backup-chave:
+// Função do servidor "backup" (Supabase Edge Function): entrega os dados do app ao backup feito no navegador
+// (backup.js grava numa pasta do computador). Só para quem a Coordenação ou o Administrador marcou com "Backup" em Configurações.
+// Ações (corpo JSON), com o login da pessoa (ou o cabeçalho x-backup-chave, de um programa com chave própria):
+//   { acao: "chave" }  (só com o login) → cria uma chave para programa (a anterior deixa de valer) e devolve.
 //   { acao: "plano" }               → horários, pasta, tabelas (com o total de linhas) e arquivos guardados.
 //   { acao: "tabela", nome, pagina } → 1000 linhas da tabela, na ordem da chave.
 //   { acao: "urls", caminhos }      → endereços temporários (1 hora) para baixar até 50 arquivos.
@@ -61,10 +60,18 @@ const novaChave = () => { const b = new Uint8Array(32); crypto.getRandomValues(b
 type Pessoa = { id: string; nome: string; nivel: string; ativo: boolean; backup: boolean; backup_pasta: string };
 async function pessoaDaChave(req: Request): Promise<Pessoa | null> {
   const chave = req.headers.get('x-backup-chave') || '';
-  if (!/^fzb_[0-9a-f]{64}$/.test(chave)) return null;
-  const { data: c } = await admin.from('backup_chaves').select('perfil_id').eq('hash', await sha256(chave)).maybeSingle();
-  if (!c) return null;
-  const { data: p } = await admin.from('perfis').select('id,nome,nivel,ativo,backup,backup_pasta').eq('id', c.perfil_id).maybeSingle();
+  let id = '';
+  if (/^fzb_[0-9a-f]{64}$/.test(chave)) {
+    const { data: c } = await admin.from('backup_chaves').select('perfil_id').eq('hash', await sha256(chave)).maybeSingle();
+    id = c?.perfil_id || '';
+  } else {
+    // Pelo navegador: o login da própria pessoa.
+    const token = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
+    const { data } = token && token.split('.').length === 3 ? await admin.auth.getUser(token) : { data: null };
+    id = data?.user?.id || '';
+  }
+  if (!id) return null;
+  const { data: p } = await admin.from('perfis').select('id,nome,nivel,ativo,backup,backup_pasta').eq('id', id).maybeSingle();
   return p && p.ativo && p.backup && p.nivel !== 'pendente' ? p as Pessoa : null;
 }
 
@@ -124,7 +131,7 @@ Deno.serve(async (req) => {
       return resp({ chave });
     }
     const p = await pessoaDaChave(req);
-    if (!p) return resp({ erro: 'Este computador não está liberado para o backup (a caixa "Backup" foi desmarcada ou o programa foi baixado de novo em outro lugar).', desligado: true }, 403);
+    if (!p) return resp({ erro: 'Você não está marcado para o backup em Configurações (a caixa "Backup" foi desmarcada).', desligado: true }, 403);
     if (corpo.acao === 'plano') return resp(await plano(p));
     if (corpo.acao === 'tabela') return resp(await tabela(String(corpo.nome || ''), Math.max(0, Math.floor(Number(corpo.pagina) || 0))));
     if (corpo.acao === 'urls') {
