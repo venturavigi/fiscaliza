@@ -220,8 +220,10 @@ function App() {
 
   return html`
     <aside class=${'vs-side' + (menu ? ' aberto' : '')}>
-      <div class="vs-marca"><img src="/icon.svg" alt="" width="40" height="40" />
-        <div><strong>${window.APP_CONFIG?.name || 'App'}</strong><span class="vs-nivel">${NIVEIS[S.perfil?.nivel] || ''}</span></div></div>
+      <div class="vs-marca">
+        <img class="marca-logo claro" src="/marca/logo.png" alt="Vigilância Sanitária, Secretaria de Saúde de Indaial" width="800" height="297" />
+        <img class="marca-logo escuro" src="/marca/logo-escuro.png" alt="" width="800" height="297" />
+        ${NIVEIS[S.perfil?.nivel] ? html`<span class="vs-nivel">${NIVEIS[S.perfil.nivel]}</span>` : ''}</div>
       <nav>${abas.map(item)}
         ${admin.length ? html`<div class="vs-nav-grupo">ADMINISTRAÇÃO</div>${admin.map(item)}` : ''}</nav>
       <button type="button" class="vs-tema" onClick=${tema}>${I(ICONES.tema)} Tema claro / escuro</button>

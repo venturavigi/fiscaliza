@@ -2,18 +2,27 @@
 [hidden]{display:none!important}
 body[data-screen="loading"]{visibility:hidden}
 
-.auth-screen{min-height:100vh;display:grid;place-items:center;padding:24px;background:radial-gradient(1200px 600px at 10% -10%,var(--accent-soft),transparent 60%),var(--page)}
-.auth-card{width:100%;max-width:380px;background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:26px 24px;box-shadow:0 20px 50px rgba(2,6,23,.12)}
-.auth-brand{display:flex;gap:12px;align-items:center;margin-bottom:20px}
-.auth-brand h1{font-size:20px;margin:0;letter-spacing:-.3px}
-.auth-brand p{margin:2px 0 0;color:var(--muted);font-size:12.5px}
-.auth-card form{display:grid;gap:12px}
-.auth-card label{display:grid;gap:5px;font-size:12.5px;color:var(--muted)}
-.auth-card input[type=email],.auth-card input[type=password]{width:100%;padding:10px 12px;border:1px solid var(--line-strong);border-radius:10px;background:var(--surface-2);color:var(--text);font-size:14px}
-.auth-card input:focus{outline:2px solid var(--accent);outline-offset:1px}
+.auth-screen{min-height:100vh;display:grid;grid-template-columns:minmax(0,1fr) minmax(420px,560px);background:var(--surface)}
+/* Lado da arte: azul-petróleo com os ícones da vigilância e a lupa do logo */
+.auth-arte{position:relative;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;padding:64px 72px;color:#fff;background:url(/marca/padrao.svg) 0 0/300px 300px,linear-gradient(150deg,#00a3ae 0%,#008591 55%,#006670 100%)}
+.auth-arte::after{content:"";position:absolute;left:0;right:0;bottom:0;height:8px;background:#e8141b}
+.auth-anel{position:absolute;right:40px;top:-60px;width:440px;height:440px;border-radius:50%;border:38px solid rgba(255,255,255,.10)}
+.auth-cabo{position:absolute;right:150px;top:330px;width:40px;height:200px;border-radius:20px;background:rgba(232,20,27,.85);transform:rotate(-42deg);transform-origin:top}
+.auth-arte-txt{position:relative;max-width:540px}
+.auth-arte h2{font-size:46px;line-height:1.05;margin:0 0 14px;font-weight:800;letter-spacing:-1px}
+.auth-arte p{font-size:18px;margin:0 0 32px;opacity:.92}
+.auth-lado{display:grid;place-items:center;padding:32px 24px;background:var(--surface)}
+.auth-card{width:100%;max-width:420px}
+.auth-brand{max-width:330px;margin:0 auto 34px}
+.auth-titulo{font-size:22px;margin:0 0 16px;letter-spacing:-.3px}
+.auth-rodape{margin:36px 0 0;text-align:center;font-size:12px;color:var(--text-3)}
+@media (max-width:900px){.auth-screen{grid-template-columns:1fr}.auth-arte{display:none}.auth-lado{border-top:6px solid var(--marca)}}
+.auth-card form{display:grid;gap:14px}.auth-card label{display:grid;gap:6px;font-size:13px;color:var(--muted)}
+.auth-card input[type=text],.auth-card input[type=email],.auth-card input[type=password]{width:100%;padding:12px 14px;border:1px solid var(--line-strong);border-radius:10px;background:var(--surface-2);color:var(--text);font-size:15px}
+.auth-card input:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft);background:var(--surface)}
 .auth-card .auth-check{display:flex;gap:8px;align-items:flex-start;color:var(--text);font-size:12.5px;line-height:1.4}
 .auth-card .auth-check input{margin-top:2px}
-.auth-card button[type=submit]{width:100%;padding:11px;border-radius:10px;border:0;background:var(--accent);color:var(--accent-ink);font-weight:650;cursor:pointer}
+.auth-card button[type=submit]{width:100%;padding:13px;border-radius:10px;border:0;background:var(--accent);color:var(--accent-ink);font-weight:700;font-size:15px;cursor:pointer}
 .auth-card button[type=submit]:disabled{opacity:.6;cursor:default}
 .auth-links{display:flex;justify-content:space-between;gap:10px;font-size:13px}
 .auth-help{margin:0;color:var(--muted);font-size:13px}

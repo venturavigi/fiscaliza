@@ -56,6 +56,8 @@
   }
   function form(name) {
     for (const f of document.querySelectorAll('#authBox form')) f.hidden = f.dataset.form !== name;
+    const t = document.querySelector('#authBox .auth-titulo');
+    if (t) t.textContent = { forgot: 'Esqueci a senha', reset: 'Nova senha' }[name] || 'Entrar';
     status('');
     document.querySelector(`#authBox form[data-form="${name}"] input`)?.focus();
   }

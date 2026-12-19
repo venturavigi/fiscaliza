@@ -6,12 +6,12 @@
 <title>Fiscaliza</title>
 <meta name="description" content="App da equipe de Vigilância Sanitária: avisos, agenda, retornos, legislação sanitária e conferência da folha de pagamento.">
 <meta name="theme-color" content="#0a0e16" media="(prefers-color-scheme: dark)">
-<meta name="theme-color" content="#f3f5f9" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#f4f7f8" media="(prefers-color-scheme: light)">
 <link rel="icon" type="image/svg+xml" href="/icon.svg">
 <link rel="manifest" href="/manifest.webmanifest">
-<link rel="stylesheet" href="/app.css?v=2">
-<link rel="stylesheet" href="/shell.css?v=1">
-<link rel="stylesheet" href="/vs.css?v=26">
+<link rel="stylesheet" href="/app.css?v=3">
+<link rel="stylesheet" href="/shell.css?v=2">
+<link rel="stylesheet" href="/vs.css?v=27">
 <script src="/tema.js?v=1"></script>
 <script src="/config.js?v=3"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV" crossorigin="anonymous"></script>
@@ -19,8 +19,14 @@
 </head>
 <body data-screen="loading">
 <div id="authScreen" class="auth-screen" hidden>
+  <div class="auth-arte" aria-hidden="true">
+    <div class="auth-anel"></div><div class="auth-cabo"></div>
+    <div class="auth-arte-txt"><h2 data-app-name>Fiscaliza</h2><p>Sistema interno da Vigilância Sanitária de Indaial: agenda, retornos, legislação, Diário Oficial e documentos da equipe em um só lugar.</p></div>
+  </div>
+  <div class="auth-lado">
   <div class="auth-card" id="authBox">
-    <div class="auth-brand"><img src="/icon.svg" alt="" width="44" height="44"><div><h1 data-app-name>Fiscaliza</h1><p data-app-tagline></p></div></div>
+    <div class="auth-brand"><img class="marca-logo claro" src="/marca/logo.png" alt="Vigilância Sanitária, Secretaria de Saúde de Indaial" width="800" height="297"><img class="marca-logo escuro" src="/marca/logo-escuro.png" alt="Vigilância Sanitária, Secretaria de Saúde de Indaial" width="800" height="297"></div>
+    <h1 class="auth-titulo">Entrar</h1>
     <form data-form="login" novalidate>
       <label>Usuário<input name="email" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="ex.: guilherme.lv" required></label>
       <label>Senha<input name="password" type="password" autocomplete="current-password" required></label>
@@ -41,6 +47,8 @@
       <button type="submit" class="primary">Salvar senha</button>
     </form>
     <p id="authMsg" class="auth-msg" role="status" hidden></p>
+    <p class="auth-rodape">Secretaria de Saúde de Indaial · uso interno</p>
+  </div>
   </div>
 </div>
 
@@ -53,8 +61,8 @@
 </div>
 <div id="toast" class="toast" role="status" hidden></div>
 
-<script src="/shell.js?v=4"></script>
+<script src="/shell.js?v=5"></script>
 <script src="/folha.js?v=4"></script>
-<script type="module" src="/app/main.js?v=33"></script>
+<script type="module" src="/app/main.js?v=34"></script>
 </body>
 </html>
