@@ -15,6 +15,7 @@ import { Colinha } from './colinha.js?v=3';
 import { Perfil } from './perfil.js?v=4';
 import { AvisoExclusoes } from './exclusoes.js?v=2';
 import { BackupAutomatico } from './backup.js?v=3';
+import { Sobreaviso } from './sobreaviso.js?v=1';
 
 const I = (d) => html`<svg viewBox="0 0 24 24" aria-hidden="true"><path d=${d} /></svg>`;
 const ICONES = {
@@ -30,6 +31,7 @@ const ICONES = {
   ruas: 'M7 3 4 21M17 3l3 18M12 4v3M12 10v4M12 17v3',
   atualizar: 'M20 11a8 8 0 0 0-14.6-4.5M4 4v3h3M4 13a8 8 0 0 0 14.6 4.5M20 20v-3h-3',
   usuarios: 'M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 20a6 6 0 0 1 12 0M16 5a3 3 0 0 1 0 6M18 14a5 5 0 0 1 3 6',
+  sobreaviso: 'M12 3v3M5.6 5.6l2.1 2.1M3 12h3M5.6 18.4l2.1-2.1M12 18v3M18.4 18.4l-2.1-2.1M18 12h3M18.4 5.6l-2.1 2.1M12 8v4l3 2',
   tema: 'M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9z',
   menu: 'M4 7h16M4 12h16M4 17h16',
 };
@@ -37,6 +39,7 @@ const ABAS = [
   { id: 'visao', nome: 'Visão Geral' },
   { id: 'agenda', nome: 'Agenda' },
   { id: 'retornos', nome: 'Retornos' },
+  { id: 'sobreaviso', nome: 'Sobreaviso' },
   { id: 'rh', nome: 'Documentos RH' },
   { id: 'arquivos', nome: 'Arquivos' },
   { id: 'legislacao', nome: 'Legislação' },
@@ -213,6 +216,7 @@ function App() {
   else if (atual.id === 'visao') corpo = html`<${VisaoGeral} />`;
   else if (atual.id === 'agenda') corpo = html`<${Agenda} />`;
   else if (atual.id === 'retornos') corpo = html`<${Retornos} />`;
+  else if (atual.id === 'sobreaviso') corpo = html`<${Sobreaviso} />`;
   else if (atual.id === 'legislacao') corpo = html`<${Legislacao} />`;
   else if (atual.id === 'diario') corpo = html`<${DiarioOficial} />`;
   else if (atual.id === 'usuarios') corpo = html`<${Usuarios} />`;
@@ -258,3 +262,4 @@ async function entrar(u) {
 document.addEventListener('app-user', (e) => entrar(e.detail));
 if (window.APP_USER) entrar(window.APP_USER); // login terminou antes deste arquivo carregar
 document.addEventListener('app-leave', () => { S.user = null; S.perfil = null; S.equipes = []; S.pessoas = []; avisar(); });
+

@@ -772,3 +772,29 @@ button.vs-backup-permitir{background:#facc15;color:#3b2f00;border-color:#eab308;
 .vs-modo button{border:0;box-shadow:none;background:none;border-radius:999px;padding:4px 12px;font-size:12.5px;font-weight:600;color:var(--muted)}
 .vs-modo button.ativo{background:var(--surface);color:var(--accent);box-shadow:0 1px 3px rgba(0,0,0,.12)}
 .vs-acha .vs-modo button{padding:4px 10px}
+
+/* ---------------------------------------------------------------- Sobreaviso: escala mensal e seleção de dias por fiscal */
+.vs-sobreaviso-mes{display:flex;align-items:center;justify-content:center;gap:12px;margin:4px 0 18px}
+.vs-sobreaviso-mes h3{min-width:190px;margin:0;text-align:center;text-transform:capitalize}
+.vs-sobreaviso-mes button{min-height:34px}
+.vs-sobreaviso-tab{min-width:640px}
+.vs-sobreaviso-tab th,.vs-sobreaviso-tab td{vertical-align:top}
+.vs-sobreaviso-tab tfoot th{border-top:2px solid var(--line);padding-top:10px}
+.vs-sobreaviso-edicao{display:grid;gap:12px}
+.vs-sobreaviso-feriados{display:flex;align-items:center;flex-wrap:wrap;gap:5px;padding:8px 10px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2)}
+.vs-sobreaviso-feriados b{margin-right:6px}
+.vs-sobreaviso-feriados button,.vs-sobreaviso-dias .dia{min-width:34px;min-height:32px;padding:3px 6px;font-size:12px;font-variant-numeric:tabular-nums}
+.vs-sobreaviso-feriados button.ativo{background:#b45309;color:#fff;border-color:#b45309}
+.vs-sobreaviso-edicao-linhas{display:grid;gap:10px}
+.vs-sobreaviso-fiscal{min-width:0;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2)}
+.vs-sobreaviso-fiscal-top{display:grid;grid-template-columns:minmax(150px,1fr) minmax(140px,220px) auto;gap:12px;align-items:center;margin-bottom:9px}
+.vs-sobreaviso-fiscal-top label{display:grid;gap:3px;color:var(--muted);font-size:12px}
+.vs-sobreaviso-fiscal-top input{width:100%;font-size:14px}
+.vs-sobreaviso-fiscal-top strong{white-space:nowrap}
+.vs-sobreaviso-dias{display:flex;flex-wrap:wrap;gap:4px}
+.vs-sobreaviso-dias .dia{background:var(--surface);color:var(--text);border-color:var(--line)}
+.vs-sobreaviso-dias .dia.especial{border-color:#b45309;color:#b45309}
+.vs-sobreaviso-dias .dia.selecionado{background:var(--accent);color:#fff;border-color:var(--accent)}
+.vs-sobreaviso-dias .dia.selecionado.especial{background:#b45309;border-color:#b45309;color:#fff}
+@media(max-width:620px){.vs-sobreaviso-fiscal-top{grid-template-columns:1fr auto}.vs-sobreaviso-fiscal-top label{grid-column:1/-1;grid-row:2}.vs-sobreaviso-fiscal-top strong{grid-column:2;grid-row:1}.vs-sobreaviso-mes{gap:6px}.vs-sobreaviso-mes h3{min-width:150px;font-size:16px}}
+
