@@ -81,6 +81,12 @@ function Pessoas() {
     if (p.ativo && !(await confirmar(`Desativar ${p.nome || p.email}? A pessoa não verá mais nada do app (a Folha dela continua guardada).`, { ok: 'Desativar', danger: true }))) return;
     mudar(p, 'ativo', !p.ativo);
   };
+  const excluir = async (p) => {
+    const nome = p.nome || p.usuario || p.email;
+    if (!(await confirmar(`Excluir permanentemente a conta de ${nome}? Os dados vinculados à conta também podem ser apagados. Esta ação não pode ser desfeita.`, { ok: 'Excluir conta', danger: true }))) return;
+    try { await funcao({ acao: 'conta_apagar', id: p.id }); toast(`Conta de ${nome} excluída.`); await carregarBase(); }
+    catch (err) { toast(msgErro(err)); }
+  };
   const pend = pessoasVisiveis().filter((p) => p.nivel === 'pendente' && p.ativo);
   const outros = pessoasVisiveis().filter((p) => !(p.nivel === 'pendente' && p.ativo));
   const niveis = Object.entries(NIVEIS).filter(([k]) => k !== 'pendente' && (souAdmin || k !== 'administrador'));
@@ -96,9 +102,10 @@ function Pessoas() {
         <p class="note">Fiscal fica em uma equipe: vê e inclui agenda e retornos só dela. Administrativo, Coordenação e Administrador podem estar em qualquer equipe (ou em nenhuma) e continuam vendo e incluindo em todas; a equipe deles só decide os post-its da equipe. Só o Administrador dá o nível de Administrador.</p></div>
         <button class="primary" onClick=${() => setNova(true)}>+ Nova pessoa</button></div>
       <div class="scroll" style="max-height:none;margin-top:10px"><table class="vs-tab vs-usuarios">
-        <colgroup><col style="width:19%" /><col style="width:12%" /><col style="width:15%" /><col style="width:15%" /><col style="width:8%" /><col style="width:10%" /><col style="width:7%" /><col style="width:14%" /></colgroup>
+        <colgroup><col style="width:17%" /><col style="width:10%" /><col style="width:13%" /><col style="width:12%" /><col style="width:7%" /><col style="width:9%" /><col style="width:9%" /><col style="width:8%" /><col style="width:15%" /></colgroup>
         <thead><tr><th>Nome</th><th>Usuário</th><th>Nível</th><th>Equipe</th><th class="c">Senha</th>
           <th class="c" title="No dia do aniversário, o app posta um informe para todos (só o dia e o mês)">Aniversário</th>
+          <th class="c" title="Quem estiver marcado pode abrir a aba Sobreaviso">Sobreaviso</th>
           <th class="c" title="O Fiscaliza aberto no Chrome ou Edge das pessoas marcadas grava o backup numa pasta do computador, nos horários escolhidos abaixo">Backup</th><th class="c">Situação</th></tr></thead><tbody>
         ${outros.map((p) => {
           const eu = p.id === S.user.id, travado = eu || (p.nivel === 'administrador' && !souAdmin);
@@ -111,9 +118,13 @@ function Pessoas() {
             <td class="c"><label class="vs-aniv" title=${aniv[p.id]?.tem_data ? 'Posta um informe no dia do aniversário' : 'A pessoa ainda não preencheu a data de nascimento no Meu perfil'}>
               <input type="checkbox" checked=${!!p.aniversario} onChange=${(e) => marcarAniversario(p, e.target.checked)} />
               ${p.aniversario ? (aniv[p.id]?.dia_mes ? html`<small>${diaMes(aniv[p.id].dia_mes)}</small>` : html`<small class="red">sem data</small>`) : ''}</label></td>
+            <td class="c"><input type="checkbox" checked=${!!p.sobreaviso_acesso} disabled=${!podeModerar() || !p.ativo || p.nivel === 'pendente'}
+              aria-label=${'Acesso à aba Sobreaviso de ' + (p.nome || p.usuario)} title=${podeModerar() ? 'Permitir que esta pessoa veja a escala de sobreaviso' : 'Só a Coordenação e o Administrador mudam esse acesso'}
+              onChange=${(e) => mudar(p, 'sobreaviso_acesso', e.target.checked)} /></td>
             <td class="c"><input type="checkbox" checked=${!!p.backup} disabled=${!podeModerar()} aria-label=${'Backup no computador de ' + (p.nome || p.usuario)}
               title=${podeModerar() ? 'Marque quem guarda o backup no próprio computador' : 'Só a Coordenação e o Administrador mudam'} onChange=${(e) => mudar(p, 'backup', e.target.checked)} /></td>
-            <td class="c">${eu ? 'ativo' : html`<button class=${p.ativo ? 'danger-btn' : ''} disabled=${travado} onClick=${() => desativar(p)}>${p.ativo ? 'Desativar' : 'Reativar'}</button>`}</td></tr>`;
+            <td class="c"><div class="vs-usuario-acoes">${eu ? 'ativo' : html`<button class=${p.ativo ? 'danger-btn' : ''} disabled=${travado} onClick=${() => desativar(p)}>${p.ativo ? 'Desativar' : 'Reativar'}</button>`}
+              ${souAdmin && !eu ? html`<button type="button" class="danger-btn" onClick=${() => excluir(p)}>Excluir</button>` : ''}</div></td></tr>`;
         })}
       </tbody></table></div>
       <p class="note">As contas são criadas aqui. Toda conta nova e todo reset usam a senha ${SENHA_PADRAO}, e a pessoa troca no primeiro acesso.
@@ -267,3 +278,4 @@ function Historico() {
 export function Usuarios() {
   return html`<div><${Pessoas} /><${Equipes} />${S.perfil?.nivel === 'administrador' ? html`<${Historico} />` : ''}</div>`;
 }
+
