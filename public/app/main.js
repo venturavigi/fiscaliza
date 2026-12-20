@@ -10,17 +10,19 @@ import { Usuarios, SENHA_PADRAO } from './usuarios.js?v=13';
 import { Arquivos } from './arquivos.js?v=11';
 import { Ruas, ehAdministrador } from './ruas.js?v=6';
 import { DocumentosRH } from './rh.js?v=12';
-import { Envelope } from './mensagens.js?v=6';
+import { Envelope } from './mensagens.js?v=7';
 import { Colinha } from './colinha.js?v=3';
 import { Perfil } from './perfil.js?v=4';
 import { AvisoExclusoes } from './exclusoes.js?v=2';
 import { BackupAutomatico } from './backup.js?v=3';
-import { Sobreaviso } from './sobreaviso.js?v=3';
+import { Sobreaviso } from './sobreaviso.js?v=4';
+import { Calendario } from './calendario.js?v=1';
 
 const I = (d) => html`<svg viewBox="0 0 24 24" aria-hidden="true"><path d=${d} /></svg>`;
 const ICONES = {
   visao: 'M4 4h7v7H4zM13 4h7v4h-7zM13 10h7v10h-7zM4 13h7v7H4z',
   agenda: 'M5 5h14v15H5zM5 9h14M9 3v4M15 3v4',
+  calendario: 'M5 4h14a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM8 2v4M16 2v4M3 9h18M7 13h3M14 13h3M7 17h3',
   retornos: 'M4 12a8 8 0 1 0 3-6.2M4 4v4h4M12 8v4l3 2',
   folha: 'M6 3h9l3 3v15H6zM9 9h6M9 13h6M9 17h4',
   legislacao: 'M12 4v16M5 7h14M7 7l-3 7a3 3 0 0 0 6 0zM17 7l-3 7a3 3 0 0 0 6 0zM8 20h8',
@@ -38,6 +40,7 @@ const ICONES = {
 const ABAS = [
   { id: 'visao', nome: 'Visão Geral' },
   { id: 'agenda', nome: 'Agenda' },
+  { id: 'calendario', nome: 'Calendário' },
   { id: 'retornos', nome: 'Retornos' },
   { id: 'sobreaviso', nome: 'Sobreaviso' },
   { id: 'rh', nome: 'Documentos RH' },
@@ -217,6 +220,7 @@ function App() {
   else if (pend) corpo = html`<${Pendente} />`;
   else if (atual.id === 'visao') corpo = html`<${VisaoGeral} />`;
   else if (atual.id === 'agenda') corpo = html`<${Agenda} />`;
+  else if (atual.id === 'calendario') corpo = html`<${Calendario} />`;
   else if (atual.id === 'retornos') corpo = html`<${Retornos} />`;
   else if (atual.id === 'sobreaviso') corpo = html`<${Sobreaviso} />`;
   else if (atual.id === 'legislacao') corpo = html`<${Legislacao} />`;
