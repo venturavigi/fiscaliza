@@ -1,7 +1,7 @@
 /* Aba Visão Geral: previsão do tempo (tempo.js), informes gerais (com curtidas), o resumo do dia e os post-its (meus e da equipe). */
 import { html, useState, useEffect, S, q, tentar, confirmar, useDados, Autor, Janela, Campo, Etiqueta, equipesGravaveis, souAutor, podeModerar,
   hojeISO, dataBR, deISO, DIAS_SEMANA, nomePessoa, nomeEquipe, funcao, msgErro, toast, quandoBR } from './base.js?v=8';
-import { carregar as carregarMensagens, marcarLida, CORES_MSG } from './mensagens.js?v=6';
+import { carregar as carregarMensagens, confirmarLeitura, CORES_MSG } from './mensagens.js?v=7';
 import { URL_TEMPO, organizarPrevisao, horasDoGrafico, tempoDe, nomeDia, diaCurto } from './tempo.js?v=1';
 
 const CORES = { amarelo: '#fde68a', verde: '#bbf7d0', azul: '#bfdbfe', rosa: '#fbcfe8', laranja: '#fed7aa', vermelho: '#fca5a5' };
@@ -290,7 +290,7 @@ function MensagensNovas() {
   const { dados } = useDados(carregarMensagens, ['mensagens', 'mensagem_leituras']);
   const [aberta, setAberta] = useState(null);
   const recentes = (dados?.recebidas || []).slice(0, 5);
-  const abrir = (m) => { setAberta(m); marcarLida(m).catch((e) => toast(msgErro(e))); };
+  const abrir = (m) => setAberta(m);
   return html`<section class="vs-msg-painel">
     <div class="vs-msg-painel-cab"><h3>Mensagens</h3><button type="button" class="link-btn" onClick=${() => dispatchEvent(new Event('vs-abrir-mensagens'))}>Abrir caixa completa</button></div>
     ${!dados ? html`<p class="muted">Carregando mensagens…</p>` : !recentes.length ? html`<p class="muted">Nenhuma mensagem recebida.</p>` : ''}
@@ -304,7 +304,8 @@ function MensagensNovas() {
     ${aberta ? html`<${Janela} titulo=${aberta.assunto || 'Mensagem de ' + nomePessoa(aberta.remetente)} onFechar=${() => setAberta(null)}>
       <p class="muted">De <b>${nomePessoa(aberta.remetente)}</b>, ${quandoBR(aberta.criado_em)}</p>
       <div class="vs-msg-texto" style=${'--pc:' + (CORES_MSG[aberta.cor] || CORES_MSG.amarelo)}>${aberta.texto}</div>
-      <p class="note">${nomePessoa(aberta.remetente)} já pode ver que você leu. Para responder, use o envelope no alto da tela.</p>
+      <label class="vs-msg-confirm"><input type="checkbox" onChange=${async () => { try { await confirmarLeitura(aberta); setAberta(null); toast('Leitura confirmada. A mensagem saiu da sua tela.'); } catch (e) { toast(msgErro(e)); } }} /> Confirmo que li; tirar da minha tela</label>
+      <p class="note">Ao confirmar, ${nomePessoa(aberta.remetente)} será avisado de que você leu.</p>
     <//>` : ''}
   </section>`;
 }
