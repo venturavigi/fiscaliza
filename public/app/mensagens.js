@@ -8,6 +8,8 @@ export const CORES_MSG = { amarelo: '#fde68a', verde: '#bbf7d0', azul: '#bfdbfe'
 /* Marca como lida: quem enviou passa a ver que esta pessoa leu. */
 export const marcarLida = (m) => S.sb.from('mensagem_leituras').upsert({ mensagem_id: m.id, usuario_id: S.user.id }, { onConflict: 'mensagem_id,usuario_id', ignoreDuplicates: true })
   .then(({ error }) => { if (error) throw error; dispatchEvent(new Event('vs-mudou')); });
+export const confirmarLeitura = (m) => S.sb.from('mensagem_leituras').upsert({ mensagem_id: m.id, usuario_id: S.user.id, arquivada: true }, { onConflict: 'mensagem_id,usuario_id' })
+  .then(({ error }) => { if (error) throw error; dispatchEvent(new Event('vs-mudou')); });
 
 export async function carregar() {
   const uid = S.user?.id;
@@ -40,6 +42,17 @@ const paraQuem = (m) => m.destino === 'todos' ? 'Todos' : m.destino === 'equipe'
 export function Envelope() {
   const [aberto, setAberto] = useState(false);
   useEffect(() => { const f = () => setAberto(true); addEventListener('vs-abrir-mensagens', f); return () => removeEventListener('vs-abrir-mensagens', f); }, []);
+  useEffect(() => {
+    const canal = S.sb.channel('vs-aviso-leitura-' + S.user.id).on('postgres_changes', { event: '*', schema: 'public', table: 'mensagem_leituras' }, async (evento) => {
+      const leitura = evento.new;
+      if (!leitura?.mensagem_id || !leitura.arquivada || leitura.usuario_id === S.user.id) return;
+      const { data } = await S.sb.from('mensagens').select('id,remetente,assunto').eq('id', leitura.mensagem_id).eq('remetente', S.user.id).maybeSingle();
+      if (!data) return;
+      toast(`${nomePessoa(leitura.usuario_id)} confirmou a leitura${data.assunto ? ': ' + data.assunto : ' da sua mensagem'}.`);
+      dispatchEvent(new Event('vs-mudou'));
+    }).subscribe();
+    return () => { S.sb.removeChannel(canal); };
+  }, []);
   const { dados, erro, recarregar } = useDados(carregar, ['mensagens', 'mensagem_leituras']);
   const naoLidas = dados ? dados.recebidas.filter((m) => !m.lida).length : 0;
   const titulo = naoLidas ? `Mensagens: ${naoLidas} não lida(s)` : 'Mensagens';
@@ -60,15 +73,8 @@ function Caixa({ dados, erro, recarregar, onFechar }) {
 
   const abrir = async (m) => {
     setAberta(aberta === m.id ? null : m.id);
-    if (aba === 'recebidas' && !m.lida) {
-      const { error } = await S.sb.from('mensagem_leituras').upsert({ mensagem_id: m.id, usuario_id: S.user.id }, { onConflict: 'mensagem_id,usuario_id', ignoreDuplicates: true });
-      if (error) toast(msgErro(error)); else recarregar();
-    }
   };
-  const tirar = (m) => tentar(async () => {
-    await q(S.sb.from('mensagem_leituras').upsert({ mensagem_id: m.id, usuario_id: S.user.id, arquivada: true }, { onConflict: 'mensagem_id,usuario_id' }));
-    recarregar();
-  }, 'Mensagem tirada da sua caixa.').catch(() => {});
+  const tirar = (m) => tentar(async () => { await confirmarLeitura(m); recarregar(); }, 'Leitura confirmada. A mensagem saiu da sua caixa.').catch(() => {});
   const apagar = async (m) => {
     if (!(await confirmar('Apagar esta mensagem para todos que receberam?', { ok: 'Apagar', danger: true }))) return;
     tentar(async () => { await q(S.sb.from('mensagens').delete().eq('id', m.id)); recarregar(); }, 'Mensagem apagada.').catch(() => {});
@@ -108,7 +114,7 @@ function Caixa({ dados, erro, recarregar, onFechar }) {
             <div class="vs-linha">
               ${aba === 'recebidas' ? html`
                 <button type="button" onClick=${() => setNova({ destino: 'pessoa', para_pessoa: m.remetente, assunto: m.assunto ? 'Re: ' + m.assunto.replace(/^re:\s*/i, '') : '' })}>Enviar mensagem a ${nomePessoa(m.remetente)}</button>
-                <button type="button" class="link-btn" onClick=${() => tirar(m)}>Tirar da minha caixa</button>`
+                <label class="vs-msg-confirm"><input type="checkbox" onChange=${() => tirar(m)} /> Confirmo que li; tirar da minha tela</label>`
               : html`<button type="button" class="danger" onClick=${() => apagar(m)}>Apagar para todos</button>`}
             </div>
           </div>` : ''}
