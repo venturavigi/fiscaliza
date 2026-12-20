@@ -1,6 +1,6 @@
 /* Estrutura do app: barra lateral com as abas, barra do topo e a aba aberta.
    O login fica no shell.js, que avisa com o evento "app-user" quando alguém entra. */
-import { html, render, useState, useEffect, S, avisar, useSessao, carregarBase, carregarRuas, NIVEIS, veTudo, IconeEquipe, q, hojeISO, Janela, Campo, tentar, toast, msgErro, funcao } from './base.js?v=8';
+import { html, render, useState, useEffect, S, avisar, useSessao, carregarBase, carregarRuas, NIVEIS, veTudo, podeModerar, IconeEquipe, q, hojeISO, Janela, Campo, tentar, toast, msgErro, funcao } from './base.js?v=8';
 import { VisaoGeral } from './visao.js?v=20';
 import { Agenda } from './agenda.js?v=11';
 import { Retornos } from './retornos.js?v=12';
@@ -15,7 +15,7 @@ import { Colinha } from './colinha.js?v=3';
 import { Perfil } from './perfil.js?v=4';
 import { AvisoExclusoes } from './exclusoes.js?v=2';
 import { BackupAutomatico } from './backup.js?v=3';
-import { Sobreaviso } from './sobreaviso.js?v=2';
+import { Sobreaviso } from './sobreaviso.js?v=3';
 
 const I = (d) => html`<svg viewBox="0 0 24 24" aria-hidden="true"><path d=${d} /></svg>`;
 const ICONES = {
@@ -131,8 +131,8 @@ function NovaSenha({ obrigatoria, onFechar }) {
     <div class="vs-acoes">${obrigatoria ? html`<button type="button" onClick=${() => window.APP_SAIR?.()}>Sair</button>` : html`<button type="button" onClick=${onFechar}>Cancelar</button>`}
       <button class="primary" disabled=${ocupado}>${ocupado ? 'Salvando…' : 'Salvar senha'}</button></div>
   </form>`;
-  if (obrigatoria) return html`<div class="panel vs-pendente"><h2>Crie a sua senha</h2>
-    <p>Você entrou com a senha padrão. Para continuar, crie uma senha só sua.</p>${form}</div>`;
+  if (obrigatoria) return html`<main class="vs-nova-senha"><section class="panel vs-nova-senha-card"><div class="vs-senha-icone" aria-hidden="true">🔐</div><p class="vs-senha-etapa">PRIMEIRO ACESSO</p><h1>Crie a sua senha</h1>
+    <p>Você entrou com a senha inicial. Defina uma senha pessoal para continuar no Fiscaliza.</p>${form}</section></main>`;
   return html`<${Janela} titulo="Trocar minha senha" onFechar=${onFechar}>${form}<//>`;
 }
 
@@ -191,7 +191,9 @@ function App() {
   const r = useRota();
   const [menu, setMenu] = useState(false);
   const pend = !S.perfil || S.perfil.nivel === 'pendente' || !S.perfil.ativo;
-  const abas = (pend ? ABAS.filter((a) => a.id === 'folha' || a.id === 'visao') : ABAS).filter((a) => !SO_DO_ADMINISTRADOR.has(a.id) || ehAdministrador());
+  const abas = (pend ? ABAS.filter((a) => a.id === 'folha' || a.id === 'visao') : ABAS)
+    .filter((a) => !SO_DO_ADMINISTRADOR.has(a.id) || ehAdministrador())
+    .filter((a) => a.id !== 'sobreaviso' || S.perfil?.sobreaviso_acesso || podeModerar());
   const admin = pend ? [] : [...(veTudo() ? ADMIN : []), ...(ehAdministrador() ? SO_ADMINISTRADOR : [])];
   const atual = [...abas, ...admin, ...FORA_DO_MENU].find((a) => a.id === r) || abas[0];
   const [trocarSenha, setTrocarSenha] = useState(false);
