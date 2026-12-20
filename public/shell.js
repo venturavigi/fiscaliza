@@ -46,6 +46,33 @@
   }
   const sb = window.supabase.createClient(C.supabaseUrl, C.supabaseKey, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
   let user = null;
+  const INATIVO_MS = 2 * 60 * 60 * 1000, ATIVIDADE_KEY = 'vs_ultima_atividade';
+  let ultimaAtividade = 0, atividadeSalva = 0, vigiaInativo = 0, saindoInativo = false;
+  const lerAtividade = () => {
+    let n = ultimaAtividade;
+    try { n = Math.max(n, Number(localStorage.getItem(ATIVIDADE_KEY)) || 0); } catch (e) { /* memória da aba */ }
+    ultimaAtividade = n; return n;
+  };
+  const registrarAtividade = () => {
+    const agora = Date.now(); ultimaAtividade = agora;
+    if (agora - atividadeSalva < 30000) return;
+    atividadeSalva = agora; try { localStorage.setItem(ATIVIDADE_KEY, String(agora)); } catch (e) { /* memória da aba */ }
+  };
+  const expirouPorInatividade = () => { const t = lerAtividade(); return !!t && Date.now() - t >= INATIVO_MS; };
+  const pararVigiaInativo = () => { if (vigiaInativo) clearInterval(vigiaInativo); vigiaInativo = 0; };
+  const sairPorInatividade = async () => {
+    if (saindoInativo) return;
+    saindoInativo = true; pararVigiaInativo();
+    try { await sb.auth.signOut(); } catch (e) { /* o app ainda volta à tela de entrada */ }
+    leave(); status('Sessão encerrada após 2 horas sem uso. Entre novamente.'); saindoInativo = false;
+  };
+  const iniciarVigiaInativo = () => {
+    pararVigiaInativo();
+    vigiaInativo = setInterval(() => { if (user && expirouPorInatividade()) sairPorInatividade(); }, 15000);
+  };
+  for (const evento of ['pointerdown', 'keydown', 'wheel', 'touchstart']) window.addEventListener(evento, registrarAtividade, { passive: true });
+  window.addEventListener('storage', (e) => { if (e.key === ATIVIDADE_KEY) ultimaAtividade = Number(e.newValue) || 0; });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && user && expirouPorInatividade()) sairPorInatividade(); });
   window.APP_SB = sb; // usado pelas abas (public/app/)
 
   /* ---------------- telas ---------------- */
@@ -188,9 +215,12 @@
   let entering = null;
   async function enter(u) {
     if (user?.id === u.id) return;
+    if (expirouPorInatividade()) { await sairPorInatividade(); return; }
     if (entering) return entering;
     entering = (async () => {
+      if (!lerAtividade()) registrarAtividade();
       user = u; dbName = 'app-recibos-' + u.id;
+      iniciarVigiaInativo();
       show('app');
       window.APP_USER = u; document.dispatchEvent(new CustomEvent('app-user', { detail: u }));
       window.CA_RENDER_FOLHA?.(); // primeiro o que já está neste aparelho
@@ -201,6 +231,7 @@
     return entering;
   }
   function leave() {
+    pararVigiaInativo();
     user = null; dbName = ''; window.APP_USER = null; show('auth'); form('login');
     document.dispatchEvent(new CustomEvent('app-leave'));
   }
@@ -251,6 +282,7 @@
   window.APP_SAIR = async () => {
     if (!(await window.caConfirm('Sair da sua conta neste aparelho?', { ok: 'Sair' }))) return;
     clearTimeout(prefTimer); await savePrefs().catch(() => {});
+    ultimaAtividade = 0; atividadeSalva = 0; try { localStorage.removeItem(ATIVIDADE_KEY); } catch (e) { /* memória da aba */ }
     await sb.auth.signOut(); leave();
   };
   window.APP_APAGAR_COPIA = async () => {
@@ -258,6 +290,7 @@
     for (const [, p] of sending) await p.catch(() => {});
     try { await local('clear'); } catch (e) { /* ignora */ }
     for (const k of prefKeys()) localStorage.removeItem(k);
+    ultimaAtividade = 0; atividadeSalva = 0; try { localStorage.removeItem(ATIVIDADE_KEY); } catch (e) { /* memória da aba */ }
     await sb.auth.signOut(); leave();
   };
 
@@ -268,3 +301,4 @@
     if (event === 'INITIAL_SESSION' && !session) { show('auth'); form('login'); }
   });
 })();
+
