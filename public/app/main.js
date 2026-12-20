@@ -15,7 +15,7 @@ import { Colinha } from './colinha.js?v=3';
 import { Perfil } from './perfil.js?v=4';
 import { AvisoExclusoes } from './exclusoes.js?v=2';
 import { BackupAutomatico } from './backup.js?v=3';
-import { Sobreaviso } from './sobreaviso.js?v=1';
+import { Sobreaviso } from './sobreaviso.js?v=2';
 
 const I = (d) => html`<svg viewBox="0 0 24 24" aria-hidden="true"><path d=${d} /></svg>`;
 const ICONES = {
