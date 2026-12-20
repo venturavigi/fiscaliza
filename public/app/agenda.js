@@ -1,8 +1,9 @@
 /* Aba Agenda: semana de segunda a domingo, de 30 em 30 minutos (08:00–11:30 e 13:00–16:30), como a planilha.
    Clicar e arrastar nos horários de um dia marca o período inteiro. Cada agendamento é um bloco que ocupa todos os
    horários dele (como numa agenda de calendário); agendamentos no mesmo horário ficam lado a lado. */
-import { html, useState, useRef, useEffect, S, q, tentar, confirmar, useDados, Autor, Janela, Campo, SeletorEquipe, Etiqueta, equipe, veTudo, equipesGravaveis,
-  hojeISO, iso, deISO, somaDias, dataBR, DIAS_SEMANA, CampoEndereco, LinkMapa, BotoesEquipe, CampoData, nomePessoa } from './base.js?v=8';
+import { html, useState, useRef, useEffect, S, q, tentar, confirmar, useDados, Autor, Janela, Campo, SeletorEquipe, Etiqueta, equipe, veTudo, podeModerar, equipesGravaveis,
+  hojeISO, iso, deISO, somaDias, dataBR, DIAS_SEMANA, CampoEndereco, LinkMapa, BotoesEquipe, CampoData, nomePessoa, toast } from './base.js?v=8';
+import { feriadosDoPeriodo, alternarFeriado } from './feriados.js?v=1';
 
 const manha = ['08:00', '08:30', '09:00', '09:30', '10:00', '10:30', '11:00', '11:30'];
 const tarde = ['13:00', '13:30', '14:00', '14:30', '15:00', '15:30', '16:00', '16:30'];
@@ -65,6 +66,8 @@ export function Agenda() {
   const fim = somaDias(ini, 6), hoje = hojeISO();
   const { dados, erro } = useDados(() => q(S.sb.from('agendamentos').select('*').gte('dia', ini).lte('dia', fim).order('hora')), ['agendamentos'], [ini]);
   const dias = Array.from({ length: 7 }, (_, i) => somaDias(ini, i));
+  const [feriados, setFeriados] = useState([]);
+  useEffect(() => { feriadosDoPeriodo(ini, fim).then(setFeriados); }, [ini, fim]);
   const lista = (dados || []).filter((a) => !filtro || (a.equipes?.length ? a.equipes : [a.equipe_id]).includes(filtro));
   const seletor = useRef(null);
   const escolherDia = () => { const i = seletor.current?.querySelector('.vs-data-nativo'); if (!i) return; try { i.showPicker(); } catch (e) { i.focus(); i.click(); } };
@@ -139,7 +142,7 @@ export function Agenda() {
     ${erro ? html`<p class="red">${erro}</p>` : ''}
     <div class="vs-ag-wrap"><div class="vs-ag">
       <div class="vs-ag-cab" style="grid-column:1;grid-row:1"></div>
-      ${dias.map((d, i) => html`<button type="button" class=${'vs-ag-cab' + (d === hoje ? ' hoje' : '')} style=${`grid-column:${i + 2};grid-row:1`} onClick=${escolherDia} title="Escolher outro dia">${dataBR(d)}<small>${DIAS_SEMANA[deISO(d).getDay()]}</small></button>`)}
+      ${dias.map((d, i) => { const f = feriados.find((x) => x.dia === d && x.ativo !== false); return html`<button type="button" class=${'vs-ag-cab' + (d === hoje ? ' hoje' : '') + (f ? ' feriado' : '')} style=${`grid-column:${i + 2};grid-row:1`} onClick=${escolherDia} title=${f ? f.nome : 'Escolher outro dia'}>${dataBR(d)}<small>${DIAS_SEMANA[deISO(d).getDay()]}${f ? ' · ' + f.nome : ''}</small>${f && podeModerar() ? html`<span role="button" tabindex="0" title="Desmarcar feriado" onClick=${async (e) => { e.stopPropagation(); try { await alternarFeriado(f.dia, f.nome, false); setFeriados(await feriadosDoPeriodo(ini, fim)); } catch (err) { toast(err.message); } }}>×</span>` : ''}</button>`; })}
       ${horas}
       ${dias.map((d, i) => HORARIOS.map((h) => cel(d, h, i)))}
       <div class="vs-ag-almoco" style=${`grid-row:${manha.length + 2}`}></div>
@@ -149,3 +152,4 @@ export function Agenda() {
     ${form ? html`<${FormAgendamento} ag=${form} onFechar=${() => setForm(null)} />` : ''}
   </div>`;
 }
+
