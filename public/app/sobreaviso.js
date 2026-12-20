@@ -1,6 +1,6 @@
 /* Escala mensal de sobreaviso. A Coordenação monta o mês; a equipe consulta o atual e o histórico. */
 import { html, useState, useEffect, useRef, S, q, tentar, podeModerar, toast } from './base.js?v=8';
-import { feriadosDoPeriodo, alternarFeriado } from './feriados.js?v=1';
+import { feriadosDoPeriodo, alternarFeriado } from './feriados.js?v=2';
 
 const inicioMes = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`;
 function moverMes(mes, passo) {
