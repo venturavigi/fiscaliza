@@ -280,6 +280,7 @@ function ResumoDia() {
   return html`<div class="panel vs-hoje">
     <div class="vs-cab"><h2>Hoje, ${dataBR(hojeISO())}</h2></div>
     <${Tempo} />
+    <${MensagensNovas} />
   </div>`;
 }
 
@@ -288,13 +289,15 @@ function ResumoDia() {
 function MensagensNovas() {
   const { dados } = useDados(carregarMensagens, ['mensagens', 'mensagem_leituras']);
   const [aberta, setAberta] = useState(null);
-  const novas = (dados?.recebidas || []).filter((m) => !m.lida);
+  const recentes = (dados?.recebidas || []).slice(0, 5);
   const abrir = (m) => { setAberta(m); marcarLida(m).catch((e) => toast(msgErro(e))); };
-  if (!novas.length && !aberta) return null;
-  return html`<div class="vs-msg-novas">
-    ${novas.map((m) => html`<button type="button" key=${m.id} class="vs-msg-nova" style=${'--pc:' + (CORES_MSG[m.cor] || CORES_MSG.amarelo)} onClick=${() => abrir(m)}
+  return html`<section class="vs-msg-painel">
+    <div class="vs-msg-painel-cab"><h3>Mensagens</h3><button type="button" class="link-btn" onClick=${() => dispatchEvent(new Event('vs-abrir-mensagens'))}>Abrir caixa completa</button></div>
+    ${!dados ? html`<p class="muted">Carregando mensagens…</p>` : !recentes.length ? html`<p class="muted">Nenhuma mensagem recebida.</p>` : ''}
+    <div class="vs-msg-novas">
+    ${recentes.map((m) => html`<button type="button" key=${m.id} class=${'vs-msg-nova' + (m.lida ? ' lida' : '')} style=${'--pc:' + (CORES_MSG[m.cor] || CORES_MSG.amarelo)} onClick=${() => abrir(m)}
       title="Clique para ler a mensagem">
-      <span class="vs-msg-de">✉️ Mensagem de <b>${nomePessoa(m.remetente)}</b></span>
+      <span class="vs-msg-de">✉️ De <b>${nomePessoa(m.remetente)}</b>${m.lida ? '' : ' · nova'}</span>
       <span class="vs-msg-assunto">${m.assunto || m.texto.slice(0, 90)}</span>
       <small>${quandoBR(m.criado_em)} · clique para ler</small>
     </button>`)}
@@ -303,9 +306,10 @@ function MensagensNovas() {
       <div class="vs-msg-texto" style=${'--pc:' + (CORES_MSG[aberta.cor] || CORES_MSG.amarelo)}>${aberta.texto}</div>
       <p class="note">${nomePessoa(aberta.remetente)} já pode ver que você leu. Para responder, use o envelope no alto da tela.</p>
     <//>` : ''}
-  </div>`;
+  </section>`;
 }
 
 export function VisaoGeral() {
-  return html`<${MensagensNovas} /><div class="vs-grade vs-visao"><${Informes} /><${ResumoDia} /></div><${Postits} />`;
+  return html`<div class="vs-grade vs-visao"><${Informes} /><${ResumoDia} /></div><${Postits} />`;
 }
+
