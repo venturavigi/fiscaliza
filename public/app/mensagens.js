@@ -1,6 +1,6 @@
 /* Mensagens entre usuários: envelope no topo com o número de não lidas, caixa de recebidas e enviadas e nova mensagem
    (para uma pessoa, uma equipe ou todos). Não é conversa: para responder, envia outra mensagem. */
-import { html, useState, useMemo, S, pessoasVisiveis, q, useDados, Janela, Campo, nomePessoa, nomeCompleto, nomeEquipe, quandoBR, toast, msgErro, confirmar, tentar } from './base.js?v=8';
+import { html, useState, useEffect, useMemo, S, pessoasVisiveis, q, useDados, Janela, Campo, nomePessoa, nomeCompleto, nomeEquipe, quandoBR, toast, msgErro, confirmar, tentar } from './base.js?v=8';
 
 const ENVELOPE = 'M3 6h18v12H3zM3 7l9 7 9-7';
 /* Cores do aviso que aparece na Visão Geral de quem recebe (as mesmas dos post-its). */
@@ -39,6 +39,7 @@ const paraQuem = (m) => m.destino === 'todos' ? 'Todos' : m.destino === 'equipe'
 /* Botão do topo. */
 export function Envelope() {
   const [aberto, setAberto] = useState(false);
+  useEffect(() => { const f = () => setAberto(true); addEventListener('vs-abrir-mensagens', f); return () => removeEventListener('vs-abrir-mensagens', f); }, []);
   const { dados, erro, recarregar } = useDados(carregar, ['mensagens', 'mensagem_leituras']);
   const naoLidas = dados ? dados.recebidas.filter((m) => !m.lida).length : 0;
   const titulo = naoLidas ? `Mensagens: ${naoLidas} não lida(s)` : 'Mensagens';
@@ -154,3 +155,4 @@ function NovaMensagem({ inicial, onFechar, onEnviada }) {
     </form>
   </${Janela}>`;
 }
+
