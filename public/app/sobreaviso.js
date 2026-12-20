@@ -1,5 +1,6 @@
 /* Escala mensal de sobreaviso. A Coordenação monta o mês; a equipe consulta o atual e o histórico. */
-import { html, useState, useEffect, useRef, S, q, tentar, podeModerar } from './base.js?v=8';
+import { html, useState, useEffect, useRef, S, q, tentar, podeModerar, toast } from './base.js?v=8';
+import { feriadosDoPeriodo, alternarFeriado } from './feriados.js?v=1';
 
 const inicioMes = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`;
 function moverMes(mes, passo) {
@@ -19,6 +20,7 @@ function Sobreaviso() {
   const [mes, setMes] = useState(inicioMes());
   const [escala, setEscala] = useState(null), [carregando, setCarregando] = useState(true), [erro, setErro] = useState('');
   const [editando, setEditando] = useState(false), [feriados, setFeriados] = useState([]), [linhas, setLinhas] = useState([]), [ocupado, setOcupado] = useState(false);
+  const [feriadosNacionais, setFeriadosNacionais] = useState([]);
   const arrasto = useRef(null);
   const atual = inicioMes();
   const podeEditar = podeModerar() && mes >= atual;
@@ -33,6 +35,7 @@ function Sobreaviso() {
     finally { setCarregando(false); }
   };
   useEffect(() => { setEditando(false); carregar(); }, [mes]);
+  useEffect(() => { const [a] = mes.split('-').map(Number); feriadosDoPeriodo(`${a}-01-01`, `${a}-12-31`).then(setFeriadosNacionais); }, [mes]);
   useEffect(() => {
     const parar = () => { arrasto.current = null; };
     window.addEventListener('pointerup', parar); window.addEventListener('pointercancel', parar);
@@ -71,7 +74,9 @@ function Sobreaviso() {
   };
   const dataEscala = escala?.itens || [];
   const linhasVisiveis = dataEscala.map((i) => ({ ...i, servidor: i.servidor || nomeFiscal(i.servidor_id) || 'Fiscal sem cadastro' }));
-  const total = linhasVisiveis.reduce((n, i) => n + horasFiscal(i, mes, escala?.feriados || []), 0);
+  const diasFeriadosNacionais = feriadosNacionais.filter((f) => f.ativo && f.dia.startsWith(mes.slice(0, 7))).map((f) => Number(f.dia.slice(8, 10)));
+  const feriadosAtivos = [...new Set([...(escala?.feriados || []), ...diasFeriadosNacionais])];
+  const total = linhasVisiveis.reduce((n, i) => n + horasFiscal(i, mes, feriadosAtivos), 0);
   const numeros = Array.from({ length: diasNoMes(mes) }, (_, i) => i + 1);
 
   return html`<section class="panel vs-sobreaviso">
@@ -83,11 +88,12 @@ function Sobreaviso() {
     ${carregando ? html`<p class="vs-vazio">Carregando…</p>` : erro ? html`<p class="red">${erro}</p>` : ''}
     ${!carregando && !erro && !escala ? html`<p class="vs-vazio">Nenhuma escala cadastrada para este mês.${podeEditar ? ' Clique em “Montar escala” para preparar os dias.' : ' A Coordenação ainda não publicou os dias.'}</p>` : ''}
     ${!carregando && !erro && escala && !editando ? html`<div class="scroll"><table class="vs-tab vs-sobreaviso-tab"><thead><tr><th>Servidor</th><th>Dias de sobreaviso</th><th>Contato</th><th class="c">Horas no mês</th></tr></thead><tbody>
-      ${linhasVisiveis.map((i) => html`<tr><td>${i.servidor}</td><td>${formatarDias(i.dias)}</td><td>${i.contato || '—'}</td><td class="c"><b>${horasFiscal(i, mes, escala.feriados || [])} h</b></td></tr>`)}
+      ${linhasVisiveis.map((i) => html`<tr><td>${i.servidor}</td><td>${formatarDias(i.dias)}</td><td>${i.contato || '—'}</td><td class="c"><b>${horasFiscal(i, mes, feriadosAtivos)} h</b></td></tr>`)}
       ${!linhasVisiveis.length ? html`<tr><td colspan="4" class="vs-vazio">Ainda não há fiscais cadastrados nesta escala.</td></tr>` : ''}
       </tbody>${linhasVisiveis.length ? html`<tfoot><tr><th colspan="3">Total de horas atribuídas</th><th class="c">${total} h</th></tr></tfoot>` : ''}</table></div>
       ${escala.feriados?.length ? html`<p class="note">Feriados considerados: ${escala.feriados.map((d) => String(d).padStart(2, '0')).join(', ')}.</p>` : ''}
       <p class="note">${mes < atual ? 'Histórico da escala.' : 'A escala é compartilhada com os fiscais.'}${escala.atualizado_em ? ' Atualizada em ' + new Date(escala.atualizado_em).toLocaleDateString('pt-BR') + '.' : ''}</p>` : ''}
+    ${!editando && linhasVisiveis.length ? html`<div class="vs-linha vs-sobreaviso-export"><button type="button" onClick=${async () => { const { montarXLSX } = await import('./planilha.js?v=1'); const bytes = montarXLSX([{ nome: 'Sobreaviso', colunas: [{ t: 'Servidor', l: 28 }, { t: 'Dias de sobreaviso', l: 50 }, { t: 'Contato', l: 22 }, { t: 'Horas no mês', l: 16 }], linhas: linhasVisiveis.map((i) => [i.servidor, formatarDias(i.dias), i.contato || '', horasFiscal(i, mes, feriadosAtivos) + ' h']) }]); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([bytes])); a.download = `sobreaviso-${mes}.xlsx`; a.click(); URL.revokeObjectURL(a.href); }}>Exportar Excel</button><button type="button" onClick=${async () => { const { baixarPDF } = await import('./rh-pdf.js?v=1'); await baixarPDF({ nome: `Sobreaviso ${nomeMes(mes)}`, cabecalho: 'nenhum' }, [{ t: 'titulo', texto: `Sobreaviso · ${nomeMes(mes)}`, centro: true }, { t: 'tabela', colunas: ['Servidor', 'Dias de sobreaviso', 'Contato', 'Horas no mês'], linhas: linhasVisiveis.map((i) => [i.servidor, formatarDias(i.dias), i.contato || '—', horasFiscal(i, mes, feriadosAtivos) + ' h']), larguras: [0.22, 0.42, 0.20, 0.16] }], `sobreaviso-${mes}.pdf`); }}>Exportar PDF</button></div>` : ''}
     ${editando ? html`<div class="vs-sobreaviso-edicao">
       <p class="note">Marque os dias de cada fiscal. Para feriados locais, marque a data na faixa “Feriados”; ela contará 24 horas. Os dias especiais também contam 24 horas quando atribuídos.</p>
       <div class="vs-sobreaviso-feriados"><b>Feriados</b>${numeros.map((dia) => html`<button type="button" class=${feriados.includes(dia) ? 'feriado ativo' : 'feriado'} aria-pressed=${feriados.includes(dia)} title=${'Marcar dia ' + dia + ' como feriado (24 horas)'} onClick=${() => setFeriados((xs) => xs.includes(dia) ? xs.filter((d) => d !== dia) : [...xs, dia].sort((a, b) => a - b))}>${dia}</button>`)}</div>
