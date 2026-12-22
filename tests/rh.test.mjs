@@ -1,6 +1,8 @@
 // Documentos RH: modelos, números por extenso, datas e montagem dos blocos do PDF.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import { readFileSync } from 'node:fs';
 import { MODELOS, CAMPOS_PERFIL, valoresIniciais, partes, extenso, dataLonga, dataBR } from '../public/app/rh-modelos.js';
 
 test('números por extenso', () => {
@@ -66,4 +68,14 @@ test('Documentos RH: o Word (.docx) é um zip com o texto do documento, cabeçal
   for (const p of ['[Content_Types].xml', 'word/document.xml', 'word/header1.xml', 'word/footer1.xml', 'word/media/cabecalho.png']) assert.ok(txt.includes(p), p);
   assert.ok(txt.includes('Ana Teste &amp; Cia'));
   assert.ok(!/Ana Teste & Cia/.test(txt));
+});
+
+test('PDF do documento: emoji, outro alfabeto e link comprido não impedem de gerar', async () => {
+  globalThis.window = globalThis;
+  vm.runInThisContext(readFileSync(new URL('../public/vendor/pdf-lib.min.js', import.meta.url), 'utf8'));
+  const { gerarPDF } = await import('../public/app/rh-pdf.js');
+  const texto = 'Ana 😀👩‍👧 日本 ' + 'x'.repeat(300) + ' fim';
+  const pdf = await gerarPDF({ nome: 'Teste', cabecalho: 'nenhum' }, [{ t: 'titulo', texto }, { t: 'p', texto: '**Ana**, ' + texto }, { t: 'esq', linhas: [texto] },
+    { t: 'tabela', larguras: [0.5, 0.5], colunas: ['A 😀', 'B'], linhas: [[texto, '']] }, { t: 'assinatura', texto: 'Ana 😀' }]);
+  assert.ok(pdf.length > 500);
 });

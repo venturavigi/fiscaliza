@@ -5,7 +5,7 @@
 import { html, useState, useRef, useEffect, useMemo, S, q, tentar, confirmar, useDados, toast, msgErro, quandoBR, nomePessoa, souAutor, podeModerar, veTudo, Janela, Campo } from './base.js?v=8';
 import { lerArquivo, extensao } from './ler-arquivo.js?v=3';
 import { itensDaBusca, buscarItens, destacar, riscoDasLinhas, sugestoesDoItem, cnaeDaLinha, linkIBGE } from './busca-itens.js?v=4';
-import { Colinha } from './colinha.js?v=3';
+import { Colinha } from './colinha.js?v=4';
 
 const LIMITE = 25 * 1024 * 1024, MAX_TEXTO = 200000;
 const tamanho = (b) => (b < 1024 ? b + ' B' : b < 1048576 ? Math.round(b / 1024) + ' KB' : (b / 1048576).toFixed(1).replace('.', ',') + ' MB');

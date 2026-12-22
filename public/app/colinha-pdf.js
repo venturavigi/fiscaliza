@@ -13,15 +13,16 @@ function pdfLib() {
   return carregando;
 }
 
-/* Troca o que a fonte do PDF não tem (emojis, símbolos raros) por algo parecido ou por "?". */
+/* Troca o que a fonte do PDF não tem (símbolos raros) por algo parecido ou por "?"; emojis saem do texto. */
 const TROCAS = { '\u2010': '-', '\u2011': '-', '\u2012': '-', '\u2212': '-', '\u2264': '<=', '\u2265': '>=', '\u2192': '->', '\u2190': '<-', '\u00a0': ' ', '\t': ' ', '\u2022': '\u2022', '\u25cf': '\u2022', '\u25aa': '\u2022', '\uf0b7': '\u2022', '\uf0a7': '\u2022' };
-function seguro(fonte, cache) {
+const EMOJI = /[\p{Extended_Pictographic}\p{Emoji_Modifier}\p{Regional_Indicator}\u200d\ufe0e\ufe0f\u20e3]/u;
+export function seguro(fonte, cache = new Map()) {
   return (t) => {
     let out = '';
     for (const ch of String(t)) {
       const c = TROCAS[ch] ?? ch;
       if (!cache.has(c)) { let ok = true; try { fonte.encodeText(c); } catch { ok = false; } cache.set(c, ok); }
-      out += cache.get(c) ? c : '?';
+      out += cache.get(c) ? c : EMOJI.test(c) ? '' : '?';
     }
     return out;
   };

@@ -7,7 +7,7 @@
 import { html, useState, useEffect, S, q, useDados, quandoBR, toast, msgErro, comProgresso, hojeISO, veTudo } from './base.js?v=8';
 import { camposExtras } from './ajustes.js?v=1';
 import { planilhasDoBackup } from './backup-planilhas.js?v=2';
-import { gerarColinhaPDF } from './colinha-pdf.js?v=1';
+import { gerarColinhaPDF } from './colinha-pdf.js?v=2';
 
 export const temPastaNoNavegador = () => typeof window !== 'undefined' && typeof window.showDirectoryPicker === 'function';
 

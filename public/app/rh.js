@@ -6,8 +6,8 @@
 import { html, useState, useEffect, useMemo, useRef, S, q, tentar, confirmar, Campo, Janela, hojeISO, useDados, toast, msgErro, veTudo, quandoBR, CampoData } from './base.js?v=8';
 import { gravarParte } from './ajustes.js?v=1';
 import { MODELOS, ajustarModelo, camposComPadrao, problemaNoTexto, CAMPOS_PERFIL, valoresIniciais, partes } from './rh-modelos.js?v=3';
-import { IMAGENS, baixarPDF } from './rh-pdf.js?v=3';
-import { baixarDOCX } from './rh-docx.js?v=2';
+import { IMAGENS, baixarPDF } from './rh-pdf.js?v=4';
+import { baixarDOCX } from './rh-docx.js?v=3';
 import { textoDoModelo, modeloDeTexto } from './rh-importar.js?v=3';
 import { lerArquivo, extensao } from './ler-arquivo.js?v=3';
 import { useMeusDados, guardarDados, mascara } from './perfil.js?v=6';

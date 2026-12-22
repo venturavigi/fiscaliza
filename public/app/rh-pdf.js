@@ -1,6 +1,7 @@
 /* Gera o PDF de um Documento RH (A4) a partir dos blocos do modelo, com o cabeçalho e o rodapé dos modelos oficiais.
    Usa o pdf-lib (public/vendor/pdf-lib.min.js, licença MIT), carregado só quando alguém gera um documento. */
 import { partes } from './rh-modelos.js?v=3';
+import { seguro } from './colinha-pdf.js?v=2';
 
 let carregando = null;
 function pdfLib() {
@@ -20,7 +21,15 @@ export const IMAGENS = {
   nenhum: {},
 };
 
-export async function gerarPDF(modelo, blocos) {
+/* Palavra mais larga que o espaço (um link, por exemplo) vira pedaços que cabem. */
+function picar(w, f, tam, larg) {
+  if (f.widthOfTextAtSize(w, tam) <= larg) return [w];
+  const out = []; let p = '';
+  for (const ch of w) { if (p && f.widthOfTextAtSize(p + ch, tam) > larg) { out.push(p); p = ''; } p += ch; }
+  return [...out, p];
+}
+
+export async function gerarPDF(modelo, blocosOriginais) {
   const { PDFDocument, StandardFonts, rgb } = await pdfLib();
   const doc = await PDFDocument.create();
   doc.setTitle(modelo.nome); doc.setCreator('Fiscaliza'); doc.setProducer('Fiscaliza');
@@ -28,6 +37,9 @@ export async function gerarPDF(modelo, blocos) {
     n: await doc.embedFont(StandardFonts.Helvetica), b: await doc.embedFont(StandardFonts.HelveticaBold),
     i: await doc.embedFont(StandardFonts.HelveticaOblique), bi: await doc.embedFont(StandardFonts.HelveticaBoldOblique),
   };
+  // O que a fonte do PDF não tem (emojis, letras de outros alfabetos) sai antes de escrever; senão o PDF inteiro falhava.
+  const limpa = seguro(F.n), limpo = (v) => (typeof v === 'string' ? limpa(v.replace(/\s+/g, ' ')) : Array.isArray(v) ? v.map(limpo) : v);
+  const blocos = blocosOriginais.map((b) => ({ ...b, texto: limpo(b.texto), linhas: limpo(b.linhas), colunas: limpo(b.colunas) }));
   const W = 595.28, H = 841.89, ME = 62, MD = 62, LARG = W - ME - MD, preto = rgb(0, 0, 0);
   const img = IMAGENS[modelo.cabecalho] || IMAGENS.saude; // "nenhum": sem imagens
   const topo = img.topo ? await doc.embedPng(await bytes(img.topo)) : null;
@@ -54,10 +66,12 @@ export async function gerarPDF(modelo, blocos) {
       for (const w of p.texto.split(/(\s+)/)) {
         if (!w) continue;
         if (/^\s+$/.test(w)) { colar = false; continue; }
-        const lw = f.widthOfTextAtSize(w, tam);
-        if (colar && palavras.length) { const u = palavras[palavras.length - 1]; u.seg.push({ w, f, lw }); u.lw += lw; }
-        else palavras.push({ seg: [{ w, f, lw }], lw });
-        colar = true;
+        for (const w2 of picar(w, f, tam, LARG - 36)) {
+          const lw = f.widthOfTextAtSize(w2, tam), u = palavras[palavras.length - 1];
+          if (colar && u && u.lw + lw <= LARG - 36) { u.seg.push({ w: w2, f, lw }); u.lw += lw; }
+          else palavras.push({ seg: [{ w: w2, f, lw }], lw });
+          colar = true;
+        }
       }
     }
     const esp = F.n.widthOfTextAtSize(' ', tam), linhas = []; let atual = [], larg = recuo ? 36 : 0;
@@ -85,7 +99,7 @@ export async function gerarPDF(modelo, blocos) {
     const tam = 9.5, larguras = b.larguras.map((f) => f * LARG), pad = 4;
     const quebrar = (t, w, f) => {
       const out = []; let l = '';
-      for (const p of String(t || '').split(/\s+/).filter(Boolean)) {
+      for (const p of String(t || '').split(/\s+/).filter(Boolean).flatMap((x) => picar(x, f, tam, w - pad * 2))) {
         const t2 = l ? l + ' ' + p : p;
         if (f.widthOfTextAtSize(t2, tam) > w - pad * 2 && l) { out.push(l); l = p; } else l = t2;
       }
