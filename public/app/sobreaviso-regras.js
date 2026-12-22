@@ -25,3 +25,16 @@ export function pintar(dias, de, ate, marcar) {
   for (let d = a; d <= b; d++) if (marcar) s.add(d); else s.delete(d);
   return [...s].sort((x, y) => x - y);
 }
+/* A pessoa está de sobreaviso agora? escalas = [{ mes, itens, feriados }] deste mês e do anterior. Vale o dia inteiro em que está
+   escalada; antes das 6h, vale também o plantão de 12 horas (18h às 6h) que começou ontem. Devolve { horas } ou { ate6: true }, ou null. */
+export function sobreavisoAgora(escalas, id, agora = new Date(), feriadosDe = () => []) {
+  const no = (d) => {
+    const mes = inicioMes(d), e = (escalas || []).find((x) => x.mes === mes), dia = d.getDate();
+    if (!escalados(e?.itens, dia).some((i) => i.servidor_id === id)) return 0;
+    return horasDia(mes, dia, [...(e.feriados || []), ...feriadosDe(mes)]);
+  };
+  const horas = no(agora);
+  if (horas) return { horas };
+  const ontem = new Date(agora.getFullYear(), agora.getMonth(), agora.getDate() - 1);
+  return agora.getHours() < 6 && no(ontem) === 12 ? { ate6: true } : null;
+}
