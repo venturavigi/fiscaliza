@@ -188,6 +188,10 @@ test('regras de acesso e busca no banco', { skip: !process.env.PGTESTE && 'defin
   // O agendamento (pg_cron) não existe no Postgres de teste: o arquivo pula essa parte sozinho.
   for (const f of ['supabase/diario-municipal-dias.sql', 'supabase/diario-municipal-mais.sql', 'supabase/diarios-um-ano.sql', 'supabase/diarios-um-ano.sql']) psql(['-d', 'fiscaliza_teste', '-f', f]);
   assert.match(psql(['-d', 'fiscaliza_teste', '-f', 'tests/sql/regras-diarios.sql']), /regras dos Diários ok/);
+  psql(['-d', 'fiscaliza_teste', '-c', 'create schema if not exists net; create schema if not exists vault; create table if not exists vault.decrypted_secrets (name text, decrypted_secret text)',
+    '-c', "create or replace function net.http_post(url text, headers jsonb, body jsonb, timeout_milliseconds int) returns bigint language sql as 'select 1::bigint'"]);
+  for (let i = 0; i < 2; i++) psql(['-d', 'fiscaliza_teste', '-f', 'supabase/uso-recursos.sql']);
+  assert.match(psql(['-d', 'fiscaliza_teste', '-f', 'tests/sql/regras-uso.sql']), /regras do uso ok/);
 });
 
 test('Diário dos Municípios: RSS da pesquisa vira publicações de Indaial', () => {
