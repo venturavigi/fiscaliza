@@ -1,39 +1,26 @@
-import { S, q } from './base.js?v=8';
+/* Feriados: os nacionais são calculados (feriados-regras.js); o resto fica em feriados_excecoes (um por dia). */
+import { S } from './base.js?v=8';
+import { nacionaisDoAno, juntarFeriados } from './feriados-regras.js?v=1';
 
-const cache = new Map();
-export async function feriadosDoAno(ano) {
-  if (cache.has(ano)) return cache.get(ano);
-  const key = `vs_feriados_${ano}`;
-  try { const salvo = JSON.parse(localStorage.getItem(key) || 'null'); if (salvo && Date.now() - salvo.quando < 86400000) { cache.set(ano, salvo.dados); return salvo.dados; } } catch {}
+/* Por padrão sem os pontos facultativos: a Agenda e as horas do Sobreaviso só contam feriado. { facultativos: true } traz todos. */
+export async function feriadosDoPeriodo(inicio, fim, { facultativos = false, estrito = false } = {}) {
+  const nacionais = [];
+  for (let a = Number(inicio.slice(0, 4)); a <= Number(fim.slice(0, 4)); a++) nacionais.push(...nacionaisDoAno(a));
+  let banco = [];
   try {
-    const r = await fetch(`https://brasilapi.com.br/api/feriados/v1/${ano}`, { signal: AbortSignal.timeout(7000) });
-    if (!r.ok) throw Error('API');
-    const dados = (await r.json()).filter((x) => x.type === 'national').map((x) => ({ dia: x.date, nome: x.name }));
-    cache.set(ano, dados); try { localStorage.setItem(key, JSON.stringify({ quando: Date.now(), dados })); } catch {}
-    return dados;
-  } catch {
-    return [];
-  }
+    const { data, error } = await S.sb.from('feriados_excecoes').select('*').gte('dia', inicio).lte('dia', fim);
+    if (error) throw error;
+    banco = data || [];
+  } catch (e) { if (estrito) throw e; }
+  return juntarFeriados(nacionais.filter((x) => x.dia >= inicio && x.dia <= fim), banco).filter((x) => facultativos || x.tipo !== 'facultativo');
 }
-export async function feriadosDoPeriodo(inicio, fim) {
-  const anos = [...new Set([Number(inicio.slice(0, 4)), Number(fim.slice(0, 4))])];
-  const todos = (await Promise.all(anos.map(feriadosDoAno))).flat().filter((x) => x.dia >= inicio && x.dia <= fim);
-  try {
-    const { data } = await S.sb.from('feriados_excecoes').select('dia,nome,ativo,manual').gte('dia', inicio).lte('dia', fim);
-    const excecoes = new Map((data || []).map((x) => [x.dia, x]));
-    const nacionais = todos.map((x) => excecoes.has(x.dia) ? { ...x, ...excecoes.get(x.dia), manual: false } : { ...x, ativo: true, manual: false });
-    const nacionaisDatas = new Set(todos.map((x) => x.dia));
-    const manuais = (data || []).filter((x) => x.manual && !nacionaisDatas.has(x.dia));
-    return [...nacionais, ...manuais].sort((a, b) => a.dia.localeCompare(b.dia));
-  } catch { return todos.map((x) => ({ ...x, ativo: true })); }
-}
-export async function alternarFeriado(dia, nome, ativo) {
-  const { error } = await S.sb.from('feriados_excecoes').upsert({ dia, nome, ativo, manual: false, atualizado_por: S.user.id }, { onConflict: 'dia' });
+const gravar = async (linhas) => {
+  const { error } = await S.sb.from('feriados_excecoes').upsert(linhas.map((l) => ({ ...l, atualizado_por: S.user.id })), { onConflict: 'dia' });
   if (error) throw error;
-  cache.clear(); dispatchEvent(new Event('vs-feriados-mudou'));
-}
-export async function adicionarFeriado(dia, nome) {
-  const { error } = await S.sb.from('feriados_excecoes').upsert({ dia, nome: String(nome || '').trim().slice(0, 120), ativo: true, manual: true, criado_por: S.user.id, atualizado_por: S.user.id }, { onConflict: 'dia' });
-  if (error) throw error;
-  cache.clear(); dispatchEvent(new Event('vs-feriados-mudou'));
-}
+  dispatchEvent(new Event('vs-feriados-mudou'));
+};
+const manual = (f, ativo) => ({ dia: f.dia, nome: String(f.nome || '').trim().slice(0, 120), ativo, manual: true, tipo: f.tipo === 'facultativo' ? 'facultativo' : 'feriado' });
+/* Tirar ou devolver um dia: o nacional só fica marcado como tirado; os outros guardam o tipo. */
+export const alternarFeriado = (f, ativo) => gravar([f.tipo === 'nacional' ? { dia: f.dia, nome: f.nome, ativo, manual: false, tipo: 'feriado' } : manual(f, ativo)]);
+export const tirarFeriados = (lista) => gravar(lista.map((f) => manual(f, false)));
+export const adicionarFeriados = (lista) => gravar(lista.map((f) => manual(f, true)));
