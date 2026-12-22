@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Manual do dono · Fiscaliza</title>
+<link rel="icon" type="image/png" sizes="32x32" href="/marca/lupa-32.png">
+<link rel="stylesheet" href="/manual/manual.css?v=1">
+</head>
+<body>
+<header>
+  <img src="/marca/logo.png" alt="Vigilância Sanitária, Secretaria de Saúde de Indaial" width="200">
+  <h1>Manual do dono</h1>
+  <p>Como cuidar do Fiscaliza sem saber programar. Se o site sair do ar, este manual também sai: guarde o <a href="/manual/manual-do-dono.pdf" download="Manual do dono - Fiscaliza.pdf">PDF</a> no seu computador.</p>
+</header>
+<nav aria-label="Assuntos">
+  <div><h2>Quando algo parar</h2><ol>
+    <li><a href="#comeco">Por onde começar</a></li><li><a href="#abrir">O site não abre</a></li><li><a href="#supabase">O Supabase pausou o projeto</a></li><li><a href="#voltar">Voltar à versão anterior do site</a></li>
+    <li><a href="#funcao">Não cria contas ou não reseta senhas</a></li><li><a href="#diario">O Diário Oficial não atualizou</a></li><li><a href="#backup">O backup parou</a></li><li><a href="#espaco">O espaço está acabando</a></li><li><a href="#tempo">A previsão do tempo sumiu</a></li></ol></div>
+  <div><h2>Para mudar o app</h2><ol start="10">
+    <li><a href="#ajustes">Abas, horários, cor e tipos</a></li><li><a href="#campos">Campos extras</a></li><li><a href="#tabelas">Tabelas de INSS e IRRF</a></li><li><a href="#modelos">Texto de um documento</a></li><li><a href="#pessoas">Pessoas, senhas e equipes</a></li><li><a href="#ajuda">Quando chamar alguém que programa</a></li></ol></div>
+</nav>
+<main>
+<section id="comeco"><h2>1. Por onde começar</h2>
+  <p>O Fiscaliza funciona em dois lugares, cada um com a sua conta. Saber qual deles falhou já resolve metade do problema.</p>
+  <table><thead><tr><th>Lugar</th><th>O que guarda</th><th>Endereço</th></tr></thead><tbody>
+    <tr><td>Cloudflare</td><td>O site: as telas que todos abrem</td><td><a href="https://dash.cloudflare.com">dash.cloudflare.com</a></td></tr>
+    <tr><td>Supabase</td><td>Os dados, os arquivos e as contas das pessoas</td><td><a href="https://supabase.com/dashboard">supabase.com/dashboard</a></td></tr></tbody></table>
+  <p>Se você consegue entrar no Fiscaliza, comece sempre por <b>Manutenção</b>, no fim do menu, e abra <b>Saúde do app</b>. Cada linha diz se aquela parte está funcionando e, se não estiver, o que fazer.</p>
+  <img src="/manual/saude.jpg" alt="Tela Saúde do app, com cada parte marcada como Funcionando ou Atenção" loading="lazy">
+</section>
+<section id="abrir"><h2>2. O site não abre</h2>
+  <ol>
+    <li>Abra outro site qualquer. Se nenhum abrir, o problema é a sua internet.</li>
+    <li>Abra o Fiscaliza no celular, com o Wi-Fi desligado. Se abrir, a rede do trabalho está bloqueando o site: fale com a informática da Prefeitura.</li>
+    <li>Veja o que aparece na tela:
+      <ul><li><b>A tela de entrada aparece, mas ninguém consegue entrar:</b> é o Supabase. Vá para <a href="#supabase">O Supabase pausou o projeto</a>.</li>
+      <li><b>Tela em branco, toda desarrumada ou com erro, logo depois de uma mudança no app:</b> vá para <a href="#voltar">Voltar à versão anterior do site</a>.</li>
+      <li><b>Página de erro da Cloudflare:</b> veja em <a href="https://www.cloudflarestatus.com">cloudflarestatus.com</a> se há uma falha geral. Se houver, é só esperar.</li></ul></li>
+    <li>Se só uma pessoa tem o problema, peça para ela apertar Ctrl + F5, que recarrega tudo.</li>
+  </ol>
+</section>
+<section id="supabase"><h2>3. O Supabase pausou o projeto</h2>
+  <p>No plano grátis, o Supabase pausa um projeto quando ele quase não é usado por 7 dias, como num recesso. Os dados continuam guardados. Antes de pausar, ele manda um aviso por e-mail para o dono da conta.</p>
+  <ol>
+    <li>Entre em <a href="https://supabase.com/dashboard">supabase.com/dashboard</a> com a conta do Fiscaliza.</li>
+    <li>Escolha a organização e clique no projeto <b>fiscaliza</b>.</li>
+    <li>Clique em <b>Resume project</b> (retomar o projeto) e confirme.</li>
+    <li>Espere alguns minutos e abra o Fiscaliza de novo.</li>
+  </ol>
+  <p class="aviso"><b>Prazo: 90 dias.</b> Depois disso, o botão deixa de funcionar e recuperar os dados fica bem mais difícil. Não deixe para depois.</p>
+  <p>Se o projeto não está pausado e mesmo assim ninguém entra, veja em <a href="https://status.supabase.com">status.supabase.com</a> se há uma falha geral.</p>
+</section>
+<section id="voltar"><h2>4. Voltar à versão anterior do site</h2>
+  <p>Use quando o app funcionava, foi publicada uma mudança e algo quebrou. Volta só o site: nenhum dado, arquivo ou conta é perdido.</p>
+  <ol>
+    <li>Entre em <a href="https://dash.cloudflare.com">dash.cloudflare.com</a> e abra <b>Workers &amp; Pages</b>.</li>
+    <li>Clique em <b>fiscaliza-app</b> e depois em <b>Deployments</b> (publicações).</li>
+    <li>Em <b>All deployments</b>, ache pela data a última versão que funcionava. Ela precisa ser de <b>Production</b>.</li>
+    <li>Clique nos <b>três pontinhos</b> dessa linha, em <b>Rollback to this deployment</b> (voltar para esta publicação), e confirme.</li>
+    <li>Abra o Fiscaliza e aperte Ctrl + F5.</li>
+  </ol>
+  <p class="aviso">A próxima mudança publicada substitui essa versão. Avise quem for mexer no app que você voltou e o que tinha quebrado. O Cloudflare guarda as 100 publicações mais recentes.</p>
+  <p>Se o problema veio de um ajuste seu, não precisa disso: abra <b>Manutenção</b> e clique em <b>Voltar ao padrão</b> no quadro que você mudou.</p>
+</section>
+<section id="funcao"><h2>5. Não cria contas ou não reseta senhas</h2>
+  <p>Criar contas, resetar senhas e buscar os Diários passam pela função do servidor, que fica no Supabase. O resto do app funciona sem ela.</p>
+  <ol>
+    <li>Em <b>Manutenção → Saúde do app</b>, veja a linha "Função do servidor e alertas do INMET".</li>
+    <li>Se o erro falar em INMET, só o site do tempo está fora. Espere algumas horas.</li>
+    <li>Se não, entre no Supabase, abra o projeto <b>fiscaliza</b> e clique em <b>Edge Functions</b>. A função <b>legislacao</b> precisa estar na lista.</li>
+    <li>Se ela não estiver lá, ou se o erro continuar no dia seguinte, <a href="#ajuda">chame alguém que programa</a>.</li>
+  </ol>
+</section>
+<section id="diario"><h2>6. O Diário Oficial não atualizou</h2>
+  <p>O app busca os Diários sozinho às 6h e às 18h.</p>
+  <ol>
+    <li>Veja se o Diário publicou mesmo naquele dia: abra o site dele pelo botão da aba <b>Diário Oficial</b>. Em feriado e fim de semana, pode não haver edição.</li>
+    <li>Na aba <b>Diário Oficial</b>, clique em <b>Buscar</b>.</li>
+    <li>Se faltar o Diário do Estado, clique em <b>Atualizar o site</b>, no topo.</li>
+    <li>Se der erro, espere até o dia seguinte. Esses sites ficam fora do ar às vezes, e o app busca de novo os dias que faltaram.</li>
+  </ol>
+  <p>Se passar de 2 dias e o site do Diário estiver abrindo normalmente, ele deve ter mudado por dentro. Isso só se conserta <a href="#ajuda">com programação</a>.</p>
+</section>
+<section id="backup"><h2>7. O backup parou</h2>
+  <p>O backup só sai quando uma pessoa marcada está com o Fiscaliza aberto, no Chrome ou no Edge, depois de um dos horários.</p>
+  <img src="/manual/backup.jpg" alt="Quadro Backup em Configurações, com os horários e o último backup de cada pessoa" loading="lazy">
+  <ol>
+    <li>Em <b>Configurações</b>, veja na tabela se a caixa <b>Backup</b> está marcada para alguém.</li>
+    <li>No computador dessa pessoa, abra o Fiscaliza. Se aparecer o botão amarelo <b>Permitir o backup</b> no topo, clique nele.</li>
+    <li>Se trocou de computador, ou se a pasta mudou de lugar, clique em <b>Escolha a pasta de destino do backup</b>.</li>
+  </ol>
+  <p>Uma vez por mês, abra a pasta e veja se há uma pasta com data recente. É o único jeito de ter certeza.</p>
+</section>
+<section id="espaco"><h2>8. O espaço está acabando</h2>
+  <p>O plano grátis do Supabase tem 500 MB para os dados e 1 GB para os arquivos. A tela Saúde do app avisa a partir de 75%.</p>
+  <ul><li><b>Arquivos:</b> apague em Arquivos e em Legislação o que for grande e não for mais usado. Depois, clique na lixeira do topo e confirme as exclusões. Só então o espaço é liberado.</li>
+  <li><b>Banco:</b> não há o que apagar pelas telas. Peça ajuda, ou passe para o plano pago em supabase.com.</li></ul>
+</section>
+<section id="tempo"><h2>9. A previsão do tempo sumiu</h2>
+  <p>A previsão vem de outro site, o Open-Meteo. Quando ele cai, só esse quadro é afetado e costuma voltar sozinho. Se aparecer em casa e não no trabalho, a rede da Prefeitura está bloqueando <b>api.open-meteo.com</b>.</p>
+</section>
+<section id="ajustes"><h2>10. Abas, horários, cor e tipos</h2>
+  <p>Tudo fica em <b>Manutenção → Ajustes do app</b>, que só o Administrador vê. Cada quadro tem o seu botão <b>Salvar</b>. Depois de mudar, aparece <b>Voltar ao padrão</b>, que desfaz aquele quadro.</p>
+  <img src="/manual/abas.jpg" alt="Quadro Abas do menu, com ordem, nome e quem vê cada aba" loading="lazy">
+  <ul><li><b>Abas do menu:</b> use as setas para mudar a ordem, escreva o nome novo e escolha quem vê. Esconder uma aba tira do menu, mas não é uma trava de segurança dos dados.</li>
+  <li><b>Horários da Agenda:</b> escolha o início e o fim de cada período. Desmarque o segundo período para um horário corrido.</li>
+  <li><b>Cor principal:</b> escolha uma das prontas ou outra. O app não aceita cores claras demais para ler.</li>
+  <li><b>Tipos de documento:</b> um por linha. São as opções da coluna Tipo na Legislação.</li></ul>
+  <img src="/manual/horarios.jpg" alt="Quadro Horários da Agenda" loading="lazy">
+  <p>As outras pessoas veem a mudança quando abrirem o app de novo.</p>
+</section>
+<section id="campos"><h2>11. Campos extras</h2>
+  <p>Servem para anotar algo que o app não pede, como o número do processo. Ficam no fim de <b>Manutenção → Ajustes do app</b>.</p>
+  <img src="/manual/campos.jpg" alt="Quadro Campos extras, com um campo nos Retornos e outro na Agenda" loading="lazy">
+  <ol><li>Clique em <b>+ Novo campo</b>, em Retornos ou em Agenda.</li><li>Escreva o nome e escolha o tipo. Em "Lista para escolher", escreva as opções separadas por vírgula.</li><li>Clique em <b>Salvar</b>.</li></ol>
+  <p>O campo aparece no formulário e no Excel do backup. Se você tirar um campo, o que já foi preenchido continua guardado: ele fica no fim do quadro, em "mostrar de novo".</p>
+</section>
+<section id="tabelas"><h2>12. Tabelas de INSS e IRRF</h2>
+  <p>O INSS costuma mudar todo ano, em janeiro. O imposto de renda muda quando sai uma lei ou medida provisória. Enquanto a tabela nova não for incluída, a Folha confere os recibos com a antiga e pode apontar diferenças que não existem.</p>
+  <ol><li>Ache a tabela oficial em <a href="https://www.gov.br/inss">gov.br/inss</a> ou em <a href="https://www.gov.br/receitafederal">gov.br/receitafederal</a>. Não use valores de sites de notícias, que às vezes são só previsão.</li>
+  <li>Abra <b>Manutenção → Tabelas da Folha</b> e clique em <b>+ Nova tabela</b>, no INSS ou no IRRF.</li>
+  <li>Confira o mês em que ela começa a valer e troque os números. Pode escrever como na tabela oficial: 1.621,00.</li>
+  <li>Clique em <b>Salvar tabela</b> e compare um valor no quadro <b>Testar as contas</b>.</li></ol>
+  <img class="menor" src="/manual/tabela.jpg" alt="Janela de nova tabela do INSS, com as faixas e as alíquotas" loading="lazy">
+  <p>Os meses anteriores continuam com a tabela deles. Errou? Clique em <b>Mudar</b> ou em <b>Tirar</b>.</p>
+</section>
+<section id="modelos"><h2>13. Texto de um documento</h2>
+  <p>Na aba <b>Documentos</b>, clique em <b>Editar</b>, embaixo do documento. Quem não é Fiscal pode mudar.</p>
+  <img src="/manual/documento.jpg" alt="Janela de edição da Solicitação de Férias, com os textos à esquerda e a prévia à direita" loading="lazy">
+  <ul><li>O que está entre chaves, como {{Cargo}}, é preenchido pelo app. Pode mudar de lugar ou apagar, mas não mude o nome.</li>
+  <li>Dois asteriscos de cada lado deixam em negrito: **assim**.</li><li>Apagar todo o texto de um quadro tira aquela parte do documento.</li>
+  <li>Os documentos que as pessoas já geraram não mudam. <b>Voltar ao original</b> desfaz tudo.</li></ul>
+  <p>Para um documento novo, clique em <b>+ Novo modelo a partir de arquivo</b> e escolha o arquivo do Word.</p>
+</section>
+<section id="pessoas"><h2>14. Pessoas, senhas e equipes</h2>
+  <p>Tudo fica em <b>Configurações</b>.</p>
+  <ul><li><b>Alguém novo:</b> crie a conta na tabela de usuários. A pessoa entra com a senha padrão e cria a dela.</li>
+  <li><b>Alguém esqueceu a senha:</b> resete ali mesmo. Volta para a senha padrão, e a pessoa cria outra ao entrar.</li>
+  <li><b>Você esqueceu a sua:</b> se entra com e-mail, clique em <b>Esqueci a senha</b> na tela de entrada.</li>
+  <li><b>Alguém saiu:</b> desative a conta em vez de excluir. O que a pessoa fez continua com o nome dela.</li>
+  <li><b>Trocar de equipe:</b> segure o cartão da pessoa e arraste para a outra equipe.</li>
+  <li><b>Apagaram algo sem querer:</b> clique na lixeira do topo e em restaurar.</li></ul>
+</section>
+<section id="ajuda"><h2>15. Quando chamar alguém que programa</h2>
+  <ul><li>Uma aba nova ou uma função que o app não tem.</li><li>O site do Diário Oficial ou o portal da Prefeitura mudou, e a busca parou por mais de 2 dias.</li><li>A mesma falha continua depois de seguir este manual.</li></ul>
+  <p>Passe para a pessoa:</p>
+  <ul><li>o que você estava fazendo, em que aba, e uma foto da tela com a mensagem de erro;</li><li>uma foto da tela Saúde do app;</li>
+  <li>o endereço do código, <a href="https://github.com/venturavigi/fiscaliza">github.com/venturavigi/fiscaliza</a>. O arquivo CLAUDE.md, lá dentro, explica como o app foi feito.</li></ul>
+  <p class="aviso"><b>Nunca passe a sua senha.</b> No GitHub, no Cloudflare e no Supabase, convide a pessoa pelo e-mail dela e retire o acesso quando terminar.</p>
+</section>
+</main>
+</body>
+</html>

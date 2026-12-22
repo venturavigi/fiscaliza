@@ -2,20 +2,23 @@
    O login fica no shell.js, que avisa com o evento "app-user" quando alguém entra. */
 import { html, render, useState, useEffect, S, avisar, useSessao, carregarBase, carregarRuas, NIVEIS, veTudo, podeModerar, q, hojeISO, Janela, Campo, tentar, toast, msgErro, funcao } from './base.js?v=8';
 import { VisaoGeral } from './visao.js?v=22';
-import { Agenda } from './agenda.js?v=13';
-import { Retornos } from './retornos.js?v=13';
-import { Legislacao } from './legislacao.js?v=19';
+import { Agenda } from './agenda.js?v=14';
+import { Retornos } from './retornos.js?v=14';
+import { Legislacao } from './legislacao.js?v=20';
 import { DiarioOficial } from './diario.js?v=14';
 import { IconeEquipe } from './icones-equipe.js?v=1';
-import { Usuarios, SENHA_PADRAO } from './usuarios.js?v=16';
+import { Usuarios, SENHA_PADRAO } from './usuarios.js?v=17';
 import { Arquivos } from './arquivos.js?v=12';
 import { Ruas, ehAdministrador } from './ruas.js?v=6';
-import { DocumentosRH } from './rh.js?v=13';
+import { DocumentosRH } from './rh.js?v=14';
 import { MensagensNumero } from './mensagens.js?v=9';
 import { Colinha } from './colinha.js?v=3';
-import { Perfil } from './perfil.js?v=5';
+import { Perfil } from './perfil.js?v=6';
 import { AvisoExclusoes } from './exclusoes.js?v=2';
-import { BackupAutomatico } from './backup.js?v=3';
+import { BackupAutomatico } from './backup.js?v=4';
+import { Manutencao } from './manutencao.js?v=1';
+import { ajustes, carregarAjustes } from './ajustes.js?v=1';
+import { abasAjustadas, podeVer } from './ajustes-regras.js?v=1'; // a lista das abas (nome, ordem e quem vê) fica aqui
 import { Sobreaviso, AvisoSobreaviso } from './sobreaviso.js?v=7';
 import { Calendario } from './calendario.js?v=3';
 
@@ -35,26 +38,12 @@ const ICONES = {
   atualizar: 'M20 11a8 8 0 0 0-14.6-4.5M4 4v3h3M4 13a8 8 0 0 0 14.6 4.5M20 20v-3h-3',
   usuarios: 'M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 20a6 6 0 0 1 12 0M16 5a3 3 0 0 1 0 6M18 14a5 5 0 0 1 3 6',
   sobreaviso: 'M12 3v3M5.6 5.6l2.1 2.1M3 12h3M5.6 18.4l2.1-2.1M12 18v3M18.4 18.4l-2.1-2.1M18 12h3M18.4 5.6l-2.1 2.1M12 8v4l3 2',
+  manutencao: 'M14.7 6.3a4 4 0 0 0-5.4 5l-6 6a1.4 1.4 0 0 0 0 2l1.4 1.4a1.4 1.4 0 0 0 2 0l6-6a4 4 0 0 0 5-5.4l-2.6 2.6-2.4-.6-.6-2.4z',
   tema: 'M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9z',
   menu: 'M4 7h16M4 12h16M4 17h16',
 };
-const ABAS = [
-  { id: 'visao', nome: 'Visão Geral' },
-  { id: 'agenda', nome: 'Agenda' },
-  { id: 'calendario', nome: 'Calendário' },
-  { id: 'retornos', nome: 'Retornos' },
-  { id: 'sobreaviso', nome: 'Sobreaviso' },
-  { id: 'rh', nome: 'Documentos' },
-  { id: 'arquivos', nome: 'Arquivos' },
-  { id: 'legislacao', nome: 'Legislação' },
-  { id: 'diario', nome: 'Diário Oficial' },
-  { id: 'ruas', nome: 'Ruas' },
-  { id: 'folha', nome: 'Folha de Pagamento' },
-];
 const ADMIN = [{ id: 'usuarios', nome: 'Configurações' }];
-const SO_ADMINISTRADOR = [];
-// Abas que só o Administrador vê (as outras pessoas nem veem no menu).
-const SO_DO_ADMINISTRADOR = new Set(['folha', 'ruas']);
+const SO_ADMINISTRADOR = [{ id: 'manutencao', nome: 'Manutenção' }];
 const FORA_DO_MENU = [{ id: 'perfil', nome: 'Meu perfil' }]; // aberto pelo menu do nome, no topo
 const senhaFraca = (s) => s.length < 8;
 
@@ -201,11 +190,12 @@ function App() {
   const r = useRota();
   const [menu, setMenu] = useState(false);
   const pend = !S.perfil || S.perfil.nivel === 'pendente' || !S.perfil.ativo;
-  const abas = (pend ? ABAS.filter((a) => a.id === 'folha' || a.id === 'visao') : ABAS)
-    .filter((a) => !SO_DO_ADMINISTRADOR.has(a.id) || ehAdministrador())
+  const todas = abasAjustadas(ajustes());
+  const abas = (pend ? todas.filter((a) => a.id === 'folha' || a.id === 'visao') : todas)
+    .filter((a) => podeVer(a, S.perfil?.nivel))
     .filter((a) => a.id !== 'sobreaviso' || S.perfil?.sobreaviso_acesso || podeModerar());
   const admin = pend ? [] : [...(veTudo() ? ADMIN : []), ...(ehAdministrador() ? SO_ADMINISTRADOR : [])];
-  const atual = [...abas, ...admin, ...FORA_DO_MENU].find((a) => a.id === r) || abas[0];
+  const atual = [...abas, ...admin, ...FORA_DO_MENU].find((a) => a.id === r) || abas.find((a) => a.id === 'visao');
   const [trocarSenha, setTrocarSenha] = useState(false);
 
   useEffect(() => {
@@ -235,6 +225,7 @@ function App() {
   else if (atual.id === 'usuarios') corpo = html`<${Usuarios} />`;
   else if (atual.id === 'arquivos') corpo = html`<${Arquivos} />`;
   else if (atual.id === 'rh') corpo = html`<${DocumentosRH} />`;
+  else if (atual.id === 'manutencao') corpo = html`<${Manutencao} />`;
   else if (atual.id === 'ruas') corpo = html`<${Ruas} />`;
 
   return html`
@@ -270,7 +261,7 @@ let montado = false;
 async function entrar(u) {
   if (!u || S.user?.id === u.id) return;
   S.sb = window.APP_SB; S.user = u;
-  try { await carregarBase(); } catch (err) { console.warn('Perfil', err); S.perfil = null; avisar(); }
+  try { await Promise.all([carregarBase(), carregarAjustes().catch(() => {})]); } catch (err) { console.warn('Perfil', err); S.perfil = null; avisar(); }
   if (!montado) { render(html`<${App} />`, document.getElementById('vsRoot')); montado = true; }
 }
 document.addEventListener('app-user', (e) => entrar(e.detail));

@@ -152,31 +152,46 @@
   }
 
   /* ---------------- Tabelas ---------------- */
-  // IRRF mensal: [limite, alíquota, dedução].
-  const IR_TABLES = [
-    { from: '2025-05', rows: [[2428.80, 0, 0], [2826.65, 0.075, 182.16], [3751.05, 0.15, 394.16], [4664.68, 0.225, 675.49], [Infinity, 0.275, 908.73]] },
-    { from: '2024-02', rows: [[2259.20, 0, 0], [2826.65, 0.075, 169.44], [3751.05, 0.15, 381.44], [4664.68, 0.225, 662.77], [Infinity, 0.275, 896.00]] },
-  ];
-  const INSS_TABLES = [
-    { from: '2026-01', rows: [[1621.00, 0.075], [2902.84, 0.09], [4354.27, 0.12], [8475.55, 0.14]] },
-    { from: '2025-01', rows: [[1518.00, 0.075], [2793.88, 0.09], [4190.83, 0.12], [8157.41, 0.14]] },
-  ];
-  const DEP_IR = 189.59, SIMPLIFICADO = 607.20;
+  // As faixas e as deduções ficam em tabelas por mês de início ("from"), da mais nova para a mais antiga. Estas são as de fábrica;
+  // o Administrador inclui as novas em Manutenção → Tabelas da Folha, e o app chama usarTabelas() com o que está guardado no banco.
+  // ir: [limite, alíquota, dedução] (a última faixa não tem limite) + dep (por dependente) e simplificado (desconto simplificado).
+  // inss: [limite, alíquota]. reducao: redução do IRRF da Lei 15.270/2025, sobre os rendimentos tributáveis do mês.
+  const TABELAS_PADRAO = {
+    ir: [
+      { from: '2025-05', dep: 189.59, simplificado: 607.20, rows: [[2428.80, 0, 0], [2826.65, 0.075, 182.16], [3751.05, 0.15, 394.16], [4664.68, 0.225, 675.49], [Infinity, 0.275, 908.73]] },
+      { from: '2024-02', dep: 189.59, simplificado: 564.80, rows: [[2259.20, 0, 0], [2826.65, 0.075, 169.44], [3751.05, 0.15, 381.44], [4664.68, 0.225, 662.77], [Infinity, 0.275, 896.00]] },
+    ],
+    inss: [
+      { from: '2026-01', rows: [[1621.00, 0.075], [2902.84, 0.09], [4354.27, 0.12], [8475.55, 0.14]] },
+      { from: '2025-01', rows: [[1518.00, 0.075], [2793.88, 0.09], [4190.83, 0.12], [8157.41, 0.14]] },
+    ],
+    reducao: [{ from: '2026-01', ate: 5000, valor: 312.89, fim: 7350, fixo: 978.62, fator: 0.133145 }],
+  };
+  let TAB = TABELAS_PADRAO;
+  // Junta as tabelas guardadas às de fábrica (no mesmo mês de início, vale a guardada); limite nulo (JSON não tem infinito) = sem limite.
+  function usarTabelas(t) {
+    const parte = (k) => {
+      const l = Array.isArray(t?.[k]) ? t[k].filter((x) => /^\d{4}-\d{2}$/.test(x?.from) && (k === 'reducao' || x.rows?.length)) : [];
+      const novas = l.map((x) => (x.rows ? { ...x, rows: x.rows.map((r) => (r[0] == null ? [Infinity, ...r.slice(1)] : r)) } : x));
+      return novas.concat(TABELAS_PADRAO[k].filter((x) => !novas.some((y) => y.from === x.from))).sort((a, b) => b.from.localeCompare(a.from));
+    };
+    TAB = { ir: parte('ir'), inss: parte('inss'), reducao: parte('reducao') };
+  }
+  const mesBR = (m) => m.slice(5, 7) + '/' + m.slice(0, 4);
   const tableFor = (list, comp) => list.find((t) => comp >= t.from) || null;
   function irTax(base, comp) {
-    const t = tableFor(IR_TABLES, comp); if (!t || !(base > 0)) return null;
-    const row = t.rows.find((r) => base <= r[0]);
+    const t = tableFor(TAB.ir, comp); if (!t || !(base > 0)) return null;
+    const row = t.rows.find((r) => base <= r[0]) || t.rows.at(-1);
     return Math.max(0, r2(base * row[1] - row[2]));
   }
-  // Redução da Lei 15.270/2025 (a partir de jan/2026), sobre os rendimentos tributáveis do mês.
   function irReduction(income, tax, comp) {
-    if (comp < '2026-01' || !(income > 0)) return 0;
-    if (income <= 5000) return Math.min(tax, 312.89);
-    if (income <= 7350) return Math.min(tax, Math.max(0, r2(978.62 - 0.133145 * income)));
+    const t = tableFor(TAB.reducao, comp); if (!t || !(income > 0)) return 0;
+    if (income <= t.ate) return Math.min(tax, t.valor);
+    if (income <= t.fim) return Math.min(tax, Math.max(0, r2(t.fixo - t.fator * income)));
     return 0;
   }
   function inssTax(base, comp) {
-    const t = tableFor(INSS_TABLES, comp); if (!t || !(base > 0)) return null;
+    const t = tableFor(TAB.inss, comp); if (!t || !(base > 0)) return null;
     let prev = 0, tax = 0;
     for (const [lim, rate] of t.rows) { if (base > prev) tax += (Math.min(base, lim) - prev) * rate; prev = lim; }
     return r2(tax);
@@ -219,9 +234,9 @@
           const income = r2(s.baseIR + prevTotal);
           const red = irReduction(income, tax, s.comp), exp = r2(tax - red);
           const got = irItem ? irItem.d : 0;
-          const inBand = s.comp >= '2026-01' && income > 5000 && income <= 7350;
+          const faixa = tableFor(TAB.reducao, s.comp), inBand = !!faixa && income > faixa.ate && income <= faixa.fim;
           if (!near(got, exp, 1) && !(inBand && near(got, tax, 1))) {
-            add(s, inBand ? 'info' : 'aviso', 'ir', `IRRF: pela tabela de ${s.comp > '2026-12' ? '2026 (a mais recente no app)' : s.comp.slice(0, 4)} sobre a base de ${money(s.baseIR)}, o imposto seria ${money(exp)}${red ? ` (já com a redução de ${money(red)} da Lei 15.270/2025)` : ''}; o recibo desconta ${money(got)} (diferença de ${money(got - exp)}).${inBand ? ' A redução depende do total de rendimentos tributáveis do mês, que o recibo não mostra: o valor é uma estimativa.' : ''}`);
+            add(s, inBand ? 'info' : 'aviso', 'ir', `IRRF: pela tabela que vale desde ${mesBR(tableFor(TAB.ir, s.comp).from)} sobre a base de ${money(s.baseIR)}, o imposto seria ${money(exp)}${red ? ` (já com a redução de ${money(red)} da Lei 15.270/2025)` : ''}; o recibo desconta ${money(got)} (diferença de ${money(got - exp)}).${inBand ? ' A redução depende do total de rendimentos tributáveis do mês, que o recibo não mostra: o valor é uma estimativa.' : ''}`);
           }
         }
       }
@@ -232,9 +247,9 @@
         const dedD = s.items.filter((i) => i.d > 0 && RE_DEDUCT.test(norm(i.desc))).reduce((a, i) => a + i.d, 0);
         const resid = r2(s.totV - s.baseIR - nonTax - timeD - dedD - prevTotal);
         if (Math.abs(resid) > 1) {
-          const k = Math.round(resid / DEP_IR);
-          const why = k >= 1 && k <= 8 && near(resid, k * DEP_IR, 1) ? ` Parece a dedução de ${k} dependente${k > 1 ? 's' : ''} (${money(DEP_IR)} cada).`
-            : near(resid, SIMPLIFICADO, 1) ? ' Parece o desconto simplificado mensal (R$ 607,20).' : '';
+          const { dep = 0, simplificado = 0 } = tableFor(TAB.ir, s.comp || '') || {}, k = dep ? Math.round(resid / dep) : 0;
+          const why = k >= 1 && k <= 8 && near(resid, k * dep, 1) ? ` Parece a dedução de ${k} dependente${k > 1 ? 's' : ''} (${money(dep)} cada).`
+            : simplificado && near(resid, simplificado, 1) ? ` Parece o desconto simplificado mensal (${money(simplificado)}).` : '';
           if (resid > 0) add(s, 'info', 'baseir', `Base do IR: ${money(resid)} a menos do que o app esperava (vencimentos menos verbas isentas, previdência e descontos de horas).${why || ' Confira se é dedução de dependente, pensão alimentícia ou previdência complementar.'}`);
           else add(s, 'info', 'baseir', `Base do IR: ${money(-resid)} a mais do que o app esperava. Alguma verba que o app achou isenta (vale, auxílio, diária) pode estar sendo tributada; confira com o RH.`);
         }
@@ -246,7 +261,7 @@
           if (it.ref > 0 && it.ref <= 30) { const exp = r2(s.basePrev * it.ref / 100); if (!near(exp, it.d, 0.05)) add(s, 'aviso', 'prev', `${label(it)}: ${numBR(it.ref)}% da base de previdência (${money(s.basePrev)}) dá ${money(exp)}, mas o recibo desconta ${money(it.d)}.`); }
         } else if (s.comp) {
           const exp = inssTax(s.basePrev, s.comp);
-          if (exp != null && !near(exp, it.d, 0.1)) add(s, 'aviso', 'prev', `INSS: pela tabela progressiva de ${s.comp.slice(0, 4)} sobre ${money(Math.min(s.basePrev, tableFor(INSS_TABLES, s.comp).rows.at(-1)[0]))}, o desconto seria ${money(exp)}; o recibo desconta ${money(it.d)}.`);
+          if (exp != null && !near(exp, it.d, 0.1)) add(s, 'aviso', 'prev', `INSS: pela tabela progressiva que vale desde ${mesBR(tableFor(TAB.inss, s.comp).from)} sobre ${money(Math.min(s.basePrev, tableFor(TAB.inss, s.comp).rows.at(-1)[0]))}, o desconto seria ${money(exp)}; o recibo desconta ${money(it.d)}.`);
         }
       }
       // FGTS
@@ -378,7 +393,7 @@
     return list.sort((a, b) => b.soma - a.soma).slice(0, max).map((x) => x.k);
   }
 
-  const API = { parsePage, analyze, liqChange, irTax, irReduction, inssTax, compOf };
+  const API = { parsePage, analyze, liqChange, irTax, irReduction, inssTax, compOf, usarTabelas, tabelas: () => TAB, tabelasPadrao: TABELAS_PADRAO };
   Object.assign(API, { serie, variaveis });
   if (typeof window !== 'undefined') window.CA_FOLHA = API;
   if (typeof module !== 'undefined') module.exports = API;

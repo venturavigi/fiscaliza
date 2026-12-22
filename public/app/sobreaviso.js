@@ -61,7 +61,7 @@ const Legenda = ({ editando }) => html`<div class="vs-sob-legenda">
   ${editando ? html`<span class="muted">Clique num dia ou arraste para marcar vários.</span>` : ''}</div>`;
 
 async function baixarExcel(mes, linhas, feriados) {
-  const { montarXLSX } = await import('./planilha.js?v=1');
+  const { montarXLSX } = await import('./planilha.js?v=2');
   const bytes = montarXLSX([{ nome: 'Sobreaviso ' + mes.slice(5, 7) + '-' + mes.slice(0, 4),
     colunas: [{ t: 'Servidor', l: 28 }, { t: 'Dias de sobreaviso', l: 50 }, { t: 'Horas no mês', l: 16 }],
     linhas: linhas.map((i) => [nomeDe(i), i.dias.map(dois).join(', '), horasDe(i.dias, mes, feriados) + ' h']) }]);

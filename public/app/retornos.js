@@ -1,8 +1,13 @@
 /* Aba Retornos: a planilha de controle, com a Situação calculada todo dia. A linha fica vermelha só quando atrasa. */
 import { html, useState, S, q, carregarBase, tentar, confirmar, useDados, Autor, Janela, Campo, SeletorEquipe, Etiqueta, veTudo, equipesGravaveis,
   hojeISO, somaDias, dataBR, nomePessoa, CampoEndereco, LinkMapa, BotoesEquipe, CampoData, pessoasVisiveis } from './base.js?v=8';
+import { camposExtras, CamposExtras } from './ajustes.js?v=1';
+import { textoDosCampos } from './ajustes-regras.js?v=1';
 import { situacao, ordenarRetornos, lerPlanilha } from './regras.js?v=4';
 
+/* Observação da tabela, com os campos extras na frente; e o texto em que a busca procura. */
+const comExtras = (r) => [textoDosCampos(camposExtras('retornos'), r.extras), r.observacao].filter(Boolean).join(' · ');
+const textoBusca = (r) => [r.estabelecimento, r.endereco, comExtras(r)].join(' ');
 const mudou = () => dispatchEvent(new Event('vs-retornos-mudou'));
 
 /* Apaga um retorno, depois de confirmar. Devolve true quando apagou. */
@@ -26,12 +31,13 @@ function FormRetorno({ r, onFechar }) {
   const minhas = equipesGravaveis();
   const [f, set] = useState({
     estabelecimento: r.estabelecimento || '', endereco: r.endereco || '', data_vistoria: r.data_vistoria || hojeISO(), dias_retorno: r.dias_retorno ?? 30,
-    observacao: r.observacao || '', equipe_id: r.equipe_id || S.perfil?.equipe_id || minhas[0]?.id || '', fiscal_id: r.id ? r.fiscal_id : (r.fiscal_id ?? S.user.id),
+    observacao: r.observacao || '', extras: r.extras || {}, equipe_id: r.equipe_id || S.perfil?.equipe_id || minhas[0]?.id || '', fiscal_id: r.id ? r.fiscal_id : (r.fiscal_id ?? S.user.id),
   });
   const retorno = f.data_vistoria && f.dias_retorno !== '' ? somaDias(f.data_vistoria, Number(f.dias_retorno) + (r.id && r.dias_extra != null ? r.dias_extra : S.diasExtra)) : '';
   const salvar = async (e) => {
     e.preventDefault();
     const d = { ...f, estabelecimento: f.estabelecimento.trim(), endereco: f.endereco.trim(), dias_retorno: Number(f.dias_retorno) };
+    if (!camposExtras('retornos').length) delete d.extras;
     if (r.anterior_id && !r.id) d.anterior_id = r.anterior_id;
     await tentar(() => q(r.id ? S.sb.from('retornos').update(d).eq('id', r.id) : S.sb.from('retornos').insert(d)), 'Retorno salvo.');
     mudou(); onFechar();
@@ -47,6 +53,7 @@ function FormRetorno({ r, onFechar }) {
         <${Campo} rotulo="Equipe">${veTudo() ? html`<${SeletorEquipe} valor=${f.equipe_id} onTroca=${(v) => set({ ...f, equipe_id: v })} />` : html`<div><${Etiqueta} equipeId=${f.equipe_id} /></div>`}<//>
         <${Campo} rotulo="Fiscal responsável"><${Fiscais} equipeId=${f.equipe_id} valor=${f.fiscal_id} onTroca=${(v) => set({ ...f, fiscal_id: v })} /><//>
       </div>
+      <${CamposExtras} tabela="retornos" valor=${f.extras} onTroca=${(v) => set({ ...f, extras: v })} />
       <${Campo} rotulo="Observação"><textarea rows="3" maxlength="2000" value=${f.observacao} onInput=${(e) => set({ ...f, observacao: e.target.value })}></textarea><//>
       ${r.id ? html`<p class="note"><${Autor} r=${r} /></p>` : ''}
       <div class="vs-acoes">${r.id ? html`<button type="button" class="danger-btn esq" onClick=${apagar}>Apagar</button>` : ''}
@@ -62,7 +69,7 @@ function Concluir({ r, onFechar }) {
     await tentar(async () => {
       await q(S.sb.from('retornos').update({ concluido_em: data }).eq('id', r.id));
       if (novo) await q(S.sb.from('retornos').insert({ estabelecimento: r.estabelecimento, endereco: r.endereco, data_vistoria: data, dias_retorno: Number(dias),
-        observacao: obs.trim(), equipe_id: r.equipe_id, fiscal_id: r.fiscal_id, anterior_id: r.id }));
+        observacao: obs.trim(), equipe_id: r.equipe_id, fiscal_id: r.fiscal_id, anterior_id: r.id, ...(camposExtras('retornos').length ? { extras: r.extras || {} } : {}) }));
     }, novo ? 'Retorno concluído e novo prazo lançado.' : 'Retorno concluído.');
     mudou(); onFechar();
   };
@@ -127,7 +134,7 @@ function DiasExtra() {
 function Historico({ eq, busca, onAbrir }) {
   const [sel, setSel] = useState(new Set()), [limite, setLimite] = useState(100);
   const { dados, erro } = useDados(() => q(S.sb.from('retornos').select('*').not('concluido_em', 'is', null).order('concluido_em', { ascending: false }).limit(3000)), ['retornos']);
-  const casa = (r) => !busca || (r.estabelecimento + ' ' + r.endereco + ' ' + r.observacao).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().includes(busca);
+  const casa = (r) => !busca || textoBusca(r).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().includes(busca);
   const lista = (dados || []).filter((r) => (!eq || r.equipe_id === eq) && casa(r));
   const marcar = (id, v) => { const n = new Set(sel); v ? n.add(id) : n.delete(id); setSel(n); };
   const todos = lista.length > 0 && lista.every((r) => sel.has(r.id));
@@ -154,7 +161,7 @@ function Historico({ eq, busca, onAbrir }) {
           <td class="est"><${Cel} t=${r.estabelecimento} /></td><td class="end"><${Cel} t=${r.endereco}><${LinkMapa} endereco=${r.endereco} /><//></td>
           <td class="c">${dataBR(r.data_vistoria)}</td><td class="c">${dataBR(r.data_retorno)}</td><td class="c">${dataBR(r.concluido_em)}</td>
           <td class="eq"><${Etiqueta} equipeId=${r.equipe_id} />${r.fiscal_id ? html`<br /><small>${nomePessoa(r.fiscal_id)}</small>` : ''}</td>
-          <td class="obs"><${Cel} t=${r.observacao} /></td>
+          <td class="obs"><${Cel} t=${comExtras(r)} /></td>
           <td class="acoes"><button onClick=${() => reabrir(r)}>Reabrir</button> <${BotaoX} rotulo=${'Excluir do histórico ' + r.estabelecimento} onClick=${() => apagar([r.id])} /></td>
         </tr>`)}
       </tbody></table></div>
@@ -168,7 +175,7 @@ export function Retornos() {
   const [form, setForm] = useState(null), [concluir, setConcluir] = useState(null), [imp, setImp] = useState(false);
   const { dados, erro } = useDados(() => q(S.sb.from('retornos').select('*').is('concluido_em', null).order('data_retorno').limit(2000)), ['retornos']);
   const t = busca.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
-  const casa = (r) => !t || (r.estabelecimento + ' ' + r.endereco + ' ' + r.observacao).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().includes(t);
+  const casa = (r) => !t || textoBusca(r).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().includes(t);
   const lista = ordenarRetornos((dados || []).filter((r) => (!eq || r.equipe_id === eq) && casa(r)), hoje);
   const atrasados = lista.filter((r) => situacao(r, hoje).atraso).length;
   const semana = lista.filter((r) => { const s = situacao(r, hoje); return !s.feito && !s.atraso && s.dias >= -7; }).length;
@@ -205,7 +212,7 @@ export function Retornos() {
             <td>${s.atraso ? html`<select class="vs-estado" value=${r.em_contato ? 'contato' : 'atrasado'} onChange=${(e) => estado(r, e.target.value === 'contato')} title="Mudar a situação">
               <option value="atrasado">${'Atrasado há ' + s.dias + (s.dias === 1 ? ' dia' : ' dias')}</option><option value="contato">Em contato</option></select>` : s.texto}</td>
             <td class="eq"><${Etiqueta} equipeId=${r.equipe_id} />${r.fiscal_id ? html`<br /><small>${nomePessoa(r.fiscal_id)}</small>` : ''}</td>
-            <td class="obs"><${Cel} t=${r.observacao} /></td>
+            <td class="obs"><${Cel} t=${comExtras(r)} /></td>
             <td class="acoes">${s.feito ? html`<button onClick=${() => reabrir(r)}>Reabrir</button>` : html`<button onClick=${() => setConcluir(r)}>Concluir</button>`} <${BotaoX} rotulo=${'Apagar o retorno de ' + r.estabelecimento} onClick=${() => apagarRetorno(r).catch(() => {})} /></td>
           </tr>`; })}
         </tbody></table></div>
