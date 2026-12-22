@@ -1,11 +1,16 @@
-/* Calendário (mês e ano, no estilo do Google Calendário): feriados nacionais, municipais e pontos facultativos.
+/* Calendário (mês e ano, no estilo do Google Calendário): feriados nacionais, municipais, pontos facultativos e os agendamentos da Agenda
+   (cada pessoa vê só os que já vê lá: quem separa é o banco).
    A Coordenação e o Administrador incluem à mão ou enviando o arquivo da Prefeitura (lido aqui mesmo, no navegador). */
-import { html, useState, useEffect, useRef, podeModerar, confirmar, CampoData, Janela, dataBR, toast, msgErro, comProgresso, hojeISO, iso, deISO, difDias } from './base.js?v=9';
+import { html, useState, useEffect, useRef, S, q, useDados, equipe, podeModerar, confirmar, CampoData, Janela, dataBR, toast, msgErro, comProgresso, hojeISO, iso, deISO, difDias } from './base.js?v=9';
 import { feriadosDoPeriodo, adicionarFeriados, alternarFeriado, tirarFeriados } from './feriados.js?v=4';
 import { conferirFeriados, lerFeriados } from './feriados-regras.js?v=1';
+import { FormAgendamento } from './agenda.js?v=17';
 import { lerArquivo } from './ler-arquivo.js?v=3';
 
 const TIPOS = { nacional: 'Feriados nacionais', feriado: 'Feriados municipais e outros', facultativo: 'Pontos facultativos' };
+const MAX_NO_DIA = 3; // agendamentos mostrados em cada dia; os outros ficam em "+N"
+const equipesDe = (a) => (a.equipes?.length ? a.equipes : [a.equipe_id]);
+const quantos = (n) => `${n} ${n === 1 ? 'agendamento' : 'agendamentos'}`;
 const TIPO = { nacional: 'Feriado nacional', feriado: 'Feriado municipal ou outro', facultativo: 'Ponto facultativo' };
 const ACEITOS = '.pdf,.docx,.odt,.doc,.rtf,.txt,.csv,.html,.htm,.xlsx,.ods,.xls';
 const LETRAS = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'], CURTOS = ['dom.', 'seg.', 'ter.', 'qua.', 'qui.', 'sex.', 'sáb.'];
@@ -19,16 +24,33 @@ function diasDaGrade(mes, semanas) {
   return Array.from({ length: n * 7 }, (_, i) => new Date(ini.getFullYear(), ini.getMonth(), ini.getDate() + i));
 }
 
-function MiniMes({ mes, porDia, hoje, escolhido, onDia, onTitulo }) {
+/* Um mês da vista do ano: o feriado colorido e um ponto nos dias com agendamento. */
+function MiniMes({ mes, porDia, agPorDia, hoje, onDia, onTitulo }) {
   return html`<div class="vs-gc-mini">
-    ${onTitulo ? html`<button type="button" class="vs-gc-mini-nome" onClick=${onTitulo}>${nomeMes(mes)}</button>` : ''}
+    <button type="button" class="vs-gc-mini-nome" onClick=${onTitulo}>${nomeMes(mes)}</button>
     <div class="vs-gc-mini-grade">${LETRAS.map((l) => html`<i>${l}</i>`)}
       ${diasDaGrade(mes, 6).map((d) => {
-        const s = iso(d), fora = d.getMonth() !== mes.getMonth(), f = fora ? null : porDia.get(s);
-        return fora && onTitulo ? html`<span></span>` : html`<button type="button" class=${(fora ? 'fora ' : '') + (s === hoje ? 'hoje ' : '') + (s === escolhido ? 'escolhido ' : '') + (f ? 't-' + f.tipo : '')}
-          title=${f ? f.nome : null} aria-label=${dataBR(s) + (f ? ', ' + f.nome : '')} onClick=${() => onDia(s)}>${d.getDate()}</button>`;
+        if (d.getMonth() !== mes.getMonth()) return html`<span></span>`;
+        const s = iso(d), f = porDia.get(s), n = agPorDia.get(s)?.length || 0, dica = [f?.nome, n && quantos(n)].filter(Boolean).join(', ');
+        return html`<button type="button" class=${(s === hoje ? 'hoje ' : '') + (n ? 'com-ag ' : '') + (f ? 't-' + f.tipo : '')}
+          title=${dica || null} aria-label=${dataBR(s) + (dica ? ', ' + dica : '')} onClick=${() => onDia(s)}>${d.getDate()}</button>`;
       })}</div>
   </div>`;
+}
+
+/* Um agendamento: hora e título, na cor da equipe. */
+const Agendado = ({ a, onAbrir }) => html`<button type="button" class="vs-gc-ag" style=${'--tag:' + (equipe(equipesDe(a)[0])?.cor || '#2563eb')}
+  title=${a.hora.slice(0, 5) + ' ' + a.titulo + (a.endereco ? '\n' + a.endereco : '')} onClick=${(e) => { e.stopPropagation(); onAbrir(a); }}><b>${a.hora.slice(0, 5)}</b> ${a.titulo}</button>`;
+
+/* Janela do dia: o feriado e todos os agendamentos. */
+function DiaAberto({ dia, feriado, lista, onFechar, onFeriado, onAgendamento, onNovo }) {
+  return html`<${Janela} titulo=${porExtenso(dia)} onFechar=${onFechar}>
+    ${feriado ? html`<button type="button" class=${'vs-gc-ev t-' + feriado.tipo} onClick=${onFeriado}>${feriado.nome}</button>` : ''}
+    <div class="vs-gc-dodia">${lista.map((a) => html`<div key=${a.id}><${Agendado} a=${a} onAbrir=${onAgendamento} />
+      <small class="muted">${[equipesDe(a).map((id) => equipe(id)?.nome).filter(Boolean).join(' + '), a.endereco].filter(Boolean).join(' · ')}</small></div>`)}
+      ${!lista.length ? html`<p class="muted">Nenhum agendamento neste dia.</p>` : ''}</div>
+    <div class="vs-linha vs-gc-botoes"><button type="button" onClick=${onFechar}>Fechar</button><button type="button" class="primary" onClick=${onNovo}>+ Agendar neste dia</button></div>
+  <//>`;
 }
 
 function Conferencia({ r, onFechar }) {
@@ -51,7 +73,7 @@ function Conferencia({ r, onFechar }) {
 
 export function Calendario() {
   const [mes, setMes] = useState(() => primeiroDia(new Date())), [modo, setModo] = useState('mes');
-  const [feriados, setFeriados] = useState([]), [ocultos, setOcultos] = useState([]), [aberto, setAberto] = useState(null), [resultado, setResultado] = useState(null);
+  const [feriados, setFeriados] = useState([]), [ocultos, setOcultos] = useState([]), [aberto, setAberto] = useState(null), [diaAberto, setDiaAberto] = useState(''), [form, setForm] = useState(null), [resultado, setResultado] = useState(null);
   const [dia, setDia] = useState(''), [nome, setNome] = useState(''), [tipo, setTipo] = useState('feriado'), [ocupado, setOcupado] = useState(false), [arrastando, setArrastando] = useState(false);
   const campoNome = useRef(null), campoArquivo = useRef(null), pode = podeModerar(), hoje = hojeISO(), ano = mes.getFullYear();
 
@@ -62,10 +84,18 @@ export function Calendario() {
     f(); addEventListener('vs-feriados-mudou', f); return () => removeEventListener('vs-feriados-mudou', f);
   }, [ano]);
 
+  // Os agendamentos do que está na tela (o ano, um trimestre por vez, para não passar do limite de linhas do banco).
+  const grade = diasDaGrade(mes), de = iso(grade[0]), ate = iso(grade[grade.length - 1]);
+  const { dados: agenda, erro: erroAgenda } = useDados(async () => {
+    const partes = modo === 'ano' ? [0, 3, 6, 9].map((m) => [iso(new Date(ano, m, 1)), iso(new Date(ano, m + 3, 0))]) : [[de, ate]];
+    return (await Promise.all(partes.map(([i, f]) => q(S.sb.from('agendamentos').select('*').gte('dia', i).lte('dia', f).order('hora'))))).flat();
+  }, ['agendamentos'], [modo, modo === 'ano' ? ano : de]);
+  const agPorDia = new Map();
+  if (!ocultos.includes('agenda')) for (const a of agenda || []) agPorDia.set(a.dia, [...(agPorDia.get(a.dia) || []), a]);
+
   const vistos = feriados.filter((f) => f.ativo && !ocultos.includes(f.tipo)), porDia = new Map(vistos.map((f) => [f.dia, f]));
   const irPara = (n) => setMes((d) => new Date(d.getFullYear() + (modo === 'ano' ? n : 0), d.getMonth() + (modo === 'ano' ? 0 : n), 1));
-  const escolher = (s) => { if (pode) setDia(s); const d = primeiroDia(deISO(s)); if (+d !== +mes) setMes(d); };
-  const clicarDia = (s) => { escolher(s); if (pode) campoNome.current?.focus({ preventScroll: matchMedia('(min-width:901px)').matches }); };
+  const clicarDia = (s) => { if (!pode || !matchMedia('(min-width:901px)').matches) return setDiaAberto(s); setDia(s); campoNome.current?.focus({ preventScroll: true }); };
   const proximos = vistos.filter((f) => f.dia >= hoje).slice(0, 5);
   const falta = (s) => { const n = difDias(s, hoje); return n === 0 ? 'hoje' : n === 1 ? 'amanhã' : `em ${n} dias`; };
 
@@ -100,7 +130,6 @@ export function Calendario() {
     } catch (e) { toast(msgErro(e)); } finally { setOcupado(false); if (campoArquivo.current) campoArquivo.current.value = ''; }
   };
 
-  const grade = diasDaGrade(mes);
   return html`<section class="panel vs-gc">
     <div class="vs-gc-topo">
       <button type="button" class="vs-gc-hoje" onClick=${() => setMes(primeiroDia(new Date()))}>Hoje</button>
@@ -109,6 +138,7 @@ export function Calendario() {
       <h2>${modo === 'ano' ? ano : `${nomeMes(mes)} de ${ano}`}</h2>
       <div class="vs-gc-modo" role="group" aria-label="Exibir">${[['mes', 'Mês'], ['ano', 'Ano']].map(([id, n]) => html`<button type="button" aria-pressed=${modo === id} onClick=${() => setModo(id)}>${n}</button>`)}</div>
     </div>
+    ${erroAgenda ? html`<p class="red">${erroAgenda}</p>` : ''}
     <div class="vs-gc-corpo">
       <aside class="vs-gc-lado">
         ${pode ? html`<form class="vs-gc-novo" onSubmit=${salvar}><h3>Incluir feriado</h3>
@@ -121,20 +151,25 @@ export function Calendario() {
           <h3>Feriados da Prefeitura</h3><p class="note">Envie o decreto ou a lista de feriados. O app inclui as datas que faltam.</p>
           <input ref=${campoArquivo} type="file" hidden accept=${ACEITOS} onChange=${(e) => importar(e.target.files[0])} />
           <button type="button" disabled=${ocupado} onClick=${() => campoArquivo.current.click()}>Enviar arquivo</button></div>` : ''}
-        ${modo === 'mes' ? html`<${MiniMes} mes=${mes} porDia=${porDia} hoje=${hoje} escolhido=${dia} onDia=${escolher} />` : ''}
-        <div class="vs-gc-tipos"><h3>Mostrar</h3>${Object.entries(TIPOS).map(([id, n]) => html`<label class=${'t-' + id}><input type="checkbox" checked=${!ocultos.includes(id)}
+        <div class="vs-gc-tipos"><h3>Mostrar</h3>${Object.entries({ agenda: 'Agendamentos', ...TIPOS }).map(([id, n]) => html`<label class=${'t-' + id}><input type="checkbox" checked=${!ocultos.includes(id)}
           onChange=${() => setOcultos((l) => (l.includes(id) ? l.filter((x) => x !== id) : [...l, id]))} />${n}</label>`)}</div>
         ${proximos.length ? html`<div class="vs-gc-prox"><h3>Próximos</h3>${proximos.map((f) => html`<button type="button" onClick=${() => { setMes(primeiroDia(deISO(f.dia))); setAberto(f); }}><i class=${'vs-gc-cor t-' + f.tipo}></i><span>${f.nome}<small>${dataBR(f.dia)}, ${falta(f.dia)}</small></span></button>`)}</div>` : ''}
       </aside>
-      ${modo === 'ano' ? html`<div class="vs-gc-ano">${Array.from({ length: 12 }, (_, i) => { const m = new Date(ano, i, 1); const abrir = () => { setMes(m); setModo('mes'); }; return html`<${MiniMes} key=${i} mes=${m} porDia=${porDia} hoje=${hoje} onTitulo=${abrir} onDia=${(s) => (porDia.has(s) ? setAberto(porDia.get(s)) : abrir())} />`; })}</div>`
+      ${modo === 'ano' ? html`<div class="vs-gc-ano">${Array.from({ length: 12 }, (_, i) => { const m = new Date(ano, i, 1); const abrir = () => { setMes(m); setModo('mes'); }; return html`<${MiniMes} key=${i} mes=${m} porDia=${porDia} agPorDia=${agPorDia} hoje=${hoje} onTitulo=${abrir} onDia=${setDiaAberto} />`; })}</div>`
         : html`<div class="vs-gc-mes" style=${`--semanas:${grade.length / 7}`}>
           ${grade.map((d, i) => {
-            const s = iso(d), f = porDia.get(s), fora = d.getMonth() !== mes.getMonth();
-            return html`<div key=${s} class=${'vs-gc-dia' + (fora ? ' fora' : '') + (s === hoje ? ' hoje' : '') + (s === dia ? ' escolhido' : '') + (pode ? ' pode' : '')} onClick=${() => clicarDia(s)}>
-              ${i < 7 ? html`<span class="vs-gc-sem">${CURTOS[i]}</span>` : ''}<span class="vs-gc-num">${d.getDate() === 1 ? `1 ${nomeMes(d).slice(0, 3).toLowerCase()}.` : d.getDate()}</span>
-              ${f ? html`<button type="button" class=${'vs-gc-ev t-' + f.tipo} title=${f.nome} onClick=${(e) => { e.stopPropagation(); setAberto(f); }}>${f.nome}</button>` : ''}</div>`;
+            const s = iso(d), f = porDia.get(s), ags = agPorDia.get(s) || [], corte = ags.length > MAX_NO_DIA ? MAX_NO_DIA - 1 : MAX_NO_DIA, fora = d.getMonth() !== mes.getMonth();
+            return html`<div key=${s} class=${'vs-gc-dia' + (fora ? ' fora' : '') + (s === hoje ? ' hoje' : '') + (s === dia ? ' escolhido' : '') + ' pode'} onClick=${() => clicarDia(s)}>
+              ${i < 7 ? html`<span class="vs-gc-sem">${CURTOS[i]}</span>` : ''}<button type="button" class="vs-gc-num" title="Ver o dia" onClick=${(e) => { e.stopPropagation(); setDiaAberto(s); }}>${d.getDate() === 1 ? `1 ${nomeMes(d).slice(0, 3).toLowerCase()}.` : d.getDate()}</button>
+              ${f ? html`<button type="button" class=${'vs-gc-ev t-' + f.tipo} title=${f.nome} onClick=${(e) => { e.stopPropagation(); setAberto(f); }}>${f.nome}</button>` : ''}
+              ${ags.slice(0, corte).map((a) => html`<${Agendado} key=${a.id} a=${a} onAbrir=${setForm} />`)}
+              ${ags.length > corte ? html`<button type="button" class="vs-gc-mais" onClick=${(e) => { e.stopPropagation(); setDiaAberto(s); }}>+${ags.length - corte} mais</button>` : ''}
+              ${ags.length ? html`<small class="vs-gc-qtd">${ags.length}</small>` : ''}</div>`;
           })}</div>`}
     </div>
+    ${diaAberto ? html`<${DiaAberto} dia=${diaAberto} feriado=${porDia.get(diaAberto)} lista=${agPorDia.get(diaAberto) || []} onFechar=${() => setDiaAberto('')}
+      onFeriado=${() => { setAberto(porDia.get(diaAberto)); setDiaAberto(''); }} onAgendamento=${(a) => { setDiaAberto(''); setForm(a); }} onNovo=${() => { setForm({ dia: diaAberto }); setDiaAberto(''); }} />` : ''}
+    ${form ? html`<${FormAgendamento} ag=${form} onFechar=${() => setForm(null)} />` : ''}
     ${aberto ? html`<${Janela} titulo=${aberto.nome} onFechar=${() => setAberto(null)}>
       <p class="vs-gc-det"><i class=${'vs-gc-cor t-' + aberto.tipo}></i>${TIPO[aberto.tipo]}</p><p>${porExtenso(aberto.dia)}</p>
       <p class="note">${aberto.tipo === 'facultativo' ? 'Não conta como feriado nas horas do Sobreaviso.' : 'Conta como 24 horas no Sobreaviso.'}</p>
