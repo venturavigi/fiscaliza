@@ -2,11 +2,11 @@
    de cada uma. Leitura e guia em consultas-regras.js; banco em supabase/transparencia-consultas.sql. */
 import { html, useState, useEffect, useMemo, S, q, tentar, confirmar, toast, msgErro, quandoBR, dataBR, hojeISO, Janela, Campo, comProgresso } from './base.js?v=9';
 import { reais, curto, nomeIgual } from './transparencia-regras.js?v=1';
-import { GUIA, consulta, lerConsulta, sugerirGrafico, agrupar, reconhecer, temPessoas, filtroDoArquivo } from './consultas-regras.js?v=2';
+import { PORTAL, GUIA, consulta, lerConsulta, sugerirGrafico, agrupar, reconhecer, temPessoas, filtroDoArquivo } from './consultas-regras.js?v=2';
 import { conferirDocumentos, envioRepetido } from './diario-transp-regras.js?v=1';
 import { doDiario } from './transparencia-diario.js?v=1';
 import { contasDoMunicipio } from './transparencia-contas.js?v=2';
-import { contratosDoDiario, linhasDaTabela } from './transparencia-contratos.js?v=2';
+import { linhasDaTabela } from './transparencia-contratos.js?v=2';
 import { n, administrador, marcaDe, Quadro, Cartoes, Barras, baixarExcel } from './transparencia-pecas.js?v=2';
 import { IconeBaixar } from './icone-baixar.js?v=1';
 
@@ -53,20 +53,17 @@ const SITUACAO = { tem: ['baixo', 'Tem'], velho: ['medio', 'Atualizar'], falta: 
 export function Documentos({ envios, tabelas, onEnviar }) {
   const [auto, setAuto] = useState({}), adm = administrador();
   useEffect(() => { let vivo = true; const por = (k) => [(v) => vivo && setAuto((a) => ({ ...a, [k]: v })), () => vivo && setAuto((a) => ({ ...a, [k]: false }))];
-    doDiario().then(...por('diario')); contasDoMunicipio(hojeISO()).then(...por('contas')); contratosDoDiario().then(...por('contratos')); return () => { vivo = false; }; }, [tabelas]);
-  const d = conferirDocumentos({ envios, tabelas, hoje: hojeISO() }), Selo = ({ s, em, leve }) => html`<span class=${'vs-risco ' + (leve && s === 'falta' ? 'nada' : SITUACAO[s][0])} title=${em ? 'Enviado ' + quandoBR(em) : null}>${SITUACAO[s][1]}</span>`;
-  const s = auto.diario ? auto.diario.situacao : null, semTexto = s?.tipos.reduce((x, t) => x + t.sem_texto, 0) || 0, espera = s?.tipos.reduce((x, t) => x + t.esperando, 0) || 0, firm = auto.contratos ? auto.contratos.filter((x) => x.tipo === 'Contrato') : [], semValor = firm.filter((x) => !x.valor).length, r = auto.contas ? auto.contas.anos[0] : null;
+    doDiario().then(...por('diario')); contasDoMunicipio(hojeISO()).then(...por('contas')); return () => { vivo = false; }; }, [tabelas]);
+  const d = conferirDocumentos({ envios, tabelas, hoje: hojeISO() }), Selo = ({ s, em }) => html`<span class=${'vs-risco ' + SITUACAO[s][0]} title=${em ? 'Enviado ' + quandoBR(em) : null}>${SITUACAO[s][1]}</span>`;
+  const s = auto.diario ? auto.diario.situacao : null, semTexto = s?.tipos.reduce((x, t) => x + t.sem_texto, 0) || 0, espera = s?.tipos.reduce((x, t) => x + t.esperando, 0) || 0, r = auto.contas ? auto.contas.anos[0] : null;
   const linha = (nome, ok, texto) => html`<li><span class=${'vs-risco ' + (ok == null ? 'nada' : ok ? 'baixo' : 'medio')}>${ok == null ? 'Conferindo' : ok ? 'Em dia' : 'Incompleto'}</span><div><b>${nome}</b><p class="note">${texto}</p></div></li>`;
-  return html`<${Quadro} largo titulo="O que o app já tem e o que falta">
-      <div class="vs-fato-medidor"><b>${n(d.tem)}</b> <span>de ${n(d.total)} documentos em dia${d.velhos ? `, ${n(d.velhos)} para atualizar` : ''}${d.faltam ? `, ${n(d.faltam)} faltando` : ''}</span><span class="trilho"><i style=${`width:${(d.tem / d.total) * 100}%`}></i></span></div>
-      <h5>O app busca sozinho</h5><ul class="vs-tr-docs">
+  const pendentes = d.velhos + d.faltam;
+  return html`<${Quadro} largo titulo="Arquivos para enviar">
+      <div class="vs-fato-medidor"><b>${n(d.tem)}</b> <span>de ${n(d.total)} em dia. ${pendentes ? `${pendentes === 1 ? 'Falta 1 arquivo' : `Faltam ${n(pendentes)} arquivos`}.` : 'Nada para enviar agora.'}</span><span class="trilho"><i style=${`width:${(d.tem / d.total) * 100}%`}></i></span></div>
+      <ul class="vs-tr-docs">${d.arquivos.map((x) => html`<li><${Selo} s=${x.situacao} em=${x.em} /><div><b>${x.nome}</b>${x.em ? html` <small class="muted">enviado ${quandoBR(x.em)}</small>` : ''}<p class="note">${x.para}</p>${x.situacao === 'tem' ? '' : html`<span class="acoes"><a href=${PORTAL + x.slug} target="_blank" rel="noopener noreferrer">Abrir no portal</a>${adm ? html`<button type="button" class="link-btn" onClick=${() => onEnviar(x.categoria ? '' : x.slug)}>Enviar arquivo</button>` : ''}</span>`}</div></li>`)}</ul><//>
+    <${Quadro} largo titulo="O app busca sozinho" nota="Não precisa enviar nada: contas do município, Saúde, orçamento, pessoal, licitações, preços e a lista de contratos."><ul class="vs-tr-docs">
         ${linha('Contas do município (Tesouro Nacional)', auto.contas === undefined ? null : !!auto.contas, r ? `Até o ${r.bimestre}º bimestre de ${r.ano}, o relatório mais novo. ${auto.contas.anos.length} anos.` : auto.contas === false ? 'O site do Tesouro não respondeu agora.' : '')}
-        ${linha('Diário Oficial dos Municípios', auto.diario === undefined ? null : !!s && s.dias >= 360 && !espera && !semTexto, s ? `${s.desde ? `De ${dataBR(s.desde)} a ${dataBR(s.ate)}, ${n(s.dias)} de 365 dias.` : 'Nenhum dia guardado ainda.'} ${s.tipos.map((t) => `${t.nome}: ${n(t.n)}`).join(', ')}.${espera ? ` ${n(espera)} ainda não lida(s).` : ''}${semTexto ? ` ${n(semTexto)} sem texto: o arquivo não abriu.` : ''}` : auto.diario === false ? 'Não deu para ler agora.' : '')}
-        ${linha('Contratos com valor', auto.contratos === undefined ? null : !semValor, auto.contratos ? `${n(firm.length)} contratos, ${n(semValor)} sem o valor.${semValor ? ' A planilha "Contratos e aditivos" completa.' : ''}` : '')}</ul>
-      <h5>Pagamentos: Ordem Cronológica</h5><p class="note">Alimenta "A receber" e "Pagamentos". São quatro arquivos por entidade e ano. Do ano corrente, vale atualizar todo mês.</p>
-      <div class="scroll"><table class="vs-tab vs-tr-matriz"><thead><tr><th>Entidade</th><th>Ano</th>${d.ordem[0].celulas.map((c) => html`<th>${c.nome}</th>`)}</tr></thead><tbody>${d.ordem.map((o) => html`<tr><td>${o.entidade}</td><td>${o.ano}</td>${o.celulas.map((c) => html`<td><${Selo} s=${c.situacao} em=${c.em} leve=${o.ano < Number(hojeISO().slice(0, 4))} />${c.em ? html`<br /><small class="muted">${dataBR(c.em.slice(0, 10))}</small>` : ''}</td>`)}</tr>`)}</tbody></table></div>
-      <h5>Planilhas que melhoram a análise</h5><ul class="vs-tr-docs">${d.planilhas.map((x) => { const c = consulta(x.slug); return html`<li><${Selo} s=${x.situacao} em=${x.em} leve=${x.peso > 1} /><div><b>${c.nome}</b>${x.em ? html` <small class="muted">${x.ano}, enviada ${quandoBR(x.em)}</small>` : ''}<p class="note">${x.para}</p>${x.situacao === 'tem' ? '' : html`<span class="acoes"><a href=${c.link} target="_blank" rel="noopener noreferrer">Abrir no portal</a>${adm ? html`<button type="button" class="link-btn" onClick=${() => onEnviar(x.slug)}>Enviar planilha</button>` : ''}</span>`}</div></li>`; })}</ul>
-      <p class="note">Vermelho faz falta agora. Cinza é um complemento.</p><//>`;
+        ${linha('Diário Oficial dos Municípios', auto.diario === undefined ? null : !!s && s.dias >= 360 && !espera && !semTexto, s ? `${s.desde ? `De ${dataBR(s.desde)} a ${dataBR(s.ate)}, ${n(s.dias)} de 365 dias.` : 'Nenhum dia guardado ainda.'} ${s.tipos.map((t) => `${t.nome}: ${n(t.n)}`).join(', ')}.${espera ? ` ${n(espera)} ainda não lida(s).` : ''}${semTexto ? ` ${n(semTexto)} sem texto: o arquivo não abriu.` : ''}` : auto.diario === false ? 'Não deu para ler agora.' : '')}</ul><//>`;
 }
 
 /* Uma tabela guardada: somas, gráfico à escolha, busca, ordem e Excel. */
@@ -94,11 +91,11 @@ function Tabela({ t, onFechar }) {
 export function Guia({ tabelas, erro, onEnviar }) {
   const [aberta, setAberta] = useState(null), adm = administrador();
   const apagar = async (t) => { if (await confirmar(`Apagar do banco "${consulta(t.consulta)?.nome || t.consulta}, ${t.ano}, ${t.entidade}"?`, { ok: 'Apagar', danger: true })) tentar(() => q(S.sb.rpc('transp_tabela_apagar', { p_tabela: t.id })), 'Tabela apagada.').catch(() => {}); };
-  return html`<${Quadro} largo titulo="Outras consultas do portal" nota="Contas do município, Saúde e Contratos se atualizam sozinhos. As consultas abaixo pedem a verificação contra robôs, então uma pessoa precisa salvar o arquivo.">
+  return html`<details class="vs-tr-opcionais"><summary>Opcionais: outras consultas do portal</summary><${Quadro} largo titulo="Só quando você precisar" nota="Nada daqui é cobrado. O portal pede a verificação contra robôs, então uma pessoa precisa salvar o arquivo.">
       <ol class="vs-tr-passos"><li>Clique em <b>Abrir no portal</b>, na consulta que você quer.</li><li>Escolha a entidade e o ano e clique em <b>Consultar</b>. Se aparecer a verificação, marque a caixa.</li><li>Clique no desenho da <b>impressora</b>, embaixo da tabela, e escolha <b>XLSX</b> ou <b>CSV</b>.</li>${adm ? html`<li>Volte aqui e clique em <b>Enviar planilha</b>, na mesma consulta. O app confere de qual consulta é o arquivo e mostra as primeiras linhas antes de salvar.</li>` : html`<li>Entregue o arquivo ao Administrador, que é quem envia.</li>`}</ol>
       ${erro ? html`<p class="red">${erro}</p>` : ''}<//>
     <div class="vs-fatos-grade">${GUIA.map((g) => html`<${Quadro} titulo=${g.grupo}><ul class="vs-tr-guia">${g.itens.map((x) => { const l = (tabelas || []).filter((t) => t.consulta === x.slug); return html`<li><b>${x.nome}</b><p class="note">${x.para}</p>
         <div class="acoes"><a href=${x.link} target="_blank" rel="noopener noreferrer">Abrir no portal</a>${adm && x.so !== 'link' && tabelas ? html`<button type="button" class="link-btn" onClick=${() => onEnviar(x.slug)}>Enviar planilha</button>` : ''}</div>
         ${l.map((t) => html`<div class="enviada"><button type="button" onClick=${() => setAberta(t)}>Ver ${t.ano}${l.some((y) => y.entidade !== t.entidade) ? ', ' + t.entidade : ''}</button><small class="muted">${n(t.linhas)} linha(s), ${quandoBR(t.criado_em)}</small>${adm ? html`<button type="button" class="link-btn" onClick=${() => apagar(t)}>Apagar</button>` : ''}</div>`)}</li>`; })}</ul><//>`)}</div>
-    ${aberta ? html`<${Tabela} t=${aberta} onFechar=${() => setAberta(null)} />` : ''}`;
+    </details>${aberta ? html`<${Tabela} t=${aberta} onFechar=${() => setAberta(null)} />` : ''}`;
 }

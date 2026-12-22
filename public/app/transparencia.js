@@ -10,7 +10,7 @@ import { Contratos, EmpresaContratada } from './transparencia-contratos.js?v=2';
 import { Guia, Documentos, ConferirConsulta } from './transparencia-consultas.js?v=2';
 import { Orcamento, Pessoal, Licitacoes, Precos, SaudeNumero } from './transparencia-diario.js?v=1';
 import { reconhecer } from './consultas-regras.js?v=2';
-import { envioRepetido } from './diario-transp-regras.js?v=1';
+import { envioRepetido, foraDosTotais } from './diario-transp-regras.js?v=1';
 import { IconeBaixar } from './icone-baixar.js?v=1';
 
 const PORTAL = 'https://indaial.atende.net/transparencia/item/';
@@ -174,7 +174,7 @@ function Arquivos({ envios, uso }) {
     ${adm ? html`<${Quadro} largo titulo="Pagamentos: como atualizar" nota="Alimenta as telas A receber e Pagamentos. O portal pede uma verificação contra robôs a cada consulta, por isso o app não consegue buscar sozinho.">
       <ol class="vs-tr-passos"><li>Abra a <a href=${PORTAL + TELAS.ordem} target="_blank" rel="noopener noreferrer">${TIPOS.ordem}</a> no portal.</li>
         <li>Escolha a entidade, a categoria e o ano. Deixe "Listar apenas a Pagar" desmarcado e clique em <b>Consultar</b>.</li>
-        <li>Clique no desenho da <b>impressora</b>, embaixo da tabela, e salve o PDF.</li><li>Repita para as quatro categorias (bens, locações, serviços e obras) e, se quiser, para outras entidades, como o Fundo Municipal de Saúde.</li><li>Envie todos os PDFs de uma vez, no botão lá do alto.</li></ol><//>
+        <li>Clique no desenho da <b>impressora</b>, embaixo da tabela, e salve o PDF.</li><li>São <b>4 PDFs por mês</b>: bens e serviços, do Município e do Fundo Municipal de Saúde. Locações, obras e anos anteriores são opcionais; sem eles, o total aparece como parcial.</li><li>Envie todos os PDFs de uma vez, no botão lá do alto.</li></ol><//>
     ${uso ? html`<${Quadro} largo titulo="Espaço usado"><div class="vs-fato-medidor"><b>${mb(uso.bytes)}</b> <span>de ${mb(uso.limite)}</span><span class="trilho"><i style=${`width:${pc}%${pc > 85 ? ';background:#dc2626' : ''}`}></i></span><small>${pc > 85 ? 'Está perto do limite. Ao chegar nele, o app não aceita mais arquivos até você apagar algum.' : 'Ao chegar no limite, o app avisa e não salva mais nada, sem apagar o que já está guardado.'}</small></div><//>` : ''}
     <${Quadro} largo titulo="Arquivos de pagamentos enviados">${!envios.length ? html`<p class="vs-vazio">Nenhum arquivo enviado.</p>` : html`<div class="scroll"><table class="vs-tab"><thead><tr><th>Tela do portal</th><th>Entidade</th><th>Ano</th><th>Categoria</th><th class="num">Linhas</th><th>Enviado</th><th></th></tr></thead><tbody>
       ${envios.map((e) => html`<tr key=${e.id}><td>${TIPOS[e.tipo]}</td><td>${e.entidade}</td><td>${e.ano}</td><td>${e.categoria || '-'}</td><td class="num">${n(e.linhas)}</td><td>${quandoBR(e.criado_em)}, por ${nomePessoa(e.criado_por)}</td><td><button type="button" class="link-btn" onClick=${() => apagar(e)}>Apagar</button></td></tr>`)}</tbody></table></div>`}<//>
@@ -182,9 +182,6 @@ function Arquivos({ envios, uso }) {
     <${Guia} tabelas=${tabelas} erro="" onEnviar=${escolher} />
     ${lidos ? html`<${Conferir} lidos=${lidos} envios=${envios} uso=${uso} onFechar=${() => setLidos(null)} />` : fila.length ? html`<${ConferirConsulta} key=${fila.length + fila[0].arquivo.name} ...${fila[0]} tabelas=${tabelas} onFechar=${() => setFila(fila.slice(1))} />` : ''}`;
 }
-/* Categorias que ainda não foram enviadas de cada entidade e ano: sem elas, os totais ficam menores do que são. */
-const faltando = (envios, entidade) => { const g = {}; for (const e of envios) if (e.tipo === 'ordem' && (!entidade || e.entidade === entidade)) (g[`${e.entidade}, ${e.ano}`] ||= new Set()).add(e.categoria);
-  return Object.entries(g).map(([k, s]) => [k, CATEGORIAS.filter((c) => !s.has(c))]).filter(([, f]) => f.length); };
 
 /* ---------- a aba ---------- */
 export function Transparencia() {
@@ -204,8 +201,8 @@ export function Transparencia() {
   if (!st) return html`<div class="panel vs-tr">${erro ? html`<p class="red">${erro}</p>` : html`<p class="vs-vazio">Carregando…</p>`}</div>`;
   const vazio = !st.envios.length, atual = parte || (vazio ? 'contas' : 'receber');
   const partes = [['receber', 'A receber'], ['pagos', 'Pagamentos'], ['contas', 'Contas do município'], ['orcamento', 'Orçamento'], ['pessoal', 'Pessoal'], ['saude', 'Saúde'], ['contratos', 'Contratos'], ['licitacoes', 'Licitações'], ['precos', 'Preços'], ['arquivos', 'Buscar no portal']];
-  const TITULOS = { contas: ['Contas do município', 'Tesouro Nacional, Siconfi.'], saude: ['Saúde', 'Tesouro Nacional e Diário Oficial dos Municípios.'], orcamento: ['Mudanças no orçamento', 'Decretos do Diário Oficial dos Municípios.'], pessoal: ['Movimento de pessoal', 'Portarias e decretos do Diário Oficial dos Municípios.'], contratos: ['Contratos', 'Diário Oficial dos Municípios, PNCP e Portal da Transparência.'], licitacoes: ['Licitações', 'Diário Oficial dos Municípios e PNCP.'], precos: ['Preços', 'O que a Prefeitura paga por item, no Diário Oficial dos Municípios.'], arquivos: ['Buscar no portal', 'O que o app tem, o que falta e onde buscar.'] }, [titulo, fonte] = TITULOS[atual] || ['Pagamentos da Prefeitura', 'Portal da Transparência de Indaial.'];
-  const faltam = faltando(st.envios, entidade), doPortal = atual === 'receber' || atual === 'pagos', entidades = [...new Set(st.envios.map((e) => e.entidade))].sort();
+  const TITULOS = { contas: ['Contas do município', 'Tesouro Nacional, Siconfi.'], saude: ['Saúde', 'Tesouro Nacional e Diário Oficial dos Municípios.'], orcamento: ['Mudanças no orçamento', 'Decretos do Diário Oficial dos Municípios.'], pessoal: ['Movimento de pessoal', 'Portarias e decretos do Diário Oficial dos Municípios.'], contratos: ['Contratos', 'Diário Oficial dos Municípios, PNCP e Portal da Transparência.'], licitacoes: ['Licitações', 'Diário Oficial dos Municípios e PNCP.'], precos: ['Preços', 'O que a Prefeitura paga por item, no Diário Oficial dos Municípios.'], arquivos: ['Buscar no portal', '4 arquivos por mês e os contratos a cada 3 meses. O resto é opcional.'] }, [titulo, fonte] = TITULOS[atual] || ['Pagamentos da Prefeitura', 'Portal da Transparência de Indaial.'];
+  const doPortal = atual === 'receber' || atual === 'pagos', faltam = doPortal ? foraDosTotais(st.envios, { entidade, ano: atual === 'pagos' ? st.ano : null }) : [], entidades = [...new Set(st.envios.map((e) => e.entidade))].sort();
   const datas = st.envios.filter((e) => (atual === 'pagos' ? true : e.tipo !== 'pagamento') && (!entidade || e.entidade === entidade)).map((e) => e.criado_em).sort(), velho = datas.length ? difDias(hojeISO(), datas[0]) : 0;
   return html`<div class="panel vs-tr">
     <div class="vs-cab"><div><h2>${titulo}</h2><p class="note">${fonte}${datas.length && doPortal ? ` Dados enviados ao app em ${dataBR(datas[0])}${dataBR(datas.at(-1)) !== dataBR(datas[0]) ? ' a ' + dataBR(datas.at(-1)) : ''}.` : ''}</p></div>
@@ -213,7 +210,7 @@ export function Transparencia() {
     ${erro ? html`<p class="red">${erro}</p>` : ''}
     <div class="vs-fatos-abas" role="group" aria-label="Partes">${partes.map(([id, nome]) => html`<button type="button" class=${id === atual ? 'ativo' : ''} aria-pressed=${id === atual} onClick=${() => setParte(id)}>${nome}${id === 'saude' ? html` <${SaudeNumero} />` : ''}</button>`)}</div>
       ${velho > 15 && atual === 'receber' ? html`<p class="vs-emp-novo">Estes dados são de ${n(velho)} dias atrás. Uma conta que aparece vencida pode já ter sido paga.</p>` : ''}
-      ${doPortal && faltam.length ? html`<p class="note"><b>Totais incompletos.</b> Falta enviar: ${faltam.map(([k, f]) => `${k} (${f.map((c) => c.split(' - ')[1]).join(', ')})`).join('; ')}.</p>` : ''}
+      ${doPortal && faltam.length ? html`<p class="vs-emp-novo"><b>Total parcial.</b> Não entram na soma: ${faltam.join('; ')}.</p>` : ''}
       ${atual === 'contas' ? html`<${Contas} />` : atual === 'saude' ? html`<${Saude} onAbrir=${setEmpresa} />` : atual === 'contratos' ? html`<${Contratos} onAbrir=${setEmpresa} />` : atual === 'licitacoes' ? html`<${Licitacoes} onAbrir=${setEmpresa} />` : atual === 'precos' ? html`<${Precos} onAbrir=${setEmpresa} />` : atual === 'orcamento' ? html`<${Orcamento} />` : atual === 'pessoal' ? html`<${Pessoal} />` : atual === 'arquivos' ? html`<${Arquivos} envios=${st.envios} uso=${st.uso} />` : vazio ? html`<p class="vs-vazio">Ainda não há dados. ${administrador() ? 'Envie os arquivos em "Buscar no portal".' : 'O Administrador precisa enviar os arquivos do portal.'}</p>`
         : atual === 'receber' ? html`<${AReceber} p=${st.p} entidade=${entidade} onAbrir=${setCredor} />` : html`<${Pagos} p=${st.p} ano=${st.ano} entidade=${entidade} onAno=${setAno} onAbrir=${setCredor} />`}
     ${empresa ? html`<${EmpresaContratada} key=${empresa.chave} e=${empresa} onFechar=${() => setEmpresa(null)} />` : ''}

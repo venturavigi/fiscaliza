@@ -72,18 +72,25 @@ export function juntarContratos(diario, portal) {
 }
 
 /* ---------- o que o app tem e o que falta ---------- */
-const ENTIDADES = [['Município', /^MUNICIPIO DE INDAIAL/], ['Fundo Municipal de Saúde', /FUNDO MUNICIPAL DE SAUDE/]], CAT = [['I - Fornecimento de Bens', 'Bens'], ['II - Locações', 'Locações'], ['III - Prestação de Serviços', 'Serviços'], ['IV - Realização de Obras', 'Obras']];
-/* As planilhas que melhoram a análise, da mais importante para a menos. */
-export const DESEJADAS = [['contratos-e-seus-aditivos', 'Valor e fim de cada contrato. O Diário Oficial quase nunca publica o valor.', 1], ['restos-a-pagar', 'As dívidas de anos anteriores, que não aparecem em "A receber".', 1], ['empenho-emitido', 'Quanto já está reservado para cada empresa.', 2], ['despesas-com-pessoal', 'Quanto custam as nomeações que aparecem em "Pessoal".', 2], ['relacao-de-funcionarios', 'Quantos servidores há por cargo e setor, para comparar com as entradas e saídas.', 2], ['obras', 'O andamento das obras contratadas.', 2], ['tributos-arrecadados', 'O detalhe dos impostos do ano.', 2], ['valores-entregues-pela-uniao', 'Os repasses da União mês a mês.', 2], ['transf-terceiros-convenios-com-repasse', 'O dinheiro passado a associações e entidades.', 2]];
-const DIAS_VELHO = 30;
-/* → { ordem: [{ entidade, ano, celulas: [{ categoria, nome, situacao, em }] }], planilhas: [{ slug, para, peso, situacao, em, ano }], tem, total, velhos }. Situação: 'tem', 'velho' ou 'falta'. */
+const ENTIDADES = [['Município', /^MUNICIPIO DE INDAIAL/], ['Fundo Municipal de Saúde', /FUNDO MUNICIPAL DE SAUDE/]];
+/* Só o combinado com o dono conta como necessário: bens e serviços, das duas entidades, todo mês, e os contratos a cada 3 meses. Locações, obras, anos anteriores e as outras consultas são opcionais e nunca aparecem como falta. */
+const TODO_MES = [['I - Fornecimento de Bens', 'bens'], ['III - Prestação de Serviços', 'serviços']];
+/* → { arquivos: [{ slug, nome, para, entidade?, categoria?, situacao, em }], tem, velhos, faltam, total }. Situação: 'tem', 'velho' ou 'falta'. */
 export function conferirDocumentos({ envios, tabelas, hoje }) {
-  const ano = Number(hoje.slice(0, 4)), dias = (em) => Math.round((Date.parse(hoje) - Date.parse(String(em).slice(0, 10))) / 864e5), situacao = (x, doAno) => (!x ? 'falta' : doAno === ano && dias(x.criado_em) > DIAS_VELHO ? 'velho' : 'tem');
-  const outras = [...new Set(envios.filter((e) => e.tipo === 'ordem').map((e) => e.entidade))].filter((e) => !ENTIDADES.some(([, r]) => r.test(nomeIgual(e)))).map((e) => [e, { test: (x) => x === nomeIgual(e) }]);
-  const ordem = [...ENTIDADES, ...outras].flatMap(([entidade, r]) => [ano, ano - 1].map((a) => ({ entidade, ano: a, celulas: CAT.map(([categoria, nome]) => { const x = envios.find((e) => e.tipo === 'ordem' && e.ano === a && e.categoria === categoria && r.test(nomeIgual(e.entidade))); return { categoria, nome, situacao: situacao(x, a), em: x?.criado_em || null }; }) })));
-  const planilhas = DESEJADAS.map(([slug, para, peso]) => { const x = tabelas.filter((t) => t.consulta === slug).sort((a, b) => b.ano - a.ano || (a.criado_em < b.criado_em ? 1 : -1))[0], s = !x ? 'falta' : x.ano < ano || dias(x.criado_em) > DIAS_VELHO * 3 ? 'velho' : 'tem'; return { slug, para, peso, situacao: s, em: x?.criado_em || null, ano: x?.ano || ano }; });
-  const todos = [...ordem.flatMap((o) => o.celulas), ...planilhas], conta = (s) => todos.filter((x) => x.situacao === s).length;
-  return { ordem, planilhas, tem: conta('tem'), velhos: conta('velho'), faltam: conta('falta'), total: todos.length };
+  const ano = Number(hoje.slice(0, 4)), ver = (x, dias) => ({ em: x?.criado_em || null, situacao: !x ? 'falta' : x.ano < ano || Math.round((Date.parse(hoje) - Date.parse(String(x.criado_em).slice(0, 10))) / 864e5) > dias ? 'velho' : 'tem' });
+  const arquivos = ENTIDADES.flatMap(([entidade, r]) => TODO_MES.map(([categoria, nome]) => ({ slug: 'ordem-cronologica-para-pagamento', nome: `Pagamentos de ${nome}, ${entidade}`, para: 'Todo mês.', entidade, categoria, ...ver(envios.find((e) => e.tipo === 'ordem' && e.ano === ano && e.categoria === categoria && r.test(nomeIgual(e.entidade))), 31) })));
+  const contratos = tabelas.filter((t) => t.consulta === 'contratos-e-seus-aditivos').sort((a, b) => b.ano - a.ano || (a.criado_em < b.criado_em ? 1 : -1))[0];
+  arquivos.push({ slug: 'contratos-e-seus-aditivos', nome: 'Contratos e aditivos', para: 'A cada 3 meses. Traz o valor e o fim de cada contrato, que o Diário Oficial quase nunca publica.', ...ver(contratos, 92) });
+  const conta = (s) => arquivos.filter((x) => x.situacao === s).length;
+  return { arquivos, tem: conta('tem'), velhos: conta('velho'), faltam: conta('falta'), total: arquivos.length };
+}
+/* O que não entra nos totais dos pagamentos: as categorias não enviadas de cada entidade e ano e a entidade principal sem nenhum envio. → ['Município, 2026: locações e obras', …] */
+export function foraDosTotais(envios, { entidade = '', ano = null } = {}) {
+  const curto = (c) => ({ I: 'bens', II: 'locações', III: 'serviços', IV: 'obras' })[c.split(' - ')[0]], g = new Map();
+  for (const e of envios) if (e.tipo === 'ordem' && (!entidade || e.entidade === entidade) && (!ano || e.ano === ano)) { const k = nomeIgual(e.entidade) + '|' + e.ano; if (!g.has(k)) g.set(k, { nome: `${ENTIDADES.find(([, r]) => r.test(nomeIgual(e.entidade)))?.[0] || e.entidade}, ${e.ano}`, tem: new Set() }); g.get(k).tem.add(curto(e.categoria)); }
+  if (!g.size) return [];
+  const l = [...g.values()].map((x) => [x.nome, ['bens', 'locações', 'serviços', 'obras'].filter((c) => !x.tem.has(c))]).filter(([, f]) => f.length).map(([nome, f]) => `${nome}: ${f.length > 1 ? f.slice(0, -1).join(', ') + ' e ' + f.at(-1) : f[0]}`);
+  return entidade ? l : [...l, ...ENTIDADES.filter(([, r]) => !envios.some((e) => r.test(nomeIgual(e.entidade)))).map(([nome]) => `${nome}: tudo`)];
 }
 
 /* O arquivo já foi enviado? novo: { chave, marca }; guardados: [{ chave, marca, … }]. → { igual } o mesmo lugar com o mesmo conteúdo, { outro } o mesmo conteúdo em outro lugar, { antes } outro conteúdo no mesmo lugar. */

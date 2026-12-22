@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { extrair, ehSaude, valorDe, lerItens, linhasPdf, fornecedor, precisaOriginal } from '../supabase/functions/diario-dados/diario-dados.js';
-import { orcamento, pessoal, licitacoes, juntarContratos, contratosDaPlanilha, conferirDocumentos, envioRepetido, novidadesSaude, DESEJADAS } from '../public/app/diario-transp-regras.js';
+import { orcamento, pessoal, licitacoes, juntarContratos, contratosDaPlanilha, conferirDocumentos, envioRepetido, foraDosTotais, novidadesSaude } from '../public/app/diario-transp-regras.js';
 import { GUIA, consulta, lerConsulta, reconhecer, temPessoas, filtroDoArquivo } from '../public/app/consultas-regras.js';
 import { lerPublicacao } from '../public/app/contratos-regras.js';
 
@@ -86,10 +86,12 @@ test('contrato no Diário e na planilha do portal conta uma vez, com o que cada 
 
 test('o que o app tem, o que falta e o envio repetido', () => {
   const env = (categoria, ano, criado_em, entidade = 'MUNICIPIO DE INDAIAL') => ({ tipo: 'ordem', entidade, ano, categoria, criado_em });
-  const vazio = conferirDocumentos({ envios: [], tabelas: [], hoje: '2026-12-22' }); assert.deepEqual([vazio.tem, vazio.faltam, vazio.total], [0, 16 + DESEJADAS.length, 16 + DESEJADAS.length]);
-  const d = conferirDocumentos({ envios: [env('I - Fornecimento de Bens', 2026, '2026-12-20'), env('II - Locações', 2026, '2026-10-01'), env('II - Locações', 2025, '2026-01-01'), env('II - Locações', 2026, '2026-12-20', 'FUNDAÇÃO X')], tabelas: [{ consulta: 'restos-a-pagar', ano: 2025, criado_em: '2026-12-20' }], hoje: '2026-12-22' });
-  assert.deepEqual(d.ordem[0].celulas.map((c) => c.situacao), ['tem', 'velho', 'falta', 'falta']); assert.equal(d.ordem[1].celulas[1].situacao, 'tem', 'ano fechado não envelhece'); assert.equal(d.ordem.length, 6);
-  assert.equal(d.planilhas.find((x) => x.slug === 'restos-a-pagar').situacao, 'velho'); for (const [slug] of DESEJADAS) assert.ok(consulta(slug)?.link, slug);
+  const vazio = conferirDocumentos({ envios: [], tabelas: [], hoje: '2026-12-22' }); assert.deepEqual([vazio.tem, vazio.faltam, vazio.total], [0, 5, 5]); for (const x of vazio.arquivos) assert.ok(x.categoria || consulta(x.slug)?.link, x.slug);
+  const B = 'I - Fornecimento de Bens', L = 'II - Locações', P = 'III - Prestação de Serviços', F = 'FUNDO MUNICIPAL DE SAÚDE', envios = [env(B, 2026, '2026-12-20'), env(P, 2026, '2026-10-01'), env(L, 2025, '2026-01-01'), env(B, 2025, '2026-12-20', F)];
+  const d = conferirDocumentos({ envios, tabelas: [{ consulta: 'contratos-e-seus-aditivos', ano: 2026, criado_em: '2026-10-05' }, { consulta: 'obras', ano: 2020, criado_em: '2020-01-01' }], hoje: '2026-12-22' });
+  assert.deepEqual(d.arquivos.map((x) => x.situacao), ['tem', 'velho', 'falta', 'falta', 'tem'], 'opcional e ano anterior não contam como falta');
+  assert.deepEqual(foraDosTotais(envios), ['Município, 2026: locações e obras', 'Município, 2025: bens, serviços e obras', 'Fundo Municipal de Saúde, 2025: locações, serviços e obras']);
+  assert.deepEqual(foraDosTotais(envios.slice(0, 2), { ano: 2026 }), ['Município, 2026: locações e obras', 'Fundo Municipal de Saúde: tudo']); assert.deepEqual(foraDosTotais([]), []); assert.deepEqual(foraDosTotais(envios, { entidade: F }).length, 1);
   const g = [{ chave: 'a', marca: '1' }, { chave: 'b', marca: '2' }, { chave: 'c', marca: null }];
   assert.ok(envioRepetido({ chave: 'a', marca: '1' }, g).igual); assert.equal(envioRepetido({ chave: 'z', marca: '2' }, g).outro.chave, 'b'); assert.ok(envioRepetido({ chave: 'a', marca: '9' }, g).antes); assert.ok(envioRepetido({ chave: 'c', marca: '9' }, g).antes); assert.deepEqual(envioRepetido({ chave: 'z', marca: '9' }, g), {});
   const n = [{ id: 5, d: '2026-12-20' }, { id: 3, d: '2026-11-01' }]; assert.equal(novidadesSaude(n, 0, '2026-12-22').length, 1); assert.equal(novidadesSaude(n, 5, '2026-12-22').length, 0); assert.equal(novidadesSaude(n, 2, '2026-12-22').length, 2);
