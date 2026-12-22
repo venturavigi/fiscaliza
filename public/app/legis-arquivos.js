@@ -7,7 +7,8 @@ import { html, abrirDoArmazenamento, useState, useEffect, useRef, S, q, tentar, 
 import { lerArquivo, classificar, ehNorma, AREAS, TIPOS_DOC } from './ler-arquivo.js?v=3';
 import { ajustes } from './ajustes.js?v=3';
 import { lerNorma, decodificar } from './legis-texto.js?v=3';
-import { gravarNorma } from './legislacao.js?v=22';
+import { gravarNorma } from './legislacao.js?v=23';
+import { IconeBaixar } from './icone-baixar.js?v=1';
 
 const LIMITE = 25 * 1024 * 1024;
 const COLUNAS = 'id,nome,pasta,caminho,tamanho,tipo,criado_por,criado_em,area,tipo_doc,titulo,norma_id,norma:norma_id(id,tipo,numero,ano,data,ementa)';
@@ -169,7 +170,7 @@ function Linha({ a, trecho, palavras, marcado, onMarcar, onAbrir, onBaixar, onAp
     <td class="num">${tamanho(Number(a.tamanho || 0))}</td>
     <td>${nomePessoa(a.criado_por)}<br /><small class="muted">${quandoBR(a.criado_em)}</small></td>
     <td class="acoes">${a.norma_id ? html`<a class="vs-ver-norma" href=${'#/legislacao/' + a.norma_id + (palavras?.trim() ? '?q=' + encodeURIComponent(palavras.trim()) : '')}>Ver norma</a>` : ''}
-      <button onClick=${onBaixar} title="Baixar o arquivo">Baixar</button>
+      <button onClick=${onBaixar} title="Baixar o arquivo"><${IconeBaixar} />Baixar</button>
       ${pode ? html`<button class="danger-btn" onClick=${onApagar} title="Apagar o arquivo">Apagar</button>` : ''}</td>
   </tr>`;
 }

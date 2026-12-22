@@ -4,7 +4,7 @@
 import { html, abrirDoArmazenamento, useState, useEffect, useRef, S, q, tentar, confirmar, useDados, Autor, Janela, Campo, veTudo, podeModerar, souAutor,
   dataBR, msgErro, toast } from './base.js?v=9';
 import { trechoHTML } from './regras.js?v=5';
-import { ArquivosLegislacao, SeletorArea, useAreas, areaDe, useBalao, resumoNorma, resumoDe, marcarTrecho } from './legis-arquivos.js?v=14';
+import { ArquivosLegislacao, SeletorArea, useAreas, areaDe, useBalao, resumoNorma, resumoDe, marcarTrecho } from './legis-arquivos.js?v=15';
 
 const ESFERAS = { federal: 'Federal', sc: 'Santa Catarina', municipal: 'Municipal' };
 const TIPOS = ['Lei', 'Lei Complementar', 'Decreto', 'Decreto-Lei', 'RDC', 'Resolução', 'Portaria', 'Instrução Normativa', 'Medida Provisória', 'Nota Técnica', 'Outro'];

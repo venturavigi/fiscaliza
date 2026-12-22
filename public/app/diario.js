@@ -6,6 +6,7 @@
      e abrir o site do Diário. Clicar numa publicação abre o documento inteiro. */
 export const PRIMEIRA_EDICAO = '2011-10-03';
 import { html, useState, useEffect, S, q, useDados, veTudo, toast, msgErro, dataBR, hojeISO, somaDias, Janela, quandoBR, nomePessoa, esc, souAutor, confirmar, tentar, CampoData } from './base.js?v=9';
+import { IconeBaixar } from './icone-baixar.js?v=1';
 
 export const PADRAO = 'Indaial';
 const SITE_DOE = 'https://portal.doe.sea.sc.gov.br/';
@@ -61,7 +62,7 @@ function Baixar({ ultima }) {
   return html`<div class="vs-doe-item-topo"><span class="vs-doe-rot">Baixar</span>
     <div class="vs-linha"><${CampoData} title="Dia da edição (desde 03/10/2011)" min=${PRIMEIRA_EDICAO} max=${hojeISO()} valor=${dia} onTroca=${(v) => v && buscar(v)} />
       ${ocupado ? html`<span class="muted">Procurando…</span>` : eds && !eds.length ? html`<span class="muted">Sem edição neste dia.</span>`
-      : (eds || []).map((e) => html`<a class="vs-btn" href=${e.pdf_url} target="_blank" rel="noopener noreferrer" download>⬇ Edição ${e.numero}${e.tipo && e.tipo !== 'Ordinária' ? ' (' + e.tipo + ')' : ''}</a>`)}</div>
+      : (eds || []).map((e) => html`<a class="vs-btn" href=${e.pdf_url} target="_blank" rel="noopener noreferrer" download><${IconeBaixar} />Edição ${e.numero}${e.tipo && e.tipo !== 'Ordinária' ? ' (' + e.tipo + ')' : ''}</a>`)}</div>
   </div>`;
 }
 

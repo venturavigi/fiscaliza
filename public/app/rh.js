@@ -11,6 +11,7 @@ import { baixarDOCX } from './rh-docx.js?v=3';
 import { textoDoModelo, modeloDeTexto } from './rh-importar.js?v=3';
 import { lerArquivo, extensao } from './ler-arquivo.js?v=3';
 import { useMeusDados, guardarDados, mascara } from './perfil.js?v=7';
+import { IconeBaixar } from './icone-baixar.js?v=1';
 
 const tipoInput = (c) => (c.tipo === 'data' ? 'date' : c.tipo === 'hora' ? 'time' : c.tipo === 'numero' ? 'number' : 'text');
 const CABECALHOS = { saude: 'Secretaria de Saúde (com rodapé da Vigilância)', prefeitura: 'Prefeitura de Indaial (brasão)', nenhum: 'Sem cabeçalho' };
@@ -111,8 +112,8 @@ function Documento({ modelo, dados, salvo, onVoltar, onDadosMudaram }) {
       <div class="vs-cab"><h2>${modelo.icone} ${modelo.nome}</h2><button class="link-btn" onClick=${onVoltar}>← Outros documentos</button></div>
       <p class="note">${docId ? 'Editando um documento de Meus documentos. ' : ''}Os campos com 👤 vêm dos seus dados. Confira, complete e clique em Gerar PDF. Para mudar o texto à mão, baixe em Word (.docx), que abre no Word, no LibreOffice e no Google Docs.</p>
       <${Formulario} modelo=${modelo} v=${v} set=${set} />
-      <div class="vs-acoes"><button disabled=${!!ocupado} onClick=${() => gerar('word')} title="Baixa o documento em Word (.docx) para editar">${ocupado === 'word' ? 'Gerando…' : '📝 Baixar em Word (editável)'}</button>
-        <button class="primary" disabled=${!!ocupado} onClick=${() => gerar('pdf')}>${ocupado === 'pdf' ? 'Gerando…' : docId ? '📄 Gerar PDF de novo' : '📄 Gerar PDF'}</button></div>
+      <div class="vs-acoes"><button disabled=${!!ocupado} onClick=${() => gerar('word')} title="Baixa o documento em Word (.docx) para editar">${ocupado === 'word' ? 'Gerando…' : html`<${IconeBaixar} />Baixar em Word (editável)`}</button>
+        <button class="primary" disabled=${!!ocupado} onClick=${() => gerar('pdf')}>${ocupado === 'pdf' ? 'Gerando…' : html`<${IconeBaixar} />${docId ? 'Gerar PDF de novo' : 'Gerar PDF'}`}</button></div>
     </div>
     <${Previa} cabecalho=${modelo.cabecalho} blocos=${blocos} />
   </div>`;
@@ -254,8 +255,8 @@ function MeusDocumentos({ modelos, onEditar }) {
     <tbody>${lista.map((d) => { const m = modelos.find((x) => String(x.id) === d.modelo);
       return html`<tr><td><b>${m?.icone || '📄'} ${d.modelo_nome}</b></td><td class="muted">${resumo(d) || '—'}</td>
         <td>${quandoBR(d.criado_em)}${d.atualizado_em && d.atualizado_em.slice(0, 16) !== d.criado_em.slice(0, 16) ? html`<br /><small class="muted">mudado ${quandoBR(d.atualizado_em)}</small>` : ''}</td>
-        <td class="acoes"><button onClick=${() => baixar(d)} title="Baixar o PDF">⬇ PDF</button>
-          <button onClick=${() => baixarWord(d)} title="Baixar em Word (.docx), para editar">⬇ Word</button>
+        <td class="acoes"><button onClick=${() => baixar(d)} title="Baixar o PDF"><${IconeBaixar} />PDF</button>
+          <button onClick=${() => baixarWord(d)} title="Baixar em Word (.docx), para editar"><${IconeBaixar} />Word</button>
           <button disabled=${!m} title=${m ? 'Abrir para mudar e gerar de novo' : 'O modelo deste documento foi apagado'} onClick=${() => onEditar(m, d)}>✏️ Editar</button>
           <button class="danger-btn" onClick=${() => apagar(d)}>Excluir</button></td></tr>`; })}</tbody></table>
   </div>`;
