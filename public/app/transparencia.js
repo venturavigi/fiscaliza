@@ -3,42 +3,16 @@
    As contas e a leitura do arquivo ficam em transparencia-regras.js; as somas vêm prontas do banco (supabase/transparencia.sql). */
 import { html, useState, useEffect, useRef, S, q, tentar, confirmar, toast, msgErro, quandoBR, dataBR, difDias, hojeISO, nomePessoa, Janela, Campo, comProgresso } from './base.js?v=9';
 import { TIPOS, CATEGORIAS, FAIXAS, nomeIgual, semaforo, lerTabela, interpretar, reais, curto, mesesDoAno, vencimentos, mesCurto } from './transparencia-regras.js?v=1';
-import { ultimoBimestre, endereco, ateMes, resumir, mudou, mudouTexto } from './siconfi-regras.js?v=1';
 import { empresas, Ficha } from './empresas-dados.js?v=4';
+import { n, mb, administrador, cnpjBR, Quadro, Cartoes, Barras, Legenda, Colunas, Sinal, baixarExcel } from './transparencia-pecas.js?v=1';
+import { Contas, Saude } from './transparencia-contas.js?v=1';
+import { Contratos, EmpresaContratada } from './transparencia-contratos.js?v=1';
+import { Guia } from './transparencia-consultas.js?v=1';
 import { IconeBaixar } from './icone-baixar.js?v=1';
 
 const PORTAL = 'https://indaial.atende.net/transparencia/item/';
 const TELAS = { ordem: 'ordem-cronologica-para-pagamento', a_pagar: 'empenhos-a-pagar', pagamento: 'pagamentos' };
-const n = (x) => Number(x || 0).toLocaleString('pt-BR'), mb = (b) => (b / 1048576).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' MB';
-const administrador = () => S.perfil?.nivel === 'administrador';
-const cnpjBR = (c) => (c ? c.replace(/^(.{2})(.{3})(.{3})(.{4})(.{2})$/, '$1.$2.$3/$4-$5') : '');
 const POR_LINHA = 300; // bytes por registro no banco: 281 medidos com um PDF real de 3.375 linhas, com folga
-
-/* ---------- peças ---------- */
-const Quadro = ({ titulo, nota, largo, linha, children }) => html`<section class=${'vs-fato' + (largo ? ' largo' : '') + (linha ? ' linha' : '')}><h4>${titulo}</h4>${nota ? html`<p class="note">${nota}</p>` : ''}${children}</section>`;
-const Cartoes = ({ itens }) => html`<div class="vs-emp-cartoes vs-tr-cartoes">${itens.map(([t, v, s, cor]) => html`<div><small>${t}</small><b class=${cor || ''}>${v}</b><small>${s}</small></div>`)}</div>`;
-/* Barras deitadas. Com `parte`, o pedaço vencido aparece em vermelho dentro da barra. */
-function Barras({ itens, cor = 'var(--s1)' }) {
-  const max = Math.max(1, ...itens.map((x) => x.v));
-  if (!itens.length) return html`<p class="vs-vazio">Nada para mostrar.</p>`;
-  return html`<ul class="vs-barras">${itens.map((x) => { const l = (v) => (v > 0 ? Math.max(0.6, (v / max) * 100) : 0) + '%', d = html`<span class="nome">${x.nome}</span><span class="valor">${x.rotulo ?? reais(x.v)}</span>
-      <span class="trilho vs-tr-trilho">${x.parte > 0 ? html`<i style=${`width:${l(x.parte)};background:#dc2626`}></i>` : ''}<i style=${`width:${l(x.v - (x.parte || 0))};background:${x.cor || cor}`}></i></span>`;
-    return html`<li title=${x.dica || null}>${x.ir ? html`<button type="button" onClick=${x.ir}>${d}</button>` : html`<div>${d}</div>`}</li>`; })}</ul>`;
-}
-const Legenda = ({ itens }) => html`<p class="vs-fato-legenda">${itens.map(([t, c]) => html`<span><i style=${'background:' + c}></i>${t}</span>`)}</p>`;
-/* Colunas em pé, uma ou duas séries: [{ nome, dica, v: [n, n] }]. */
-function Colunas({ itens, cores, rotulo = curto, aria }) {
-  const max = Math.max(1, ...itens.flatMap((x) => x.v));
-  return html`<div class="vs-tr-colunas" role="img" aria-label=${aria}>${itens.map((x) => html`<div title=${x.dica}><small>${x.v[0] ? rotulo(x.v[0]) : ''}</small>
-    <span>${x.v.map((v, i) => html`<i style=${`height:${v > 0 ? Math.max(2, (v / max) * 150) : 0}px;background:${x.cor || cores[i]}`}></i>`)}</span><b>${x.nome}</b></div>`)}</div>`;
-}
-const Sinal = ({ r }) => { const [c, t] = semaforo(r); return html`<span class=${'vs-risco ' + c}>${t}</span>`; };
-
-async function baixarExcel(nome, abas) {
-  const { montarXLSX } = await import('./planilha.js?v=2');
-  const l = document.createElement('a'); l.href = URL.createObjectURL(new Blob([montarXLSX(abas)], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
-  l.download = nome; document.body.appendChild(l); l.click(); l.remove(); setTimeout(() => URL.revokeObjectURL(l.href), 60000);
-}
 
 /* ---------- as contas de um credor ---------- */
 function Credor({ chave, onFechar }) {
@@ -119,52 +93,6 @@ function Pagos({ p, ano, entidade, onAno, onAbrir }) {
       ${meses.map((m) => html`<tr><td>${mesCurto(m.mes)}</td><td class="num">${reais(m.v)}</td>${temAntes ? html`<td class="num">${reais(m.antes)}</td>` : ''}<td class="num">${n(m.n)}</td><td class="num">${n(m.credores)}</td><td class="num">${m.prazo == null ? '-' : n(m.prazo) + ' dias'}</td></tr>`)}</tbody></table></div><//>`;
 }
 
-/* ---------- Contas do município (Siconfi) ---------- */
-const GUARDA = 'vs_siconfi_1', ANOS = 6;
-/* Os anos fechados quase não mudam: o resumo fica no aparelho por 30 dias, e o do ano corrente por 1 dia. */
-async function contasDoMunicipio(hoje) {
-  let guarda = {}; try { guarda = JSON.parse(localStorage.getItem(GUARDA)) || {}; } catch { /* sem armazenamento: busca de novo */ }
-  const baixar = async (u) => { const r = await fetch(u); if (!r.ok) throw new Error('O site do Tesouro Nacional (Siconfi) não respondeu. Tente de novo mais tarde.'); return (await r.json()).items || []; };
-  const pegar = async (ano, b, dias) => {
-    const k = ano + '-' + b, g = guarda[k]; if (g && Date.now() - g.em < dias * 864e5) return g.r;
-    try { const [a1, a2] = await Promise.all([baixar(endereco(ano, b, '01')), baixar(endereco(ano, b, '02'))]), r = resumir(ano, b, a1, a2); guarda[k] = { em: Date.now(), r }; return r; } catch (e) { if (g) return g.r; throw e instanceof TypeError ? new Error('Não consegui abrir o site do Tesouro Nacional (Siconfi). Confira a internet; no trabalho, a rede pode estar bloqueando.') : e; }
-  };
-  let { ano, bimestre } = ultimoBimestre(hoje), atual = null;
-  for (let i = 0; i < 4 && !atual; i++) { atual = await pegar(ano, bimestre, 1); if (!atual && --bimestre < 1) { ano--; bimestre = 6; } } // relatório ainda não entregue: usa o anterior
-  if (!atual) throw new Error('O Siconfi não tem relatório recente de Indaial.');
-  const anos = [atual];
-  for (let a = ano - 1; a > ano - ANOS; a--) { const r = await pegar(a, 6, 30); if (r) anos.push(r); }
-  const mesmoPeriodo = bimestre < 6 ? await pegar(ano - 1, bimestre, 30) : null;
-  try { localStorage.setItem(GUARDA, JSON.stringify(guarda)); } catch { /* cheio: só não guarda */ }
-  return { anos, mesmoPeriodo };
-}
-function Contas() {
-  const [st, setSt] = useState(null), [erro, setErro] = useState(''), [ano, setAno] = useState(null), [vez, setVez] = useState(0);
-  useEffect(() => { let vivo = true; setErro(''); comProgresso(contasDoMunicipio(hojeISO()), 'Lendo as contas no Siconfi…').then((x) => vivo && setSt(x), (e) => vivo && setErro(msgErro(e))); return () => { vivo = false; }; }, [vez]);
-  if (!st) return erro ? html`<p class="red">${erro}</p><p><button type="button" onClick=${() => setVez(vez + 1)}>Tentar de novo</button></p>` : html`<p class="vs-vazio">Lendo as contas do município no Tesouro Nacional…</p>`;
-  const { anos } = st, r = anos.find((x) => x.ano === ano) || anos[0], parcial = r.bimestre < 6, antes = parcial ? st.mesmoPeriodo : anos.find((x) => x.ano === r.ano - 1), nomeAno = (x) => x.ano + (x.bimestre < 6 ? ` até ${ateMes(x.bimestre)}` : '');
-  const periodo = parcial ? `janeiro a ${{ fev: 'fevereiro', abr: 'abril', jun: 'junho', ago: 'agosto', out: 'outubro' }[ateMes(r.bimestre)]} de ${r.ano}` : String(r.ano), contra = antes ? (parcial ? `mesmo período de ${antes.ano}` : String(antes.ano)) : '';
-  const nota = (a, b) => (antes && b > 0 ? `${mudouTexto(mudou(a, b))} sobre ${contra}` : ''), saldo = r.receita - r.despesa, velhos = [...anos].reverse(), cores = ['var(--s1)', 'var(--s-other)'];
-  const barras = (campo) => [...r[campo]].sort((a, b) => b.v - a.v).map((x) => { const y = antes?.[campo].find((z) => z.nome === x.nome)?.v, m = y ? mudouTexto(mudou(x.v, y)) : ''; return { nome: x.nome, v: x.v, rotulo: `${curto(x.v)}${m ? ` (${m})` : ''}`, dica: reais(x.v) + (y ? `\n${contra}: ${reais(y)}` : ''), cor: x.nome === 'Vigilância Sanitária' ? 'var(--s3)' : null }; });
-  const excel = () => baixarExcel('contas-do-municipio.xlsx', [{ nome: 'Ano a ano', colunas: [{ t: 'Período', l: 16 }, { t: 'Arrecadado', l: 20 }, { t: 'Gasto', l: 20 }, { t: 'Diferença', l: 20 }, { t: 'Pago', l: 20 }, { t: 'Vigilância Sanitária', l: 20 }], linhas: anos.map((x) => [nomeAno(x), reais(x.receita), reais(x.despesa), reais(x.receita - x.despesa), reais(x.pago), x.vigilancia == null ? '' : reais(x.vigilancia)]) },
-    ...[['Receita', 'fontes'], ['Despesa', 'gastos'], ['Áreas', 'areas'], ['Saúde', 'saude']].filter(([, c]) => r[c].length).map(([nome, c]) => ({ nome: `${nome} ${r.ano}`, colunas: [{ t: 'Item', l: 44 }, { t: nomeAno(r), l: 20 }, { t: contra || 'Antes', l: 24 }], linhas: r[c].map((x) => [x.nome, reais(x.v), reais(antes?.[c].find((z) => z.nome === x.nome)?.v)]) }))]).catch((e) => toast(msgErro(e)));
-  return html`<div class="vs-ruas-busca"><label class="vs-linha">Período <select value=${r.ano} onChange=${(e) => setAno(Number(e.target.value))}>${anos.map((x) => html`<option value=${x.ano} selected=${x === r}>${nomeAno(x)}</option>`)}</select></label><button type="button" onClick=${excel}><${IconeBaixar} />Excel</button></div>
-    <p class="note">Relatório que o município entrega ao Tesouro Nacional a cada dois meses (Siconfi). Aqui: ${periodo}${contra ? `, comparado com ${parcial ? 'o ' : ''}${contra}` : ''}, sem descontar a inflação.</p>
-    <${Cartoes} itens=${[['Arrecadado', curto(r.receita), nota(r.receita, antes?.receita)], ['Gasto', curto(r.despesa), nota(r.despesa, antes?.despesa)], [saldo < 0 ? 'Faltou' : 'Sobrou', curto(Math.abs(saldo)), 'arrecadado menos gasto', saldo < 0 ? 'red' : ''],
-      ['Gasto e ainda não pago', curto(r.despesa - r.pago), 'no fim do período'], ...(r.vigilancia == null ? [] : [['Vigilância Sanitária', curto(r.vigilancia), nota(r.vigilancia, antes?.vigilancia)]])]} />
-    <${Quadro} largo titulo="Arrecadado e gasto por ano"><${Legenda} itens=${[['Arrecadado', cores[0]], ['Gasto', cores[1]]]} /><${Colunas} aria="Arrecadado e gasto por ano" cores=${cores} itens=${velhos.map((x) => ({ nome: nomeAno(x), v: [x.receita, x.despesa], dica: `${nomeAno(x)}\nArrecadado: ${reais(x.receita)}\nGasto: ${reais(x.despesa)}` }))} /><//>
-    <div class="vs-fatos-grade">
-      <${Quadro} titulo="De onde veio o dinheiro"><${Barras} itens=${barras('fontes')} /><//>
-      <${Quadro} titulo="Em que foi gasto"><${Barras} itens=${barras('gastos')} /><//>
-      ${r.areas.length ? html`<${Quadro} titulo="Gasto por área"><${Barras} itens=${barras('areas')} /><//>` : ''}
-      <div>${r.saude.length ? html`<${Quadro} titulo="Dentro da Saúde"><${Barras} itens=${barras('saude')} /><//>` : ''}
-        ${velhos.some((x) => x.vigilancia) ? html`<${Quadro} largo titulo="Vigilância Sanitária por ano"><${Colunas} aria="Gasto com Vigilância Sanitária por ano" cores=${['var(--s3)']} itens=${velhos.map((x) => ({ nome: nomeAno(x), v: [x.vigilancia || 0], dica: `${nomeAno(x)}: ${reais(x.vigilancia)}` }))} /><//>` : ''}</div>
-    </div>
-    <${Quadro} largo titulo="Ano a ano"><div class="scroll"><table class="vs-tab"><thead><tr><th>Período</th><th class="num">Arrecadado</th><th class="num">Gasto</th><th class="num">Diferença</th><th class="num">Vigilância Sanitária</th></tr></thead><tbody>
-      ${anos.map((x) => html`<tr><td>${nomeAno(x)}</td><td class="num">${reais(x.receita)}</td><td class="num">${reais(x.despesa)}</td><td class=${'num' + (x.receita < x.despesa ? ' red' : '')}>${reais(x.receita - x.despesa)}</td><td class="num">${x.vigilancia == null ? '-' : reais(x.vigilancia)}</td></tr>`)}</tbody></table></div><//>
-    <p class="note">"Gasto" é a despesa liquidada: o serviço foi feito ou o material foi entregue, mesmo que ainda não tenha sido pago. Os totais incluem o que um órgão do município paga a outro, como a previdência dos servidores.</p>`;
-}
-
 /* ---------- Arquivos do portal (só o Administrador) ---------- */
 const chaveEnvio = (e) => [e.tipo, e.entidade.trim(), Number(e.ano), e.categoria || ''].join('|');
 const nomeEnvio = (e) => `${TIPOS[e.tipo]}, ${e.entidade}, ${e.ano}${e.categoria ? ', ' + e.categoria : ''}`;
@@ -220,7 +148,7 @@ function Arquivos({ envios, uso }) {
   };
   const apagar = async (e) => { if (await confirmar(`Apagar do banco "${nomeEnvio(e)}"? Para ter de novo, será preciso enviar o arquivo outra vez.`, { ok: 'Apagar', danger: true })) tentar(() => q(S.sb.rpc('transp_apagar', { p_envio: e.id })), 'Dados apagados.').catch(() => {}); };
   const pc = uso ? Math.min(100, (uso.bytes / uso.limite) * 100) : 0;
-  return html`<${Quadro} largo titulo="Como atualizar" nota="O portal pede uma verificação contra robôs a cada consulta, por isso o app não consegue buscar sozinho.">
+  return html`<${Quadro} largo titulo="Pagamentos: como atualizar" nota="Alimenta as telas A receber e Pagamentos. O portal pede uma verificação contra robôs a cada consulta, por isso o app não consegue buscar sozinho.">
       <ol class="vs-tr-passos"><li>Abra a <a href=${PORTAL + TELAS.ordem} target="_blank" rel="noopener noreferrer">${TIPOS.ordem}</a> no portal.</li>
         <li>Escolha a entidade, a categoria e o ano. Deixe "Listar apenas a Pagar" desmarcado e clique em <b>Consultar</b>.</li>
         <li>Clique no desenho da <b>impressora</b>, embaixo da tabela, e salve o PDF.</li><li>Repita para as quatro categorias (bens, locações, serviços e obras) e, se quiser, para outras entidades, como o Fundo Municipal de Saúde.</li><li>Envie todos os PDFs aqui, de uma vez.</li></ol>
@@ -228,7 +156,7 @@ function Arquivos({ envios, uso }) {
         <button type="button" class="primary" onClick=${() => campo.current.click()}>Enviar arquivos do portal</button> <span class="muted">ou arraste os arquivos para cá</span>
         <input ref=${campo} type="file" multiple hidden accept=".pdf,.csv,.txt,.xlsx,.ods,.xls,.html,.htm" onChange=${(e) => { const fs = [...e.target.files]; e.target.value = ''; abrir(fs); }} /></div><//>
     ${uso ? html`<${Quadro} largo titulo="Espaço usado"><div class="vs-fato-medidor"><b>${mb(uso.bytes)}</b> <span>de ${mb(uso.limite)}</span><span class="trilho"><i style=${`width:${pc}%${pc > 85 ? ';background:#dc2626' : ''}`}></i></span><small>${pc > 85 ? 'Está perto do limite. Ao chegar nele, o app não aceita mais arquivos até você apagar algum.' : 'Ao chegar no limite, o app avisa e não salva mais nada, sem apagar o que já está guardado.'}</small></div><//>` : ''}
-    <${Quadro} largo titulo="Arquivos enviados">${!envios.length ? html`<p class="vs-vazio">Nenhum arquivo enviado.</p>` : html`<div class="scroll"><table class="vs-tab"><thead><tr><th>Tela do portal</th><th>Entidade</th><th>Ano</th><th>Categoria</th><th class="num">Linhas</th><th>Enviado</th><th></th></tr></thead><tbody>
+    <${Quadro} largo titulo="Arquivos de pagamentos enviados">${!envios.length ? html`<p class="vs-vazio">Nenhum arquivo enviado.</p>` : html`<div class="scroll"><table class="vs-tab"><thead><tr><th>Tela do portal</th><th>Entidade</th><th>Ano</th><th>Categoria</th><th class="num">Linhas</th><th>Enviado</th><th></th></tr></thead><tbody>
       ${envios.map((e) => html`<tr key=${e.id}><td>${TIPOS[e.tipo]}</td><td>${e.entidade}</td><td>${e.ano}</td><td>${e.categoria || '-'}</td><td class="num">${n(e.linhas)}</td><td>${quandoBR(e.criado_em)}, por ${nomePessoa(e.criado_por)}</td><td><button type="button" class="link-btn" onClick=${() => apagar(e)}>Apagar</button></td></tr>`)}</tbody></table></div>`}<//>
     ${lidos ? html`<${Conferir} lidos=${lidos} envios=${envios} uso=${uso} onFechar=${() => setLidos(null)} />` : ''}`;
 }
@@ -238,7 +166,7 @@ const faltando = (envios, entidade) => { const g = {}; for (const e of envios) i
 
 /* ---------- a aba ---------- */
 export function Transparencia() {
-  const [parte, setParte] = useState(''), [entidade, setEntidade] = useState(''), [ano, setAno] = useState(new Date().getFullYear()), [st, setSt] = useState(null), [erro, setErro] = useState(''), [credor, setCredor] = useState('');
+  const [parte, setParte] = useState(''), [entidade, setEntidade] = useState(''), [ano, setAno] = useState(new Date().getFullYear()), [st, setSt] = useState(null), [erro, setErro] = useState(''), [credor, setCredor] = useState(''), [empresa, setEmpresa] = useState(null);
   useEffect(() => {
     let vivo = true;
     const f = async () => {
@@ -252,18 +180,21 @@ export function Transparencia() {
     f(); addEventListener('vs-mudou', f); return () => { vivo = false; removeEventListener('vs-mudou', f); };
   }, [entidade, ano]);
   if (!st) return html`<div class="panel vs-tr">${erro ? html`<p class="red">${erro}</p>` : html`<p class="vs-vazio">Carregando…</p>`}</div>`;
-  const partes = [['receber', 'A receber'], ['pagos', 'Pagamentos'], ['contas', 'Contas do município'], ...(administrador() ? [['arquivos', 'Arquivos do portal']] : [])];
-  const faltam = faltando(st.envios, entidade), vazio = !st.envios.length, atual = parte || (vazio ? (administrador() ? 'arquivos' : 'contas') : 'receber'), doPortal = atual === 'receber' || atual === 'pagos', entidades = [...new Set(st.envios.map((e) => e.entidade))].sort();
+  const vazio = !st.envios.length, atual = parte || (vazio ? 'contas' : 'receber');
+  const partes = [['receber', 'A receber'], ['pagos', 'Pagamentos'], ['contas', 'Contas do município'], ['saude', 'Saúde'], ['contratos', 'Contratos e licitações'], ['arquivos', 'Buscar no portal']];
+  const TITULOS = { contas: ['Contas do município', 'Tesouro Nacional, Siconfi.'], saude: ['Saúde', 'Tesouro Nacional e Diário Oficial dos Municípios.'], contratos: ['Contratos e licitações', 'Diário Oficial dos Municípios e PNCP.'], arquivos: ['Buscar no portal', 'O que o app não consegue buscar sozinho, com o link de cada consulta.'] }, [titulo, fonte] = TITULOS[atual] || ['Pagamentos da Prefeitura', 'Portal da Transparência de Indaial.'];
+  const faltam = faltando(st.envios, entidade), doPortal = atual === 'receber' || atual === 'pagos', entidades = [...new Set(st.envios.map((e) => e.entidade))].sort();
   const datas = st.envios.filter((e) => (atual === 'pagos' ? true : e.tipo !== 'pagamento') && (!entidade || e.entidade === entidade)).map((e) => e.criado_em).sort(), velho = datas.length ? difDias(hojeISO(), datas[0]) : 0;
   return html`<div class="panel vs-tr">
-    <div class="vs-cab"><div><h2>${atual === 'contas' ? 'Contas do município' : 'Pagamentos da Prefeitura'}</h2><p class="note">${atual === 'contas' ? 'Tesouro Nacional, Siconfi.' : 'Portal da Transparência de Indaial.'}${datas.length && doPortal ? ` Dados enviados ao app em ${dataBR(datas[0])}${dataBR(datas.at(-1)) !== dataBR(datas[0]) ? ' a ' + dataBR(datas.at(-1)) : ''}.` : ''}</p></div>
+    <div class="vs-cab"><div><h2>${titulo}</h2><p class="note">${fonte}${datas.length && doPortal ? ` Dados enviados ao app em ${dataBR(datas[0])}${dataBR(datas.at(-1)) !== dataBR(datas[0]) ? ' a ' + dataBR(datas.at(-1)) : ''}.` : ''}</p></div>
       ${entidades.length > 1 && doPortal ? html`<select aria-label="Entidade" value=${entidade} onChange=${(e) => setEntidade(e.target.value)}><option value="">Todas as entidades</option>${entidades.map((x) => html`<option value=${x}>${x}</option>`)}</select>` : ''}</div>
     ${erro ? html`<p class="red">${erro}</p>` : ''}
     <div class="vs-fatos-abas" role="group" aria-label="Partes">${partes.map(([id, nome]) => html`<button type="button" class=${id === atual ? 'ativo' : ''} aria-pressed=${id === atual} onClick=${() => setParte(id)}>${nome}</button>`)}</div>
       ${velho > 15 && atual === 'receber' ? html`<p class="vs-emp-novo">Estes dados são de ${n(velho)} dias atrás. Uma conta que aparece vencida pode já ter sido paga.</p>` : ''}
       ${doPortal && faltam.length ? html`<p class="note"><b>Totais incompletos.</b> Falta enviar: ${faltam.map(([k, f]) => `${k} (${f.map((c) => c.split(' - ')[1]).join(', ')})`).join('; ')}.</p>` : ''}
-      ${atual === 'contas' ? html`<${Contas} />` : atual === 'arquivos' ? html`<${Arquivos} envios=${st.envios} uso=${st.uso} />` : vazio ? html`<p class="vs-vazio">Ainda não há dados. ${administrador() ? 'Envie os arquivos em "Arquivos do portal".' : 'O Administrador precisa enviar os arquivos do portal.'}</p>`
+      ${atual === 'contas' ? html`<${Contas} />` : atual === 'saude' ? html`<${Saude} onAbrir=${setEmpresa} />` : atual === 'contratos' ? html`<${Contratos} onAbrir=${setEmpresa} />` : atual === 'arquivos' ? html`${administrador() ? html`<${Arquivos} envios=${st.envios} uso=${st.uso} />` : ''}<${Guia} />` : vazio ? html`<p class="vs-vazio">Ainda não há dados. ${administrador() ? 'Envie os arquivos em "Buscar no portal".' : 'O Administrador precisa enviar os arquivos do portal.'}</p>`
         : atual === 'receber' ? html`<${AReceber} p=${st.p} entidade=${entidade} onAbrir=${setCredor} />` : html`<${Pagos} p=${st.p} ano=${st.ano} entidade=${entidade} onAno=${setAno} onAbrir=${setCredor} />`}
+    ${empresa ? html`<${EmpresaContratada} key=${empresa.chave} e=${empresa} onFechar=${() => setEmpresa(null)} />` : ''}
     ${credor ? html`<${Credor} chave=${credor} onFechar=${() => setCredor('')} />` : ''}
   </div>`;
 }

@@ -1127,6 +1127,15 @@ a.vs-btn.vs-btn-forte{background:var(--btn-accent);border-color:var(--btn-accent
   .vs-tr-tab thead,.vs-tr-tab td:is(.cnpj,.venc,.contas,.vencido){display:none}.vs-tr-tab,.vs-tr-tab tbody{display:block}
   .vs-tr-tab tbody tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;padding:10px 6px;border-top:1px solid var(--line)}.vs .vs-tr-tab.vs-tab tbody tr td{padding:0;border:0;background:none}
   .vs-tr-tab td:first-child{grid-column:1/-1}}
+.vs-tr-pubs,.vs-tr-guia,.vs-tr-limites,.vs-tr-links{list-style:none;margin:0;padding:0}
+.vs-tr-pubs li,.vs-tr-guia li{padding:11px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}.vs-tr-pubs li:first-child,.vs-tr-guia li:first-child{border-top:0;padding-top:2px}
+.vs-tr-pubs .topo{display:flex;flex-wrap:wrap;gap:2px 10px;align-items:baseline;justify-content:space-between;margin-bottom:3px}.vs-tr-pubs p{margin:4px 0;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.vs-tr-tipo{font-weight:650}.vs-tr-pubs .link-btn{padding-left:0;font-weight:650;text-align:left;white-space:normal}.vs-tr-pubs a,.vs-tr-guia a{font-size:13px}
+.vs-tr-guia .note{margin:2px 0 5px}.vs-tr-guia .acoes,.vs-tr-guia .enviada{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center}.vs-tr-guia .acoes .link-btn,.vs-tr-guia .enviada .link-btn{font-size:13px}.vs-tr-guia .enviada{margin-top:7px;gap:4px 10px}
+.vs-tr-links{display:grid;gap:7px}.vs-tr-limites{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:16px 26px}
+.vs-tr-limites li{display:grid;grid-template-columns:1fr auto;gap:4px 8px}.vs-tr-limites .valor{font-weight:700;font-variant-numeric:tabular-nums}.vs-tr-limites small{grid-column:1/-1;color:var(--muted)}
+.vs-tr-limites .trilho{grid-column:1/-1;position:relative;height:10px;border-radius:5px;background:var(--row-hover)}.vs-tr-limites .trilho i{display:block;height:100%;border-radius:5px}.vs-tr-limites .trilho em{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--text)}
+.vs-tr-dados th button{all:unset;cursor:pointer;font:inherit}.vs-tr-dados th button:focus-visible{outline:2px solid var(--accent)}.vs-tr-dados td{max-width:360px}.vs .vs-tr-dados td,.vs-dlg .vs-tr-dados td,.vs-tr-dados th{min-width:86px;overflow-wrap:break-word}
 @media (min-width:1100px){.vs-saude{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 32px}}
 /* Saúde do app: uso do plano grátis, acessos e o que pode ser excluído */
 .vs-uso{list-style:none;margin:12px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:22px 32px}
