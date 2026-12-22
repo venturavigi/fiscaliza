@@ -8,3 +8,8 @@
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()
 
+/fiscaliza.apk
+  Content-Type: application/vnd.android.package-archive
+  Cache-Control: no-cache
+/sw.js
+  Cache-Control: no-cache

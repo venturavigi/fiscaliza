@@ -1,5 +1,5 @@
 /* Ajustes do app em uso (configuracoes: "ajustes" e "folha_tabelas"): lê ao entrar, aplica e grava. As contas ficam em ajustes-regras.js. */
-import { html, S, q, avisar, Campo, CampoData } from './base.js?v=8';
+import { html, S, q, avisar, Campo, CampoData } from './base.js?v=9';
 import { camposDe, corLegivel, COR } from './ajustes-regras.js?v=1';
 
 let atual = {};

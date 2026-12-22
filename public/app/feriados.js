@@ -1,5 +1,5 @@
 /* Feriados: os nacionais são calculados (feriados-regras.js); o resto fica em feriados_excecoes (um por dia). */
-import { S } from './base.js?v=8';
+import { S } from './base.js?v=9';
 import { nacionaisDoAno, juntarFeriados } from './feriados-regras.js?v=1';
 
 /* Por padrão sem os pontos facultativos: a Agenda e as horas do Sobreaviso só contam feriado. { facultativos: true } traz todos. */

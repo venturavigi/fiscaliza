@@ -1,6 +1,6 @@
 /* Peças comuns das abas: componentes (Preact + htm), acesso ao Supabase, datas e nomes. */
 import { html, render, useState, useEffect, useRef, useMemo, useCallback } from '../vendor/preact-htm.mjs?v=1';
-import { linkMapa, comCidade } from './regras.js?v=4';
+import { linkMapa, comCidade } from './regras.js?v=5';
 export { html, render, useState, useEffect, useRef, useMemo, useCallback };
 /* Barra de progresso do canto inferior (progresso.js): await comProgresso(trabalho, 'Gerando o PDF…'). */
 export const comProgresso = (p, texto) => (window.VS_PROGRESSO ? window.VS_PROGRESSO.comProgresso(p, texto) : (typeof p === 'function' ? p() : p));
@@ -59,6 +59,15 @@ export function msgErro(e) {
   if (/duplicate key|unique/i.test(m)) return 'Já existe um registro igual.';
   if (/check constraint|violates check/i.test(m)) return 'Algum campo está vazio ou grande demais.';
   return m || 'Algo deu errado.';
+}
+/* Abre (ou baixa) um arquivo do armazenamento. No aplicativo do celular, sem internet, usa a cópia guardada no aparelho. */
+export async function abrirDoArmazenamento(caminho, nome, { baixar = false } = {}) {
+  const local = window.VS_OFFLINE?.noApp && !window.VS_OFFLINE.rede() ? await window.VS_OFFLINE.arquivo(caminho) : null;
+  const clicar = (href, arquivo) => { const l = document.createElement('a'); l.href = href; l.rel = 'noopener'; if (arquivo) l.download = arquivo; document.body.appendChild(l); l.click(); l.remove(); };
+  if (local) { const u = URL.createObjectURL(local); clicar(u, nome); setTimeout(() => URL.revokeObjectURL(u), 60000); toast('Arquivo salvo em Downloads. Toque no aviso do Android para abrir.'); return; }
+  const { data, error } = await S.sb.storage.from('arquivos').createSignedUrl(caminho, baixar ? 120 : 300, baixar ? { download: nome } : undefined);
+  if (error) { toast(msgErro(error)); return; }
+  if (baixar) clicar(data.signedUrl); else window.open(data.signedUrl, '_blank', 'noopener');
 }
 export const toast = (m) => window.CA_TOAST?.(m);
 export const confirmar = (m, o) => window.caConfirm(m, o);

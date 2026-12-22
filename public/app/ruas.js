@@ -1,6 +1,6 @@
 /* Aba Ruas (só Administrador): ruas, endereços, bairros e rodovias de Indaial guardados no banco (fonte: OpenStreetMap).
    São usados nas sugestões dos campos de endereço. A busca no OpenStreetMap e nos CEPs (ViaCEP) roda neste navegador, só no botão daqui. */
-import { html, useState, S, q, useDados, carregarRuas, semAcento, toast, quandoBR } from './base.js?v=8';
+import { html, useState, S, q, useDados, carregarRuas, semAcento, toast, quandoBR } from './base.js?v=9';
 import { buscarIndaial, gravarIndaial } from './osm.js?v=1';
 import { buscarCeps } from './ceps.js?v=1';
 

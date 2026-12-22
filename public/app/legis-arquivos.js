@@ -3,11 +3,11 @@
    Antes de enviar, confere se já há um arquivo com o mesmo conteúdo (função arquivos_iguais no banco).
    A tabela é editável (área, tipo e título) e aceita apagar vários de uma vez. Clicar na linha abre a norma (ou o arquivo). As normas (leis, decretos, RDC…)
    viram também normas da Legislação, com a busca por artigo. A busca e o filtro por área ficam no alto da aba (legislacao.js). */
-import { html, useState, useEffect, useRef, S, q, tentar, confirmar, useDados, toast, msgErro, quandoBR, nomePessoa, souAutor, podeModerar, semAcento, Janela, Campo } from './base.js?v=8';
+import { html, abrirDoArmazenamento, useState, useEffect, useRef, S, q, tentar, confirmar, useDados, toast, msgErro, quandoBR, nomePessoa, souAutor, podeModerar, semAcento, Janela, Campo } from './base.js?v=9';
 import { lerArquivo, classificar, ehNorma, AREAS, TIPOS_DOC } from './ler-arquivo.js?v=3';
-import { ajustes } from './ajustes.js?v=1';
+import { ajustes } from './ajustes.js?v=2';
 import { lerNorma, decodificar } from './legis-texto.js?v=3';
-import { gravarNorma } from './legislacao.js?v=20';
+import { gravarNorma } from './legislacao.js?v=21';
 
 const LIMITE = 25 * 1024 * 1024;
 const COLUNAS = 'id,nome,pasta,caminho,tamanho,tipo,criado_por,criado_em,area,tipo_doc,titulo,norma_id,norma:norma_id(id,tipo,numero,ano,data,ementa)';
@@ -240,16 +240,8 @@ export function ArquivosLegislacao({ busca = '', area = '', areas, onContar, esc
     if (feitos) toast(`${feitos} arquivo(s) enviado(s)${normas ? `, ${normas} também na busca da legislação` : ''}${iguais ? `, ${iguais} repetido(s) não enviado(s)` : ''}. Confira a área e o tipo na tabela.`);
     else if (iguais) toast(`Nenhum arquivo enviado: ${iguais} já estava(m) guardado(s).`);
   };
-  const baixar = async (a) => {
-    const { data, error } = await S.sb.storage.from('arquivos').createSignedUrl(a.caminho, 120, { download: a.nome });
-    if (error) { toast(msgErro(error)); return; }
-    const l = document.createElement('a'); l.href = data.signedUrl; l.rel = 'noopener'; document.body.appendChild(l); l.click(); l.remove();
-  };
-  const abrir = async (a) => {
-    const { data, error } = await S.sb.storage.from('arquivos').createSignedUrl(a.caminho, 300);
-    if (error) { toast(msgErro(error)); return; }
-    window.open(data.signedUrl, '_blank', 'noopener');
-  };
+  const baixar = (a) => abrirDoArmazenamento(a.caminho, a.nome, { baixar: true });
+  const abrir = (a) => abrirDoArmazenamento(a.caminho, a.nome);
   const apagarLista = async (itens) => {
     const msg = itens.length === 1 ? `Apagar "${itens[0].nome}"? Ele some para todos.` : `Apagar ${itens.length} arquivos? Eles somem para todos.`;
     if (!(await confirmar(msg + ' As normas que já entraram na busca da legislação continuam lá.', { ok: 'Apagar', danger: true }))) return;

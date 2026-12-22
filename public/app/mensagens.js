@@ -1,7 +1,7 @@
 /* Mensagens entre usuários, todas num lugar só: na Visão Geral, abaixo da previsão do tempo (recebidas, enviadas e nova mensagem para uma
    pessoa, uma equipe ou todos). O menu mostra o número de novas. A resposta já vai para quem enviou e guarda o histórico da conversa
    (mensagens-regras.js); quem enviou recebe a confirmação de leitura na própria lista. */
-import { html, useState, useEffect, useMemo, useRef, S, pessoasVisiveis, q, useDados, Janela, Campo, nomePessoa, nomeCompleto, nomeEquipe, quandoBR, toast, msgErro, confirmar, tentar } from './base.js?v=8';
+import { html, useState, useEffect, useMemo, useRef, S, pessoasVisiveis, q, useDados, Janela, Campo, nomePessoa, nomeCompleto, nomeEquipe, quandoBR, toast, msgErro, confirmar, tentar } from './base.js?v=9';
 import { organizar } from './mensagens-regras.js?v=1';
 
 /* Cores do aviso que aparece na Visão Geral de quem recebe (as mesmas dos post-its). */
@@ -34,7 +34,7 @@ const naoLidasDe = (dados) => (dados ? dados.novas.length + dados.confirmacoes.l
 export function MensagensNumero() {
   const { dados } = useDados(carregar, ['mensagens', 'mensagem_leituras']);
   useEffect(() => {
-    const canal = S.sb.channel('vs-aviso-leitura-' + S.user.id).on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'mensagem_leituras' }, async (evento) => {
+    const canal = S.sb.channel('vs-aviso-leitura-' + S.user.id + '-' + Math.random().toString(36).slice(2)).on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'mensagem_leituras' }, async (evento) => {
       const leitura = evento.new;
       if (!leitura?.mensagem_id || leitura.usuario_id === S.user.id) return;
       const { data } = await S.sb.from('mensagens').select('id,remetente,assunto').eq('id', leitura.mensagem_id).eq('remetente', S.user.id).maybeSingle();
