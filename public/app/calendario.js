@@ -4,7 +4,7 @@
 import { html, useState, useEffect, useRef, S, q, useDados, equipe, podeModerar, confirmar, CampoData, Janela, dataBR, toast, msgErro, comProgresso, hojeISO, iso, deISO, difDias } from './base.js?v=9';
 import { feriadosDoPeriodo, adicionarFeriados, alternarFeriado, tirarFeriados } from './feriados.js?v=4';
 import { conferirFeriados, lerFeriados } from './feriados-regras.js?v=1';
-import { FormAgendamento } from './agenda.js?v=17';
+import { FormAgendamento } from './agenda.js?v=18';
 import { lerArquivo } from './ler-arquivo.js?v=3';
 
 const TIPOS = { nacional: 'Feriados nacionais', feriado: 'Feriados municipais e outros', facultativo: 'Pontos facultativos' };

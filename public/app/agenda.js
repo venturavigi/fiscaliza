@@ -3,6 +3,8 @@
    horários dele (como numa agenda de calendário); agendamentos no mesmo horário ficam lado a lado. */
 import { html, useState, useRef, useEffect, S, q, tentar, confirmar, useDados, Autor, Janela, Campo, SeletorEquipe, Etiqueta, equipe, veTudo, equipesGravaveis,
   hojeISO, iso, deISO, somaDias, dataBR, DIAS_SEMANA, CampoEndereco, LinkMapa, BotoesEquipe, CampoData, nomePessoa } from './base.js?v=9';
+import { CampoEmpresa } from './empresas-dados.js?v=1';
+import { enderecoDe, extrasDaEmpresa } from './empresas-regras.js?v=4';
 import { ajustes, camposExtras, CamposExtras } from './ajustes.js?v=2';
 import { horariosDaAgenda, textoDosCampos } from './ajustes-regras.js?v=1';
 import { useCelular } from './movel.js?v=1';
@@ -23,7 +25,7 @@ export function FormAgendamento({ ag, onFechar }) {
   const [f, set] = useState({
     titulo: ag.titulo || '', dia: ag.dia, hora: (ag.hora || HORARIOS[0]).slice(0, 5), duracao_min: ag.duracao_min || 30,
     equipes: !veTudo() ? [minhas[0]?.id].filter(Boolean) : ag.equipes?.length ? ag.equipes : ag.equipe_id ? [ag.equipe_id] : [S.perfil?.equipe_id || minhas[0]?.id].filter(Boolean),
-    endereco: ag.endereco || '', observacao: ag.observacao || '', extras: ag.extras || {},
+    endereco: ag.endereco || '', observacao: ag.observacao || '', extras: ag.extras || {}, cnpj: ag.cnpj || null,
   });
   const [erro, setErro] = useState('');
   const marcar = (id, sim) => set({ ...f, equipes: sim ? [...f.equipes, id] : f.equipes.filter((x) => x !== id) });
@@ -43,7 +45,8 @@ export function FormAgendamento({ ag, onFechar }) {
   };
   return html`<${Janela} titulo=${ag.id ? 'Agendamento' : 'Novo agendamento'} onFechar=${onFechar}>
     <form class="vs-form" onSubmit=${salvar}>
-      <${Campo} rotulo="O quê" dica="Ex.: Vistoria Padaria Central, LT Valmir, Hospital, Retornos"><input value=${f.titulo} maxlength="160" required autofocus onInput=${(e) => set({ ...f, titulo: e.target.value })} /><//>
+      <${CampoEmpresa} rotulo="O quê" dica="Ex.: Vistoria Padaria Central, LT Valmir, Hospital, Retornos. Ao digitar o nome ou o CNPJ de uma empresa, clique nela para preencher o endereço." valor=${f.titulo} cnpj=${f.cnpj} max=${160} comPrefixo
+        onTroca=${(titulo, cnpj) => set({ ...f, titulo, cnpj })} onEscolher=${(r, titulo) => set({ ...f, titulo, cnpj: r.id, endereco: enderecoDe(r.item) || f.endereco, extras: extrasDaEmpresa(r, camposExtras('agendamentos'), f.extras) })} />
       <div class="vs-2c">
         <${Campo} rotulo="Dia"><${CampoData} required valor=${f.dia} onTroca=${(v) => set({ ...f, dia: v })} /><//>
         <${Campo} rotulo="Horário"><select value=${f.hora} onChange=${(e) => set({ ...f, hora: e.target.value })}>${HORARIOS.map((h) => html`<option value=${h} selected=${h === f.hora}>${h}</option>`)}</select><//>
