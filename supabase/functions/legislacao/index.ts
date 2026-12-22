@@ -11,6 +11,7 @@
 //   { acao: "doe_edicoes", data }      → edições do Diário Oficial de SC de um dia (com o PDF), de 03/10/2011 até hoje.
 //   { acao: "dom_texto", id }          → baixa o texto inteiro de um ato do Diário Oficial dos Municípios (DOM/SC).
 //   { acao: "dom_coletar" }            → botão Buscar (qualquer conta liberada): confere dia a dia as publicações de Indaial no DOM/SC.
+//   { acao: "diarios_historico" }      → só o agendamento, de madrugada: traz aos poucos o último ano dos dois Diários.
 //   { acao: "testar" }                 → diz se o servidor consegue abrir cada fonte.
 //   { acao: "conta_criar", nome, usuario, nivel, equipe_id } → cria a conta com a senha padrão (Coordenação, Administrativo, Administrador).
 //   { acao: "conta_senha", id } → volta a senha da pessoa para a padrão (mesmos níveis); ela troca no próximo acesso.
@@ -312,7 +313,7 @@ async function coletarDoe(db: DB, termo: string, de: string | null, ate: string 
   if (!achadas.size) return { termo, de: ini, ate: fim, achadas: 0, novas: 0 };
   // Endereço do PDF de cada edição.
   let pdfs: Record<string, string> = {};
-  try { pdfs = pdfsDoe(await pedirJSON(`${DOE}/apis/jornal/?page=1&perPage=100&dtStart=${ini}%2000:00:00&dtEnd=${fim}%2023:59:59`)) as Record<string, string>; } catch { /* sem PDF, segue */ }
+  try { pdfs = pdfsDoe({ records: { data: await paginasEdicoes(ini!, fim) } }) as Record<string, string>; } catch { /* sem PDF, segue */ }
   const ids = [...achadas.keys()];
   const existentes = new Map<number, string[]>();
   for (let i = 0; i < ids.length; i += 200) {
@@ -341,11 +342,20 @@ async function textoDaPublicacao(db: DB, id: number) {
   return { texto };
 }
 
+/* Todas as páginas da lista de edições (o portal devolve no máximo 50 por página; um ano tem umas 350). */
+async function paginasEdicoes(de: string, ate: string) {
+  // deno-lint-ignore no-explicit-any
+  const todas: any[] = [];
+  for (let pg = 1; pg <= 20; pg++) {
+    const j = await pedirJSON(`${DOE}/apis/jornal/?page=${pg}&perPage=50&dtStart=${de}%2000:00:00&dtEnd=${ate}%2023:59:59`);
+    todas.push(...(j?.records?.data || []));
+    if (!j?.records?.data?.length || pg >= Number(j?.records?.meta?.last_page || 1)) break;
+  }
+  return todas;
+}
 /* Edições do Diário Oficial de SC num período (com o endereço do PDF oficial). */
 async function edicoesDoe(de: string, ate: string) {
-  const j = await pedirJSON(`${DOE}/apis/jornal/?page=1&perPage=100&dtStart=${de}%2000:00:00&dtEnd=${ate}%2023:59:59`);
-  // deno-lint-ignore no-explicit-any
-  return ((j?.records?.data || []) as any[]).filter((e) => e.dsArquivo && !e.stCancelado).map((e) => ({
+  return (await paginasEdicoes(de, ate)).filter((e) => e.dsArquivo && !e.stCancelado).map((e) => ({
     cd_jornal: Number(e.cdJornal), numero: String(e.vlNumero || ''), data: String(e.dtPublicacao || '').slice(0, 10),
     tipo: ({ '0': 'Ordinária', '1': 'Extra' } as Record<string, string>)[String(e.tpJornal)] || 'Suplemento', paginas: Number(e.vlNumeropaginas) || null,
     pdf_url: DOE + '/repositorio' + e.dsArquivo,
@@ -365,6 +375,10 @@ const DOM_ENTIDADES = [
   { codigo: 6516, nome: 'INDAPREV' },
   { codigo: 6118, nome: 'Convênio de Trânsito' },
 ];
+/* Os dois Diários ficam guardados por 1 ano (a limpeza é do banco: limpar_diarios, supabase/diarios-um-ano.sql). */
+const DIAS_GUARDADOS = 365;
+/* Um alerta de palavra muito comum traz no máximo este tanto de publicações do ano. */
+const MAXIMO_ALERTA = 1000;
 const pausa = (ms: number) => new Promise((r) => setTimeout(r, ms));
 /* O DOM/SC às vezes responde erro 500 quando recebe pedidos seguidos: espera e tenta de novo. */
 async function baixarDom(url: string, tentativas = 3) {
@@ -420,6 +434,10 @@ async function textoAtoDom(p: AtoDom) {
   if (t.length < 40 && p.pdf_url && /\/arquivosbd\/atos\//.test(p.pdf_url)) t = await tentar(async () => textoDoArquivo(await baixarArquivoDom(p.pdf_url!))) || t;
   return t;
 }
+/* A mesma lista em ordem sorteada. */
+/* A mesma lista em ordem sorteada. */
+const sortear = <T,>(l: T[]): T[] => l.map((p) => ({ p, n: Math.random() })).sort((a, b) => a.n - b.n).map((x) => x.p);
+const sortear = <T,>(l: T[]): T[] => l.map((p) => ({ p, n: Math.random() })).sort((a, b) => a.n - b.n).map((x) => x.p);
 const SEM_TEXTO_DOM = 'Não deu para ler o texto deste ato. Abra o arquivo original.';
 
 /* Um dia de uma entidade: todas as páginas da pesquisa (10 por página). */
@@ -435,18 +453,22 @@ async function lerDiaEntidadeDom(codigo: number, data: string) {
 }
 /* Busca dia a dia na pesquisa por entidade de Indaial (a página "Município de Indaial" do site lista as quatro).
    Os últimos 3 dias são sempre conferidos de novo (publicação que entra mais tarde); os outros dias dos últimos
-   30 entram uma vez só (tabela dom_dias), até `maxDias` por vez. Depois lê o texto inteiro dos atos sem texto. */
-async function coletarDom(db: DB, maxDias = 8) {
+   30 entram uma vez só (tabela dom_dias), até `maxDias` por vez. Depois lê o texto inteiro dos atos sem texto.
+   Com `historico`, vai até 1 ano atrás (só dias ainda não conferidos) e sorteia os atos sem texto: um arquivo que
+   derrube a função não trava os outros. */
+async function coletarDom(db: DB, maxDias = 8, historico = false) {
   const w = admin ?? db;
   const comeco = Date.now();
   const termos = await alertasAtivos(db);
   const hoje = hojeBR();
-  const { data: feitos } = await w.from('dom_dias').select('data').gte('data', somaDias(hoje, -30));
+  const alcance = historico ? DIAS_GUARDADOS - 1 : 30;
+  const { data: feitos, error: eFeitos } = await w.from('dom_dias').select('data').gte('data', somaDias(hoje, -alcance)).limit(1000);
+  if (eFeitos) throw new Error(eFeitos.message);
   const conferidos = new Set((feitos || []).map((d: { data: string }) => d.data));
   const datas: string[] = [];
-  for (let i = 0; i <= 30 && datas.length < maxDias; i++) {
+  for (let i = historico ? 1 : 0; i <= alcance && datas.length < maxDias; i++) {
     const d = somaDias(hoje, -i);
-    if (i < 3 || !conferidos.has(d)) datas.push(d);
+    if ((i < 3 && !historico) || !conferidos.has(d)) datas.push(d);
   }
   let novas = 0, dias = 0; const resumo: string[] = []; const erros: string[] = [];
   for (const data of datas) {
@@ -478,9 +500,10 @@ async function coletarDom(db: DB, maxDias = 8) {
   if (erros.length) resumo.push('Diário dos Municípios, erros: ' + erros.slice(0, 5).join('; '));
   // Texto inteiro dos mais novos que ainda não têm (para mostrar tudo e para a busca e os alertas acharem).
   const { data: semTexto } = await w.from('dom_publicacoes').select('id,titulo,resumo,original_url,pdf_url')
-    .is('texto', null).order('data', { ascending: false }).order('id', { ascending: false }).limit(30);
+    .is('texto', null).order('data', { ascending: false }).order('id', { ascending: false }).limit(historico ? 300 : 30);
+  const fila = historico ? sortear(semTexto || []).slice(0, 40) : semTexto || [];
   let textos = 0;
-  for (const p of semTexto || []) {
+  for (const p of fila) {
     if (Date.now() - comeco > 120000) break;
     await pausa(300);
     const texto = await textoAtoDom(p as AtoDom); // '' = não deu para ler (não tenta de novo)
@@ -489,6 +512,21 @@ async function coletarDom(db: DB, maxDias = 8) {
   }
   resumo.push(`Diário dos Municípios: texto inteiro de ${textos} ato(s).`);
   return { novas, dias, textos, resumo };
+}
+/* Os meses que já passaram, aos poucos (tarefa "diarios-historico", de madrugada; supabase/diarios-um-ano.sql).
+   Primeiro o ano do Diário do Estado, de uma vez (umas 850 publicações com "Indaial"); depois os dias dos Municípios. */
+async function buscarHistorico(db: DB) {
+  const w = admin ?? db, hoje = hojeBR(), inicio = somaDias(hoje, 1 - DIAS_GUARDADOS);
+  const { count, error } = await w.from('doe_publicacoes').select('id', { count: 'exact', head: true }).contains('termos', ['Indaial']).lt('data', somaDias(hoje, -300));
+  if (error) throw new Error(error.message);
+  if (count) return await coletarDom(db, 8, true);
+  const resumo = [`Edições: ${await guardarEdicoes(w, inicio, hoje)}.`];
+  // "Indaial" por último: é ela que marca o ano do Estado como trazido.
+  for (const termo of [...(await alertasAtivos(db)).filter((t) => t !== 'Indaial'), 'Indaial']) {
+    const r = await coletarDoe(w, termo, inicio, hoje, termo === 'Indaial' ? 2000 : MAXIMO_ALERTA);
+    resumo.push(`Diário do Estado: ${r.novas} nova(s) de ${r.achadas}.`);
+  }
+  return { resumo };
 }
 async function textoDoAtoDom(db: DB, id: number) {
   const { data: p } = await db.from('dom_publicacoes').select('id,titulo,resumo,texto,original_url,pdf_url').eq('id', id).maybeSingle();
@@ -609,7 +647,6 @@ async function coletar(db: DB, autor: string | null) {
           } catch (e) { resumo.push(`Alerta pessoal: erro (${(e as Error).message}).`); }
         }
         try { resumo.push(`Edições guardadas: ${await guardarEdicoes(db, somaDias(hojeBR(), -30), hojeBR())}.`); } catch (e) { resumo.push(`Edições: erro (${(e as Error).message}).`); }
-        await (admin ?? db).rpc('limpar_doe', { dias: 30 });
         continue;
       }
       if (f.leitor && f.leitor !== 'pagina') {
@@ -716,6 +753,11 @@ Deno.serve(async (req) => {
       if (!db) return resp({ erro: 'Chave de servidor ausente para a coleta automática.' }, 500);
       return resp(corpo.acao === 'coletar' ? await coletar(db, autor) : await testar(db));
     }
+    if (corpo.acao === 'diarios_historico') {
+      if (!robo) return negado();
+      if (!db) return resp({ erro: 'Chave de servidor ausente para a coleta automática.' }, 500);
+      return resp(await buscarHistorico(db));
+    }
     if (corpo.acao === 'dom_coletar') {
       // O botão "Buscar" da aba Diário Oficial: qualquer conta liberada (uma busca por vez, com 2 minutos de intervalo).
       if (!robo && !liberado(perfil)) return resp({ erro: 'Entre com uma conta liberada' + (motivo ? ' (' + motivo + ')' : '') + '.' }, 401);
@@ -740,7 +782,7 @@ Deno.serve(async (req) => {
       if (termo.length < 3) return resp({ erro: 'Escreva pelo menos 3 letras para procurar.' }, 400);
       const dia = /^\d{4}-\d{2}-\d{2}$/;
       const de = dia.test(corpo.de) ? corpo.de : null, ate = dia.test(corpo.ate) ? corpo.ate : null;
-      return resp(await coletarDoe(db, termo, de, ate, 300));
+      return resp(await coletarDoe(db, termo, de, ate, MAXIMO_ALERTA));
     }
     if (corpo.acao === 'dom_texto') return resp(await textoDoAtoDom(db, Number(corpo.id)));
     if (corpo.acao === 'doe_texto') return resp(await textoDaPublicacao(db, Number(corpo.id)));
