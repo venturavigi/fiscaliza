@@ -247,6 +247,12 @@
     if (/rate limit|too many/i.test(m)) return 'Muitas tentativas. Espere alguns minutos e tente de novo.';
     return m || 'Algo deu errado. Tente de novo.';
   };
+  /* Oferece ao navegador guardar a senha (Chrome e Edge perguntam "Salvar senha?"; os outros percebem sozinhos pelo formulário).
+     Quem guarda é o navegador: o app nunca grava a senha. A senha padrão não é oferecida, porque será trocada em seguida. */
+  window.APP_OFERECER_SENHA = (usuario, senha) => {
+    if (!usuario || !senha || senha === '12345678' || !window.PasswordCredential || !navigator.credentials?.store) return;
+    try { navigator.credentials.store(new window.PasswordCredential({ id: usuario, password: senha, name: usuario })).catch(() => {}); } catch (e) { /* navegador sem suporte */ }
+  };
   document.addEventListener('submit', async (e) => {
     const f = e.target.closest('#authBox form'); if (!f) return;
     e.preventDefault(); busy(f, true); status('');
@@ -256,6 +262,7 @@
         // Entra com o usuário (ex.: guilherme.lv → conta interna guilherme.lv@fiscaliza.local) ou com o e-mail.
         const login = email.includes('@') ? email : email.toLowerCase() + '@fiscaliza.local';
         const { data, error } = await sb.auth.signInWithPassword({ email: login, password: f.elements.password.value }); if (error) throw error;
+        window.APP_OFERECER_SENHA(email, f.elements.password.value);
         await enter(data.user);
       } else if (kind === 'signup') {
         const p = f.elements.password.value;

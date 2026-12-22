@@ -229,8 +229,6 @@ button.vs-ag-cab:hover{filter:brightness(.97);text-decoration:underline}
 .vs-ret tr.contato td{background:color-mix(in srgb,#facc15 32%,var(--surface))!important;color:color-mix(in srgb,#854d0e 80%,var(--text));font-weight:650}
 :root[data-theme="dark"] .vs-ret tr.contato td{color:#fde68a}
 .vs-estado{font:inherit;font-weight:650;padding:3px 6px;border-radius:8px;width:auto;color:inherit;background:transparent}
-.vs-obs{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;cursor:help}
-.vs-obs:hover{display:block;overflow:visible;-webkit-line-clamp:unset}
 .vs-leg-filtros.vs-linha{gap:14px 18px;align-items:flex-end;margin:12px 0}
 .vs-leg-filtros .vs-campo{margin:0;min-width:170px}
 .vs-doe-barra{display:flex;flex-wrap:wrap;gap:12px 18px;align-items:flex-end;margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
@@ -850,3 +848,32 @@ button.vs-backup-permitir{background:#facc15;color:#3b2f00;border-color:#eab308;
 .vs-cal-add{display:grid;grid-template-columns:minmax(180px,1fr) minmax(160px,220px) auto;align-items:end;gap:10px;margin-top:18px;padding:14px;border:1px solid var(--line);border-radius:12px}
 .vs-cal-add h3{grid-column:1/-1;margin:0}.vs-cal-add label{display:grid;gap:5px;font-size:13px;color:var(--muted)}
 @media(max-width:620px){.vs-cal-dia{min-height:78px;padding:4px}.vs-cal-evento{padding:3px 15px 3px 4px;font-size:10px}.vs-cal-evento button{right:0}.vs-cal-add{grid-template-columns:1fr}.vs-cal-add h3{grid-column:auto}}
+
+/* Retornos: todas as linhas com a mesma altura (até 2 linhas de texto por célula; o texto inteiro aparece ao parar o mouse) */
+.vs table.vs-ret tbody tr.clicavel td{height:66px;padding-top:6px;padding-bottom:6px;line-height:1.35}
+.vs-ret-cel{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;white-space:normal}
+.vs-ret .com-prazo .vs-ret-cel{-webkit-line-clamp:1}
+.vs-ret td.est{min-width:120px}
+.vs-ret td.end{min-width:125px}
+.vs-ret td.obs{min-width:100px}
+.vs table.vs-ret th,.vs table.vs-ret td{padding-left:7px;padding-right:7px}
+.vs table.vs-ret th:last-child,.vs table.vs-ret td.acoes{position:sticky;right:0;z-index:1;border-left:1px solid var(--line)}
+.vs table.vs-ret td.acoes{background:var(--surface)}
+.vs-ret td.c{white-space:nowrap}
+.vs table.vs-ret td.eq{white-space:nowrap}
+.vs-ret td.eq small{display:inline-block;max-width:130px;overflow:hidden;text-overflow:ellipsis;vertical-align:bottom}
+
+/* Diário Oficial: linha grossa quando muda a data */
+.vs-dom-linha.outro-dia,.vs-doe-item.outro-dia{border-top:5px solid var(--accent);border-top-left-radius:0;border-top-right-radius:0;margin-top:14px;padding-top:18px}
+
+/* Arquivos, Documento inteiro: linha com CNAE abre o site do IBGE */
+.vs-arq-doc .cnae{cursor:pointer}
+.vs-arq-doc .cnae:hover,.vs-arq-doc .cnae:focus-visible{background:color-mix(in srgb,var(--accent) 14%,transparent);text-decoration:underline;outline:none}
+
+/* Retornos: X para apagar a linha, só ao passar o mouse (ou ao chegar nele pelo teclado) */
+.vs .vs-ret .acoes .vs-ret-x{width:24px;height:24px;min-height:0;padding:0;margin-left:4px;border:0;border-radius:6px;background:transparent;box-shadow:none;color:#dc2626;font-size:13px;line-height:1;opacity:0;transition:opacity .12s}
+.vs-ret tr:hover .vs-ret-x,.vs .vs-ret .acoes .vs-ret-x:focus-visible{opacity:1!important}
+.vs .vs-ret .acoes .vs-ret-x:hover{background:#dc2626;color:#fff}
+@media (hover:none){.vs .vs-ret .acoes .vs-ret-x{opacity:.75}}
+.vs table.vs-ret td.acoes{white-space:nowrap}
+.vs-ret td.end{min-width:110px}
