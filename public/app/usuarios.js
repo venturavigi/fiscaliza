@@ -121,7 +121,7 @@ function Pessoas() {
         <colgroup><col style="width:17%" /><col style="width:10%" /><col style="width:13%" /><col style="width:12%" /><col style="width:7%" /><col style="width:9%" /><col style="width:9%" /><col style="width:8%" /><col style="width:15%" /></colgroup>
         <thead><tr><th>Nome</th><th>Usuário</th><th>Nível</th><th>Equipe</th><th class="c">Senha</th>
           <th class="c" title="No dia do aniversário, o app posta um informe para todos (só o dia e o mês)">Aniversário</th>
-          <th class="c" title="Quem estiver marcado pode abrir a aba Sobreaviso">Sobreaviso</th>
+          <th class="c" title="Quem estiver marcado entra na escala de sobreaviso e pode abrir a aba">Sobreaviso</th>
           <th class="c" title="O Fiscaliza aberto no Chrome ou Edge das pessoas marcadas grava o backup numa pasta do computador, nos horários escolhidos abaixo">Backup</th><th class="c">Situação</th></tr></thead><tbody>
         ${outros.map((p) => {
           const eu = p.id === S.user.id, travado = eu || (p.nivel === 'administrador' && !souAdmin);
@@ -135,7 +135,7 @@ function Pessoas() {
               <input type="checkbox" checked=${!!p.aniversario} onChange=${(e) => marcarAniversario(p, e.target.checked)} />
               ${p.aniversario ? (aniv[p.id]?.dia_mes ? html`<small>${diaMes(aniv[p.id].dia_mes)}</small>` : html`<small class="red">sem data</small>`) : ''}</label></td>
             <td class="c"><input type="checkbox" checked=${!!p.sobreaviso_acesso} disabled=${!podeModerar() || !p.ativo || p.nivel === 'pendente'}
-              aria-label=${'Acesso à aba Sobreaviso de ' + (p.nome || p.usuario)} title=${podeModerar() ? 'Permitir que esta pessoa veja a escala de sobreaviso' : 'Só a Coordenação e o Administrador mudam esse acesso'}
+              aria-label=${'Acesso à aba Sobreaviso de ' + (p.nome || p.usuario)} title=${podeModerar() ? 'Esta pessoa entra na escala e pode ver a aba Sobreaviso' : 'Só a Coordenação e o Administrador mudam esse acesso'}
               onChange=${(e) => mudar(p, 'sobreaviso_acesso', e.target.checked)} /></td>
             <td class="c"><input type="checkbox" checked=${!!p.backup} disabled=${!podeModerar()} aria-label=${'Backup no computador de ' + (p.nome || p.usuario)}
               title=${podeModerar() ? 'Marque quem guarda o backup no próprio computador' : 'Só a Coordenação e o Administrador mudam'} onChange=${(e) => mudar(p, 'backup', e.target.checked)} /></td>

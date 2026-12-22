@@ -1,21 +1,21 @@
 /* Estrutura do app: barra lateral com as abas, barra do topo e a aba aberta.
    O login fica no shell.js, que avisa com o evento "app-user" quando alguém entra. */
 import { html, render, useState, useEffect, S, avisar, useSessao, carregarBase, carregarRuas, NIVEIS, veTudo, podeModerar, IconeEquipe, q, hojeISO, Janela, Campo, tentar, toast, msgErro, funcao } from './base.js?v=8';
-import { VisaoGeral } from './visao.js?v=21';
+import { VisaoGeral } from './visao.js?v=22';
 import { Agenda } from './agenda.js?v=12';
 import { Retornos } from './retornos.js?v=12';
 import { Legislacao } from './legislacao.js?v=19';
 import { DiarioOficial } from './diario.js?v=13';
-import { Usuarios, SENHA_PADRAO } from './usuarios.js?v=14';
+import { Usuarios, SENHA_PADRAO } from './usuarios.js?v=15';
 import { Arquivos } from './arquivos.js?v=11';
 import { Ruas, ehAdministrador } from './ruas.js?v=6';
 import { DocumentosRH } from './rh.js?v=12';
-import { Envelope } from './mensagens.js?v=8';
+import { MensagensNumero } from './mensagens.js?v=9';
 import { Colinha } from './colinha.js?v=3';
 import { Perfil } from './perfil.js?v=4';
 import { AvisoExclusoes } from './exclusoes.js?v=2';
 import { BackupAutomatico } from './backup.js?v=3';
-import { Sobreaviso } from './sobreaviso.js?v=5';
+import { Sobreaviso, AvisoSobreaviso } from './sobreaviso.js?v=6';
 import { Calendario } from './calendario.js?v=2';
 
 const I = (d) => html`<svg viewBox="0 0 24 24" aria-hidden="true"><path d=${d} /></svg>`;
@@ -56,6 +56,10 @@ const SO_ADMINISTRADOR = [];
 const SO_DO_ADMINISTRADOR = new Set(['folha', 'ruas']);
 const FORA_DO_MENU = [{ id: 'perfil', nome: 'Meu perfil' }]; // aberto pelo menu do nome, no topo
 const senhaFraca = (s) => s.length < 8;
+
+/* Clicar no logo recarrega o app e abre a Visão Geral (a aba é trocada só depois de recarregar, para o navegador ainda perguntar se há algo sem salvar). */
+const inicio = (e) => { if (e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); try { sessionStorage.setItem('vs_inicio', '1'); } catch (err) { location.hash = '#/visao'; } location.reload(); };
+try { if (sessionStorage.getItem('vs_inicio')) { sessionStorage.removeItem('vs_inicio'); history.replaceState(null, '', '#/visao'); } } catch (e) { /* sem armazenamento */ }
 
 const rota = () => (location.hash.replace(/^#\/?/, '').split(/[/?]/)[0] || 'visao');
 
@@ -211,7 +215,7 @@ function App() {
   }, [atual.id, S.perfil?.trocar_senha]);
 
   const item = (a) => html`<a href=${'#/' + a.id} class=${'vs-nav-item' + (a.id === atual.id ? ' ativo' : '')} aria-current=${a.id === atual.id ? 'page' : null}>
-    ${I(ICONES[a.id])}<span>${a.nome}</span>${a.id === 'retornos' && !pend ? html`<${Atrasados} />` : ''}${a.id === 'agenda' && !pend ? html`<${AgendaNovos} aberta=${atual.id === 'agenda'} />` : ''}</a>`;
+    ${I(ICONES[a.id])}<span>${a.nome}</span>${a.id === 'visao' && !pend && !S.perfil?.trocar_senha ? html`<${MensagensNumero} />` : ''}${a.id === 'retornos' && !pend ? html`<${Atrasados} />` : ''}${a.id === 'agenda' && !pend ? html`<${AgendaNovos} aberta=${atual.id === 'agenda'} />` : ''}</a>`;
 
   let corpo = null;
   if (S.perfil?.trocar_senha) corpo = html`<${NovaSenha} obrigatoria />`;
@@ -233,8 +237,9 @@ function App() {
   return html`
     <aside class=${'vs-side' + (menu ? ' aberto' : '')}>
       <div class="vs-marca">
+        <a class="vs-marca-link" href="#/visao" title="Atualizar o app e ir para a Visão Geral" onClick=${inicio}>
         <img class="marca-logo claro" src="/marca/logo.png" alt="Vigilância Sanitária, Secretaria de Saúde de Indaial" width="800" height="297" />
-        <img class="marca-logo escuro" src="/marca/logo-escuro.png" alt="" width="800" height="297" />
+        <img class="marca-logo escuro" src="/marca/logo-escuro.png" alt="" width="800" height="297" /></a>
         ${NIVEIS[S.perfil?.nivel] ? html`<span class="vs-nivel">${NIVEIS[S.perfil.nivel]}</span>` : ''}</div>
       <nav>${abas.map(item)}
         ${admin.length ? html`<div class="vs-nav-grupo">ADMINISTRAÇÃO</div>${admin.map(item)}` : ''}</nav>
@@ -245,12 +250,12 @@ function App() {
       <button type="button" class="vs-menu-btn" aria-label="Abrir menu" onClick=${() => setMenu(!menu)}>${I(ICONES.menu)}</button>
       <h1>${atual.nome}</h1>
       <div class="vs-top-dir">
+        ${!pend && !S.perfil?.trocar_senha ? html`<${AvisoSobreaviso} />` : ''}
         ${S.perfil?.equipe_id ? (() => { const e = S.equipes.find((x) => x.id === S.perfil.equipe_id);
           return html`<span class="muted vs-top-equipe">${e ? html`<${IconeEquipe} icone=${e.icone} cor=${e.cor} />` : ''}Equipe ${e?.nome || ''}</span>`; })() : ''}
         ${!pend && ehAdministrador() ? html`<${AtualizarSite} />` : ''}
         ${!pend && ehAdministrador() && !S.perfil?.trocar_senha ? html`<${AvisoExclusoes} />` : ''}
         ${!pend && S.perfil?.backup && !S.perfil?.trocar_senha ? html`<${BackupAutomatico} />` : ''}
-        ${!pend && !S.perfil?.trocar_senha ? html`<${Envelope} />` : ''}
         <${Conta} />
       </div>
     </header>
