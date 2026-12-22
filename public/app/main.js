@@ -21,7 +21,7 @@ import { BackupAutomatico } from './backup.js?v=7';
 import { Manutencao } from './manutencao.js?v=5';
 import { ajustes, carregarAjustes } from './ajustes.js?v=3';
 import { abasAjustadas, podeVer } from './ajustes-regras.js?v=2'; // a lista das abas (nome, ordem e quem vê) fica aqui
-import { Sobreaviso, AvisoSobreaviso } from './sobreaviso.js?v=11';
+import { Sobreaviso, AvisoSobreaviso } from './sobreaviso.js?v=12';
 import { Calendario } from './calendario.js?v=7';
 import { BarraDeBaixo, EscolherAtalhos, AvisoRede, UsoSemInternet, BaixarApp, noApp, useCelular, atalhosEmUso } from './movel.js?v=3';
 
