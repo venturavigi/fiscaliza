@@ -1,18 +1,17 @@
-/* Mensagens entre usuários: envelope no topo com o número de não lidas, caixa de recebidas e enviadas e nova mensagem
-   (para uma pessoa, uma equipe ou todos). Não é conversa: para responder, envia outra mensagem. */
+/* Mensagens entre usuários, todas num lugar só: na Visão Geral, abaixo da previsão do tempo (recebidas, enviadas e nova mensagem para uma
+   pessoa, uma equipe ou todos). O menu mostra o número de novas. Não é conversa: para responder, envia outra mensagem. */
 import { html, useState, useEffect, useMemo, S, pessoasVisiveis, q, useDados, Janela, Campo, nomePessoa, nomeCompleto, nomeEquipe, quandoBR, toast, msgErro, confirmar, tentar } from './base.js?v=8';
 
-const ENVELOPE = 'M3 6h18v12H3zM3 7l9 7 9-7';
 /* Cores do aviso que aparece na Visão Geral de quem recebe (as mesmas dos post-its). */
-export const CORES_MSG = { amarelo: '#fde68a', verde: '#bbf7d0', azul: '#bfdbfe', rosa: '#fbcfe8', laranja: '#fed7aa', vermelho: '#fca5a5' };
-/* Confirma a leitura: quem enviou é avisado e a mensagem continua na caixa, como lida. */
-export const marcarLida = (m) => S.sb.from('mensagem_leituras').upsert({ mensagem_id: m.id, usuario_id: S.user.id }, { onConflict: 'mensagem_id,usuario_id', ignoreDuplicates: true })
+const CORES_MSG = { amarelo: '#fde68a', verde: '#bbf7d0', azul: '#bfdbfe', rosa: '#fbcfe8', laranja: '#fed7aa', vermelho: '#fca5a5' };
+/* Marca como vista: quem enviou é avisado e a mensagem continua na lista. */
+const marcarLida = (m) => S.sb.from('mensagem_leituras').upsert({ mensagem_id: m.id, usuario_id: S.user.id }, { onConflict: 'mensagem_id,usuario_id', ignoreDuplicates: true })
   .then(({ error }) => { if (error) throw error; dispatchEvent(new Event('vs-mudou')); });
-/* Tira da própria caixa (quem enviou continua vendo que foi lida). */
+/* Tira da própria lista (quem enviou continua vendo que foi vista). */
 const arquivar = (m) => S.sb.from('mensagem_leituras').upsert({ mensagem_id: m.id, usuario_id: S.user.id, arquivada: true }, { onConflict: 'mensagem_id,usuario_id' })
   .then(({ error }) => { if (error) throw error; dispatchEvent(new Event('vs-mudou')); });
 
-export async function carregar() {
+async function carregar() {
   const uid = S.user?.id;
   const msgs = await q(S.sb.from('mensagens').select('*').order('criado_em', { ascending: false }).limit(300));
   const lei = await q(S.sb.from('mensagem_leituras').select('*').limit(5000));
@@ -39,93 +38,78 @@ function destinatarios(m) {
 }
 const paraQuem = (m) => m.destino === 'todos' ? 'Todos' : m.destino === 'equipe' ? 'Equipe ' + nomeEquipe(m.para_equipe) : nomePessoa(m.para_pessoa);
 
-/* Botão do topo. */
-export function Envelope() {
-  const [aberto, setAberto] = useState(false);
-  useEffect(() => { const f = () => setAberto(true); addEventListener('vs-abrir-mensagens', f); return () => removeEventListener('vs-abrir-mensagens', f); }, []);
+const naoLidasDe = (dados) => (dados ? dados.recebidas.filter((m) => !m.lida).length : 0);
+
+/* Número de mensagens novas ao lado de "Visão Geral", no menu. Fica sempre montado: também avisa na tela quem enviou, na hora em que alguém vê a mensagem. */
+export function MensagensNumero() {
+  const { dados } = useDados(carregar, ['mensagens', 'mensagem_leituras']);
   useEffect(() => {
     const canal = S.sb.channel('vs-aviso-leitura-' + S.user.id).on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'mensagem_leituras' }, async (evento) => {
       const leitura = evento.new;
       if (!leitura?.mensagem_id || leitura.usuario_id === S.user.id) return;
       const { data } = await S.sb.from('mensagens').select('id,remetente,assunto').eq('id', leitura.mensagem_id).eq('remetente', S.user.id).maybeSingle();
-      if (!data) return;
-      toast(`${nomePessoa(leitura.usuario_id)} confirmou a leitura${data.assunto ? ': ' + data.assunto : ' da sua mensagem'}.`);
-      dispatchEvent(new Event('vs-mudou'));
+      if (data) toast(`${nomePessoa(leitura.usuario_id)} viu a sua mensagem${data.assunto ? ': ' + data.assunto : ''}.`);
     }).subscribe();
     return () => { S.sb.removeChannel(canal); };
   }, []);
-  const { dados, erro, recarregar } = useDados(carregar, ['mensagens', 'mensagem_leituras']);
-  const naoLidas = dados ? dados.recebidas.filter((m) => !m.lida).length : 0;
-  const titulo = naoLidas ? `Mensagens: ${naoLidas} não lida(s)` : 'Mensagens';
-  return html`<span class="vs-env">
-    <button type="button" class="vs-env-btn" aria-label=${titulo} title=${titulo} onClick=${() => setAberto(true)}>
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d=${ENVELOPE} /></svg>
-      ${naoLidas ? html`<span class="vs-env-num">${naoLidas > 99 ? '99+' : naoLidas}</span>` : ''}
-    </button>
-    ${aberto ? html`<${Caixa} dados=${dados} erro=${erro} recarregar=${recarregar} onFechar=${() => setAberto(false)} />` : ''}
-  </span>`;
+  const n = naoLidasDe(dados);
+  return n ? html`<span class="vs-badge" title=${n === 1 ? '1 mensagem nova' : n + ' mensagens novas'}>${n > 99 ? '99+' : n}</span>` : null;
 }
 
-function Caixa({ dados, erro, recarregar, onFechar }) {
-  const [aba, setAba] = useState('recebidas'), [nova, setNova] = useState(null), [aberta, setAberta] = useState(null);
-  const semTabela = /mensage/i.test(erro) && /exist|schema|relation/i.test(erro);
-  const lista = dados ? dados[aba] : [];
-  const naoLidas = dados ? dados.recebidas.filter((m) => !m.lida).length : 0;
+/* Tudo de mensagens, na Visão Geral, abaixo da previsão do tempo. A mensagem nova é um post-it aberto, na cor de quem enviou, com a caixa
+   "Marcar como vista" nela mesma: um clique e quem enviou é avisado. As já vistas viram uma linha, que abre ao clicar. */
+export function Mensagens() {
+  const { dados, erro, recarregar } = useDados(carregar, ['mensagens', 'mensagem_leituras']);
+  const [aba, setAba] = useState('recebidas'), [nova, setNova] = useState(null), [aberta, setAberta] = useState(null), [marcando, setMarcando] = useState('');
+  const recebidas = aba === 'recebidas', n = naoLidasDe(dados);
+  const novas = recebidas && dados ? dados.recebidas.filter((m) => !m.lida) : [];
+  const lista = !dados ? [] : recebidas ? dados.recebidas.filter((m) => m.lida) : dados.enviadas;
 
-  const abrir = async (m) => {
-    setAberta(aberta === m.id ? null : m.id);
-  };
-  const confirmarLida = (m) => tentar(async () => { await marcarLida(m); recarregar(); }, 'Leitura confirmada.').catch(() => {});
-  const tirar = (m) => tentar(async () => { await arquivar(m); recarregar(); }, 'A mensagem saiu da sua caixa.').catch(() => {});
+  const ver = async (m) => { setMarcando(m.id); try { await marcarLida(m); await recarregar(); } catch (e) { toast(msgErro(e)); } finally { setMarcando(''); } };
+  const tirar = (m) => tentar(async () => { await arquivar(m); recarregar(); }, 'A mensagem saiu da sua lista.').catch(() => {});
   const apagar = async (m) => {
     if (!(await confirmar('Apagar esta mensagem para todos que receberam?', { ok: 'Apagar', danger: true }))) return;
     tentar(async () => { await q(S.sb.from('mensagens').delete().eq('id', m.id)); recarregar(); }, 'Mensagem apagada.').catch(() => {});
   };
+  const responder = (m) => setNova({ destino: 'pessoa', para_pessoa: m.remetente, assunto: m.assunto ? 'Re: ' + m.assunto.replace(/^re:\s*/i, '') : '' });
+  const grupo = (m) => (m.destino !== 'pessoa' ? ' para ' + (m.destino === 'todos' ? 'todos' : 'a equipe ' + nomeEquipe(m.para_equipe)) : '');
+  const trocarAba = (a) => { setAba(a); setAberta(null); };
 
-  return html`<${Janela} titulo="Mensagens" larga onFechar=${onFechar}>
-    <div class="vs-env-barra">
-      <div class="vs-botoes-eq" role="group">
-        <button type="button" class=${aba === 'recebidas' ? 'ativo' : ''} onClick=${() => { setAba('recebidas'); setAberta(null); }}>Recebidas${naoLidas ? ` (${naoLidas} nova${naoLidas > 1 ? 's' : ''})` : ''}</button>
-        <button type="button" class=${aba === 'enviadas' ? 'ativo' : ''} onClick=${() => { setAba('enviadas'); setAberta(null); }}>Enviadas</button>
-      </div>
-      <button type="button" class="primary" disabled=${semTabela} onClick=${() => setNova({})}>+ Nova mensagem</button>
-    </div>
-    ${semTabela ? html`<p class="vs-erro">As mensagens ainda não foram ligadas no banco: rode o arquivo supabase/mensagens.sql no SQL Editor do Supabase.</p>`
-      : erro ? html`<p class="vs-erro">${erro}</p>` : ''}
-    ${!dados && !erro ? html`<p class="muted">Carregando…</p>` : ''}
-    ${dados && !lista.length ? html`<p class="muted">${aba === 'recebidas' ? 'Nenhuma mensagem recebida.' : 'Você ainda não enviou mensagens.'}</p>` : ''}
-    <ul class="vs-env-lista">
+  return html`<section class="vs-msg-painel" aria-label="Mensagens">
+    <div class="vs-msg-painel-cab"><h3>Mensagens</h3>
+      <div class="vs-modo" role="group">
+        <button type="button" class=${recebidas ? 'ativo' : ''} aria-pressed=${recebidas} onClick=${() => trocarAba('recebidas')}>Recebidas${n ? ` (${n})` : ''}</button>
+        <button type="button" class=${recebidas ? '' : 'ativo'} aria-pressed=${!recebidas} onClick=${() => trocarAba('enviadas')}>Enviadas</button></div>
+      <button type="button" class="primary" onClick=${() => setNova({})}>+ Nova</button></div>
+    ${erro ? html`<p class="red">${erro}</p>` : !dados ? html`<p class="muted">Carregando mensagens…</p>`
+      : !novas.length && !lista.length ? html`<p class="muted">${recebidas ? 'Nenhuma mensagem recebida.' : 'Você ainda não enviou mensagens.'}</p>` : ''}
+    ${novas.length || lista.length ? html`<div class="vs-msg-lista">
+      ${novas.map((m) => html`<article key=${m.id} class="vs-msg-nova" style=${'--pc:' + (CORES_MSG[m.cor] || CORES_MSG.amarelo)}>
+        <span class="vs-msg-de"><b>${nomePessoa(m.remetente)}</b>${grupo(m)} · ${quandoBR(m.criado_em)}</span>
+        ${m.assunto ? html`<b class="vs-msg-assunto">${m.assunto}</b>` : ''}
+        <div class="vs-msg-corpo">${m.texto}</div>
+        <div class="vs-msg-pe"><button type="button" class="vs-msg-vista" disabled=${marcando === m.id} title=${'Um clique avisa ' + nomePessoa(m.remetente) + ' que você viu'} onClick=${() => ver(m)}><i aria-hidden="true"></i>Marcar como vista</button>
+          <button type="button" class="link-btn" onClick=${() => responder(m)}>Responder</button></div>
+      </article>`)}
       ${lista.map((m) => {
-        const dest = aba === 'enviadas' ? destinatarios(m) : [];
-        const leram = aba === 'enviadas' ? new Set(m.leituras.map((l) => l.usuario_id)) : null;
-        return html`<li class=${'vs-env-item' + (aba === 'recebidas' && !m.lida ? ' nova' : '') + (aberta === m.id ? ' aberta' : '')}>
-          <button type="button" class="vs-env-cab" aria-expanded=${aberta === m.id} onClick=${() => abrir(m)}>
-            <span class="vs-env-de">${aba === 'recebidas' ? nomePessoa(m.remetente) : 'Para: ' + paraQuem(m)}</span>
-            <span class="vs-env-assunto">${m.assunto || m.texto.slice(0, 80)}</span>
-            <span class="muted vs-env-quando">${aba === 'recebidas' && m.destino !== 'pessoa' ? paraQuem(m) + ' · ' : ''}${quandoBR(m.criado_em)}</span>
-            ${aba === 'enviadas' ? html`<span class="vs-env-leram">${m.destino === 'pessoa' ? (leram.size ? '✓ lida' : 'não lida') : `${dest.filter((p) => leram.has(p.id)).length} de ${dest.length} leram`}</span>` : ''}
+        const dest = recebidas ? [] : destinatarios(m), leram = new Set((m.leituras || []).map((l) => l.usuario_id)), sim = aberta === m.id;
+        return html`<article key=${m.id} class=${'vs-msg-linha' + (sim ? ' aberta' : '')}>
+          <button type="button" class="vs-msg-abre" aria-expanded=${sim} onClick=${() => setAberta(sim ? null : m.id)}>
+            <span><b>${recebidas ? nomePessoa(m.remetente) : 'Para ' + paraQuem(m)}</b><small>${quandoBR(m.criado_em)}</small></span>
+            <span><span class="vs-msg-resumo">${m.assunto || m.texto.slice(0, 90)}</span>
+              ${recebidas ? '' : html`<small class=${leram.size ? 'vs-msg-ok' : ''}>${m.destino === 'pessoa' ? (leram.size ? '✓ vista' : 'não vista') : `${dest.filter((p) => leram.has(p.id)).length} de ${dest.length} viram`}</small>`}</span>
           </button>
-          ${aberta === m.id ? html`<div class="vs-env-corpo">
-            <p class="muted">De <b>${nomePessoa(m.remetente)}</b> para <b>${paraQuem(m)}</b>, ${quandoBR(m.criado_em)}</p>
-            ${m.assunto ? html`<h4>${m.assunto}</h4>` : ''}
-            <div class="vs-env-texto">${m.texto}</div>
-            ${aba === 'enviadas' ? html`<div class="vs-env-lidas">
-              <b>Já leram:</b> ${m.leituras.length ? m.leituras.map((l) => html`<span class="vs-rh-chip" title=${quandoBR(l.lida_em)}>${nomePessoa(l.usuario_id)}</span>`) : html`<span class="muted">ninguém ainda</span>`}
-              ${m.destino !== 'pessoa' && dest.some((p) => !leram.has(p.id)) ? html`<br /><b>Ainda não leram:</b> ${dest.filter((p) => !leram.has(p.id)).map((p) => html`<span class="vs-rh-chip apagado">${nomePessoa(p.id)}</span>`)}` : ''}
-            </div>` : ''}
-            <div class="vs-linha">
-              ${aba === 'recebidas' ? html`
-                <button type="button" onClick=${() => setNova({ destino: 'pessoa', para_pessoa: m.remetente, assunto: m.assunto ? 'Re: ' + m.assunto.replace(/^re:\s*/i, '') : '' })}>Enviar mensagem a ${nomePessoa(m.remetente)}</button>
-                ${m.lida ? html`<button type="button" class="link-btn" onClick=${() => tirar(m)}>Tirar da minha caixa</button>`
-                  : html`<button type="button" class="primary" onClick=${() => confirmarLida(m)}>Confirmar que li</button>`}`
-              : html`<button type="button" class="danger" onClick=${() => apagar(m)}>Apagar para todos</button>`}
-            </div>
+          ${sim ? html`<div class="vs-msg-dentro">
+            <div class="vs-msg-corpo">${m.texto}</div>
+            ${!recebidas && m.destino !== 'pessoa' ? html`<small class="muted">${dest.length ? dest.map((p) => (leram.has(p.id) ? '✓ ' : '') + nomePessoa(p.id)).join(', ') : ''}</small>` : ''}
+            <div class="vs-msg-pe">${recebidas ? html`<button type="button" class="link-btn" onClick=${() => responder(m)}>Responder</button><button type="button" class="link-btn" onClick=${() => tirar(m)}>Tirar da lista</button>`
+              : html`<button type="button" class="link-btn red" onClick=${() => apagar(m)}>Apagar para todos</button>`}</div>
           </div>` : ''}
-        </li>`;
+        </article>`;
       })}
-    </ul>
-    ${nova ? html`<${NovaMensagem} inicial=${nova} onFechar=${() => setNova(null)} onEnviada=${() => { setNova(null); setAba('enviadas'); recarregar(); }} />` : ''}
-  </${Janela}>`;
+    </div>` : ''}
+    ${nova ? html`<${NovaMensagem} inicial=${nova} onFechar=${() => setNova(null)} onEnviada=${() => { setNova(null); trocarAba('enviadas'); recarregar(); }} />` : ''}
+  </section>`;
 }
 
 function NovaMensagem({ inicial, onFechar, onEnviada }) {

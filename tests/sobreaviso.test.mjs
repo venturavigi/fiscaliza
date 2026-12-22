@@ -1,7 +1,7 @@
 // Contas da escala de sobreaviso (public/app/sobreaviso-regras.js).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { moverMes, diasNoMes, horasDia, horasDe, limparDias, diasEmTexto, escalados, pintar } from '../public/app/sobreaviso-regras.js';
+import { moverMes, diasNoMes, horasDia, horasDe, limparDias, diasEmTexto, escalados, pintar, sobreavisoAgora } from '../public/app/sobreaviso-regras.js';
 
 test('sobreaviso: meses, viradas de ano e fevereiro', () => {
   assert.equal(moverMes('2026-12-01', 1), '2027-01-01');
@@ -26,4 +26,16 @@ test('sobreaviso: arrastar marca e desmarca o intervalo, nos dois sentidos', () 
 });
 test('sobreaviso: quem está escalado no dia', () => {
   assert.deepEqual(escalados([{ servidor: 'Ana', dias: [1, 2] }, { servidor: 'Bia', dias: ['2'] }, { servidor: 'Caio' }], 2).map((x) => x.servidor), ['Ana', 'Bia']);
+});
+test('sobreaviso: aviso de quem está escalado agora', () => {
+  const e = [{ mes: '2026-12-01', itens: [{ servidor_id: 'a', dias: [1, 5, 31] }], feriados: [] }, { mes: '2027-01-01', itens: [{ servidor_id: 'b', dias: [2] }], feriados: [] }];
+  const em = (...d) => new Date(...d);
+  assert.deepEqual(sobreavisoAgora(e, 'a', em(2026, 11, 1, 10)), { horas: 12 });
+  assert.deepEqual(sobreavisoAgora(e, 'a', em(2026, 11, 2, 5, 59)), { ate6: true });
+  assert.equal(sobreavisoAgora(e, 'a', em(2026, 11, 2, 6)), null);
+  assert.deepEqual(sobreavisoAgora(e, 'a', em(2026, 11, 5, 10)), { horas: 24 });
+  assert.equal(sobreavisoAgora(e, 'a', em(2026, 11, 6, 3)), null);
+  assert.deepEqual(sobreavisoAgora(e, 'a', em(2027, 0, 1, 2)), { ate6: true }); // virada do ano
+  assert.equal(sobreavisoAgora(e, 'b', em(2026, 11, 1, 10)), null);
+  assert.deepEqual(sobreavisoAgora(e, 'a', em(2026, 11, 1, 10), () => [1]), { horas: 24 });
 });

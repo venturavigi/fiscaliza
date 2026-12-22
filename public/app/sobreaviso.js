@@ -3,14 +3,16 @@
    com o mês em forma de calendário. As contas ficam em sobreaviso-regras.js. */
 import { html, useState, useEffect, useRef, S, q, tentar, confirmar, podeModerar, toast, msgErro, Etiqueta, pessoa, quandoBR, nomePessoa } from './base.js?v=8';
 import { feriadosDoPeriodo } from './feriados.js?v=3';
-import { inicioMes, moverMes, diasNoMes, diaSemana, fimDeSemana, horasDia, horasDe, limparDias, diasEmTexto, escalados, pintar } from './sobreaviso-regras.js?v=1';
+import { inicioMes, moverMes, diasNoMes, diaSemana, fimDeSemana, horasDia, horasDe, limparDias, diasEmTexto, escalados, pintar, sobreavisoAgora } from './sobreaviso-regras.js?v=2';
 
 const LETRAS = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
 const NOMES = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
 const nomeMes = (mes) => { const [a, m] = mes.split('-').map(Number); const t = new Date(a, m - 1, 1).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' }); return t[0].toUpperCase() + t.slice(1); };
 const dois = (n) => String(n).padStart(2, '0');
 const nomeDe = (i) => i.servidor || pessoa(i.servidor_id)?.nome || 'Fiscal sem cadastro';
-const fiscaisAtivos = () => S.pessoas.filter((p) => p.ativo && p.nivel === 'fiscal').sort((a, b) => (a.nome || a.email).localeCompare(b.nome || b.email, 'pt-BR'));
+/* Só entram na tabela as pessoas com a caixa "Sobreaviso" marcada em Configurações. */
+const marcado = (id) => !!pessoa(id)?.sobreaviso_acesso;
+const fiscaisAtivos = () => S.pessoas.filter((p) => p.ativo && p.nivel === 'fiscal' && p.sobreaviso_acesso).sort((a, b) => (a.nome || a.email).localeCompare(b.nome || b.email, 'pt-BR'));
 
 /* A grade serve para ver e para editar. Editando: onPintar(id, dias) e onFeriado(dia). */
 function Grade({ mes, linhas, feriados, nomesFeriados, hoje, editando, onPintar, onFeriado }) {
@@ -88,7 +90,8 @@ export function Sobreaviso() {
   }, [ed?.mudou]);
 
   const pronto = st.mes === mes, escala = pronto ? st.escala : null;
-  const linhas = (escala?.itens || []).map((i) => ({ ...i, dias: limparDias(i.dias, mes) }));
+  const todas = (escala?.itens || []).map((i) => ({ ...i, dias: limparDias(i.dias, mes) }));
+  const linhas = todas.filter((i) => marcado(i.servidor_id)), escondidas = todas.filter((i) => !marcado(i.servidor_id) && i.dias.length);
   const comDias = linhas.filter((i) => i.dias.length), semDias = linhas.filter((i) => !i.dias.length);
   const nomesFeriados = Object.fromEntries(calendario.map((f) => [Number(f.dia.slice(8, 10)), f.nome]));
   const feriados = [...new Set([...(escala?.feriados || []), ...Object.keys(nomesFeriados).map(Number)])];
@@ -108,7 +111,8 @@ export function Sobreaviso() {
   const salvar = async () => {
     setOcupado(true);
     try {
-      const itens = ed.linhas.map((x) => ({ ...x, dias: limparDias(x.dias, mes) }));
+      // Quem não aparece (caixa desmarcada) continua guardado na escala: volta a aparecer se for marcado de novo.
+      const itens = [...ed.linhas.map((x) => ({ ...x, dias: limparDias(x.dias, mes) })), ...escondidas];
       await tentar(() => q(S.sb.from('sobreaviso').upsert({ mes, feriados: ed.feriados, itens }, { onConflict: 'mes' })), 'Escala salva.');
       setEd(null); setVez((v) => v + 1);
     } catch (e) { /* tentar já mostra a mensagem e a edição continua aberta */ } finally { setOcupado(false); }
@@ -126,17 +130,18 @@ export function Sobreaviso() {
         ${comDias.length ? html`<button type="button" onClick=${() => baixarExcel(mes, linhas, feriados).catch((e) => toast(msgErro(e)))}>Baixar em Excel</button>` : ''}
         ${podeEditar && pronto && !st.erro ? html`<button type="button" class="primary" onClick=${editar}>${escala ? 'Editar escala' : 'Montar escala'}</button>` : ''}</div>` : ''}
     </div>
+    ${pronto && podeModerar() && escondidas.length ? html`<p class="vs-sob-aviso"><b>${escondidas.length === 1 ? '1 pessoa desta escala não aparece' : escondidas.length + ' pessoas desta escala não aparecem'}</b>, porque a caixa "Sobreaviso" não está marcada em <a href="#/usuarios">Configurações</a>: ${escondidas.map(nomeDe).join(', ')}. ${escondidas.length === 1 ? 'Os dias dessa pessoa continuam guardados.' : 'Os dias delas continuam guardados.'}</p>` : ''}
     ${!pronto ? html`<p class="vs-vazio">Carregando…</p>` : st.erro ? html`<p class="red">${st.erro}</p>`
       : ed ? html`
         ${ed.linhas.length ? html`<${Grade} mes=${mes} linhas=${ed.linhas} feriados=${ed.feriados} nomesFeriados=${nomesFeriados} hoje=${hoje} editando
             onPintar=${mudarDias} onFeriado=${trocarFeriado} />`
-          : html`<p class="vs-vazio">Nenhum fiscal ativo cadastrado.</p>`}
+          : html`<p class="vs-vazio">Nenhum fiscal está marcado para o sobreaviso. Marque a caixa "Sobreaviso" de cada um em <a href="#/usuarios">Configurações</a>.</p>`}
         <${Legenda} editando />
         <div class="vs-sob-salvar"><span class="muted">${ed.mudou ? 'Há mudanças ainda não salvas.' : 'Nada mudou ainda.'}</span>
           <button type="button" disabled=${ocupado} onClick=${cancelar}>Cancelar</button>
           <button type="button" class="primary" disabled=${ocupado || !ed.linhas.length} onClick=${salvar}>${ocupado ? 'Salvando…' : 'Salvar escala'}</button></div>`
-      : !comDias.length ? html`<div class="vs-sob-nada"><b>${escala ? 'A escala deste mês está sem dias marcados.' : 'Ainda não há escala para este mês.'}</b>
-          <p class="muted">${podeEditar ? 'Use o botão no alto para marcar os dias de cada fiscal.' : mes < atual ? 'Nada foi guardado neste mês.' : 'Ela aparece aqui quando a Coordenação montar.'}</p></div>`
+      : !comDias.length ? html`<div class="vs-sob-nada"><b>${escondidas.length && !podeModerar() ? 'Ninguém para mostrar neste mês.' : escondidas.length ? 'Ninguém marcado para o sobreaviso tem dias neste mês.' : escala ? 'A escala deste mês está sem dias marcados.' : 'Ainda não há escala para este mês.'}</b>
+          <p class="muted">${podeEditar && escondidas.length && !fiscaisAtivos().length ? 'Marque os fiscais em Configurações e eles voltam a aparecer aqui.' : podeEditar ? 'Use o botão no alto para marcar os dias de cada fiscal.' : mes < atual ? 'Nada foi guardado neste mês.' : 'Ela aparece aqui quando a Coordenação montar.'}</p></div>`
       : html`
         ${hoje ? html`<div class="vs-sob-hoje"><span>Hoje, dia ${dois(hoje)}</span>${deHoje.length
           ? deHoje.map((i) => html`<b>${nomeDe(i)}</b>`) : html`<span class="muted">ninguém na escala</span>`}</div>` : ''}
@@ -144,4 +149,28 @@ export function Sobreaviso() {
         <${Legenda} />
         <p class="note">${feriados.length ? `Feriados considerados: ${diasEmTexto(feriados)}. ` : ''}${semDias.length ? `Sem dias neste mês: ${semDias.map(nomeDe).join(', ')}. ` : ''}${mes < atual ? 'Mês encerrado, só para consulta. ' : ''}Atualizada por ${nomePessoa(escala.atualizado_por || escala.criado_por)}, ${quandoBR(escala.atualizado_em)}.</p>`}
   </section>`;
+}
+
+/* Aviso no cabeçalho para a própria pessoa, no dia em que ela está escalada (e de madrugada, até o plantão de ontem acabar). */
+export function AvisoSobreaviso() {
+  const [st, set] = useState(null);
+  const id = S.user?.id, ver = !!S.perfil?.sobreaviso_acesso;
+  useEffect(() => {
+    if (!ver) { set(null); return; }
+    let vivo = true;
+    const conferir = async () => {
+      const agora = new Date(), mes = inicioMes(agora);
+      const { data, error } = await S.sb.from('sobreaviso').select('mes,itens,feriados').in('mes', [mes, moverMes(mes, -1)]);
+      if (error || !vivo) return; // sem conexão: fica o que já estava na tela
+      const cal = await feriadosDoPeriodo(moverMes(mes, -1), mes.slice(0, 8) + dois(diasNoMes(mes))).catch(() => []);
+      if (vivo) set(sobreavisoAgora(data, id, agora, (m) => cal.filter((f) => f.ativo && f.dia.startsWith(m.slice(0, 7))).map((f) => Number(f.dia.slice(8, 10)))));
+    };
+    const volta = () => { if (document.visibilityState === 'visible') conferir(); };
+    conferir(); const t = setInterval(conferir, 300000);
+    addEventListener('vs-mudou', conferir); document.addEventListener('visibilitychange', volta);
+    return () => { vivo = false; clearInterval(t); removeEventListener('vs-mudou', conferir); document.removeEventListener('visibilitychange', volta); };
+  }, [id, ver]);
+  if (!st) return null;
+  const quando = st.ate6 ? 'até as 6h' : st.horas === 24 ? 'hoje, 24 horas' : 'hoje, das 18h às 6h';
+  return html`<a class="vs-sob-chip" href="#/sobreaviso" title=${'Você está de sobreaviso ' + quando + '. Clique para ver a escala.'}><b><i>Você está </i>de sobreaviso</b><span>${quando}</span></a>`;
 }
