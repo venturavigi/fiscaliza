@@ -21,3 +21,6 @@ alter table storage.objects enable row level security;
 create or replace function storage.foldername(name text) returns text[] language sql immutable as $$ select string_to_array(name, '/') $$;
 grant usage on schema public, auth, extensions, storage to anon, authenticated;
 grant execute on function auth.uid() to anon, authenticated;
+
+-- O Supabase já vem com a publicação do tempo real.
+create publication supabase_realtime;

@@ -27,15 +27,20 @@ test('sobreaviso: arrastar marca e desmarca o intervalo, nos dois sentidos', () 
 test('sobreaviso: quem está escalado no dia', () => {
   assert.deepEqual(escalados([{ servidor: 'Ana', dias: [1, 2] }, { servidor: 'Bia', dias: ['2'] }, { servidor: 'Caio' }], 2).map((x) => x.servidor), ['Ana', 'Bia']);
 });
-test('sobreaviso: aviso de quem está escalado agora', () => {
-  const e = [{ mes: '2026-12-01', itens: [{ servidor_id: 'a', dias: [1, 5, 31] }], feriados: [] }, { mes: '2027-01-01', itens: [{ servidor_id: 'b', dias: [2] }], feriados: [] }];
+test('sobreaviso: aviso diz quando termina, juntando os dias seguidos', () => {
+  const e = [{ mes: '2026-12-01', itens: [{ servidor_id: 'a', dias: [1, 5, 31] }, { servidor_id: 'c', dias: [21, 22, 23, 24, 25, 26, 27] }], feriados: [] },
+    { mes: '2027-01-01', itens: [{ servidor_id: 'b', dias: [2] }, { servidor_id: 'd', dias: [1] }], feriados: [1] }];
   const em = (...d) => new Date(...d);
-  assert.deepEqual(sobreavisoAgora(e, 'a', em(2026, 11, 1, 10)), { horas: 12 });
-  assert.deepEqual(sobreavisoAgora(e, 'a', em(2026, 11, 2, 5, 59)), { ate6: true });
+  assert.deepEqual(sobreavisoAgora(e, 'a', em(2026, 11, 1, 10)), { dia: '2026-12-02', hora: 6 }); // terça
+  assert.deepEqual(sobreavisoAgora(e, 'a', em(2026, 11, 2, 5, 59)), { dia: '2026-12-02', hora: 6 });
   assert.equal(sobreavisoAgora(e, 'a', em(2026, 11, 2, 6)), null);
-  assert.deepEqual(sobreavisoAgora(e, 'a', em(2026, 11, 5, 10)), { horas: 24 });
+  assert.deepEqual(sobreavisoAgora(e, 'a', em(2026, 11, 5, 10)), { dia: '2026-12-05', hora: 24 }); // sábado
   assert.equal(sobreavisoAgora(e, 'a', em(2026, 11, 6, 3)), null);
-  assert.deepEqual(sobreavisoAgora(e, 'a', em(2027, 0, 1, 2)), { ate6: true }); // virada do ano
+  assert.deepEqual(sobreavisoAgora(e, 'a', em(2026, 11, 31, 20)), { dia: '2027-01-01', hora: 6 }); // virada do ano
+  assert.deepEqual(sobreavisoAgora(e, 'a', em(2027, 0, 1, 2)), { dia: '2027-01-01', hora: 6 });
   assert.equal(sobreavisoAgora(e, 'b', em(2026, 11, 1, 10)), null);
-  assert.deepEqual(sobreavisoAgora(e, 'a', em(2026, 11, 1, 10), () => [1]), { horas: 24 });
+  assert.deepEqual(sobreavisoAgora(e, 'a', em(2026, 11, 1, 10), () => [1]), { dia: '2026-12-01', hora: 24 });
+  assert.deepEqual(sobreavisoAgora(e, 'c', em(2026, 11, 22, 1)), { dia: '2026-12-27', hora: 24 }); // semana inteira
+  const virada = [{ mes: '2026-12-01', itens: [{ servidor_id: 'a', dias: [30, 31] }], feriados: [] }, { mes: '2027-01-01', itens: [{ servidor_id: 'a', dias: [1, 2, 3] }], feriados: [1] }];
+  assert.deepEqual(sobreavisoAgora(virada, 'a', em(2026, 11, 30, 9)), { dia: '2027-01-03', hora: 24 }); // passa para o mês seguinte
 });
