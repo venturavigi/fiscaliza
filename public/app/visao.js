@@ -2,6 +2,7 @@
 import { html, useState, useEffect, S, q, tentar, confirmar, useDados, Autor, Janela, Campo, Etiqueta, equipesGravaveis, souAutor, podeModerar,
   hojeISO, dataBR, deISO, DIAS_SEMANA, nomePessoa, nomeEquipe, funcao, quandoBR } from './base.js?v=9';
 import { Mensagens } from './mensagens.js?v=11';
+import { VoceSabia } from './empresas-fatos.js?v=1';
 import { URL_TEMPO, organizarPrevisao, horasDoGrafico, tempoDe, nomeDia, diaCurto } from './tempo.js?v=1';
 
 const CORES = { amarelo: '#fde68a', verde: '#bbf7d0', azul: '#bfdbfe', rosa: '#fbcfe8', laranja: '#fed7aa', vermelho: '#fca5a5' };
@@ -289,5 +290,5 @@ function ResumoDia() {
 }
 
 export function VisaoGeral() {
-  return html`<div class="vs-grade vs-visao"><${Informes} /><${ResumoDia} /></div><${Postits} />`;
+  return html`<div class="vs-grade vs-visao"><${Informes} /><${ResumoDia} /></div><${VoceSabia} /><${Postits} />`;
 }

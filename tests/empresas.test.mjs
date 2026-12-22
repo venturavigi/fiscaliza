@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import * as E from '../public/app/empresas-regras.js';
+import * as F from '../public/app/empresas-fatos-regras.js';
 import { onRequestGet } from '../functions/receita/[[caminho]].js';
 
 const csv = (...c) => c.map((x) => `"${x}"`).join(';');
@@ -66,6 +67,26 @@ test('sugestões na Agenda e nos Retornos, campos extras e fatos', () => {
   const f = E.fatos(l, '2026-12', b.codigos);
   assert.equal(f.ativas, 1); assert.equal(f.atividades[0].n, 1); assert.equal(f.capitais[0].valor, 'R$ 10.000,00'); assert.equal(f.simples, 1); assert.equal(f.risco.medio, 1);
   assert.doesNotThrow(() => E.fatos([], '2026-12', b.codigos));
+});
+test('fatos e curiosidades: fiscalização, cidade, aniversários e frases', () => {
+  const cod = { cnaes: { 5611201: 'Restaurantes', 4771701: 'Farmácias' }, motivos: {}, naturezas: {}, qualificacoes: {}, paises: {} };
+  const emp = (raiz, o) => [Object.assign(Array(28).fill(''), { 0: raiz, 1: '0001', 2: '91', 3: '1', 5: '02', 11: '5611201', 13: 'RUA', 14: 'A', 15: '7', 17: 'CENTRO' }, o), [o.razao || 'X LTDA', '', '', '1,00'], ['N', '', '', 'N'], []];
+  const b = { mes: '2026-12', codigos: cod, itens: [emp('00000001', { 4: 'BAR DO ZE', 10: '20161222', 11: '4771701' }), emp('00000002', { 4: 'BAR AZUL', 10: '20260801', 11: '4771701' }), emp('00000003', { 10: '20200105', razao: 'MARIA 12345678901' }),
+    emp('00000004', { 5: '08', 6: '20210105', 10: '20110105' }), emp('00000005', { 5: '08', 6: '20260905', 10: '20190905' })] };
+  const l = E.preparar(b, E.lerRisco('5611-2/01 | R | II - Médio\n4771-7/01 | F | III - Alto'));
+  const f = F.fiscalizacao(l, '2026-12', [{ cnpj: null, estabelecimento: 'Bar do Zé' }]);
+  assert.equal(f.alto, 2); assert.deepEqual(f.bairros, [{ nome: 'Centro', n: 2, total: 3 }]); assert.equal(f.comRetorno, 1); assert.deepEqual(f.semRetorno.map((r) => r.nome), ['BAR AZUL']);
+  assert.deepEqual(f.novas.map((r) => r.nome), ['BAR AZUL']); assert.equal(f.enderecos[0].nome, 'Rua A, 7'); assert.equal(f.enderecos[0].n, 2);
+  assert.deepEqual(f.setores[0], { nome: 'Restaurantes e lanchonetes', n: 1, abertas: 0, fechadas: 1, alto: 0 });
+  const c = F.cidade(l, '2026-12', cod), a = (x) => c.anos.find((y) => y.ano === x);
+  assert.deepEqual([a(2020).abertas, a(2021).fechadas, a(2026).fechadas], [1, 1, 1]); assert.ok(Math.abs(c.mediaAnos - 8.5) < 0.01);
+  assert.equal(c.alta[0].dif, 1); assert.equal(c.queda[0].dif, -1); assert.equal(c.queda[0].antes, 2);
+  const k = F.curiosidades(l, cod, new Date(2026, 11, 22));
+  assert.deepEqual(k.aniversarios.map((x) => x.anos), [10]); assert.deepEqual(k.palavras, [{ nome: 'Bar', n: 2 }]); assert.deepEqual(k.raras.map((x) => x.nome), ['Restaurantes']);
+  assert.equal(F.nomeLimpo(l.find((r) => r.id.startsWith('00000003'))), 'Maria'); assert.equal(F.mesesAntes('2026-03', 6), '20250901');
+  const t = F.frases(l, { mes: '2026-12' }, cod); assert.ok(t.length > 8); assert.ok(!t.some((x) => /undefined|NaN|Maria|Azul/.test(x)), t.join('|'));
+  assert.notEqual(F.doDia(t, new Date(2026, 11, 22)), F.doDia(t, new Date(2026, 11, 23))); assert.deepEqual(F.frases([], { mes: '2026-12' }, cod), []);
+  assert.doesNotThrow(() => { F.cidade([], '2026-12', cod); F.fiscalizacao([], '2026-12'); F.curiosidades([], cod); });
 });
 test('andamento em .txt: vai e volta igual, e o que ficou pela metade não vale', () => {
   const cod = { 'Cnaes.zip': codigos.cnaes, 'Motivos.zip': codigos.motivos, 'Naturezas.zip': codigos.naturezas, 'Qualificacoes.zip': codigos.qualificacoes, 'Paises.zip': {} };
