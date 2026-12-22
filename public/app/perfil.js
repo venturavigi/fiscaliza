@@ -1,5 +1,5 @@
 /* Tela Meu perfil (#/perfil, no menu do nome, no topo): nome que aparece para a equipe, troca de senha e os dados pessoais,
-   todos opcionais, usados para preencher os Documentos RH. Os dados pessoais ficam na tabela dados_pessoais, que só a própria
+   todos opcionais, usados para preencher os Documentos. Os dados pessoais ficam na tabela dados_pessoais, que só a própria
    pessoa vê. A data de nascimento também serve ao aviso de aniversário (perfis.aniversario, marcado em Configurações):
    no dia, o banco posta um informe com o dia e o mês (supabase/aniversarios.sql). */
 import { html, useState, useEffect, S, q, tentar, Campo, useDados, carregarBase, NIVEIS, CampoData } from './base.js?v=8';
@@ -74,7 +74,7 @@ export function Perfil({ onTrocarSenha }) {
     <${MinhaConta} onTrocarSenha=${onTrocarSenha} />
     <div class="panel">
       <div class="vs-cab"><div><h2>Meus dados pessoais</h2>
-        <p class="note">🔒 Só você vê estes dados. Preencher é opcional: o que estiver aqui entra sozinho nos Documentos RH, e o que ficar em branco você escreve na hora, no próprio documento. ${dados ? `${preenchidos} de ${CAMPOS_PERFIL.length} campos preenchidos.` : ''}</p>
+        <p class="note">🔒 Só você vê estes dados. Preencher é opcional: o que estiver aqui entra sozinho nos Documentos, e o que ficar em branco você escreve na hora, no próprio documento. ${dados ? `${preenchidos} de ${CAMPOS_PERFIL.length} campos preenchidos.` : ''}</p>
         ${aniv ? html`<p class="note">🎂 O aviso de aniversário está ligado para você: no dia do seu aniversário aparece um informe para todos na Visão Geral (só o dia e o mês, nunca o ano). ${dados && !dados.nascimento ? html`<b>Preencha a data de nascimento para o aviso funcionar.</b>` : ''}</p>` : ''}</div></div>
       ${dados ? html`<${MeusDados} dados=${dados} onSalvo=${recarregar} />` : html`<p class="vs-vazio">Carregando…</p>`}
     </div>

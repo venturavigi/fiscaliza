@@ -3,16 +3,16 @@
 import { html, render, useState, useEffect, S, avisar, useSessao, carregarBase, carregarRuas, NIVEIS, veTudo, podeModerar, IconeEquipe, q, hojeISO, Janela, Campo, tentar, toast, msgErro, funcao } from './base.js?v=8';
 import { VisaoGeral } from './visao.js?v=21';
 import { Agenda } from './agenda.js?v=12';
-import { Retornos } from './retornos.js?v=12';
+import { Retornos } from './retornos.js?v=13';
 import { Legislacao } from './legislacao.js?v=19';
-import { DiarioOficial } from './diario.js?v=13';
+import { DiarioOficial } from './diario.js?v=14';
 import { Usuarios, SENHA_PADRAO } from './usuarios.js?v=14';
-import { Arquivos } from './arquivos.js?v=11';
+import { Arquivos } from './arquivos.js?v=12';
 import { Ruas, ehAdministrador } from './ruas.js?v=6';
-import { DocumentosRH } from './rh.js?v=12';
+import { DocumentosRH } from './rh.js?v=13';
 import { Envelope } from './mensagens.js?v=8';
 import { Colinha } from './colinha.js?v=3';
-import { Perfil } from './perfil.js?v=4';
+import { Perfil } from './perfil.js?v=5';
 import { AvisoExclusoes } from './exclusoes.js?v=2';
 import { BackupAutomatico } from './backup.js?v=3';
 import { Sobreaviso } from './sobreaviso.js?v=5';
@@ -43,7 +43,7 @@ const ABAS = [
   { id: 'calendario', nome: 'Calendário' },
   { id: 'retornos', nome: 'Retornos' },
   { id: 'sobreaviso', nome: 'Sobreaviso' },
-  { id: 'rh', nome: 'Documentos RH' },
+  { id: 'rh', nome: 'Documentos' },
   { id: 'arquivos', nome: 'Arquivos' },
   { id: 'legislacao', nome: 'Legislação' },
   { id: 'diario', nome: 'Diário Oficial' },
@@ -123,11 +123,13 @@ function NovaSenha({ obrigatoria, onFechar }) {
       const { error } = await S.sb.auth.updateUser({ password: s1 });
       if (error) throw error;
       await q(S.sb.from('perfis').update({ trocar_senha: false }).eq('id', S.user.id));
+      window.APP_OFERECER_SENHA?.(S.perfil?.usuario || S.user?.email, s1);
       toast('Senha nova salva.'); await carregarBase(); onFechar?.();
     } catch (err) { setErro(/different from the old|same/i.test(String(err?.message)) ? 'A senha nova precisa ser diferente da atual.' : msgErro(err)); }
     finally { setOcupado(false); }
   };
   const form = html`<form class="vs-form" onSubmit=${salvar}>
+    <input type="text" autocomplete="username" value=${S.perfil?.usuario || S.user?.email || ''} readonly hidden />
     <${Campo} rotulo="Senha nova" dica="Pelo menos 8 caracteres. Misturar letras e números deixa a senha mais segura."><input type="password" autocomplete="new-password" required minlength="8" autofocus value=${s1} onInput=${(e) => set1(e.target.value)} /><//>
     <${Campo} rotulo="Repita a senha nova"><input type="password" autocomplete="new-password" required minlength="8" value=${s2} onInput=${(e) => set2(e.target.value)} /><//>
     ${erro ? html`<p class="red">${erro}</p>` : ''}
