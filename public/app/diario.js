@@ -138,7 +138,7 @@ function DiarioEstado() {
     <div class="panel">
       <p class="note">${dados ? `${lista.length}${lista.length === 300 ? '+' : ''} publicação(ões)${termo ? ' com "' + termo + '"' : ''}.` : 'Carregando…'} ${erro ? ' ' + erro : ''}</p>
       ${dados && !lista.length ? html`<p class="vs-vazio">Nada guardado neste filtro. ${veTudo() ? 'Use "Coletar agora".' : 'Aguarde a próxima coleta.'}</p>` : ''}
-      ${lista.map((p) => html`<article class="vs-doe-item" key=${p.id}>
+      ${lista.map((p, i) => html`<article class=${'vs-doe-item' + (i > 0 && lista[i - 1].data !== p.data ? ' outro-dia' : '')} key=${p.id}>
         <div class="vs-doe-meta"><b>${dataBR(p.data)}</b><span>Edição ${p.edicao}</span>${p.assunto ? html`<span class="vs-tag" style="--tag:#64748b">${p.assunto}</span>` : ''}<span class="muted">${p.categoria}</span></div>
         <p dangerouslySetInnerHTML=${{ __html: marcar(curto(p.resumo), palavras) }}></p>
         <div class="vs-linha"><button class="link-btn" onClick=${() => setAberta(p)}>Ver documento inteiro</button>
@@ -182,10 +182,10 @@ const PRIMEIROS = 50, MAIS = 100;
 const lerOcultos = () => { try { return JSON.parse(localStorage.getItem('vs_dom_ocultos') || '[]'); } catch { return []; } };
 const dataCurta = (d) => d.split('-').reverse().join('/');
 /* Uma publicação na lista, como no site do Diário: título, número, data, tipo e órgão, e o começo do texto. */
-function LinhaDom({ p, palavras, onAbrir }) {
+function LinhaDom({ p, palavras, onAbrir, outroDia }) {
   const inicio = curto(p.texto || p.resumo, 520).replace(/…$/, ' ...');
   const abrir = (e) => { if (e.target.closest('a')) return; onAbrir(p); };
-  return html`<article class="vs-dom-linha" role="button" tabindex="0" onClick=${abrir}
+  return html`<article class=${'vs-dom-linha' + (outroDia ? ' outro-dia' : '')} role="button" tabindex="0" onClick=${abrir}
       onKeyDown=${(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onAbrir(p); } }}>
     <h3 dangerouslySetInnerHTML=${{ __html: marcar(p.titulo || 'Publicação', palavras) }}></h3>
     <div class="vs-dom-meta">N.º ${p.id} - ${dataCurta(p.data)} - ${p.categoria} - ${p.entidade}</div>
@@ -282,7 +282,7 @@ function DiarioMunicipal() {
       ${dados && !lista.length ? html`<p class="vs-vazio">${filtrando && !visiveis.length ? 'Nenhum tipo marcado: marque pelo menos um em "Tipos de publicação".'
         : dia ? html`Nenhuma publicação de Indaial guardada em ${dataCurta(dia)}.${anterior ? html` <button type="button" class="link-btn" onClick=${() => setDia(anterior)}>Ver ${dataCurta(anterior)}, o último dia antes com publicações</button>` : ''} Se acabou de sair, use "Buscar".`
         : 'Nada guardado neste filtro. Use "Buscar" para procurar agora no site.'}</p>` : ''}
-      ${lista.map((p) => html`<${LinhaDom} key=${p.id} p=${p} palavras=${palavras} onAbrir=${setAberta} />`)}
+      ${lista.map((p, i) => html`<${LinhaDom} key=${p.id} p=${p} outroDia=${i > 0 && lista[i - 1].data !== p.data} palavras=${palavras} onAbrir=${setAberta} />`)}
       ${haMais ? html`<div class="vs-dom-mais"><button type="button" onClick=${() => setMostrar(mostrar + MAIS)}>Mostrar mais ${MAIS}</button>
         <small class="muted">Mostrando ${mostrar}${entidade ? ' (antes do filtro de quem publicou)' : ''}.</small></div>` : ''}
     </div>
