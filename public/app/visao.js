@@ -83,8 +83,8 @@ function Informes() {
     return () => { vivo = false; clearInterval(t); };
   }, []);
   const { dados } = useDados(async () => {
-    // Os informes escritos por pessoas e o aviso de aniversário (o único automático); os avisos antigos da coleta não aparecem.
-    const lista = await q(S.sb.from('informes').select('*').or('criado_por.not.is.null,automatico.eq.aniversario').order('criado_em', { ascending: false }).limit(200));
+    // Os informes escritos por pessoas e os avisos de aniversário e de feriado (os únicos automáticos); os avisos antigos da coleta não aparecem.
+    const lista = await q(S.sb.from('informes').select('*').or('criado_por.not.is.null,automatico.in.(aniversario,feriado)').order('criado_em', { ascending: false }).limit(200));
     const reacoes = lista.length ? await q(S.sb.from('informe_reacoes').select('*').in('informe_id', lista.map((i) => i.id))) : [];
     const ocultos = await q(S.sb.from('informes_ocultos').select('chave').like('chave', 'inmet:%').order('ocultado_em', { ascending: false }).limit(500));
     return { lista, reacoes, ocultos: new Set(ocultos.map((o) => o.chave)) };
