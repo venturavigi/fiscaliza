@@ -2,7 +2,7 @@
    (clicar ou arrastar marca os dias); quem tem acesso consulta o mês atual e os outros. No celular, cada fiscal vira um cartão
    com o mês em forma de calendário. As contas ficam em sobreaviso-regras.js. */
 import { html, useState, useEffect, useRef, S, q, tentar, confirmar, podeModerar, toast, msgErro, Etiqueta, pessoa, quandoBR, nomePessoa } from './base.js?v=8';
-import { feriadosDoPeriodo } from './feriados.js?v=2';
+import { feriadosDoPeriodo } from './feriados.js?v=3';
 import { inicioMes, moverMes, diasNoMes, diaSemana, fimDeSemana, horasDia, horasDe, limparDias, diasEmTexto, escalados, pintar, sobreavisoAgora } from './sobreaviso-regras.js?v=2';
 
 const LETRAS = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
