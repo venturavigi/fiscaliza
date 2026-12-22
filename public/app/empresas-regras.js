@@ -106,16 +106,173 @@ const numeroCnpj = (e) => e[0] + e[1] + e[2];
 export const nomeDe = ([e, m]) => e[4] || m[0] || cnpj(numeroCnpj(e));
 export const ruaDe = ([e]) => [[e[13], e[14]].filter(Boolean).join(' '), e[15]].filter(Boolean).join(', ');
 /* O que a lista mostra e o texto em que a busca procura (nome, CNPJ com e sem pontos, endereço, atividades, sócios, telefone e e-mail). */
-export function resumo(item, codigos) {
+export function resumo(item, codigos, risco = {}) {
   const [e, m, , s] = item, n = numeroCnpj(e), at = codigos.cnaes[e[11]] || '';
-  return { item, id: n, cnpj: cnpj(n), nome: nomeDe(item), razao: m[0] || '', atividade: at, endereco: ruaDe(item), bairro: e[17], situacao: SITUACOES[e[5]] || e[5], ativa: e[5] === ATIVA,
+  return { item, id: n, cnpj: cnpj(n), nome: nomeDe(item), razao: m[0] || '', atividade: at, endereco: ruaDe(item), bairro: e[17], situacao: SITUACOES[e[5]] || e[5], ativa: e[5] === ATIVA, risco: riscoDaEmpresa(item, risco),
     texto: semAcento(['', e[4], m[0], n, cnpj(n), ruaDe(item), e[16], e[17], e[18], cep(e[18]), e[11], cnae(e[11]), at, ...e[12].split(',').map((c) => codigos.cnaes[c.trim()] || ''),
       e[20], fone(e[19], e[20]), e[22], e[25], ...s.map((x) => x[1])].join(' ')) };
 }
-export const preparar = (base) => base.itens.map((i) => resumo(i, base.codigos)).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+export const preparar = (base, risco = {}) => base.itens.map((i) => resumo(i, base.codigos, risco)).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
 export function procurar(lista, busca, situacao = '') {
   const palavras = semAcento(busca).split(/\s+/).filter(Boolean).map((p) => (/^\d+$/.test(p) ? ' ' + p : p)); // número só no começo da palavra: "11" não acha todo CNAE 5611…
   return lista.filter((r) => (!situacao || (situacao === 'ativas' ? r.ativa : !r.ativa)) && palavras.every((p) => r.texto.includes(p)));
+}
+
+/* ---------- endereço numa linha só ---------- */
+/* A Receita escreve tudo em maiúsculas: "RUA DAS FLORES" vira "Rua das Flores". Siglas e números romanos ficam como estão. */
+const MINUSCULAS = new Set(['da', 'de', 'do', 'das', 'dos', 'e', 'a', 'o', 'em', 'no', 'na', 'com', 'para']);
+const SIGLAS = /^(br|sc|cd|sa|s\/a|mei|epp|me|i{1,3}|iv|vi{0,3}|ix|xi{0,3}|xv|xx|cep|ltda\.?)$/i;
+export const bonito = (t) => String(t || '').trim().replace(/\s+/g, ' ').split(' ').map((p, i) => {
+  const m = p.toLowerCase();
+  if (/^ltda\.?$/.test(m)) return 'Ltda';
+  if (SIGLAS.test(p) || /^(br|sc)-\d/i.test(p)) return p.toUpperCase();
+  if (i && MINUSCULAS.has(m)) return m;
+  return m.replace(/(^|[-(".'/&])(\p{L})/gu, (_, a, b) => a + b.toUpperCase()).replace(/(\p{L})'S\b/gu, "$1's");
+}).join(' ');
+const numeroDe = (e) => { const x = String(e[15] || '').trim().replace(/^0+(?=\d)/, ''); return /^(0|s\/?n\.?º?|sem n.*)$/i.test(x) ? '' : x; };
+/* Rua, número - Bairro, Indaial - SC, CEP: do jeito que o Google Maps acha. O complemento (sala, fundos) só entra quando é para ler, porque atrapalha o mapa. */
+export function enderecoDe([e], comComplemento = false) {
+  const tipo = /^outros$/i.test(e[13]) ? '' : e[13] || '', rua = e[14] || '';
+  if (!rua) return '';
+  const nome = bonito(tipo && !semAcento(rua).startsWith(semAcento(tipo) + ' ') ? tipo + ' ' + rua : rua), n = numeroDe(e), bairro = bonito(e[17]);
+  return `${nome}${n ? ', ' + n : ''}${comComplemento ? (n ? '' : ', s/n') + (e[16] ? ', ' + bonito(e[16]) : '') : ''}${bairro ? ' - ' + bairro : ''}, Indaial - SC${cep(e[18]) ? ', ' + cep(e[18]) : ''}`;
+}
+
+/* ---------- grau de risco ---------- */
+/* Lê a tabela de grau de risco (o texto do arquivo da aba Arquivos): código CNAE → { nivel, opcoes: [{ nivel, texto }] }.
+   A linha sem código logo abaixo de uma atividade é outra condição da mesma atividade ("produto final artesanal", "não artesanal"):
+   quando os níveis mudam conforme a condição, a atividade é "depende". */
+export const NIVEIS_RISCO = ['alto', 'medio', 'depende', 'baixo'];
+export const NOME_RISCO = { alto: 'Alto', medio: 'Médio', depende: 'Depende', baixo: 'Baixo', '': 'Não consta' };
+const nivelDaCelula = (c) => { const m = semAcento(c).trim().match(/^(?:[iv]+\s*[-–.]\s*)?(?:risco )?(alto|medio|baixo|depende)\b/); return m && c.length < 40 ? m[1] : ''; };
+export function lerRisco(texto) {
+  const r = {}; let atual = '';
+  for (const l of String(texto || '').split('\n')) {
+    const cs = l.split(/\s*\|\s*|\t/).map((c) => c.trim()).filter(Boolean), k = cs.findLastIndex((c) => nivelDaCelula(c));
+    const m = (cs[0] || '').match(/^(\d{4})[-.\s]?(\d)[/\-.\s]?(\d{2})$/);
+    if (m) atual = m[1] + m[2] + m[3];
+    if (k < 1) { if (!m) atual = ''; continue; }
+    if (!atual) continue;
+    (r[atual] ||= { nivel: '', opcoes: [] }).opcoes.push({ nivel: nivelDaCelula(cs[k]), texto: cs.slice(m ? 1 : 0, k).join(' ') });
+  }
+  for (const x of Object.values(r)) x.nivel = new Set(x.opcoes.map((o) => o.nivel)).size > 1 ? 'depende' : x.opcoes[0].nivel;
+  return r;
+}
+const cnaesDe = (e) => [...new Set([e[11], ...String(e[12] || '').split(',').map((c) => c.trim())].filter(Boolean))];
+/* O nível mais importante entre todas as atividades: alto, médio, depende, baixo; '' quando nenhuma está na tabela. */
+export function riscoDaEmpresa([e], risco) {
+  const ns = new Set(cnaesDe(e).map((c) => risco[c]?.nivel));
+  return NIVEIS_RISCO.find((n) => ns.has(n)) || '';
+}
+export const atividadesDe = ([e], codigos, risco) => cnaesDe(e).map((c, i) => ({ principal: !i && c === e[11], codigo: cnae(c), nome: codigos.cnaes[c] || '', nivel: risco[c]?.nivel || '', opcoes: risco[c]?.opcoes || [] }));
+
+/* ---------- busca fina: cada condição procura só num campo ---------- */
+const numeros = (t) => String(t || '').replace(/\D/g, '');
+const lista = (o) => Object.values(o);
+const dinheiro = (v) => Number(String(v || '').replace(/[^\d,]/g, '').replace(',', '.')) || 0;
+/* [id, nome na tela, valor(r, codigos), como compara ('texto', 'numero', 'comeca', 'digitos', 'igual', 'minimo')], opções da lista */
+export const CAMPOS_FINOS = [
+  ['numero', 'Número do endereço', ({ item: [e] }) => numeroDe(e) || 's/n', 'numero'],
+  ['cep', 'CEP', ({ item: [e] }) => e[18], 'comeca'],
+  ['rua', 'Rua', ({ item: [e] }) => e[13] + ' ' + e[14], 'texto'],
+  ['bairro', 'Bairro', ({ item: [e] }) => e[17], 'texto'],
+  ['complemento', 'Complemento (sala, fundos…)', ({ item: [e] }) => e[16], 'texto'],
+  ['fantasia', 'Nome fantasia', ({ item: [e] }) => e[4], 'texto'],
+  ['razao', 'Razão social', ({ item: [, m] }) => m[0], 'texto'],
+  ['cnpj', 'CNPJ', ({ id }) => id, 'comeca'],
+  ['risco', 'Grau de risco', (r) => NOME_RISCO[r.risco], 'igual', () => [...NIVEIS_RISCO, ''].map((n) => NOME_RISCO[n])],
+  ['atividade', 'Atividade principal', ({ item: [e] }, c) => cnae(e[11]) + ' ' + e[11] + ' ' + (c.cnaes[e[11]] || ''), 'texto'],
+  ['qualquer', 'Qualquer atividade (principal ou secundária)', ({ item: [e] }, c) => cnaesDe(e).map((x) => cnae(x) + ' ' + x + ' ' + (c.cnaes[x] || '')), 'texto'],
+  ['socio', 'Nome do sócio', ({ item: [, , , q] }) => q.map((x) => x[1]), 'texto'],
+  ['telefone', 'Telefone', ({ item: [e] }) => [e[19] + e[20], e[21] + e[22]], 'digitos'],
+  ['email', 'E-mail', ({ item: [e] }) => e[25], 'texto'],
+  ['abertura', 'Data de abertura (dia, mês ou ano)', ({ item: [e] }) => data(e[10]), 'texto'],
+  ['situacao', 'Situação cadastral', (r) => r.situacao, 'igual', () => lista(SITUACOES)],
+  ['desde', 'Data da situação', ({ item: [e] }) => data(e[6]), 'texto'],
+  ['porte', 'Porte', ({ item: [, m] }) => PORTES[m[4]] || m[4], 'igual', () => lista(PORTES)],
+  ['natureza', 'Natureza jurídica', ({ item: [, m] }, c) => c.naturezas[m[1]] || m[1], 'texto'],
+  ['capital', 'Capital social a partir de (R$)', ({ item: [, m] }) => m[3], 'minimo'],
+  ['simples', 'Optante pelo Simples', ({ item: [, , s] }) => (s[0] === 'S' ? 'Sim' : 'Não'), 'igual', () => ['Sim', 'Não']],
+  ['mei', 'MEI', ({ item: [, , s] }) => (s[3] === 'S' ? 'Sim' : 'Não'), 'igual', () => ['Sim', 'Não']],
+  ['tipo', 'Matriz ou filial', ({ item: [e] }) => (e[3] === '2' ? 'Filial' : 'Matriz'), 'igual', () => ['Matriz', 'Filial']],
+].map(([id, nome, valor, modo, opcoes]) => ({ id, nome, valor, modo, opcoes: opcoes?.() }));
+const COMPARA = {
+  texto: (v, b) => semAcento(b).split(/\s+/).filter(Boolean).every((p) => semAcento(v).includes(p)),
+  numero: (v, b) => semAcento(v).replace(/\s/g, '') === (semAcento(b).replace(/\s/g, '').replace(/^0+(?=\d)/, '').replace(/^sn$/, 's/n')),
+  comeca: (v, b) => String(v).toUpperCase().startsWith(b.replace(/[^0-9a-z]/gi, '').toUpperCase()),
+  digitos: (v, b) => v.includes(numeros(b)),
+  igual: (v, b) => v === b,
+  minimo: (v, b) => dinheiro(v) >= dinheiro(b),
+};
+/* condicoes: [{ campo, valor }]; todas precisam valer, e a que está vazia não conta. */
+export function procurarFino(linhas, condicoes, codigos) {
+  const cs = condicoes.filter((c) => String(c.valor || '').trim()).map((c) => ({ f: CAMPOS_FINOS.find((x) => x.id === c.campo), v: String(c.valor).trim() })).filter((c) => c.f);
+  if (!cs.length) return linhas;
+  return linhas.filter((r) => cs.every(({ f, v }) => [].concat(f.valor(r, codigos)).some((x) => COMPARA[f.modo](String(x || ''), v))));
+}
+
+/* ---------- sugestões na Agenda e nos Retornos ---------- */
+const PESO = (r) => (r.ativa ? 0 : 1);
+/* Até 8 empresas para o que está sendo digitado (nome, CNPJ, rua…), as ativas primeiro. Com comPrefixo, "Vistoria padaria" procura
+   também só "padaria" e devolve o "Vistoria " para ficar na frente do nome escolhido. */
+export function sugerir(linhas, texto, comPrefixo = false, max = 8) {
+  const t = String(texto || '').trimStart(), palavras = t.split(/\s+/).filter(Boolean);
+  const cn = t.replace(/[.\-/\s]/g, '').toUpperCase();
+  if (/^\d{5}[0-9A-Z]{0,9}$/.test(cn)) { const l = linhas.filter((r) => r.id.startsWith(cn)); if (l.length) return { prefixo: '', itens: l.sort((a, b) => PESO(a) - PESO(b)).slice(0, max) }; }
+  for (let i = 0; i < (comPrefixo ? palavras.length : 1); i++) {
+    const p = palavras.slice(i).join(' '); if (p.length < 3) break;
+    const b = semAcento(p), ordem = (r) => PESO(r) * 10 + (semAcento(r.nome).startsWith(b) || semAcento(r.razao).startsWith(b) ? 0 : semAcento(r.nome + ' ' + r.razao).includes(b) ? 1 : 2);
+    const l = procurar(linhas, p);
+    if (l.length) return { prefixo: palavras.slice(0, i).map((x) => x + ' ').join(''), itens: l.map((r) => [ordem(r), r]).sort((x, y) => x[0] - y[0]).slice(0, max).map((x) => x[1]) };
+  }
+  return { prefixo: '', itens: [] };
+}
+/* Nome sem pontuação, sem Ltda/ME/MEI… e sem o CPF que vem no nome do MEI. */
+const chaveNome = (t) => semAcento(t).replace(/[^a-z0-9 ]/g, ' ').replace(/\b(ltda|me|mei|epp|eireli|s a|sa|cia|e|de|da|do|das|dos)\b/g, ' ').replace(/\b\d{11}\b/g, ' ').replace(/\s+/g, ' ').trim();
+/* As empresas que podem ser a de um retorno antigo, sem CNPJ: nome igual; senão, as que têm todas as palavras do nome. O número da rua desempata. */
+export function candidatas(linhas, nome, endereco = '') {
+  const k = chaveNome(nome); if (!k) return [];
+  const palavras = k.split(' '), nums = (String(endereco).match(/\d[\d.]*/g) || []).map((x) => numeros(x));
+  const nota = (r) => (nums.includes(numeroDe(r.item[0])) ? 0 : 2) + PESO(r);
+  const ordenar = (l) => l.sort((a, b) => nota(a) - nota(b)).slice(0, 30);
+  const iguais = linhas.filter((r) => chaveNome(r.nome) === k || chaveNome(r.razao) === k);
+  return ordenar(iguais.length ? iguais : linhas.filter((r) => { const t = ' ' + chaveNome(r.nome) + ' ' + chaveNome(r.razao); return palavras.every((p) => t.includes(' ' + p)); }));
+}
+/* Os campos extras (criados em Manutenção) que a empresa sabe preencher, pelo nome do campo. */
+export function extrasDaEmpresa(r, campos, atuais = {}) {
+  const [e, m] = r.item, v = { ...atuais };
+  const regras = [[/cnpj/, r.cnpj], [/razao/, bonito(m[0])], [/fantasia/, bonito(e[4])], [/telefone|fone|celular/, fone(e[19], e[20])], [/e-?mail/, e[25].toLowerCase()], [/risco/, r.risco ? NOME_RISCO[r.risco] : ''],
+    [/cnae|atividade/, [cnae(e[11]), r.atividade].filter(Boolean).join(' ')], [/bairro/, bonito(e[17])], [/\bcep\b/, cep(e[18])]];
+  for (const c of campos) { if (c.tipo && c.tipo !== 'texto') continue; const x = regras.find(([re]) => re.test(semAcento(c.rotulo))); if (x?.[1]) v[c.id] = x[1].slice(0, 300); }
+  return v;
+}
+
+/* ---------- fatos sobre as empresas (as ativas) ---------- */
+const contar = (l, f) => { const m = new Map(); for (const r of l) { const k = f(r); if (k) m.set(k, (m.get(k) || 0) + 1); } return [...m].sort((a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0]))); };
+export function fatos(linhas, mes, codigos) {
+  const at = linhas.filter((r) => r.ativa), valido = (d) => /^[12]\d{7}$/.test(d || '');
+  const maior = (l, f) => l.reduce((a, r) => (a && f(a) >= f(r) ? a : r), null);
+  const capital = (r) => dinheiro(r.item[1][3]), matrizes = at.filter((r) => r.item[0][3] !== '2'), comData = at.filter((r) => valido(r.item[0][10]));
+  const umAno = `${Number(String(mes).slice(0, 4)) - 1}${String(mes).slice(5, 7)}00`, nAt = (r) => cnaesDe(r.item[0]).length;
+  const porRaiz = contar(at, (r) => r.item[0][0])[0], porEndereco = contar(at, (r) => (numeroDe(r.item[0]) ? bonito(ruaDe([Object.assign([...r.item[0]], { 15: numeroDe(r.item[0]) })])) : ''))[0];
+  const porAno = contar(comData, (r) => r.item[0][10].slice(0, 4));
+  return {
+    ativas: at.length,
+    atividades: contar(at, (r) => r.item[0][11]).slice(0, 10).map(([c, n]) => ({ codigo: cnae(c), nome: codigos.cnaes[c] || cnae(c), n })),
+    bairros: contar(at, (r) => bonito(r.item[0][17])).slice(0, 10).map(([nome, n]) => ({ nome, n })),
+    ruas: contar(at, (r) => bonito(ruaDe([Object.assign([...r.item[0]], { 15: '' })]))).slice(0, 1).map(([nome, n]) => ({ nome, n })),
+    capitais: [...matrizes].sort((a, b) => capital(b) - capital(a)).slice(0, 10).filter((r) => capital(r) > 0).map((r) => ({ r, valor: reais(r.item[1][3]) })),
+    antiga: comData.reduce((a, r) => (a && a.item[0][10] <= r.item[0][10] ? a : r), null), nova: maior(comData, (r) => r.item[0][10]),
+    abertas: comData.filter((r) => r.item[0][10] >= umAno).length,
+    fechadas: linhas.filter((r) => r.item[0][5] === '08' && valido(r.item[0][6]) && r.item[0][6] >= umAno).length,
+    ano: porAno[0] ? { ano: porAno[0][0], n: porAno[0][1] } : null,
+    mei: at.filter((r) => r.item[2][3] === 'S').length, simples: at.filter((r) => r.item[2][0] === 'S').length,
+    filiais: porRaiz?.[1] > 1 ? { r: at.find((r) => r.item[0][0] === porRaiz[0] && r.item[0][3] !== '2') || at.find((r) => r.item[0][0] === porRaiz[0]), n: porRaiz[1] } : null,
+    endereco: porEndereco?.[1] > 1 ? { nome: porEndereco[0], n: porEndereco[1] } : null,
+    maisAtividades: at.length ? (() => { const r = maior(at, nAt); return { r, n: nAt(r) }; })() : null,
+    maisSocios: at.length ? (() => { const r = maior(at, (x) => x.item[3].length); return r.item[3].length > 1 ? { r, n: r.item[3].length } : null; })() : null,
+    risco: Object.fromEntries([...NIVEIS_RISCO, ''].map((n) => [n, at.filter((r) => r.risco === n).length])),
+  };
 }
 
 /* Todas as informações de uma empresa, em grupos de [rótulo, valor] (só o que está preenchido). */
@@ -128,7 +285,7 @@ export function ficha([e, m, s, q], codigos) {
     ['Situação', [['Situação cadastral', SITUACOES[e[5]] || e[5]], ['Desde', data(e[6])], ['Motivo', Number(e[7]) ? cod('motivos', e[7]) : ''],
       ['Situação especial', e[26]], ['Data da situação especial', data(e[27])]]],
     ['Atividades', [['Principal', at(e[11])], ['Secundárias', e[12].split(',').map((c) => c.trim()).filter(Boolean).map(at).join('\n')]]],
-    ['Endereço e contato', [['Endereço', ruaDe([e])], ['Complemento', e[16]], ['Bairro', e[17]], ['CEP', cep(e[18])], ['Cidade no exterior', e[8]], ['País', cod('paises', e[9])],
+    ['Endereço e contato', [['Endereço', enderecoDe([e], true)], ['Cidade no exterior', e[8]], ['País', cod('paises', e[9])],
       ['Telefone', fone(e[19], e[20])], ['Telefone 2', fone(e[21], e[22])], ['Fax', fone(e[23], e[24])], ['E-mail', e[25].toLowerCase()]]],
     ['Simples Nacional e MEI', [['Optante pelo Simples', simNao(s[0])], ['Entrada no Simples', data(s[1])], ['Saída do Simples', data(s[2])],
       ['MEI', simNao(s[3])], ['Entrada no MEI', data(s[4])], ['Saída do MEI', data(s[5])]]],
