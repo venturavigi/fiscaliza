@@ -3,7 +3,7 @@
      O site e o aplicativo se reconhecem por /.well-known/assetlinks.json (no site) e asset_statements (aqui). -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
   <uses-permission android:name="android.permission.INTERNET" />
-  <application android:label="Fiscaliza" android:icon="@mipmap/icone" android:allowBackup="false" android:supportsRtl="false" android:theme="@android:style/Theme.Translucent.NoTitleBar">
+  <application android:label="Fiscaliza" android:icon="@mipmap/icone" android:allowBackup="false" android:supportsRtl="false" android:manageSpaceActivity="com.google.androidbrowserhelper.trusted.ManageDataLauncherActivity" android:theme="@android:style/Theme.Translucent.NoTitleBar">
     <meta-data android:name="asset_statements" android:resource="@string/asset_statements" />
     <activity android:name="com.google.androidbrowserhelper.trusted.LauncherActivity" android:exported="true" android:label="Fiscaliza">
       <meta-data android:name="android.support.customtabs.trusted.DEFAULT_URL" android:value="https://fiscaliza-app.pages.dev/" />
@@ -18,5 +18,10 @@
         <data android:scheme="https" android:host="fiscaliza-app.pages.dev" android:path="/" />
       </intent-filter>
     </activity>
+    <!-- Obrigatórias: ao abrir, a biblioteca liga ou desliga a primeira ("Gerenciar espaço" do Android); sem ela aqui, o aplicativo fecha na hora. -->
+    <activity android:name="com.google.androidbrowserhelper.trusted.ManageDataLauncherActivity" android:exported="false">
+      <meta-data android:name="android.support.customtabs.trusted.MANAGE_SPACE_URL" android:value="https://fiscaliza-app.pages.dev/" />
+    </activity>
+    <activity android:name="com.google.androidbrowserhelper.trusted.FocusActivity" android:exported="false" />
   </application>
 </manifest>

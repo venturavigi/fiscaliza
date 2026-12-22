@@ -71,3 +71,9 @@ test('busca dentro dos arquivos no aparelho', () => {
   const r = buscarArquivos({ termo: 'padaria confeitaria', p_aba: 'arquivos' }, as);
   assert.equal(r.length, 1); assert.match(r[0].trecho, /^….*PADARIA/);
 });
+
+test('aplicativo Android declara as telas que a biblioteca liga ao abrir (sem elas ele fecha na hora)', async () => {
+  const { readFileSync } = await import('node:fs');
+  const m = readFileSync(new URL('../android/app/src/main/AndroidManifest.xml', import.meta.url), 'utf8');
+  for (const a of ['LauncherActivity', 'ManageDataLauncherActivity', 'FocusActivity']) assert.match(m, new RegExp(`<activity android:name="com\\.google\\.androidbrowserhelper\\.trusted\\.${a}"`));
+});
