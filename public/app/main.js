@@ -10,7 +10,7 @@ import { IconeEquipe } from './icones-equipe.js?v=1';
 import { Usuarios, SENHA_PADRAO } from './usuarios.js?v=20';
 import { Arquivos } from './arquivos.js?v=15';
 import { Ruas, ehAdministrador } from './ruas.js?v=8';
-import { Empresas } from './empresas.js?v=7';
+import { Empresas } from './empresas.js?v=8';
 import { AvisoEmpresas } from './empresas-dados.js?v=3';
 import { DocumentosRH } from './rh.js?v=18';
 import { MensagensNumero } from './mensagens.js?v=11';
@@ -21,7 +21,7 @@ import { BackupAutomatico } from './backup.js?v=7';
 import { Manutencao } from './manutencao.js?v=6';
 import { ajustes, carregarAjustes } from './ajustes.js?v=3';
 import { abasAjustadas, podeVer } from './ajustes-regras.js?v=2'; // a lista das abas (nome, ordem e quem vê) fica aqui
-import { Sobreaviso, AvisoSobreaviso } from './sobreaviso.js?v=11';
+import { Sobreaviso, AvisoSobreaviso } from './sobreaviso.js?v=12';
 import { Calendario } from './calendario.js?v=7';
 import { BarraDeBaixo, EscolherAtalhos, AvisoRede, UsoSemInternet, BaixarApp, noApp, useCelular, atalhosEmUso } from './movel.js?v=3';
 

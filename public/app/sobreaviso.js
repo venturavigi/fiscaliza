@@ -131,7 +131,6 @@ export function Sobreaviso() {
         ${comDias.length ? html`<button type="button" onClick=${() => baixarExcel(mes, linhas, feriados).catch((e) => toast(msgErro(e)))}><${IconeBaixar} />Baixar em Excel</button>` : ''}
         ${podeEditar && pronto && !st.erro ? html`<button type="button" class="primary" onClick=${editar}>${escala ? 'Editar escala' : 'Montar escala'}</button>` : ''}</div>` : ''}
     </div>
-    ${pronto && podeModerar() && escondidas.length ? html`<p class="vs-sob-aviso"><b>${escondidas.length === 1 ? '1 pessoa desta escala não aparece' : escondidas.length + ' pessoas desta escala não aparecem'}</b>, porque a caixa "Sobreaviso" não está marcada em <a href="#/usuarios">Configurações</a>: ${escondidas.map(nomeDe).join(', ')}. ${escondidas.length === 1 ? 'Os dias dessa pessoa continuam guardados.' : 'Os dias delas continuam guardados.'}</p>` : ''}
     ${!pronto ? html`<p class="vs-vazio">Carregando…</p>` : st.erro ? html`<p class="red">${st.erro}</p>`
       : ed ? html`
         ${ed.linhas.length ? html`<${Grade} mes=${mes} linhas=${ed.linhas} feriados=${ed.feriados} nomesFeriados=${nomesFeriados} hoje=${hoje} editando
@@ -144,9 +143,9 @@ export function Sobreaviso() {
       : !comDias.length ? html`<div class="vs-sob-nada"><b>${escondidas.length && !podeModerar() ? 'Ninguém para mostrar neste mês.' : escondidas.length ? 'Ninguém marcado para o sobreaviso tem dias neste mês.' : escala ? 'A escala deste mês está sem dias marcados.' : 'Ainda não há escala para este mês.'}</b>
           <p class="muted">${podeEditar && escondidas.length && !fiscaisAtivos().length ? 'Marque os fiscais em Configurações e eles voltam a aparecer aqui.' : podeEditar ? 'Use o botão no alto para marcar os dias de cada fiscal.' : mes < atual ? 'Nada foi guardado neste mês.' : 'Ela aparece aqui quando a Coordenação montar.'}</p></div>`
       : html`
+        <${Grade} mes=${mes} linhas=${comDias} feriados=${feriados} nomesFeriados=${nomesFeriados} hoje=${hoje} />
         ${hoje ? html`<div class="vs-sob-hoje"><span>Hoje, dia ${dois(hoje)}</span>${deHoje.length
           ? deHoje.map((i) => html`<b>${nomeDe(i)}</b>`) : html`<span class="muted">ninguém na escala</span>`}</div>` : ''}
-        <${Grade} mes=${mes} linhas=${comDias} feriados=${feriados} nomesFeriados=${nomesFeriados} hoje=${hoje} />
         <${Legenda} />
         <p class="note">${feriados.length ? `Feriados considerados: ${diasEmTexto(feriados)}. ` : ''}${semDias.length ? `Sem dias neste mês: ${semDias.map(nomeDe).join(', ')}. ` : ''}${mes < atual ? 'Mês encerrado, só para consulta. ' : ''}Atualizada por ${nomePessoa(escala.atualizado_por || escala.criado_por)}, ${quandoBR(escala.atualizado_em)}.</p>`}
   </section>`;
