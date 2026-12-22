@@ -3,7 +3,7 @@
    se salva no banco (compactado, supabase/empresas.sql) ou em .txt no computador. Durante a busca, o andamento vai para um .txt que a pessoa escolhe:
    se algo parar, a busca continua por ele. O campo "Inserir por arquivo" lê os dois tipos de .txt. Cada aparelho guarda uma cópia e só baixa de novo quando a base muda. */
 import { html, useState, useEffect, useMemo, useRef, S, q, toast, confirmar, msgErro, quandoBR, nomePessoa, Janela, LinkMapa, comProgresso } from './base.js?v=9';
-import { preparar, procurar, ficha, emTexto, soAtivas, contaAtivas, tamanho, mesBR, TODOS_ARQUIVOS, textoDoAndamento, lerAndamento, baseDoAndamento, conferirBase, MARCA_DADOS } from './empresas-regras.js?v=2';
+import { preparar, procurar, ficha, emTexto, soAtivas, contaAtivas, tamanho, mesBR, TODOS_ARQUIVOS, textoDoAndamento, lerAndamento, baseDoAndamento, conferirBase, MARCA_DADOS } from './empresas-regras.js?v=3';
 
 const LIMITE_BANCO = 500 * 1048576, PARTE = 524288;
 const administrador = () => S.perfil?.nivel === 'administrador';
@@ -109,7 +109,7 @@ async function mostrarResultado(base) {
 /* Começa do zero (andamento vazio) ou continua: as partes que já estão no andamento não são baixadas de novo. */
 function comecar(andamento = null, arquivo = null) {
   descartar();
-  const w = new Worker(new URL('./empresas-busca.js?v=2', import.meta.url), { type: 'module' });
+  const w = new Worker(new URL('./empresas-busca.js?v=3', import.meta.url), { type: 'module' });
   addEventListener('beforeunload', segurar); document.addEventListener('visibilitychange', acordado); acordado(); emUso(); relogio = setInterval(emUso, 60000);
   const falhou = (erro) => { parar(); removeEventListener('beforeunload', segurar); mudar({ fase: 'erro', erro, w: null }); };
   w.onerror = () => falhou('A busca parou por um erro no navegador.');
