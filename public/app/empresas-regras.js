@@ -95,12 +95,12 @@ const IDADES = { 1: '0 a 12 anos', 2: '13 a 20 anos', 3: '21 a 30 anos', 4: '31 
 export const data = (s) => (/^\d{8}$/.test(s || '') && !/^0+$/.test(s) ? s.slice(6, 8) + '/' + s.slice(4, 6) + '/' + s.slice(0, 4) : '');
 export const mesBR = (m) => String(m || '').split('-').reverse().join('/');
 export const cnpj = (c) => (c.length === 14 ? `${c.slice(0, 2)}.${c.slice(2, 5)}.${c.slice(5, 8)}/${c.slice(8, 12)}-${c.slice(12)}` : c);
-const cnae = (c) => (/^\d{7}$/.test(c) ? `${c.slice(0, 4)}-${c[4]}/${c.slice(5)}` : c);
+export const cnae = (c) => (/^\d{7}$/.test(c) ? `${c.slice(0, 4)}-${c[4]}/${c.slice(5)}` : c);
 const fone = (d, n) => (n ? (d ? `(${d.replace(/^0/, '')}) ` : '') + (n.length > 4 ? n.slice(0, -4) + '-' + n.slice(-4) : n) : '');
 const cep = (c) => (/^\d{8}$/.test(c || '') ? c.slice(0, 5) + '-' + c.slice(5) : c || '');
 const reais = (v) => { const n = Number(String(v || '').replace(/\./g, '').replace(',', '.')); return v && Number.isFinite(n) ? n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }).replace(/\u00a0/g, ' ') : ''; };
 const simNao = (v) => (v === 'S' ? 'Sim' : v === 'N' ? 'Não' : '');
-const semAcento = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+export const semAcento = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
 const numeroCnpj = (e) => e[0] + e[1] + e[2];
 export const nomeDe = ([e, m]) => e[4] || m[0] || cnpj(numeroCnpj(e));
@@ -129,7 +129,7 @@ export const bonito = (t) => String(t || '').trim().replace(/\s+/g, ' ').split('
   if (i && MINUSCULAS.has(m)) return m;
   return m.replace(/(^|[-(".'/&])(\p{L})/gu, (_, a, b) => a + b.toUpperCase()).replace(/(\p{L})'S\b/gu, "$1's");
 }).join(' ');
-const numeroDe = (e) => { const x = String(e[15] || '').trim().replace(/^0+(?=\d)/, ''); return /^(0|s\/?n\.?º?|sem n.*)$/i.test(x) ? '' : x; };
+export const numeroDe = (e) => { const x = String(e[15] || '').trim().replace(/^0+(?=\d)/, ''); return /^(0|s\/?n\.?º?|sem n.*)$/i.test(x) ? '' : x; };
 /* Rua, número - Bairro, Indaial - SC, CEP: do jeito que o Google Maps acha. O complemento (sala, fundos) só entra quando é para ler, porque atrapalha o mapa. */
 export function enderecoDe([e], comComplemento = false) {
   const tipo = /^outros$/i.test(e[13]) ? '' : e[13] || '', rua = e[14] || '';
@@ -158,7 +158,7 @@ export function lerRisco(texto) {
   for (const x of Object.values(r)) x.nivel = new Set(x.opcoes.map((o) => o.nivel)).size > 1 ? 'depende' : x.opcoes[0].nivel;
   return r;
 }
-const cnaesDe = (e) => [...new Set([e[11], ...String(e[12] || '').split(',').map((c) => c.trim())].filter(Boolean))];
+export const cnaesDe = (e) => [...new Set([e[11], ...String(e[12] || '').split(',').map((c) => c.trim())].filter(Boolean))];
 /* O nível mais importante entre todas as atividades: alto, médio, depende, baixo; '' quando nenhuma está na tabela. */
 export function riscoDaEmpresa([e], risco) {
   const ns = new Set(cnaesDe(e).map((c) => risco[c]?.nivel));
@@ -166,10 +166,14 @@ export function riscoDaEmpresa([e], risco) {
 }
 export const atividadesDe = ([e], codigos, risco) => cnaesDe(e).map((c, i) => ({ principal: !i && c === e[11], codigo: cnae(c), nome: codigos.cnaes[c] || '', nivel: risco[c]?.nivel || '', opcoes: risco[c]?.opcoes || [] }));
 
+/* Setores que a Vigilância mais acompanha, pela atividade principal (começo do código CNAE). */
+export const SETORES = [['Restaurantes e lanchonetes', /^56[12]/], ['Mercados e alimentos', /^47(1[12]|2)/], ['Salões e estética', /^9602/], ['Clínicas e consultórios', /^86/], ['Farmácias', /^4771/]];
+export const setorDe = (c) => SETORES.find(([, re]) => re.test(c))?.[0] || '';
+
 /* ---------- busca fina: cada condição procura só num campo ---------- */
 const numeros = (t) => String(t || '').replace(/\D/g, '');
 const lista = (o) => Object.values(o);
-const dinheiro = (v) => Number(String(v || '').replace(/[^\d,]/g, '').replace(',', '.')) || 0;
+export const dinheiro = (v) => Number(String(v || '').replace(/[^\d,]/g, '').replace(',', '.')) || 0;
 /* [id, nome na tela, valor(r, codigos), como compara ('texto', 'numero', 'comeca', 'digitos', 'igual', 'minimo')], opções da lista */
 export const CAMPOS_FINOS = [
   ['numero', 'Número do endereço', ({ item: [e] }) => numeroDe(e) || 's/n', 'numero'],
@@ -183,6 +187,7 @@ export const CAMPOS_FINOS = [
   ['risco', 'Grau de risco', (r) => NOME_RISCO[r.risco], 'igual', () => [...NIVEIS_RISCO, ''].map((n) => NOME_RISCO[n])],
   ['atividade', 'Atividade principal', ({ item: [e] }, c) => cnae(e[11]) + ' ' + e[11] + ' ' + (c.cnaes[e[11]] || ''), 'texto'],
   ['qualquer', 'Qualquer atividade (principal ou secundária)', ({ item: [e] }, c) => cnaesDe(e).map((x) => cnae(x) + ' ' + x + ' ' + (c.cnaes[x] || '')), 'texto'],
+  ['setor', 'Setor', ({ item: [e] }) => setorDe(e[11]), 'igual', () => SETORES.map(([n]) => n)],
   ['socio', 'Nome do sócio', ({ item: [, , , q] }) => q.map((x) => x[1]), 'texto'],
   ['telefone', 'Telefone', ({ item: [e] }) => [e[19] + e[20], e[21] + e[22]], 'digitos'],
   ['email', 'E-mail', ({ item: [e] }) => e[25], 'texto'],
@@ -228,7 +233,7 @@ export function sugerir(linhas, texto, comPrefixo = false, max = 8) {
   return { prefixo: '', itens: [] };
 }
 /* Nome sem pontuação, sem Ltda/ME/MEI… e sem o CPF que vem no nome do MEI. */
-const chaveNome = (t) => semAcento(t).replace(/[^a-z0-9 ]/g, ' ').replace(/\b(ltda|me|mei|epp|eireli|s a|sa|cia|e|de|da|do|das|dos)\b/g, ' ').replace(/\b\d{11}\b/g, ' ').replace(/\s+/g, ' ').trim();
+export const chaveNome = (t) => semAcento(t).replace(/[^a-z0-9 ]/g, ' ').replace(/\b(ltda|me|mei|epp|eireli|s a|sa|cia|e|de|da|do|das|dos)\b/g, ' ').replace(/\b\d{11}\b/g, ' ').replace(/\s+/g, ' ').trim();
 /* As empresas que podem ser a de um retorno antigo, sem CNPJ: nome igual; senão, as que têm todas as palavras do nome. O número da rua desempata. */
 export function candidatas(linhas, nome, endereco = '') {
   const k = chaveNome(nome); if (!k) return [];
@@ -248,7 +253,7 @@ export function extrasDaEmpresa(r, campos, atuais = {}) {
 }
 
 /* ---------- fatos sobre as empresas (as ativas) ---------- */
-const contar = (l, f) => { const m = new Map(); for (const r of l) { const k = f(r); if (k) m.set(k, (m.get(k) || 0) + 1); } return [...m].sort((a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0]))); };
+export const contar = (l, f) => { const m = new Map(); for (const r of l) { const k = f(r); if (k) m.set(k, (m.get(k) || 0) + 1); } return [...m].sort((a, b) => b[1] - a[1] || String(a[0]).localeCompare(String(b[0]))); };
 export function fatos(linhas, mes, codigos) {
   const at = linhas.filter((r) => r.ativa), valido = (d) => /^[12]\d{7}$/.test(d || '');
   const maior = (l, f) => l.reduce((a, r) => (a && f(a) >= f(r) ? a : r), null);
