@@ -435,8 +435,6 @@ async function textoAtoDom(p: AtoDom) {
   return t;
 }
 /* A mesma lista em ordem sorteada. */
-/* A mesma lista em ordem sorteada. */
-const sortear = <T,>(l: T[]): T[] => l.map((p) => ({ p, n: Math.random() })).sort((a, b) => a.n - b.n).map((x) => x.p);
 const sortear = <T,>(l: T[]): T[] => l.map((p) => ({ p, n: Math.random() })).sort((a, b) => a.n - b.n).map((x) => x.p);
 const SEM_TEXTO_DOM = 'Não deu para ler o texto deste ato. Abra o arquivo original.';
 
