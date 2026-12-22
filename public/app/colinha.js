@@ -4,6 +4,7 @@
 import { html, useState, useRef, useEffect, S, q, tentar, confirmar, useDados, toast, msgErro, quandoBR, dataBR, nomePessoa, souAutor, veTudo, semAcento, hojeISO } from './base.js?v=9';
 import { CORES, lerDOM, limpar, paraHTML, iguais } from './colinha-texto.js?v=1';
 import { baixarColinhaPDF, nomeArquivo } from './colinha-pdf.js?v=2';
+import { IconeBaixar } from './icone-baixar.js?v=1';
 
 const PALETA = ['#0ea5e9', '#16a34a', '#f59e0b', '#a855f7', '#ef4444', '#14b8a6', '#64748b'];
 const corCategoria = (c) => {
@@ -69,7 +70,7 @@ export function Colinha() {
         </button>
         <div class="vs-col-rodape"><span class="muted" title=${'Última mudança: ' + autor(c.atualizado_por || c.criado_por) + ', ' + quandoBR(c.atualizado_em)}>
           ${autor(c.atualizado_por || c.criado_por)}, ${quandoBR(c.atualizado_em)}</span>
-          <button type="button" onClick=${() => pdfDireto(c)} title="Baixar o PDF desta colinha">PDF</button></div>
+          <button type="button" onClick=${() => pdfDireto(c)} title="Baixar o PDF desta colinha"><${IconeBaixar} />PDF</button></div>
       </article>`)}</div>`}
   </div>`;
 }
@@ -193,7 +194,7 @@ function Editor({ inicial, atual, categorias, onAbrir, onFechar }) {
       ${podeExcluir ? html`<button type="button" class="danger-btn" disabled=${!!ocupado} onClick=${excluir}>Excluir</button>` : ''}
       ${reg ? html`<button type="button" disabled=${!!ocupado} onClick=${copiar} title="Abre uma colinha nova com este texto (por exemplo, para outra categoria)">Fazer uma cópia</button>` : ''}
       <span style="flex:1"></span>
-      <button type="button" disabled=${!!ocupado || !carregado} onClick=${pdf}>Baixar PDF</button>
+      <button type="button" disabled=${!!ocupado || !carregado} onClick=${pdf}><${IconeBaixar} />Baixar PDF</button>
       <button type="button" class="primary" disabled=${!!ocupado || !carregado || (reg && !sujo)} onClick=${() => salvar(false)}>${ocupado === 'Salvando…' ? ocupado : sujo || !reg ? 'Salvar' : 'Salvo'}</button>
     </div>
   </div>`;

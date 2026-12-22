@@ -5,6 +5,7 @@
 import { html, useState, useEffect, useMemo, useRef, S, q, toast, confirmar, msgErro, quandoBR, nomePessoa, comProgresso } from './base.js?v=9';
 import { procurar, procurarFino, CAMPOS_FINOS, NOME_RISCO, NIVEIS_RISCO, bonito, fatos, data, emTexto, soAtivas, contaAtivas, tamanho, mesBR, TODOS_ARQUIVOS, textoDoAndamento, lerAndamento, baseDoAndamento, conferirBase, MARCA_DADOS } from './empresas-regras.js?v=4';
 import { empresas, comprimir, abrir, base64, deBase64, copia, Ficha, mesDaReceita } from './empresas-dados.js?v=1';
+import { IconeBaixar } from './icone-baixar.js?v=1';
 
 const LIMITE_BANCO = 500 * 1048576, PARTE = 524288;
 const administrador = () => S.perfil?.nivel === 'administrador';
@@ -153,7 +154,7 @@ function Parada({ b }) {
   return html`<div class="vs-emp-quadro">${b.erro ? html`<p class="red">${b.erro}</p>` : html`<b>Busca parada</b>`}
     ${b.andamento ? html`<p class="muted">Dados da Receita de ${mesBR(b.andamento.mes)}: ${feitas} de ${TODOS_ARQUIVOS.length} partes prontas${b.arquivo ? `, guardadas em "${b.arquivo.name}"` : ''}. Continuar não lê de novo o que já está pronto.</p>` : ''}
     <div class="vs-acoes"><button type="button" onClick=${async () => { if (b.arquivo || !feitas || await confirmar('Fechar sem salvar o andamento? As partes já lidas se perdem.', { ok: 'Fechar' })) descartar(); }}>Fechar</button>
-      ${feitas && !b.arquivo ? html`<button type="button" onClick=${() => baixarTexto([textoDoAndamento(b.andamento)], nomeAndamento)}>Salvar o andamento em .txt</button>` : ''}
+      ${feitas && !b.arquivo ? html`<button type="button" onClick=${() => baixarTexto([textoDoAndamento(b.andamento)], nomeAndamento)}><${IconeBaixar} />Salvar o andamento em .txt</button>` : ''}
       ${nova ? '' : html`<button type="button" class="primary" onClick=${continuar}>${feitas ? 'Continuar a busca' : 'Tentar de novo'}</button>`}</div></div>`;
 }
 
@@ -173,7 +174,7 @@ function Resultado({ p, meta }) {
     <p class="note">${p.uso == null ? '' : `O banco usa hoje ${tamanho(p.uso)} dos 500 MB do plano grátis. `}${meta ? `Esta base entra no lugar da de ${mesBR(meta.mes)} (${tamanho(meta.bytes)}).` : ''}</p>
     ${cabe ? '' : html`<p class="red">Este tamanho não cabe com folga no banco. Salve só em .txt.</p>`}
     <div class="vs-acoes"><button type="button" disabled=${ocupado} onClick=${async () => { if (await confirmar('Descartar o resultado da busca sem salvar no banco?', { ok: 'Descartar' })) resolver(); }}>Não salvar</button>
-      <button type="button" disabled=${ocupado} onClick=${txt}>Salvar em .txt neste computador</button>
+      <button type="button" disabled=${ocupado} onClick=${txt}><${IconeBaixar} />Salvar em .txt neste computador</button>
       <button type="button" class="primary" disabled=${ocupado || !cabe} onClick=${salvar}>${ocupado ? 'Salvando…' : 'Salvar no banco'}</button></div></div>`;
 }
 

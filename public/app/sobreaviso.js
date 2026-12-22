@@ -4,6 +4,7 @@
 import { html, useState, useEffect, useRef, S, q, tentar, confirmar, podeModerar, toast, msgErro, Etiqueta, pessoa, quandoBR, nomePessoa, hojeISO } from './base.js?v=9';
 import { feriadosDoPeriodo } from './feriados.js?v=4';
 import { inicioMes, moverMes, diasNoMes, diaSemana, fimDeSemana, horasDia, horasDe, limparDias, diasEmTexto, escalados, pintar, sobreavisoAgora } from './sobreaviso-regras.js?v=3';
+import { IconeBaixar } from './icone-baixar.js?v=1';
 
 const LETRAS = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
 const NOMES = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
@@ -127,7 +128,7 @@ export function Sobreaviso() {
         ${mes !== atual ? html`<button type="button" onClick=${() => irPara(atual)}>Mês atual</button>` : ''}
       </div>
       ${!ed ? html`<div class="vs-linha">
-        ${comDias.length ? html`<button type="button" onClick=${() => baixarExcel(mes, linhas, feriados).catch((e) => toast(msgErro(e)))}>Baixar em Excel</button>` : ''}
+        ${comDias.length ? html`<button type="button" onClick=${() => baixarExcel(mes, linhas, feriados).catch((e) => toast(msgErro(e)))}><${IconeBaixar} />Baixar em Excel</button>` : ''}
         ${podeEditar && pronto && !st.erro ? html`<button type="button" class="primary" onClick=${editar}>${escala ? 'Editar escala' : 'Montar escala'}</button>` : ''}</div>` : ''}
     </div>
     ${pronto && podeModerar() && escondidas.length ? html`<p class="vs-sob-aviso"><b>${escondidas.length === 1 ? '1 pessoa desta escala não aparece' : escondidas.length + ' pessoas desta escala não aparecem'}</b>, porque a caixa "Sobreaviso" não está marcada em <a href="#/usuarios">Configurações</a>: ${escondidas.map(nomeDe).join(', ')}. ${escondidas.length === 1 ? 'Os dias dessa pessoa continuam guardados.' : 'Os dias delas continuam guardados.'}</p>` : ''}
