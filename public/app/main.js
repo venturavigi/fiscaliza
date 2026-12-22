@@ -1,8 +1,8 @@
 /* Estrutura do app: barra lateral com as abas, barra do topo e a aba aberta.
    O login fica no shell.js, que avisa com o evento "app-user" quando alguém entra. */
 import { html, render, useState, useEffect, S, avisar, useSessao, carregarBase, carregarRuas, NIVEIS, veTudo, podeModerar, q, hojeISO, Janela, Campo, tentar, toast, msgErro, funcao } from './base.js?v=9';
-import { VisaoGeral } from './visao.js?v=24';
-import { Agenda } from './agenda.js?v=17';
+import { VisaoGeral } from './visao.js?v=25';
+import { Agenda } from './agenda.js?v=18';
 import { Retornos } from './retornos.js?v=17';
 import { Legislacao } from './legislacao.js?v=21';
 import { DiarioOficial } from './diario.js?v=15';
@@ -22,7 +22,7 @@ import { Manutencao } from './manutencao.js?v=3';
 import { ajustes, carregarAjustes } from './ajustes.js?v=2';
 import { abasAjustadas, podeVer } from './ajustes-regras.js?v=2'; // a lista das abas (nome, ordem e quem vê) fica aqui
 import { Sobreaviso, AvisoSobreaviso } from './sobreaviso.js?v=10';
-import { Calendario } from './calendario.js?v=4';
+import { Calendario } from './calendario.js?v=5';
 import { BarraDeBaixo, EscolherAtalhos, AvisoRede, UsoSemInternet, BaixarApp, noApp, useCelular, atalhosEmUso } from './movel.js?v=2';
 
 const I = (d) => html`<svg viewBox="0 0 24 24" aria-hidden="true"><path d=${d} /></svg>`;

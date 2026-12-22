@@ -18,7 +18,9 @@ const hm = (m) => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m %
 const vaga = (hora) => { const m = min(hora.slice(0, 5)); let v = HORARIOS[0]; for (const h of HORARIOS) if (min(h) <= m) v = h; return v; };
 const segunda = (d) => { const x = deISO(d); const w = (x.getDay() + 6) % 7; x.setDate(x.getDate() - w); return iso(x); };
 
-function FormAgendamento({ ag, onFechar }) {
+/* Usado também pelo Calendário (por isso confere os horários da grade aqui). */
+export function FormAgendamento({ ag, onFechar }) {
+  ({ manha, todos: HORARIOS } = horariosDaAgenda(ajustes()));
   const minhas = equipesGravaveis();
   const [f, set] = useState({
     titulo: ag.titulo || '', dia: ag.dia, hora: (ag.hora || HORARIOS[0]).slice(0, 5), duracao_min: ag.duracao_min || 30,
