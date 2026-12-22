@@ -33,7 +33,7 @@ function Grade({ mes, linhas, feriados, nomesFeriados, hoje, editando, onPintar,
   const passa = (i, d) => { const a = arrasto.current; if (a && a.id === i.servidor_id) onPintar(a.id, pintar(a.dias, a.de, d, a.marcar)); };
   return html`<div class=${'vs-sob-rolagem' + (editando ? ' editando' : '')}><div class="vs-sob-grade" role="table" aria-label=${'Escala de ' + nomeMes(mes)} style=${'--dias:' + n + ';--vazios:' + diaSemana(mes, 1)}>
     <div class="vs-sob-linha vs-sob-topo" role="row">
-      <div class="vs-sob-nome" role="columnheader">${editando ? html`<span>Fiscal</span><small>Clique no dia, ao lado, para marcar feriado</small>` : 'Fiscal'}</div>
+      <div class="vs-sob-nome" role="columnheader">${editando ? html`<span>Feriados</span><small>Clique num dia para marcar ou tirar</small>` : 'Fiscal'}</div>
       <div class="vs-sob-dias">${dias.map((d) => editando
         ? html`<button type="button" class=${'vs-sob-dia' + classe(d)} aria-pressed=${feriados.includes(d)} title=${dica(d) + '. Clique para ' + (feriados.includes(d) ? 'tirar' : 'marcar') + ' o feriado'} onClick=${() => onFeriado(d)}><small>${LETRAS[diaSemana(mes, d)]}</small>${d}</button>`
         : html`<div class=${'vs-sob-dia' + classe(d)} role="columnheader" title=${dica(d)}><small>${LETRAS[diaSemana(mes, d)]}</small>${d}</div>`)}</div>
