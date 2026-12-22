@@ -91,11 +91,11 @@ export function lerFeriados(texto, atual) {
   let secao = 'feriado', aberto = null;
   const fechar = () => {
     if (!aberto) return;
-    const { dias, mes, antes, depois } = aberto; aberto = null;
+    const { quais, antes, depois } = aberto; aberto = null;
     const nome = limparNome(depois) || limparNome(antes); if (!nome) return;
     const tudo = chao(antes + ' ' + depois);
     const tipo = /facultativ/.test(tudo) ? 'facultativo' : /feriado/.test(tudo) ? 'feriado' : secao;
-    for (const d of dias) {
+    for (const [mes, d] of quais) {
       const dt = new Date(ano, mes - 1, d); if (!d || dt.getMonth() !== mes - 1) continue;
       const dia = isoDe(ano, mes, d), ja = achados.get(dia);
       if (!ja || (ja.tipo === 'facultativo' && tipo === 'feriado')) achados.set(dia, { dia, nome, tipo });
@@ -110,21 +110,24 @@ export function lerFeriados(texto, atual) {
       return !/(?:lei|decreto|portaria|resolucao|complementar|medida provisoria)[^;|]{0,40}\d[\d./-]*,?\s*(?:de|em)?\s*$/.test(antes) && !/^indaial(?:\s*[/(-]\s*sc\)?)?,?\s*(?:em\s*)?$/.test(antes);
     });
     if (!datas.length) {
-      const c = chao(l);
+      const c = chao(l).replace(/^(?:[ivxlc]+|[a-z]|\d{1,2})\s*[-–—.)]\s*/, '');
       if (!l || /^(art\b|art\.|§|paragrafo|prefeitura|registre|publique|gabinete)/.test(c)) fechar();
       if (/facultativ/.test(c) && !/feriado/.test(c)) { if (/:$|^[^a-z]*(dos |os )?pontos? facultativos?/.test(c)) { if (!aberto || aberto.depois) { fechar(); secao = 'facultativo'; continue; } } }
       else if (/^[^a-z]*(dos |os |sao )?feriados?\b/.test(c) && !/facultativ/.test(c) && c.length < 80 && (!aberto || limparNome(aberto.depois))) { fechar(); secao = 'feriado'; continue; }
       if (aberto && l && !/;\s*$/.test(aberto.depois) && aberto.depois.length < 160) aberto.depois += ' ' + l;
       continue;
     }
-    let pos = 0;
+    let pos = 0, junto = [], inicio = '';
     datas.forEach((m, i) => {
       const antes = i === 0 ? l.slice(0, m.index).replace(/^\s*(?:[ivxlc]+|[a-z]|\d{1,2})\s*[-–—.)]\s*/i, '') : '';
       fechar();
       const c = chao(antes); if (/facultativ/.test(c) && /:/.test(antes)) secao = 'facultativo'; else if (/feriado/.test(c) && /:/.test(antes)) secao = 'feriado';
       pos = m.index + m[0].length;
       const fim = i + 1 < datas.length ? datas[i + 1].index : l.length;
-      aberto = { dias: m[1] ? diasDoGrupo(m[1]) : [Number(m[4])], mes: m[2] ? mesDe(m[2]) : Number(m[5]), antes, depois: l.slice(pos, fim) };
+      const mes = m[2] ? mesDe(m[2]) : Number(m[5]), depois = l.slice(pos, fim);
+      junto.push(...(m[1] ? diasDoGrupo(m[1]) : [Number(m[4])]).map((d) => [mes, d]));
+      if (i + 1 < datas.length && /^[\s,]*(?:e|a)?\s*$/i.test(depois.replace(SEMANA, ' '))) { inicio = inicio || antes; return; } // "08/02 e 09/02": o nome vem depois da última
+      aberto = { quais: junto, antes: inicio || antes, depois }; junto = []; inicio = '';
     });
   }
   fechar();

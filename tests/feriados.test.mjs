@@ -48,3 +48,20 @@ test('tabela com barras e lista por seções', () => {
   const sec = lerFeriados('Ano de 2027\nFeriados municipais:\n21 de março - Aniversário\nPontos facultativos:\nCarnaval: 9 de fevereiro\n28/10 - Dia do Servidor Público', 2026);
   assert.deepEqual(sec.map((f) => [f.dia.slice(5), f.nome, f.tipo]), [['02-09', 'Carnaval', 'facultativo'], ['03-21', 'Aniversário', 'feriado'], ['10-28', 'Dia do Servidor Público', 'facultativo']]);
 });
+
+test('decreto por grupos, com a data abreviada e mais de uma por linha', () => {
+  const t = `Art. 1º No exercício de 2027 são considerados:
+I - feriados municipais:
+a) 26/03 (sexta-feira) - Paixão de Cristo;
+b) 27/05 (quinta-feira) - Corpus Christi;
+II - pontos facultativos:
+a) 08/02 e 09/02 (segunda e terça-feira) - Carnaval;
+b) 28 de outubro (quinta-feira) - Dia do Servidor Público;
+c) 24 e 31 de dezembro - vésperas de Natal e de Ano Novo.
+III - feriados nacionais:
+a) 02/11 (terça-feira) - Finados;
+Art. 2º Revogam-se as disposições em contrário.`;
+  assert.deepEqual(lerFeriados(t, 2026).map((f) => [f.dia.slice(5), f.nome, f.tipo]), [
+    ['02-08', 'Carnaval', 'facultativo'], ['02-09', 'Carnaval', 'facultativo'], ['03-26', 'Paixão de Cristo', 'feriado'], ['05-27', 'Corpus Christi', 'feriado'],
+    ['10-28', 'Dia do Servidor Público', 'facultativo'], ['11-02', 'Finados', 'feriado'], ['12-24', 'Vésperas de Natal e de Ano Novo', 'facultativo'], ['12-31', 'Vésperas de Natal e de Ano Novo', 'facultativo']]);
+});
