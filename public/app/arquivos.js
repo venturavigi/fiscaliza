@@ -5,7 +5,8 @@
 import { html, abrirDoArmazenamento, useState, useRef, useEffect, useMemo, S, q, tentar, confirmar, useDados, toast, msgErro, quandoBR, nomePessoa, souAutor, podeModerar, veTudo, Janela, Campo } from './base.js?v=9';
 import { lerArquivo, extensao } from './ler-arquivo.js?v=3';
 import { itensDaBusca, buscarItens, destacar, riscoDasLinhas, sugestoesDoItem, cnaeDaLinha, linkIBGE } from './busca-itens.js?v=4';
-import { Colinha } from './colinha.js?v=5';
+import { Colinha } from './colinha.js?v=6';
+import { IconeBaixar } from './icone-baixar.js?v=1';
 
 const LIMITE = 25 * 1024 * 1024, MAX_TEXTO = 200000;
 const tamanho = (b) => (b < 1024 ? b + ' B' : b < 1048576 ? Math.round(b / 1024) + ' KB' : (b / 1048576).toFixed(1).replace('.', ',') + ' MB');
@@ -150,7 +151,7 @@ export function Arquivos() {
           <div class="vs-arq-rodape">
             <span class="muted">${a.pasta && (t || a.pasta !== pasta) ? '📁 ' + a.pasta + ' · ' : ''}${nomePessoa(a.criado_por)} · ${quandoBR(a.criado_em)}</span>
             <span class="vs-arq-botoes">
-              <button type="button" title="Baixar" onClick=${() => baixar(a)}>⬇</button>
+              <button type="button" title="Baixar" aria-label="Baixar" onClick=${() => baixar(a)}><${IconeBaixar} so /></button>
               ${veTudo() ? html`<button type="button" title="Mudar nome, descrição e pasta" onClick=${() => setEditando(a)}>✏️</button>` : ''}
               ${souAutor(a) || podeModerar() ? html`<button type="button" class="danger-btn" title="Apagar" onClick=${() => apagar(a)}>🗑</button>` : ''}
             </span>
@@ -309,7 +310,7 @@ function Visualizador({ a, onFechar, onBaixar }) {
     ${a.descricao ? html`<p class="vs-arq-vis-desc">${a.descricao}</p>` : ''}
     <div class="vs-linha" style="margin-bottom:10px">
       <button type="button" onClick=${abrirOriginal}>↗ Abrir o arquivo original</button>
-      <button type="button" onClick=${onBaixar}>⬇ Baixar</button>
+      <button type="button" onClick=${onBaixar}><${IconeBaixar} />Baixar</button>
       <span class="muted">${texto == null ? 'Lendo o arquivo…' : linhas.length ? linhas.length + ' linha(s) de texto' : ''}</span>
     </div>
     ${texto == null ? html`<p class="vs-vazio">⏳ Lendo o arquivo…</p>`

@@ -91,8 +91,10 @@
 .vs-informe:last-child{border-bottom:0}
 .vs-informe p{margin:0 0 4px;white-space:pre-wrap}
 .vs-postits{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:14px}
-.vs-postit{position:relative;min-height:140px;padding:14px 14px 34px;border-radius:4px 4px 14px 4px;background:var(--pc);color:#1f2937;box-shadow:0 4px 12px rgba(2,6,23,.12);transform:rotate(var(--rot,0deg))}
-.vs-postit p{margin:0;white-space:pre-wrap;font-size:13.5px;line-height:1.45}
+.vs-postit{position:relative;box-sizing:border-box;height:196px;overflow:hidden;padding:12px 14px 34px;border-radius:4px 4px 14px 4px;background:var(--pc);color:#1f2937;box-shadow:0 4px 12px rgba(2,6,23,.12);transform:rotate(var(--rot,0deg))}
+.vs-postit p{margin:6px 0 0;white-space:pre-wrap;font-size:13.5px;line-height:20px;max-height:120px;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:6;cursor:pointer}
+.vs-pi-quem{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vs-postit .vs-pi-rod .vs-pi-ler{flex:none;font-weight:700;text-decoration:underline}
 .vs-postit .vs-pi-rod{position:absolute;left:14px;right:10px;bottom:8px;display:flex;justify-content:space-between;align-items:center;font-size:11px;color:#4b5563}
 .vs-postit .vs-pi-rod button{background:transparent;border:0;box-shadow:none;padding:2px 5px;color:#374151;font-size:12px}
 .vs-postit .vs-pi-rod button:hover{background:rgba(0,0,0,.08)}
@@ -255,7 +257,7 @@ button.vs-ag-cab:hover{filter:brightness(.97);text-decoration:underline}
 .vs-estilo{display:inline-grid!important;place-items:center;width:42px;height:42px;border-radius:12px;border:2px solid transparent;background:color-mix(in srgb,var(--ic) 18%,var(--surface));font-size:20px;cursor:pointer}
 .vs-estilo input{position:absolute;opacity:0;pointer-events:none}
 .vs-estilo.ativo{border-color:var(--ic)}
-.vs-postit .vs-pi-eq{position:static;display:inline-block;margin-bottom:2px;padding:1px 7px;border-radius:999px;background:rgba(255,255,255,.55)}
+.vs-postit .vs-pi-eq{position:static;display:block;width:fit-content;max-width:100%;box-sizing:border-box;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:1px 7px;border-radius:999px;background:rgba(255,255,255,.55)}
 .vs-botoes-eq{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 12px}
 .vs-botoes-eq button{border-radius:999px;padding:5px 14px;box-shadow:none;font-size:13px}
 .vs-botoes-eq button.ativo{background:var(--tag,var(--accent));border-color:var(--tag,var(--accent));color:#fff;font-weight:700}

@@ -152,3 +152,6 @@ input[type=checkbox]:disabled,input[type=radio]:disabled{opacity:.5;cursor:defau
   table td.sel input[type=checkbox]:not(:checked),table th.sel input[type=checkbox]:not(:checked){opacity:0}
   table tr:hover td.sel input[type=checkbox],table:hover th.sel input[type=checkbox],table.com-marcados td.sel input[type=checkbox],table.com-marcados th.sel input[type=checkbox],table td.sel input[type=checkbox]:focus-visible,table th.sel input[type=checkbox]:focus-visible{opacity:1}
 }
+/* símbolo de baixar, igual em todo o app (app/icone-baixar.js) */
+.ico-baixar{width:1.2em;height:1.2em;margin-right:.4em;vertical-align:-.24em;fill:none;stroke:currentColor;stroke-width:2.1;stroke-linecap:round;stroke-linejoin:round}
+.ico-baixar.so{margin:0}
