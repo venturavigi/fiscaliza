@@ -2,6 +2,7 @@
    O site da Receita não deixa outra página ler os arquivos direto no navegador (sem CORS); aqui eles só passam, sem guardar nada.
    Aceita só estes dois endereços, e o arquivo só em pedaços (Range):
    GET /receita/arquivos              mês mais novo completo e o tamanho de cada arquivo
+   GET /receita/arquivos/AAAA-MM      o mesmo, de um mês escolhido (para continuar uma busca parada)
    GET /receita/AAAA-MM/Arquivo.zip   um pedaço do arquivo */
 import { TODOS_ARQUIVOS } from '../../public/app/empresas-regras.js';
 
@@ -21,13 +22,14 @@ export async function onRequestGet({ request, params }) {
   const site = request.headers.get('sec-fetch-site');
   if (site && site !== 'same-origin') return json({ erro: 'Só o Fiscaliza usa este endereço.' }, 403);
   const [a, b, c] = params.caminho || [];
-  if (a === 'arquivos' && !b) {
+  if (a === 'arquivos' && !c && (!b || /^\d{4}-\d{2}$/.test(b))) {
     try {
-      const meses = (await listar('')).map((x) => x.nome).filter((n) => /^\d{4}-\d{2}$/.test(n)).sort().reverse().slice(0, 3);
+      const meses = (await listar('')).map((x) => x.nome).filter((n) => /^\d{4}-\d{2}$/.test(n)).filter((n) => !b || n === b).sort().reverse().slice(0, 3);
       for (const mes of meses) { // o mês mais novo pode ainda estar sendo publicado: vale o primeiro completo
         const tem = Object.fromEntries((await listar(mes + '/')).map((x) => [x.nome, x.tamanho]));
         if (TODOS_ARQUIVOS.every((n) => tem[n] > 0)) return json({ mes, arquivos: Object.fromEntries(TODOS_ARQUIVOS.map((n) => [n, tem[n]])) });
       }
+      if (b) return json({ erro: 'A Receita não oferece mais os dados desse mês. Comece uma busca nova.' }, 502);
       return json({ erro: 'A Receita ainda não publicou um mês completo, ou mudou os nomes dos arquivos.' }, 502);
     } catch (e) { return json({ erro: 'O site da Receita não respondeu (' + e.message + '). Tente de novo mais tarde.' }, 502); }
   }
