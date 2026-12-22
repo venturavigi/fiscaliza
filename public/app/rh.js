@@ -4,12 +4,13 @@
    Cada PDF gerado fica em "Meus documentos" (tabela rh_documentos, só a pessoa vê): baixar de novo, editar ou excluir.
    Administrativo, Coordenação e Administrador incluem modelos novos a partir de um arquivo Word/LibreOffice (rh_modelos). */
 import { html, useState, useEffect, useMemo, useRef, S, q, tentar, confirmar, Campo, Janela, hojeISO, useDados, toast, msgErro, veTudo, quandoBR, CampoData } from './base.js?v=8';
-import { MODELOS, CAMPOS_PERFIL, valoresIniciais, partes } from './rh-modelos.js?v=2';
-import { IMAGENS, baixarPDF } from './rh-pdf.js?v=2';
-import { baixarDOCX } from './rh-docx.js?v=1';
-import { textoDoModelo, modeloDeTexto } from './rh-importar.js?v=2';
+import { gravarParte } from './ajustes.js?v=1';
+import { MODELOS, ajustarModelo, camposComPadrao, problemaNoTexto, CAMPOS_PERFIL, valoresIniciais, partes } from './rh-modelos.js?v=3';
+import { IMAGENS, baixarPDF } from './rh-pdf.js?v=3';
+import { baixarDOCX } from './rh-docx.js?v=2';
+import { textoDoModelo, modeloDeTexto } from './rh-importar.js?v=3';
 import { lerArquivo, extensao } from './ler-arquivo.js?v=3';
-import { useMeusDados, guardarDados, mascara } from './perfil.js?v=5';
+import { useMeusDados, guardarDados, mascara } from './perfil.js?v=6';
 
 const tipoInput = (c) => (c.tipo === 'data' ? 'date' : c.tipo === 'hora' ? 'time' : c.tipo === 'numero' ? 'number' : 'text');
 const CABECALHOS = { saude: 'Secretaria de Saúde (com rodapé da Vigilância)', prefeitura: 'Prefeitura de Indaial (brasão)', nenhum: 'Sem cabeçalho' };
@@ -22,7 +23,13 @@ function useModelos() {
     return error ? [] : data;
   }, ['rh_modelos']);
   const extras = useMemo(() => (dados || []).map((r) => { try { return { ...modeloDeTexto(r), registro: r }; } catch (e) { return null; } }).filter(Boolean), [dados]);
-  return { modelos: [...MODELOS, ...extras], extras, recarregar };
+  // Os originais, com os textos que a equipe mudou (configuracoes.rh_modelos_ajustes).
+  const { dados: mudados } = useDados(async () => {
+    const { data } = await S.sb.from('configuracoes').select('valor').eq('chave', 'rh_modelos_ajustes').maybeSingle();
+    return data?.valor || {};
+  }, ['configuracoes']);
+  const originais = useMemo(() => MODELOS.map((m) => (mudados?.[m.id] ? ajustarModelo(m, mudados[m.id]) : m)), [mudados]);
+  return { modelos: [...originais, ...extras], extras, mudados: mudados || {}, recarregar };
 }
 
 /* Tabela editável (horas extras, dias de folga, horários). */
@@ -197,6 +204,36 @@ function ImportarModelo({ registro, dados, onFechar }) {
   <//>`;
 }
 
+/* Mudar os textos de um dos modelos originais. As contas (dias, datas, tabelas) continuam as do app; só o texto muda. */
+const NOME_BLOCO = { esq: 'Destinatário ou lista', titulo: 'Título', p: 'Parágrafo', direita: 'Linha à direita', opcoes: 'Opções para marcar', nota: 'Nota no rodapé', assinatura: 'Assinatura', tabela: 'Títulos das colunas, separados por |' };
+function EditarOriginal({ modelo, mudado, dados, onFechar }) {
+  const base = MODELOS.find((m) => m.id === modelo.id), blocos = base.blocos.filter((b) => b.i), comPadrao = camposComPadrao(base);
+  const [f, set] = useState(() => ({ nome: modelo.nome, descricao: modelo.descricao, textos: { ...Object.fromEntries(blocos.map((b) => [b.i, b.texto])), ...(mudado?.textos || {}) },
+    padroes: { ...Object.fromEntries(comPadrao.map((c) => [c.k, c.padrao])), ...(mudado?.padroes || {}) } }));
+  const [ocupado, setOcupado] = useState(false);
+  const problemas = Object.fromEntries(blocos.map((b) => [b.i, problemaNoTexto(base, b, f.textos[b.i])])), ruim = Object.values(problemas).some(Boolean);
+  // Guarda só o que ficou diferente do original.
+  const difere = (o, de) => Object.fromEntries(Object.entries(o).filter(([k, x]) => x !== de(k)));
+  const reg = { ...(f.nome.trim() !== base.nome ? { nome: f.nome.trim() } : {}), ...(f.descricao.trim() !== base.descricao ? { descricao: f.descricao.trim() } : {}),
+    textos: difere(f.textos, (k) => blocos.find((b) => b.i === k)?.texto), padroes: difere(f.padroes, (k) => comPadrao.find((c) => c.k === k)?.padrao) };
+  const previa = ajustarModelo(base, reg);
+  const gravar = async (v, ok) => { setOcupado(true); try { await tentar(() => gravarParte('rh_modelos_ajustes', base.id, v), ok); onFechar(); } catch (e) { /* o aviso já apareceu */ } finally { setOcupado(false); } };
+  const voltar = async () => { if (await confirmar(`Voltar "${base.nome}" ao texto original do app?`, { ok: 'Voltar ao original' })) gravar(null, 'O documento voltou ao texto original.'); };
+  return html`<${Janela} larga titulo=${'Editar: ' + modelo.nome} onFechar=${onFechar}><form class="vs-form" onSubmit=${(e) => { e.preventDefault(); if (!ruim) gravar(reg, 'Textos salvos. Valem para todos nos próximos documentos.'); }}>
+    <p class="note">Mude o texto à vontade e veja o resultado ao lado. O que está entre chaves, como {{Cargo}}, é preenchido pelo app: pode mudar de lugar ou tirar, mas não mude o nome. Dois asteriscos de cada lado deixam em **negrito**. Texto apagado sai do documento.</p>
+    <div class="vs-grade vs-rh-imp"><div class="vs-form">
+      <${Campo} rotulo="Nome do documento"><input required minlength="2" maxlength="120" value=${f.nome} onInput=${(e) => set({ ...f, nome: e.target.value })} /><//>
+      <${Campo} rotulo="Descrição curta"><input maxlength="300" value=${f.descricao} onInput=${(e) => set({ ...f, descricao: e.target.value })} /><//>
+      ${comPadrao.map((c) => html`<${Campo} rotulo=${c.rotulo + ': o que já vem escrito'}><input maxlength="200" value=${f.padroes[c.k]} onInput=${(e) => set({ ...f, padroes: { ...f.padroes, [c.k]: e.target.value } })} /><//>`)}
+      ${blocos.map((b) => html`<div class="vs-rh-bloco" key=${b.i}><${Campo} rotulo=${NOME_BLOCO[b.t]}><textarea rows=${Math.min(9, Math.max(b.t === 'esq' ? b.texto.split('\n').length : 1, Math.ceil(b.texto.length / 62)))} maxlength="5000"
+        value=${f.textos[b.i]} onInput=${(e) => set({ ...f, textos: { ...f.textos, [b.i]: e.target.value } })}></textarea><//>
+        ${problemas[b.i] ? html`<p class="red">${problemas[b.i]}</p>` : ''}</div>`)}
+    </div><${Previa} cabecalho=${base.cabecalho} blocos=${previa.montar(valoresIniciais(previa, dados || {}, hojeISO()))} /></div>
+    <div class="vs-acoes">${mudado ? html`<button type="button" class="esq" disabled=${ocupado} onClick=${voltar}>Voltar ao original</button>` : ''}
+      <button type="button" onClick=${onFechar}>Cancelar</button><button class="primary" disabled=${ocupado || ruim}>${ocupado ? 'Salvando…' : 'Salvar textos'}</button></div>
+  </form><//>`;
+}
+
 /* Histórico: documentos que a pessoa gerou. */
 function MeusDocumentos({ modelos, onEditar }) {
   const { dados, erro } = useDados(() => q(S.sb.from('rh_documentos').select('*').order('atualizado_em', { ascending: false }).limit(300)), ['rh_documentos']);
@@ -226,8 +263,8 @@ function MeusDocumentos({ modelos, onEditar }) {
 
 export function DocumentosRH() {
   const { dados, recarregar } = useMeusDados();
-  const { modelos, extras } = useModelos();
-  const [aberto, setAberto] = useState(null), [importar, setImportar] = useState(null);
+  const { modelos, extras, mudados } = useModelos();
+  const [aberto, setAberto] = useState(null), [importar, setImportar] = useState(null), [original, setOriginal] = useState(null);
   if (!dados) return html`<div class="panel"><p class="vs-vazio">Carregando…</p></div>`;
   if (aberto) return html`<${Documento} key=${aberto.salvo?.id || aberto.modelo.id} modelo=${aberto.modelo} salvo=${aberto.salvo} dados=${dados} onVoltar=${() => setAberto(null)} onDadosMudaram=${recarregar} />`;
   const faltam = CAMPOS_PERFIL.filter(([k]) => !dados[k]).length;
@@ -240,7 +277,8 @@ export function DocumentosRH() {
         <button type="button" class="vs-rh-card" onClick=${() => setAberto({ modelo: m })}>
           <span class="vs-rh-ic">${m.icone}</span><b>${m.nome}</b><small class="muted">${m.descricao || (m.personalizado ? 'Modelo enviado pela equipe.' : '')}</small></button>
         ${m.personalizado && veTudo() ? html`<div class="vs-rh-card-acoes"><button type="button" class="link-btn" onClick=${() => setImportar({ registro: m.registro })}>Editar</button>
-          <button type="button" class="link-btn danger-btn" onClick=${() => apagarModelo(m)}>Apagar</button></div>` : ''}
+          <button type="button" class="link-btn danger-btn" onClick=${() => apagarModelo(m)}>Apagar</button></div>`
+          : veTudo() ? html`<div class="vs-rh-card-acoes"><button type="button" class="link-btn" onClick=${() => setOriginal(m)}>Editar${m.ajustado ? ' (mudado)' : ''}</button></div>` : ''}
       </div>`)}</div>
       ${extras.length ? '' : veTudo() ? html`<p class="note">Para incluir outro documento que hoje é feito no Word, clique em "+ Novo modelo a partir de arquivo" e escolha o arquivo.</p>` : ''}
     </div>
@@ -253,6 +291,7 @@ export function DocumentosRH() {
         <p class="note">🔒 Só você vê estes dados. ${faltam ? faltam + ' campo(s) em branco.' : 'Tudo preenchido.'} O que você escrever num documento também fica guardado no seu perfil.</p></div>
         <a class="vs-btn" href="#/perfil">Preencher no Meu perfil</a></div>
     </div>
+    ${original ? html`<${EditarOriginal} modelo=${original} mudado=${mudados[original.id]} dados=${dados} onFechar=${() => setOriginal(null)} />` : ''}
     ${importar ? html`<${ImportarModelo} registro=${importar.registro} dados=${dados} onFechar=${() => setImportar(null)} />` : ''}
   </div>`;
 }

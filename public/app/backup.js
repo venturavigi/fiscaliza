@@ -5,7 +5,8 @@
    Retornos e Agenda em Excel por equipe, Legislação em PDF, Arquivos e Colinhas (pela função do servidor "backup").
    O que não mudou desde o último backup é copiado da pasta anterior, sem baixar de novo. No fim, um aviso no canto da tela. */
 import { html, useState, useEffect, S, q, useDados, quandoBR, toast, msgErro, comProgresso, hojeISO, veTudo } from './base.js?v=8';
-import { planilhasDoBackup } from './backup-planilhas.js?v=1';
+import { camposExtras } from './ajustes.js?v=1';
+import { planilhasDoBackup } from './backup-planilhas.js?v=2';
 import { gerarColinhaPDF } from './colinha-pdf.js?v=1';
 
 export const temPastaNoNavegador = () => typeof window !== 'undefined' && typeof window.showDirectoryPicker === 'function';
@@ -123,7 +124,7 @@ async function fazerBackup(raiz, plano, estado, ctl) {
     passo('lendo os retornos…'); const retornos = await tabelaToda(plano, 'retornos', ctl);
     passo('lendo a agenda…'); const agendamentos = await tabelaToda(plano, 'agendamentos', ctl);
     parar();
-    const planilhas = planilhasDoBackup({ equipes, perfis, retornos, agendamentos, hoje: hojeISO() });
+    const planilhas = planilhasDoBackup({ equipes, perfis, retornos, agendamentos, campos: { retornos: camposExtras('retornos'), agendamentos: camposExtras('agendamentos') }, hoje: hojeISO() });
     for (const x of planilhas) { passo(`gravando ${x.pasta}\\${x.nome}…`); await escrever(await subpasta(destino, [x.pasta]), x.nome, x.bytes); }
 
     // 2. Arquivos e Legislação.

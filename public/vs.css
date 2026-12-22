@@ -906,3 +906,43 @@ button.vs-backup-permitir{background:#facc15;color:#3b2f00;border-color:#eab308;
 @media (hover:none){.vs .vs-ret .acoes .vs-ret-x{opacity:.75}}
 .vs table.vs-ret td.acoes{white-space:nowrap}
 .vs-ret td.end{min-width:110px}
+
+/* Manutenção */
+.vs-mn-partes{display:flex;flex-wrap:wrap;gap:4px 22px;border-bottom:1px solid var(--line-strong);margin-bottom:16px}
+.vs-mn-partes a{padding:8px 2px;color:var(--muted);text-decoration:none;font-weight:600;border-bottom:3px solid transparent;margin-bottom:-1px}
+.vs-mn-partes a:hover{color:var(--text)}
+.vs-mn-partes a.ativo{color:var(--accent);border-color:var(--accent)}
+.vs-mn-ajustes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 16px;align-items:start}
+.vs-mn-largo{grid-column:1/-1}
+.vs-mn-quadro textarea{width:100%;box-sizing:border-box}
+.vs-mn-abas td:first-child{white-space:nowrap;width:92px}
+.vs-mn-abas input,.vs-mn-abas select{width:100%;min-width:130px;box-sizing:border-box}
+.vs-mn-abas button{padding:4px 9px}
+.vs-mn-rot{min-width:84px}
+.vs-mn .vs-linha select{width:auto}
+.vs-mn-cores button{display:inline-flex;align-items:center;gap:7px;padding:6px 11px}
+.vs-mn-cores button.ativo{border-color:var(--text);box-shadow:inset 0 0 0 1px var(--text)}
+.vs-mn-cores i{width:16px;height:16px;border-radius:50%}
+.vs-mn-cores input[type=color]{width:46px;height:34px;padding:2px}
+.vs-mn-amostra{color:#fff;border-radius:9px;padding:6px 14px;font-weight:600}
+.vs-mn-duas{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 28px}
+.vs-mn-campos .vs-linha{margin-bottom:8px}
+.vs-mn-campos .vs-linha input{flex:1 1 170px;min-width:0}
+.vs-mn-campos .vs-linha input.vs-mn-op{flex-basis:100%;order:9}
+.vs-mn-faixas input{width:100%;box-sizing:border-box}
+.vs-mn-cap{columns:2;column-gap:32px;padding-left:20px;margin:8px 0 0}
+.vs-mn-cap li{padding:4px 0;break-inside:avoid}
+a.vs-btn.vs-btn-forte{background:var(--btn-accent);border-color:var(--btn-accent);color:#fff}
+.vs-saude{list-style:none;margin:0;padding:0}
+.vs-saude li{display:grid;grid-template-columns:128px 1fr;gap:14px;padding:11px 0;border-top:1px solid var(--line)}
+.vs-saude p{margin:2px 0 0;color:var(--muted)}
+.vs-saude-sit{align-self:start;text-align:center;border-radius:7px;padding:3px 8px;font-size:12.5px;font-weight:700;background:var(--surface-2);color:var(--muted)}
+.vs-saude .ok .vs-saude-sit{background:var(--green-bg);color:var(--green)}
+.vs-saude .atencao .vs-saude-sit{background:var(--warn-bg);color:var(--warn)}
+.vs-saude .erro .vs-saude-sit{background:var(--red-bg);color:var(--red)}
+.vs-rh-bloco{display:grid;gap:4px}
+.vs-rh-bloco .red{margin:0}
+@media (max-width:900px){.vs-mn-ajustes,.vs-mn-duas{grid-template-columns:minmax(0,1fr)}.vs-mn-cap{columns:1}}
+@media (max-width:560px){.vs-saude li{grid-template-columns:1fr;gap:5px}.vs-saude-sit{justify-self:start}}
+.vs-mn-quadro .vs-acoes{margin-top:14px}
+.vs-mn-quadro .scroll{max-height:none}
