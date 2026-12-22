@@ -140,32 +140,6 @@ export function SeletorEquipe({ valor, onTroca, todas, vazio }) {
   </select>`;
 }
 
-/* Ícones das equipes (desenhos simples, um traço). Quem cria a equipe escolhe; Coordenação e Administrador mudam depois. */
-export const ICONES_EQUIPE = {
-  grupo: ['Pessoas', 'M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 20a6 6 0 0 1 12 0M16 5a3 3 0 0 1 0 6M18 14a5 5 0 0 1 3 6'],
-  talheres: ['Talheres', 'M7 3v8M5 3v5a2 2 0 0 0 4 0V3M7 11v10M16 3c-2 1-3 4-3 7h3v11M16 3v18'],
-  cruz: ['Cruz da saúde', 'M9 3h6v6h6v6h-6v6H9v-6H3V9h6z'],
-  predio: ['Estabelecimento', 'M4 21V8l8-5 8 5v13M9 21v-6h6v6M8 11h2M14 11h2'],
-  coracao: ['Coração', 'M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z'],
-  gota: ['Água', 'M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z'],
-  lupa: ['Lupa', 'M10.5 17a6.5 6.5 0 1 0 0-13 6.5 6.5 0 0 0 0 13zM15.5 15.5 21 21'],
-  escudo: ['Escudo', 'M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z'],
-  prancheta: ['Prancheta', 'M8 4h8v3H8zM6 5H5v16h14V5h-1M9 12l2 2 4-4'],
-  frasco: ['Medicamento', 'M9 3h6v4H9zM7 7h10v14H7zM10 14h4M12 12v4'],
-  folha: ['Planta', 'M5 19c0-8 5-14 15-14 0 10-6 15-14 15M5 19l7-7'],
-  inseto: ['Inseto', 'M12 7a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0v-5a3 3 0 0 1 3-3zM10 5l-2-2M14 5l2-2M9 11H5M15 11h4M9 15l-4 2M15 15l4 2'],
-  casa: ['Casa', 'M3 11l9-7 9 7M5 9v11h14V9M10 20v-6h4v6'],
-  carro: ['Veículo', 'M4 16v-4l2-5h12l2 5v4zM4 16v2M20 16v2M7 13h1M16 13h1'],
-  maleta: ['Escritório', 'M3 8h18v12H3zM9 8V5h6v3M3 13h18'],
-};
-const ICONE_POR_NOME = [[/aliment|cozinha|restaurante/, 'talheres'], [/interesse|comerc|estabelec/, 'predio'], [/saude|hospital|clinica/, 'cruz'],
-  [/agua|esgoto|sanea/, 'gota'], [/zoonose|vetor|dengue|inseto/, 'inseto'], [/farmac|medicament/, 'frasco'], [/ambient/, 'folha'],
-  [/administr|escritorio|rh/, 'maleta'], [/transporte|veicul/, 'carro'], [/fiscal|vistoria/, 'lupa']];
-export const sugerirIcone = (nome) => { const t = semAcento(nome); return (ICONE_POR_NOME.find(([r]) => r.test(t)) || [0, 'grupo'])[1]; };
-export const IconeEquipe = ({ icone, cor, tamanho = 16 }) => {
-  const d = (ICONES_EQUIPE[icone] || ICONES_EQUIPE.grupo)[1];
-  return html`<svg class="vs-ic-eq" viewBox="0 0 24 24" width=${tamanho} height=${tamanho} aria-hidden="true" style=${cor ? 'color:' + cor : ''}><path d=${d} /></svg>`;
-};
 export const Etiqueta = ({ equipeId }) => { const e = equipe(equipeId); return e ? html`<span class="vs-tag" style=${'--tag:' + e.cor}>${e.nome}</span>` : null; };
 
 /* Carrega dados e recarrega quando algo muda no banco (tempo real do Supabase). */

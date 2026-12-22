@@ -268,15 +268,6 @@ button.vs-ag-hora:hover{color:var(--accent);background:color-mix(in srgb,var(--a
 .vs-ret tr.clicavel:hover td{background:color-mix(in srgb,var(--accent) 6%,var(--surface))}
 .vs-ret td.est{font-weight:650}
 .vs-extra{margin-top:14px;padding-top:12px;border-top:1px solid var(--line);flex-wrap:wrap}
-.vs-equipes{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;margin-top:10px}
-.vs-equipe{border:1px solid var(--line);border-top:5px solid var(--tag);border-radius:12px;padding:12px 14px;background:color-mix(in srgb,var(--tag) 6%,var(--surface))}
-.vs-equipe-top{display:flex;align-items:center;gap:8px}
-.vs-equipe-top b{flex:1;font-size:15px;color:color-mix(in srgb,var(--tag) 75%,var(--text))}
-.vs-equipe-top{flex-wrap:wrap}.vs-equipe-top span{order:3;flex-basis:100%;font-size:12px;color:var(--muted)}
-.vs-equipe ul{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:6px}
-.vs-equipe li{display:flex;align-items:center;gap:8px;font-size:13.5px}
-.vs-equipe li small{margin-left:auto}
-.vs-equipe .vs-ini{width:24px;height:24px;font-size:11px;color:#fff}
 .vs-arq-envio{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:16px;border:2px dashed var(--line);border-radius:12px;background:var(--surface-2)}
 .vs-arq-envio.sobre{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 8%,var(--surface))}
 .vs-arq-nome{font-weight:600;text-align:left}
@@ -399,11 +390,6 @@ button.vs-ag-hora:hover{color:var(--accent);background:color-mix(in srgb,var(--a
 .vs-ag-end a{color:var(--accent);text-decoration:underline;font-weight:600;word-break:break-word}
 .vs-ag-end a:hover{text-decoration-thickness:2px}
 /* Equipes (Configurações): nomes longos não passam do quadro */
-.vs-equipe{min-width:0;overflow:hidden}
-.vs-equipe li{min-width:0}
-.vs-equipe li>span:not(.vs-ini){min-width:0;flex:1;overflow-wrap:anywhere}
-.vs-equipe li small{flex-shrink:0;margin-left:6px}
-.vs-equipe .vs-ini{flex-shrink:0}
 .vs-doe-num{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:var(--accent);color:#fff;font-size:11px;margin-left:3px}
 /* Mensagem nova na Visão Geral: aviso como post-it, vibrando até a pessoa clicar */
 .vs-msg-lista{display:flex;flex-direction:column;gap:8px;max-height:420px;overflow-y:auto;overflow-x:hidden;padding:4px 5px 8px;margin:0 -5px}
@@ -704,7 +690,40 @@ button.vs-ag-hora:hover{color:var(--accent);background:color-mix(in srgb,var(--a
 .vs-icones button{height:42px;padding:0;display:grid;place-items:center;border-radius:10px}
 .vs-icones button.ativo{border-color:var(--tag,var(--accent));background:color-mix(in srgb,var(--tag,var(--accent)) 14%,transparent);color:var(--tag,var(--accent))}
 .vs-icones button:disabled{opacity:.45}
-.vs-equipe-top .vs-ic-eq{color:var(--tag)}
+.vs-icones-grupos{display:grid;gap:12px;max-height:min(330px,42vh);overflow:auto;padding:10px;border:1px solid var(--line-strong);border-radius:12px}
+.vs-icones-grupos small{display:block;margin-bottom:5px;color:var(--muted);font-weight:650}
+.vs-icone-atual{display:flex;align-items:center;gap:10px;margin:2px 0 4px}
+.vs-icone-atual span{width:46px;height:46px;display:grid;place-items:center;border-radius:12px;color:#fff;background:var(--tag)}
+
+/* Equipes (Configurações): uma coluna por equipe; cada pessoa é um cartão que se segura e arrasta */
+.vs-equipes{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;margin-top:14px}
+.vs-equipe{min-width:0;display:flex;flex-direction:column;overflow:hidden;border:1px solid color-mix(in srgb,var(--tag) 30%,var(--line));border-radius:16px;background:color-mix(in srgb,var(--tag) 7%,var(--surface));transition:border-color .15s,box-shadow .15s,transform .15s}
+.vs-equipe-top{display:grid;grid-template-columns:1fr auto;align-items:center;gap:0 8px;padding:12px 14px;border-bottom:3px solid var(--tag);background:color-mix(in srgb,var(--tag) 16%,var(--surface))}
+.vs-equipe-top b{font-size:16px;overflow-wrap:anywhere}
+.vs-equipe-top span{grid-row:2;font-size:12.5px;color:var(--muted)}
+.vs-equipe-top button{grid-row:1/3;grid-column:2}
+.vs-equipe ul{flex:1;list-style:none;margin:0;padding:12px;display:grid;gap:8px;align-content:start;min-height:120px}
+.vs-membro{display:flex;align-items:center;gap:10px;min-width:0;padding:8px 10px;border:1px solid var(--line-strong);border-radius:12px;background:var(--surface);transition:border-color .15s,box-shadow .15s,transform .15s}
+.vs-membro .vs-ini{flex:none;width:34px;height:34px;font-size:12.5px;color:#fff;background:color-mix(in srgb,var(--tag) 82%,#000)}
+.vs-membro-txt{flex:1;min-width:0;display:grid;line-height:1.3}
+.vs-membro-txt b{font-size:13.5px;font-weight:650;overflow-wrap:anywhere}
+.vs-membro-txt small{font-size:12px;color:var(--muted)}
+.vs-pega{flex:none;fill:none;stroke:var(--text-3);stroke-width:2.6;stroke-linecap:round}
+.vs-membro.movel{cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.vs-membro.movel:hover{border-color:var(--tag);box-shadow:0 4px 12px rgba(15,23,42,.12);transform:translateY(-1px)}
+.vs-membro.movel:hover .vs-pega{stroke:var(--tag)}
+.vs-membro.vaga,.vs-membro.vaga:hover{border:1px dashed var(--tag);background:transparent;box-shadow:none;transform:none}
+.vs-membro.vaga>*{opacity:.25}
+.vs-cartao-solto{position:fixed;left:0;top:0;z-index:90;pointer-events:none;margin:0;border-color:var(--tag);box-shadow:0 18px 40px rgba(15,23,42,.32);transition:none;will-change:transform}
+.vs-equipe.alvo{border:1px dashed var(--tag)}
+.vs-equipe.soltar{border-style:solid;box-shadow:0 0 0 3px color-mix(in srgb,var(--tag) 55%,transparent);transform:translateY(-3px);background:color-mix(in srgb,var(--tag) 18%,var(--surface))}
+.vs-solte,.vs-vazia{display:grid;place-items:center;text-align:center;min-height:52px;padding:8px;border:2px dashed color-mix(in srgb,var(--tag) 45%,transparent);border-radius:12px;font-size:13px;color:var(--muted)}
+.vs-solte{border-color:var(--tag);color:var(--text);font-weight:650;animation:vs-abre-vaga .18s ease-out}
+.vs-membro.chegou{animation:vs-chegou 1.4s ease-out}
+body.vs-arrastando,body.vs-arrastando *{cursor:grabbing!important;user-select:none;-webkit-user-select:none}
+@keyframes vs-abre-vaga{from{min-height:0;opacity:0}}
+@keyframes vs-chegou{0%,45%{border-color:var(--tag);box-shadow:0 0 0 4px color-mix(in srgb,var(--tag) 45%,transparent)}}
+@media (prefers-reduced-motion:reduce){.vs-equipe,.vs-membro,.vs-solte,.vs-membro.chegou{transition:none;animation:none}}
 
 /* Tabela de usuários (Configurações): colunas alinhadas */
 .vs table.vs-usuarios{table-layout:fixed;width:100%}
@@ -736,10 +755,6 @@ button.vs-backup-permitir{background:#facc15;color:#3b2f00;border-color:#eab308;
 .vs-progresso-txt{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .vs-progresso-cancelar{flex:none;padding:2px 9px;font-size:12px;font-weight:600;border-radius:8px}
 .vs-progresso-cancelar[hidden]{display:none}
-.vs-equipe li.vs-arrastavel[draggable="true"]{cursor:grab;border-radius:8px;padding:2px 4px;margin:0 -4px}
-.vs-equipe li.vs-arrastavel[draggable="true"]:hover{background:color-mix(in srgb,var(--tag) 12%,transparent)}
-.vs-equipe li.arrastando{opacity:.45}
-.vs-equipe.soltar{outline:2px dashed var(--tag);outline-offset:2px;background:color-mix(in srgb,var(--tag) 16%,var(--surface))}
 .vs-backup-pasta{margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
 .vs-backup-pasta .vs-backup-botoes{flex-direction:row;flex-wrap:wrap}
 /* Informes: todos do mesmo tamanho (cabem 4 na tela); o texto que não cabe fica cortado e o clique abre inteiro. */
