@@ -334,21 +334,52 @@
     return notes;
   }
 
-  // Variação do líquido em relação à folha mensal anterior: as verbas que mais pesaram.
+  // O que mudou no líquido entre dois recibos: todas as verbas, das que mais pesaram às que ficaram iguais.
   function liqChange(s, p) {
-    if (!p || s.liq == null || p.liq == null) return null;
-    const keys = new Set([...s.items.map(key), ...p.items.map(key)]);
-    const parts = [];
-    for (const k of keys) {
-      const a = s.items.find((i) => key(i) === k), b = p.items.find((i) => key(i) === k);
-      const d = r2((a ? amt(a) : 0) - (b ? amt(b) : 0));
-      if (Math.abs(d) >= 0.01) parts.push({ name: label(a || b), d });
+    if (!s || !p) return null;
+    const m = new Map();
+    for (const [lado, x] of [['antes', p], ['agora', s]]) for (const i of x.items) {
+      const o = m.get(key(i)) || { name: label(i), antes: null, agora: null, refAntes: 0, refAgora: 0 };
+      o[lado] = r2((o[lado] || 0) + amt(i)); o[lado === 'antes' ? 'refAntes' : 'refAgora'] += i.ref || 0;
+      m.set(key(i), o);
     }
-    parts.sort((x, y) => Math.abs(y.d) - Math.abs(x.d));
-    return { diff: r2(s.liq - p.liq), pct: p.liq ? (s.liq / p.liq - 1) * 100 : 0, parts: parts.slice(0, 4) };
+    const parts = [...m.values()].map((o) => ({ ...o, d: r2((o.agora || 0) - (o.antes || 0)) })).sort((x, y) => Math.abs(y.d) - Math.abs(x.d));
+    return { diff: s.liq == null || p.liq == null ? null : r2(s.liq - p.liq), parts };
+  }
+
+  // Uma verba mês a mês, do primeiro ao último recibo: null = mês sem recibo; 0 = a verba não veio.
+  function serie(slips, k) {
+    const by = new Map();
+    for (const s of slips) {
+      if (!s.comp) continue;
+      const o = by.get(s.comp) || { v: 0, ref: 0, veio: false };
+      for (const i of s.items) if (key(i) === k) { o.v += Math.abs(amt(i)); o.ref += i.ref || 0; o.veio = true; }
+      by.set(s.comp, o);
+    }
+    const meses = [...by.keys()].sort(), comps = [];
+    for (let c = meses[0]; c && c <= meses.at(-1); c = nextMonth(c)) comps.push(c);
+    const vieram = [...by.values()].filter((o) => o.veio);
+    return { comps, vals: comps.map((c) => (by.has(c) ? r2(by.get(c).v) : null)), refs: comps.map((c) => by.get(c)?.ref || 0),
+      meses: meses.length, vieram: vieram.length, total: r2(vieram.reduce((a, o) => a + o.v, 0)) };
+  }
+
+  // Verbas que variam: mudam de valor (ou aparecem e somem) pelo menos 2 vezes e em 1 de cada 4 passagens de mês.
+  // IRRF e previdência ficam de fora, porque só acompanham as outras.
+  function variaveis(slips, max = 5) {
+    const keys = new Map();
+    for (const s of slips) for (const i of s.items) if (!RE_IR.test(norm(i.desc)) && !RE_PREV.test(norm(i.desc))) keys.set(key(i), true);
+    const list = [];
+    for (const k of keys.keys()) {
+      const vals = serie(slips, k).vals.filter((v) => v != null);
+      let vezes = 0, soma = 0;
+      for (let n = 1; n < vals.length; n++) if (!near(vals[n], vals[n - 1], 0.01)) { vezes++; soma += Math.abs(vals[n] - vals[n - 1]); }
+      if (vezes >= 2 && vezes / (vals.length - 1) >= 0.25 && !(vals.filter((v) => v > 0).length === 1)) list.push({ k, soma });
+    }
+    return list.sort((a, b) => b.soma - a.soma).slice(0, max).map((x) => x.k);
   }
 
   const API = { parsePage, analyze, liqChange, irTax, irReduction, inssTax, compOf };
+  Object.assign(API, { serie, variaveis });
   if (typeof window !== 'undefined') window.CA_FOLHA = API;
   if (typeof module !== 'undefined') module.exports = API;
   if (typeof document === 'undefined') return;
@@ -389,7 +420,7 @@
     return pages;
   }
 
-  const st = { files: [], slips: [], errors: [], loading: false, cache: new Map(), showSeen: false, busy: '', charts: [], dups: [], allSlips: [], tblAll: [], tblWin: 12, tblEnd: null, tblTo: '', verba: '', cmpA: '', cmpB: '' };
+  const st = { files: [], slips: [], errors: [], loading: false, cache: new Map(), showSeen: false, busy: '', charts: [], dups: [], allSlips: [], parte: 'mes', uid: '', cmp: '', iguais: false, anos: false };
   const PARSER_V = 1; // muda quando a leitura muda: as leituras guardadas no aparelho são refeitas
   const seen = () => { try { const v = JSON.parse(localStorage.getItem(SEEN_KEY) || '[]'); return new Set(Array.isArray(v) ? v : []); } catch (e) { return new Set(); } };
   function setSeen(id, on) { const s = seen(); if (on) s.add(id); else s.delete(id); try { localStorage.setItem(SEEN_KEY, JSON.stringify([...s])); } catch (e) { /* ignora */ } window.CA_CLOUD?.scheduleSync?.(); }
@@ -404,7 +435,7 @@
       const ck = f.id + ':' + (f.size || 0) + ':' + (f.addedAt || 0);
       if (!st.cache.has(ck) && f.parsed?.v === PARSER_V) st.cache.set(ck, { slips: f.parsed.slips });
       if (!st.cache.has(ck)) {
-        done++; if (files.length > 3) { const h = $('folhaHost'); const p = h?.querySelector('.fp-progress'); const t = `Lendo as folhas… ${done} de ${files.length}`; if (p) p.textContent = t; else if (h && !st.slips.length) h.innerHTML = `<div class="panel"><p class="muted fp-progress">${t}</p></div>`; }
+        done++; if (files.length > 3) { const h = $('folhaHost'); const p = h?.querySelector('.fp-progress'); const t = `Lendo as folhas… ${done} de ${files.length}`; if (p) p.textContent = t; else if (h && !st.slips.length) h.innerHTML = `<div class="fp-card"><p class="muted fp-progress">${t}</p></div>`; }
         try {
           const pages = await pdfPages(f.blob); const sl = pages.flatMap((rows) => parsePage(rows));
           st.cache.set(ck, { slips: sl });
@@ -428,275 +459,216 @@
 
   const css = document.createElement('style');
   css.textContent = `
-  #folha .fp-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
-  #folha .fp-head h2{margin:0 0 4px}
-  #folha .fp-note{color:var(--muted);font-size:12.5px;margin:6px 0 0}
-  #folha .fp-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:14px 0}
-  #folha .fp-kpis>div{border:1px solid var(--line);border-radius:14px;background:var(--surface);padding:14px 16px;min-width:0}
-  #folha .fp-kpis small{display:block;color:var(--muted);font-size:12px}
-  #folha .fp-kpis strong{display:block;font-size:21px;margin:4px 0 2px;font-variant-numeric:tabular-nums}
-  #folha .fp-kpis span{color:var(--muted);font-size:12px}
-  #folha .fp-sec{margin-top:14px}
-  #folha .fp-sec h3{margin:0 0 10px;font-size:15px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-  #folha .fp-month{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:10px}
-  #folha .fp-month>b{display:block;margin-bottom:6px}
-  #folha .fp-chg{font-size:12.5px;color:var(--muted);margin:0 0 6px}
-  #folha .fp-n{display:flex;gap:9px;align-items:flex-start;padding:7px 0;border-top:1px solid var(--line);font-size:13.5px;line-height:1.45}
-  #folha .fp-n:first-of-type{border-top:0}
+  #folha .fp-card{border:1px solid var(--line);border-radius:16px;background:var(--surface);padding:20px 24px}
+  #folha .fp-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:18px}
+  #folha .fp-top h2{margin:0;font-size:20px;font-weight:650}
+  #folha .fp-top select{width:auto;max-width:100%}
+  #folha .fp-top select.fp-tit{border-color:transparent;background-color:transparent;font-size:20px;font-weight:650;padding:4px 6px;cursor:pointer}
+  #folha .fp-top select.fp-tit:hover,#folha .fp-top select.fp-tit:focus{border-color:var(--line-strong)}
+  #folha .fp-seta{width:34px;height:34px;min-height:0!important;padding:0!important;border-color:transparent;background:transparent;box-shadow:none;font-size:22px;line-height:1}
+  #folha .fp-seta:disabled{opacity:.3}
+  #folha .fp-seg{display:inline-flex;border:1px solid var(--line-strong);border-radius:999px;overflow:hidden;margin-left:auto}
+  #folha .fp-seg button{border:0!important;border-radius:0!important;min-height:0!important;height:36px;padding:0 18px;background:transparent;box-shadow:none!important;color:var(--muted);font-weight:600;white-space:nowrap}
+  #folha .fp-seg button+button{border-left:1px solid var(--line)!important}
+  #folha .fp-seg button.on{background:var(--accent-soft);color:var(--accent)}
+  #folha .fp-seg button:focus-visible{outline:2px solid var(--accent);outline-offset:-3px}
+  #folha .fp-nums{display:flex;gap:10px 34px;align-items:flex-end;flex-wrap:wrap;font-variant-numeric:tabular-nums}
+  #folha .fp-nums small{display:block;color:var(--muted);font-size:12.5px}
+  #folha .fp-nums b{font-size:17px;font-weight:650;line-height:1.7}
+  #folha .fp-nums .liq b{font-size:32px;line-height:1.2}
+  #folha .fp-sub{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:28px 0 8px;font-size:15px}
+  #folha .fp-sub small{font-weight:400;color:var(--muted);font-size:13px}
+  #folha .fp-sub select{width:auto;max-width:100%;padding:5px 8px}
+  #folha .fp-sub .fp-liga{margin-left:auto}
+  #folha .fp-note{color:var(--muted);font-size:12.5px;margin:8px 0 0;line-height:1.5}
+  #folha .fp-liga{border:0;background:none;box-shadow:none;color:var(--accent);font-weight:600;font-size:13px;padding:4px 6px;min-height:0!important}
+  #folha .fp-liga:hover{background:var(--accent-soft)}
+  #folha .fp-n{display:flex;gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--line);font-size:13.5px;line-height:1.45}
   #folha .fp-n p{margin:0;flex:1;min-width:0}
-  #folha .fp-n i{flex:none;font-style:normal;font-size:11px;font-weight:700;padding:2px 8px;border-radius:999px;margin-top:1px}
+  #folha .fp-n i{flex:none;min-width:66px;text-align:center;font-style:normal;font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:999px}
   #folha .fp-n.erro i{background:var(--red-bg);color:var(--red)}
   #folha .fp-n.aviso i{background:var(--warn-bg);color:var(--warn)}
   #folha .fp-n.info i{background:var(--accent-soft);color:var(--accent)}
-  #folha .fp-n.seen{opacity:.55}
-  #folha .fp-n button{flex:none;height:28px;min-height:0!important;padding:0 10px;font-size:12px}
+  #folha .fp-n.seen p,#folha .fp-n.seen i{opacity:.55}
+  #folha .fp-n button{flex:none;height:28px;min-height:0!important;padding:0 10px;font-size:12px;box-shadow:none}
   #folha .fp-ok{color:var(--green);font-size:13.5px;margin:4px 0}
-  #folha table.fp-tbl{width:100%;border-collapse:collapse;font-size:12.5px}
-  #folha table.fp-tbl th,#folha table.fp-tbl td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
-  #folha table.fp-tbl th:first-child,#folha table.fp-tbl td:first-child{text-align:left;white-space:normal;min-width:170px;position:sticky;left:0;background:var(--surface);z-index:1}
-  #folha table.fp-tbl tr.fp-grp td{font-weight:700;color:var(--muted);text-transform:uppercase;font-size:11px;letter-spacing:.05em;background:var(--surface-2)}
-  #folha table.fp-tbl tr.fp-tot td{font-weight:700}
-  #folha table.fp-tbl td.up{color:var(--green)}#folha table.fp-tbl td.dn{color:var(--red)}
-  #folha table.fp-tbl td.miss{color:var(--text-3)}
-  #folha table.fp-tbl small{color:var(--muted);font-weight:400}
-  #folha .scroll table.fp-tbl{min-width:100%!important;width:max-content!important}
-  #folha table.fp-tbl th,#folha table.fp-tbl td{text-align:right!important}
-  #folha table.fp-tbl th:first-child,#folha table.fp-tbl td:first-child{text-align:left!important;max-width:280px}
-  @media (max-width:560px){#folha .fp-n{flex-wrap:wrap}#folha .fp-n p{flex:1 1 calc(100% - 90px)}#folha .fp-n button{margin-left:auto}}
-  #folha .fp-period{display:flex;align-items:center;gap:10px 14px;flex-wrap:wrap;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
-  #folha .fp-period label{display:inline-flex;align-items:center;gap:8px;font-weight:600;font-size:13px}
-  #folha .fp-period select{width:auto;min-width:190px}
-  #folha .fp-period .fp-note{margin:0}
-  #folha .fp-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:14px}
-  #folha .fp-grid>.fp-sec{margin-top:0}
-  @media (max-width:1100px){#folha .fp-grid{grid-template-columns:minmax(0,1fr)}}
-  #folha .fp-grid2{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:14px;align-items:start}
-  @media (max-width:800px){#folha .fp-grid2{grid-template-columns:minmax(0,1fr)}}
-  #folha .fp-ch{position:relative;height:260px}
-  #folha .fp-ch.tall{height:300px}
-  #folha .fp-opt{margin-left:auto;font-weight:400;font-size:12.5px;color:var(--muted);display:inline-flex;gap:6px;align-items:center}
-  #folha .fp-opt input{width:15px;height:15px;margin:0}
-  #folha h3 small{font-weight:500}
-  #folha .fp-hm{display:grid;grid-template-columns:44px repeat(12,minmax(0,1fr));gap:4px;overflow-x:auto}
-  #folha .fp-hm-h{font-size:11px;font-weight:700;color:var(--muted);text-align:center;text-transform:uppercase}
-  #folha .fp-hm-y{font-size:12px;font-weight:700;color:var(--muted);display:flex;align-items:center;font-variant-numeric:tabular-nums}
-  #folha .fp-hm-c{position:relative;height:38px;min-height:0!important;padding:0 2px!important;border-radius:8px!important;border:1px solid var(--line)!important;background:color-mix(in srgb,var(--green) var(--a,40%),var(--surface))!important;color:var(--text)!important;font-size:11px;font-weight:600;font-variant-numeric:tabular-nums;box-shadow:none!important;display:flex;align-items:center;justify-content:center;cursor:pointer;min-width:0;overflow:hidden}
-  #folha .fp-hm-c span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  #folha .fp-hm-c:hover{outline:2px solid var(--accent);outline-offset:-1px}
-  #folha .fp-hm-c.miss{background:transparent!important;border:1.5px dashed var(--line-strong)!important;color:var(--text-3)!important}
-  #folha .fp-hm-c.off{border:0!important;background:transparent!important;cursor:default}
-  #folha .fp-hm-w{position:absolute;top:4px;right:4px;width:7px;height:7px;border-radius:50%;background:var(--warn);box-shadow:0 0 0 1.5px var(--surface)}
-  #folha .fp-hm-x{position:absolute;bottom:1px;right:4px;font-style:normal;font-size:10px;font-weight:800;color:var(--text)}
-  #folha .fp-hm-leg{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center}
-  #folha .fp-hm-leg span{display:inline-flex;align-items:center;gap:5px}
-  #folha .fp-hm-leg i{display:inline-block;width:12px;height:12px;border-radius:4px}
-  #folha .fp-hm-leg i.lo{background:color-mix(in srgb,var(--green) 18%,var(--surface));border:1px solid var(--line)}
-  #folha .fp-hm-leg i.hi{background:color-mix(in srgb,var(--green) 80%,var(--surface))}
-  #folha .fp-hm-leg i.miss{border:1.5px dashed var(--line-strong)}
-  #folha .fp-hm-leg i.w{width:8px;height:8px;border-radius:50%;background:var(--warn)}
-  @media (max-width:560px){#folha .fp-hm{grid-template-columns:34px repeat(12,minmax(26px,1fr))}#folha .fp-hm-c{height:30px;font-size:0}#folha .fp-hm-c.miss span{font-size:10px}#folha .fp-hm-h{font-size:9.5px}}
-  #folha .fp-raises{display:grid;gap:6px}
-  #folha .fp-raises div{display:grid;grid-template-columns:1fr auto;gap:2px 8px;align-items:baseline;font-size:13px;border-bottom:1px solid var(--line);padding:6px 0}
-  #folha .fp-raises span{grid-column:1/-1;grid-row:2;font-size:12px}
-  #folha .fp-raises span{color:var(--muted);font-variant-numeric:tabular-nums}
-  #folha .fp-raises em{font-style:normal;font-weight:700}
-  #folha .up{color:var(--green)}#folha .dn{color:var(--red)}
-  #folha .fp-fy{border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin-bottom:8px}
-  #folha .fp-fy summary{cursor:pointer;font-weight:650}
-  #folha .fp-fy .fp-files{margin-top:8px}
-  #folha .fp-month.fp-flash{outline:2px solid var(--accent);outline-offset:2px}
-  #folha table.fp-years th:first-child,#folha table.fp-years td:first-child{min-width:56px!important}
-  #folha table.fp-years th,#folha table.fp-years td{padding:7px 10px}
-  #folha .fp-mi{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600}
-  #folha .fp-mi select{width:auto;min-width:110px}
-  #folha .fp-period .fp-opt{margin-left:0}
-  #folha .fp-dupwarn{border-color:var(--warn)!important;background:var(--warn-bg)}
-  #folha .fp-dupwarn h3{color:var(--warn)}
-  #folha .fp-dupwarn ul{margin:6px 0 10px;padding-left:20px;font-size:13px;line-height:1.6}
-  #folha .fp-file.dup{border-color:var(--warn)}
-  #folha .fp-crow{display:grid;grid-template-columns:minmax(70px,auto) minmax(0,1fr);gap:10px;align-items:center;margin-bottom:8px;font-size:12.5px}
-  #folha .fp-crow span{color:var(--muted);font-variant-numeric:tabular-nums}
-  #folha .fp-cbar{display:flex;height:22px;border-radius:6px;overflow:hidden;background:var(--surface-2)}
-  #folha .fp-cbar span{height:100%;border-right:2px solid var(--surface);min-width:0}
-  #folha .fp-cbar span:last-child{border-right:0}
-  #folha table.fp-leg{margin-top:10px}
-  #folha table.fp-leg td:first-child{min-width:0!important}
-  #folha table.fp-leg td i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:7px;vertical-align:-1px}
-  #folha .fp-cmpctl{display:flex;flex-wrap:wrap;gap:8px 10px;align-items:center;margin-bottom:10px;font-size:13px}
-  #folha .fp-cmpctl label{display:inline-flex;gap:6px;align-items:center;font-weight:600}
-  #folha .fp-cmpctl select{width:auto;min-width:150px}
-  #folha table.fp-cmp .neg{color:var(--muted)}
-  #folha .miss{color:var(--text-3)}
-  #folha select.fp-mini{width:auto;margin-left:auto;font-size:12.5px;height:30px;min-height:0;padding:0 8px}
-  #folha .fp-vstats{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12.5px;color:var(--muted);margin-top:8px}
-  #folha .fp-vstats b{color:var(--text)}
-  #folha .fp-tnav{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-bottom:10px}
-  #folha .fp-tnav .fp-note{margin:0}
-  #folha .fp-seg{display:inline-flex;border:1px solid var(--line-strong);border-radius:9px;overflow-x:auto;max-width:100%}
-  #folha .fp-seg button{border:0!important;border-radius:0!important;height:30px;min-height:0!important;padding:0 11px;font-size:12px;background:transparent;box-shadow:none!important;color:var(--muted);white-space:nowrap;flex:none}
-  #folha .fp-seg button+button{border-left:1px solid var(--line-strong)!important}
-  #folha .fp-seg button.on{background:var(--accent-soft);color:var(--accent);font-weight:700}
-  #folha .fp-slide{display:flex;align-items:center;gap:6px;flex:1 1 220px;min-width:0}
-  #folha .fp-slide input{flex:1;min-width:0;accent-color:var(--accent);height:auto;padding:0;border:0;background:none}
-  #folha .fp-slide button{height:30px;width:30px;min-height:0!important;padding:0!important;font-size:16px;line-height:1}
-  #folha .fp-portal{margin-top:12px;border:1px dashed var(--line);border-radius:12px;padding:10px 14px;font-size:14px}
+  #folha .fp-outros{display:flex;gap:2px 4px;align-items:center;flex-wrap:wrap;color:var(--muted);font-size:13px;border-top:1px solid var(--line);padding-top:8px}
+  #folha .fp-rola{overflow-x:auto}
+  #folha table.fp-tbl{width:100%;min-width:0!important;border-collapse:collapse;font-size:13.5px}
+  #folha table.fp-tbl th,#folha table.fp-tbl td{padding:9px 8px;border-bottom:1px solid var(--line);text-align:right!important;white-space:nowrap;font-variant-numeric:tabular-nums;background:none!important;position:static}
+  #folha table.fp-tbl th:first-child,#folha table.fp-tbl td:first-child{text-align:left!important;white-space:normal;padding-left:0}
+  #folha table.fp-tbl tr.fp-tot td{font-weight:700;border-bottom:0}
+  #folha .up{color:var(--green)}#folha .dn{color:var(--red)}#folha .miss{color:var(--muted)}
+  #folha .fp-gs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 36px}
+  #folha .fp-gs>div{border-top:1px solid var(--line);padding-top:14px;min-width:0}
+  #folha .fp-gs h3{margin:0;font-size:14.5px}
+  #folha .fp-gs p{margin:2px 0 6px;color:var(--muted);font-size:12.5px}
+  #folha .fp-ch{position:relative;height:170px}
+  #folha details.fp-dobra{border-top:1px solid var(--line);margin-top:20px;padding-top:12px}
+  #folha details.fp-dobra summary{cursor:pointer;font-weight:650}
+  #folha details.fp-dobra .fp-ch{height:260px;margin:12px 0}
+  #folha .fp-dupwarn{border:1px solid var(--warn);border-radius:12px;background:var(--warn-bg);padding:12px 16px;margin-bottom:16px;font-size:13px}
+  #folha .fp-dupwarn h3{color:var(--warn);margin:0;font-size:14.5px}
+  #folha .fp-dupwarn ul{margin:6px 0 10px;padding-left:20px;line-height:1.6}
+  #folha .fp-portal{margin-bottom:16px;border:1px dashed var(--line-strong);border-radius:12px;padding:10px 14px;font-size:14px}
   #folha .fp-portal h3{margin:0 0 6px}
   #folha .fp-favorito{display:inline-block;padding:6px 14px;border-radius:999px;background:var(--accent,#2563eb);color:#fff!important;font-weight:600;text-decoration:none;cursor:grab}
-  #folha .fp-files{display:grid;gap:8px}
-  #folha .fp-file{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;border:1px solid var(--line);border-radius:10px;padding:8px 12px;font-size:13px}
-  #folha .fp-file>div{min-width:0}
+  #folha .fp-envio{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:16px}
+  #folha .fp-fy{border-top:1px solid var(--line);padding:10px 0}
+  #folha .fp-fy summary{cursor:pointer;font-weight:650}
+  #folha .fp-file{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;border-top:1px solid var(--line);padding:8px 0;font-size:13px}
+  #folha .fp-fy .fp-files{margin-top:8px}
+  #folha .fp-file>div{min-width:0;overflow-wrap:anywhere}
   #folha .fp-file small{display:block;color:var(--muted)}
   #folha .fp-file .acts{display:flex;gap:6px}
-  #folha .fp-file button{height:30px;min-height:0!important;padding:0 10px;font-size:12px}
+  #folha .fp-file button{height:30px;min-height:0!important;padding:0 10px;font-size:12px;box-shadow:none}
   #folha .fp-err{color:var(--red);font-size:13px}
-  #folha .fp-empty ul{margin:8px 0 0;padding-left:20px;color:var(--muted);font-size:13.5px;line-height:1.6}
+  #folha .fp-empty ul{margin:8px 0 14px;padding-left:20px;color:var(--muted);font-size:13.5px;line-height:1.6}
+  @media (max-width:800px){#folha .fp-gs{grid-template-columns:minmax(0,1fr)}}
+  @media (max-width:560px){#folha .fp-card{padding:14px}#folha .fp-seg{order:-1;width:100%;margin:0}#folha .fp-seg button{flex:1;padding:0 6px}
+    #folha .fp-top select.fp-tit{font-size:17px;flex:1;min-width:0}#folha .fp-nums{gap:8px 22px}#folha .fp-nums .liq{flex-basis:100%}
+    #folha .fp-n{flex-wrap:wrap}#folha .fp-n p{flex:1 1 100%;order:3}#folha .fp-n button{margin-left:auto}
+    #folha table.fp-tbl{font-size:12.5px}#folha table.fp-tbl th,#folha table.fp-tbl td{padding:8px 4px}}
   `;
   document.head.appendChild(css);
 
   const LV = { erro: 'Erro', aviso: 'Atenção', info: 'Info' };
-  function notesHTML(notes, s, prev) {
-    const sn = seen();
-    const list = notes.filter((n) => n.comp === s.comp && n.tipo === s.tipo).sort((a, b) => ['erro', 'aviso', 'info'].indexOf(a.level) - ['erro', 'aviso', 'info'].indexOf(b.level));
-    const vis = list.filter((n) => st.showSeen || !sn.has(n.id));
-    const ch = isMensal(s) ? liqChange(s, prev) : null;
-    const chTxt = ch ? `<p class="fp-chg">Líquido ${ch.diff >= 0 ? 'subiu' : 'caiu'} ${money(Math.abs(ch.diff))} (${ch.diff >= 0 ? '+' : ''}${numBR(ch.pct, 1)}%) em relação a ${monthLabel(prev.comp)}${ch.parts.length ? ': ' + ch.parts.map((x) => `${esc(x.name)} ${x.d > 0 ? '+' : '−'}${money(Math.abs(x.d)).replace('R$', 'R$ ').replace(/\s+/g, ' ')}`).join(' · ') : ''}.</p>` : '';
-    const body = vis.length ? vis.map((n) => `<div class="fp-n ${n.level}${sn.has(n.id) ? ' seen' : ''}"><i>${LV[n.level]}</i><p>${esc(n.text)}</p><button type="button" data-fp-seen="${esc(n.id)}" title="${sn.has(n.id) ? 'Mostrar de novo como pendente' : 'Já conferi: esconder este aviso'}">${sn.has(n.id) ? 'Desfazer' : 'Conferido'}</button></div>`).join('')
-      : `<p class="fp-ok">✓ ${list.length ? 'Todos os avisos desta folha foram conferidos.' : 'Nenhuma inconsistência encontrada.'}</p>`;
-    return `<div class="fp-month"${s.comp ? ` id="fp-m-${s.comp}${isMensal(s) ? '' : '-x'}"` : ''}><b>${s.comp ? monthLabel(s.comp, true).replace(/^./, (c) => c.toUpperCase()) : 'Mês não identificado'}${!isMensal(s) ? ' · ' + esc(s.tipo) : ''}${s.employer ? ` <small class="muted">· ${esc(s.employer)}</small>` : ''}</b>${chTxt}${body}</div>`;
-  }
-
-  function tableHTML(list) {
-    if (!list.length) return '';
-    const cols = list;
-    const rowsV = new Map(), rowsD = new Map();
-    for (const s of cols) for (const i of s.items) { const m = i.d > 0 && !(i.v > 0) ? rowsD : rowsV; if (!m.has(key(i))) m.set(key(i), label(i)); }
-    const cell = (s, k, prevS, side) => {
-      const i = s.items.find((x) => key(x) === k);
-      if (!i) return '<td class="miss">—</td>';
-      const v = side === 'v' ? i.v : i.d, o = prevS?.items.find((x) => key(x) === k), ov = o ? (side === 'v' ? o.v : o.d) : null;
-      const cls = ov == null || near(ov, v, 0.01) ? '' : (side === 'v') === (v > ov) ? 'up' : 'dn';
-      return `<td class="${cls}"${i.ref ? ` title="Referência ${numBR(i.ref)}"` : ''}>${numBR(v)}${i.ref ? `<br><small>${numBR(i.ref)}</small>` : ''}</td>`;
-    };
-    const head = `<tr><th>Verba</th>${cols.map((s) => `<th>${monthLabel(s.comp)}${!isMensal(s) ? '<br><small>' + esc(s.tipo) + '</small>' : ''}</th>`).join('')}</tr>`;
-    const grp = (t) => `<tr class="fp-grp"><td colspan="${cols.length + 1}">${t}</td></tr>`;
-    const rows = (m, side) => [...m].map(([k, name]) => `<tr><td>${esc(name)}</td>${cols.map((s, c) => cell(s, k, c ? cols[c - 1] : null, side)).join('')}</tr>`).join('');
-    const tot = (t, f) => `<tr class="fp-tot"><td>${t}</td>${cols.map((s) => `<td>${f(s) == null ? '—' : numBR(f(s))}</td>`).join('')}</tr>`;
-    const info = (t, f) => (cols.some((s) => f(s) != null) ? `<tr><td>${t}</td>${cols.map((s) => `<td>${f(s) == null ? '—' : numBR(f(s))}</td>`).join('')}</tr>` : '');
-    return `<div class="scroll"><table class="fp-tbl no-arrange no-mcard"><thead>${head}</thead><tbody>${grp('Vencimentos')}${rows(rowsV, 'v')}${tot('Total de vencimentos', (s) => s.totV)}${grp('Descontos')}${rows(rowsD, 'd')}${tot('Total de descontos', (s) => s.totD)}${tot('Líquido', (s) => s.liq)}${grp('Bases')}${info('Salário base', (s) => s.salBase)}${info('Base da previdência', (s) => s.basePrev)}${info('Base do IR', (s) => s.baseIR)}${info('Base do FGTS', (s) => s.baseFGTS)}${info('FGTS do mês', (s) => s.valFGTS)}</tbody></table></div>`;
-  }
-
-  /* ---------------- Visão geral: período, agregados e gráficos ---------------- */
-  const PERIOD_KEY = 'ca_folha_period', EXTRAS_KEY = 'ca_folha_extras';
-  const getPeriod = () => { try { return localStorage.getItem(PERIOD_KEY) || 'last12'; } catch (e) { return 'last12'; } };
-  const setPeriod = (p) => { try { localStorage.setItem(PERIOD_KEY, p); } catch (e) { /* ignora */ } };
-  const getExtras = () => { try { return localStorage.getItem(EXTRAS_KEY) !== '0'; } catch (e) { return true; } };
-  const monthsBack = (ym, n) => { let [y, m] = ym.split('-').map(Number); m -= n; while (m < 1) { m += 12; y--; } return y + '-' + String(m).padStart(2, '0'); };
-  const shortMoney = (n) => { const a = Math.abs(n); return (n < 0 ? '−' : '') + (a >= 1e6 ? numBR(a / 1e6, 1) + ' mi' : a >= 1000 ? numBR(a / 1000, 1) + ' mil' : numBR(a, 0)); };
-  // Grupos de desconto (a cor segue o grupo, em todos os gráficos).
-  const DGROUPS = [
-    ['ir', 'Imposto de renda', '--s2', (n) => RE_IR.test(n)],
-    ['prev', 'Previdência', '--s7', (n) => RE_PREV.test(n) && !RE_PREV_EXTRA.test(n)],
-    ['saude', 'Saúde', '--s3', (n) => /saude|plano|unimed|odont|copartic|medic|hospital|amil|bradesco saude|sulamerica/.test(n)],
-    ['tempo', 'Faltas e horas', '--s4', (n) => RE_TIME.test(n)],
-    ['emprest', 'Empréstimos', '--s6', (n) => /emprest|consig|financ|cartao|adiantamento/.test(n)],
-    ['assoc', 'Sindicato e associações', '--s5', (n) => /sindic|associa|mensalidade sind|contrib.*sind/.test(n)],
-    ['outros', 'Outros descontos', '--s-other', () => true],
-  ];
-  const dgroup = (i) => DGROUPS.find((g) => g[3](norm(i.desc)))[0];
+  const ORDEM = ['erro', 'aviso', 'info'];
+  const maiuscula = (t) => t.replace(/^./, (c) => c.toUpperCase());
+  const nomeFolha = (s) => (s.comp ? maiuscula(monthLabel(s.comp, true)) : 'Mês não identificado') + (isMensal(s) ? '' : ' · ' + s.tipo);
+  const sinal = (n) => (n > 0 ? '+' : n < 0 ? '−' : '') + numBR(Math.abs(n));
   const cssv = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim() || '#888';
+  const doTipo = (s) => [isMensal(s) ? '' : s.tipo, s.cnpj || s.employer].join('|');
 
-  // Uma linha por mês (soma das folhas do mês; 13º e férias entram se "extras").
-  function monthly(slips, extras) {
-    const map = new Map();
-    for (const s of slips) {
-      if (!s.comp || (!extras && !isMensal(s))) continue;
-      const m = map.get(s.comp) || { comp: s.comp, bruto: 0, desc: 0, liq: 0, g: {}, salBase: null, n: 0, extra: false };
-      m.bruto += s.totV || 0; m.desc += s.totD || 0; m.liq += s.liq != null ? s.liq : (s.totV || 0) - (s.totD || 0); m.n++;
-      if (!isMensal(s)) m.extra = true;
-      if (isMensal(s) && s.salBase != null) m.salBase = s.salBase;
-      for (const i of s.items) if (i.d > 0 && !(i.v > 0)) { const g = dgroup(i); m.g[g] = (m.g[g] || 0) + i.d; }
-      map.set(s.comp, m);
+  /* ---------- O mês ---------- */
+  function mesHTML(slips) {
+    const achado = slips.findIndex((x) => x.uid === st.uid), atual = achado < 0 ? slips.length - 1 : achado;
+    const s = slips[atual];
+    const outras = slips.filter((x) => x !== s && x.comp);
+    // Sem escolha da pessoa: compara com o recibo anterior do mesmo tipo e do mesmo empregador.
+    const p = outras.find((x) => x.uid === st.cmp) || outras.filter((x) => x.comp < s.comp && doTipo(x) === doTipo(s)).at(-1) || null;
+    const ch = liqChange(s, p), notes = analyze(slips), sn = seen();
+    const lista = notes.filter((x) => x.comp === s.comp && x.tipo === s.tipo).sort((a, b) => ORDEM.indexOf(a.level) - ORDEM.indexOf(b.level));
+    const abertos = lista.filter((x) => !sn.has(x.id)), vistos = lista.length - abertos.length;
+    const aviso = (x) => `<div class="fp-n ${x.level}${sn.has(x.id) ? ' seen' : ''}"><i>${LV[x.level]}</i><p>${esc(x.text)}</p><button type="button" data-fp-seen="${esc(x.id)}">${sn.has(x.id) ? 'Desfazer' : 'Conferido'}</button></div>`;
+    const top = `<button type="button" class="fp-seta" data-fp-ir="${esc(slips[atual - 1]?.uid || '')}"${atual > 0 ? '' : ' disabled'} aria-label="Recibo anterior">‹</button>
+      <button type="button" class="fp-seta" data-fp-ir="${esc(slips[atual + 1]?.uid || '')}"${atual < slips.length - 1 ? '' : ' disabled'} aria-label="Próximo recibo">›</button>
+      <select id="fpMes" class="fp-tit" aria-label="Recibo">${slips.slice().reverse().map((x) => `<option value="${esc(x.uid)}"${x === s ? ' selected' : ''}>${esc(nomeFolha(x))}</option>`).join('')}</select>`;
+    const dif = ch && ch.diff != null ? `<div><small>Em relação a ${monthLabel(p.comp)}</small><b class="${ch.diff > 0 ? 'up' : ch.diff < 0 ? 'dn' : ''}">${ch.diff === 0 ? 'igual' : (ch.diff > 0 ? '▲ ' : '▼ ') + money(Math.abs(ch.diff))}</b></div>` : '';
+    let html = `<div class="fp-nums"><div class="liq"><small>Líquido</small><b>${s.liq != null ? money(s.liq) : 'não encontrado'}</b></div>${dif}<div><small>Bruto</small><b>${money(s.totV)}</b></div><div><small>Descontos</small><b>${money(s.totD)}</b></div></div>`;
+    // Avisos
+    html += `<h3 class="fp-sub">Avisos deste recibo <small>${abertos.length ? abertos.length + ' para conferir' : ''}</small>${vistos ? `<button type="button" class="fp-liga" data-fp-vistos>${st.showSeen ? 'Esconder os conferidos' : `Ver ${vistos === 1 ? 'o já conferido' : 'os ' + vistos + ' já conferidos'}`}</button>` : ''}</h3>`;
+    html += abertos.map(aviso).join('') || `<p class="fp-ok">✓ ${lista.length ? 'Tudo conferido.' : 'Nenhuma inconsistência encontrada.'}</p>`;
+    if (st.showSeen) html += lista.filter((x) => sn.has(x.id)).map(aviso).join('');
+    const fora = new Map();
+    for (const x of notes) if (x.level !== 'info' && !sn.has(x.id) && !(x.comp === s.comp && x.tipo === s.tipo)) { const alvo = slips.find((y) => y.comp === x.comp && y.tipo === x.tipo); fora.set(alvo, (fora.get(alvo) || 0) + 1); }
+    if (fora.size) {
+      const l = [...fora].reverse();
+      html += `<div class="fp-outros">Para conferir em outros meses: ${l.slice(0, 6).map(([x, q]) => `<button type="button" class="fp-liga" data-fp-ir="${esc(x.uid)}">${x.comp ? monthLabel(x.comp) : 'mês ?'}${isMensal(x) ? '' : ' ' + esc(x.tipo)} (${q})</button>`).join('')}${l.length > 6 ? `<span>e mais ${l.length - 6}</span>` : ''}</div>`;
     }
-    return [...map.values()].sort((a, b) => a.comp.localeCompare(b.comp)).map((m) => ({ ...m, bruto: r2(m.bruto), desc: r2(m.desc), liq: r2(m.liq) }));
+    // Comparação
+    if (!p) html += `<h3 class="fp-sub">O que mudou</h3>${outras.length ? `<p class="fp-note">Não há recibo anterior deste tipo. Compare com <select id="fpCmp" aria-label="Comparar com" style="width:auto"><option value="">escolha um recibo</option>${opcoes(outras, null)}</select></p>` : '<p class="fp-note">Envie o recibo de outro mês para comparar.</p>'}`;
+    else {
+      const mudou = ch.parts.filter((x) => x.d !== 0), igual = ch.parts.filter((x) => x.d === 0), ver = st.iguais ? [...mudou, ...igual] : mudou;
+      const v = (n, ref) => (n == null ? '<span class="miss">não veio</span>' : `<span${ref ? ` title="Referência ${numBR(ref)}"` : ''}>${numBR(Math.abs(n))}</span>`);
+      html += `<h3 class="fp-sub">O que mudou em relação a <select id="fpCmp" aria-label="Comparar com">${opcoes(outras, p)}</select></h3>`;
+      html += ver.length ? `<div class="fp-rola"><table class="fp-tbl no-arrange no-mcard"><thead><tr><th>Verba</th><th>${monthLabel(p.comp)}</th><th>${s.comp ? monthLabel(s.comp) : 'este'}</th><th>No seu bolso</th></tr></thead><tbody>${ver.map((x) => `<tr><td>${esc(x.name)}</td><td>${v(x.antes, x.refAntes)}</td><td>${v(x.agora, x.refAgora)}</td><td>${x.d ? `<b class="${x.d > 0 ? 'up' : 'dn'}">${sinal(x.d)}</b>` : '<span class="miss">igual</span>'}</td></tr>`).join('')}</tbody></table></div>` : '<p class="fp-ok">✓ Todas as verbas vieram iguais.</p>';
+      if (igual.length) html += `<button type="button" class="fp-liga" data-fp-iguais style="margin:8px 0 0 -6px">${st.iguais ? 'Mostrar só o que mudou' : igual.length === 1 ? 'Mostrar também a verba que não mudou' : `Mostrar também as ${igual.length} verbas que não mudaram`}</button>`;
+    }
+    return { top, html };
   }
-  function heatmapHTML(allMonths, notes, sn) {
-    if (!allMonths.length) return '';
-    const years = [...new Set(allMonths.map((m) => m.comp.slice(0, 4)))].sort().reverse();
-    const first = allMonths[0].comp, last = allMonths.at(-1).comp;
-    const byComp = new Map(allMonths.map((m) => [m.comp, m]));
-    const vals = allMonths.filter((m) => !m.extra).map((m) => m.liq);
-    const lo = Math.min(...vals), hi = Math.max(...vals);
-    const openBy = new Map(); for (const n of notes) if (!sn.has(n.id) && n.level !== 'info') openBy.set(n.comp, (openBy.get(n.comp) || 0) + 1);
-    const rows = years.map((y) => `<div class="fp-hm-y">${y}</div>` + MONTHS.map((mn, k) => {
-      const c = y + '-' + String(k + 1).padStart(2, '0'), m = byComp.get(c);
-      if (!m) return c < first || c > last ? '<div class="fp-hm-c off"></div>' : `<button type="button" class="fp-hm-c miss" data-fp-month="${c}" title="${mn}/${y}: sem folha enviada"><span>—</span></button>`;
-      const t = hi > lo ? (m.liq - lo) / (hi - lo) : 0.6, a = Math.round(18 + Math.max(0, Math.min(1, t)) * 62);
-      const w = openBy.get(c);
-      return `<button type="button" class="fp-hm-c" data-fp-month="${c}" style="--a:${a}%" title="${mn}/${y}: líquido ${money(m.liq)}${m.extra ? ' (com 13º ou férias)' : ''} · bruto ${money(m.bruto)}${w ? ' · ' + w + ' aviso' + (w > 1 ? 's' : '') + ' a conferir' : ''}"><span>${shortMoney(m.liq)}</span>${w ? '<i class="fp-hm-w" aria-label="avisos"></i>' : ''}${m.extra ? '<i class="fp-hm-x">+</i>' : ''}</button>`;
-    }).join('')).join('');
-    return `<div class="fp-hm" role="group" aria-label="Líquido por mês e ano"><div></div>${MONTHS.map((m) => `<div class="fp-hm-h">${m}</div>`).join('')}${rows}</div>
-      <p class="fp-note fp-hm-leg"><span><i class="lo"></i>líquido menor</span><span><i class="hi"></i>maior</span><span><i class="miss"></i>sem folha</span><span><i class="w"></i>aviso a conferir</span><span><b>+</b> com 13º ou férias</span> · clique num mês para ver a conferência dele.</p>`;
-  }
+  const opcoes = (slips, sel) => slips.slice().reverse().map((x) => `<option value="${esc(x.uid)}"${x === sel ? ' selected' : ''}>${esc(nomeFolha(x))}</option>`).join('');
 
-  function yearsHTML(allMonths) {
+  /* ---------- Gráficos ---------- */
+  const PERIOD_KEY = 'ca_folha_period', VERBA_KEY = 'ca_folha_verba';
+  const guardado = (k) => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } };
+  const guardar = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* ignora */ } };
+  const monthsBack = (ym, n) => { let [y, m] = ym.split('-').map(Number); m -= n; while (m < 1) { m += 12; y--; } return y + '-' + String(m).padStart(2, '0'); };
+  const shortMoney = (n) => { const a = Math.abs(n); return (n < 0 ? '−' : '') + (a >= 1e6 ? numBR(a / 1e6, 1) + ' mi' : a >= 1000 ? numBR(a / 1000, a % 1000 ? 1 : 0) + ' mil' : numBR(a, 0)); };
+  const lbl = (c) => { const [y, m] = c.split('-'); return MONTHS[Number(m) - 1] + '/' + y.slice(2); };
+
+  function graficosHTML(slips) {
+    const com = slips.filter((s) => s.comp), ult = com.at(-1)?.comp;
+    if (!ult) return { top: '<h2>O que varia mês a mês</h2>', html: '<p class="fp-note">Nenhum recibo com o mês identificado.</p>', graficos: [], anos: [] };
+    const years = [...new Set(com.map((s) => s.comp.slice(0, 4)))].reverse();
+    let per = guardado(PERIOD_KEY); if (per !== 'all' && per !== 'last24' && !(per.startsWith('y:') && years.includes(per.slice(2)))) per = 'last12';
+    const de = per === 'all' ? '' : per.startsWith('y:') ? per.slice(2) + '-01' : monthsBack(ult, per === 'last24' ? 23 : 11), ate = per.startsWith('y:') ? per.slice(2) + '-12' : ult;
+    const doPeriodo = com.filter((s) => s.comp >= de && s.comp <= ate);
+    const op = (v, t) => `<option value="${v}"${v === per ? ' selected' : ''}>${t}</option>`;
+    const top = `<h2>O que varia mês a mês</h2><select id="fpPeriod" aria-label="Período dos gráficos">${op('last12', 'Últimos 12 meses')}${op('last24', 'Últimos 24 meses')}${years.map((y) => op('y:' + y, 'Ano de ' + y)).join('')}${op('all', 'Todos os meses')}</select>`;
+    // Líquido só das folhas mensais: 13º e férias fariam um pico que esconde a variação dos outros meses.
+    const mensais = doPeriodo.filter((s) => isMensal(s) && s.liq != null), porMes = new Map();
+    for (const s of mensais) porMes.set(s.comp, r2((porMes.get(s.comp) || 0) + s.liq));
+    const base = serie(doPeriodo, null), graficos = [];
+    if (porMes.size) graficos.push({ nome: 'Líquido', sub: `Média de ${money([...porMes.values()].reduce((a, b) => a + b, 0) / porMes.size)} por mês, sem 13º e férias`, comps: base.comps, vals: base.comps.map((c) => porMes.get(c) ?? null), refs: [] });
+    const nomes = new Map();
+    for (const s of doPeriodo) for (const i of s.items) nomes.set(key(i), { nome: label(i), d: i.d > 0 && !(i.v > 0) });
+    const auto = variaveis(doPeriodo), esc1 = guardado(VERBA_KEY), extra = nomes.has(esc1) && !auto.includes(esc1) ? esc1 : '';
+    for (const k of extra ? [...auto, extra] : auto) { const x = serie(doPeriodo, k); graficos.push({ nome: nomes.get(k).nome, sub: `${nomes.get(k).d ? 'Desconto · v' : 'V'}eio em ${x.vieram} de ${x.meses} ${x.meses === 1 ? 'mês' : 'meses'} · total ${money(x.total)}`, ...x }); }
+    const resto = [...nomes].filter(([k]) => !auto.includes(k)).sort((a, b) => a[1].nome.localeCompare(b[1].nome, 'pt-BR'));
+    const anos = porAno(com);
+    let html = `<div class="fp-gs">${graficos.map((g, n) => `<div><h3>${esc(g.nome)}</h3><p>${g.sub}</p><div class="fp-ch"><canvas id="fpG${n}" role="img" aria-label="${esc(g.nome)} mês a mês"></canvas></div></div>`).join('')}</div>`;
+    if (!auto.length) html += '<p class="fp-note">Nenhuma verba variou bastante neste período. Escolha uma abaixo para ver o gráfico dela.</p>';
+    if (resto.length) html += `<h3 class="fp-sub">Ver outra verba <select id="fpVerba" aria-label="Ver o gráfico de outra verba"><option value="">escolha</option>${resto.map(([k, o]) => `<option value="${esc(k)}"${k === extra ? ' selected' : ''}>${esc(o.nome)}</option>`).join('')}</select></h3>`;
+    html += `<details class="fp-dobra" data-fp-anos${st.anos ? ' open' : ''}><summary>Ano a ano</summary>${anosHTML(anos)}</details>`;
+    return { top, html, graficos, anos };
+  }
+  function porAno(slips) {
     const by = new Map();
-    for (const m of allMonths) { const y = m.comp.slice(0, 4); const a = by.get(y) || { y, n: 0, bruto: 0, desc: 0, liq: 0, ir: 0, prev: 0, months: new Set() }; a.bruto += m.bruto; a.desc += m.desc; a.liq += m.liq; a.ir += m.g.ir || 0; a.prev += m.g.prev || 0; a.months.add(m.comp); by.set(y, a); }
-    const list = [...by.values()].sort((a, b) => a.y.localeCompare(b.y));
-    const rows = list.map((a, k) => {
-      const p = list[k - 1], ch = p && p.liq ? (a.liq / p.liq - 1) * 100 : null;
-      return `<tr><td><b>${a.y}</b></td><td>${a.months.size}</td><td>${money(a.bruto)}</td><td>${money(a.desc)}</td><td>${money(a.ir)}</td><td>${money(a.prev)}</td><td><b>${money(a.liq)}</b></td><td>${money(a.liq / a.months.size)}</td><td class="${ch == null ? '' : ch >= 0 ? 'up' : 'dn'}">${ch == null ? '—' : (ch >= 0 ? '+' : '') + numBR(ch, 1) + '%'}</td></tr>`;
-    }).reverse().join('');
-    return { list, html: `<div class="scroll"><table class="fp-tbl fp-years no-arrange no-mcard"><thead><tr><th>Ano</th><th>Meses</th><th>Bruto</th><th>Descontos</th><th>IR</th><th>Previdência</th><th>Líquido</th><th>Líquido por mês</th><th>vs. ano anterior</th></tr></thead><tbody>${rows}</tbody></table></div><p class="fp-note">Ano em andamento ou com meses sem folha fica menor na soma: compare pelo "líquido por mês".</p>` };
+    for (const s of slips) {
+      const y = s.comp.slice(0, 4), a = by.get(y) || { y, bruto: 0, desc: 0, liq: 0, ir: 0, prev: 0, meses: new Set() };
+      a.bruto += s.totV || 0; a.desc += s.totD || 0; a.liq += s.liq != null ? s.liq : (s.totV || 0) - (s.totD || 0); a.meses.add(s.comp);
+      for (const i of s.items) if (i.d > 0 && !(i.v > 0)) { const n = norm(i.desc); if (RE_IR.test(n)) a.ir += i.d; else if (RE_PREV.test(n) && !RE_PREV_EXTRA.test(n)) a.prev += i.d; }
+      by.set(y, a);
+    }
+    return [...by.values()].sort((a, b) => a.y.localeCompare(b.y));
   }
-
-  function raisesHTML(mensal) {
-    const ch = [];
-    for (let k = 1; k < mensal.length; k++) { const a = mensal[k - 1], b = mensal[k]; if (a.salBase != null && b.salBase != null && !near(a.salBase, b.salBase, 0.01)) ch.push({ comp: b.comp, from: a.salBase, to: b.salBase }); }
-    if (!ch.length) return '<p class="fp-note">Nenhuma mudança no salário base nas folhas enviadas.</p>';
-    return `<div class="fp-raises">${ch.slice().reverse().map((c) => { const p = (c.to / c.from - 1) * 100; return `<div><b>${monthLabel(c.comp)}</b><span>${money(c.from)} → ${money(c.to)}</span><em class="${p >= 0 ? 'up' : 'dn'}">${p >= 0 ? '+' : ''}${numBR(p, 1)}%</em></div>`; }).join('')}</div>`;
+  function anosHTML(list) {
+    const rows = list.map((a) => `<tr><td><b>${a.y}</b></td><td>${a.meses.size}</td><td>${money(a.bruto)}</td><td>${money(a.ir)}</td><td>${money(a.prev)}</td><td>${money(a.desc)}</td><td><b>${money(a.liq)}</b></td><td>${money(a.liq / a.meses.size)}</td></tr>`).reverse().join('');
+    return `<div class="fp-ch"><canvas id="fpAnos" role="img" aria-label="Líquido, imposto de renda, previdência e outros descontos por ano"></canvas></div>
+      <div class="fp-rola"><table class="fp-tbl no-arrange no-mcard"><thead><tr><th>Ano</th><th>Meses</th><th>Bruto</th><th>IR</th><th>Previdência</th><th>Todos os descontos</th><th>Líquido</th><th>Líquido por mês</th></tr></thead><tbody>${rows}</tbody></table></div>
+      <p class="fp-note">Com 13º e férias. Ano com meses faltando fica menor na soma: compare pelo líquido por mês.</p>`;
   }
-
-  function topVerbas(slips) {
-    const m = new Map();
-    for (const s of slips) for (const i of s.items) if (i.v > 0) { const k = key(i); const o = m.get(k) || { name: label(i), v: 0 }; o.v += i.v; m.set(k, o); }
-    const list = [...m.values()].sort((a, b) => b.v - a.v);
-    const top = list.slice(0, 8), rest = list.slice(8).reduce((a, x) => a + x.v, 0);
-    if (rest > 0) top.push({ name: 'Outras verbas', v: rest, other: true });
-    return top.map((x) => ({ ...x, v: r2(x.v) }));
-  }
-
-  function destroyCharts() { for (const c of st.charts || []) { try { c.destroy(); } catch (e) { /* ignora */ } } st.charts = []; }
-  function baseOpts(extra = {}) {
-    const text = cssv('--muted'), grid = cssv('--grid');
+  function destroyCharts() { for (const c of st.charts) { try { c.destroy(); } catch (e) { /* ignora */ } } st.charts = []; }
+  function baseOpts() {
+    const text = cssv('--muted');
     return {
-      responsive: true, maintainAspectRatio: false, animation: false, interaction: { mode: 'index', intersect: false },
-      plugins: { datalabels: { display: false }, legend: { position: 'bottom', labels: { color: text, boxWidth: 10, boxHeight: 10, usePointStyle: true, padding: 14 } },
-        tooltip: { callbacks: { label: (c) => ` ${c.dataset.label}: ${extra.pct ? numBR(c.parsed.y, 1) + '%' : money(c.parsed.y ?? c.parsed)}` } } },
-      scales: { x: { ticks: { color: text, maxRotation: 0, autoSkip: true, maxTicksLimit: innerWidth < 600 ? 5 : 12 }, grid: { display: false } },
-        y: { ticks: { color: text, callback: (v) => (extra.pct ? v + '%' : shortMoney(v)) }, grid: { color: grid }, border: { display: false }, beginAtZero: !!extra.zero } },
+      responsive: true, maintainAspectRatio: false, animation: false, interaction: { mode: 'index', intersect: false }, layout: { padding: { top: 18 } },
+      plugins: { legend: { display: false }, tooltip: { displayColors: false, callbacks: {} } },
+      scales: { x: { ticks: { color: text, maxRotation: 0, autoSkip: false, callback(v, k, tt) { return (tt.length - 1 - k) % Math.ceil(tt.length / 6) ? null : this.getLabelForValue(v); } }, grid: { display: false } },
+        y: { ticks: { color: text, maxTicksLimit: 4, callback: (v) => shortMoney(v) }, grid: { color: cssv('--grid') }, border: { display: false }, beginAtZero: true } },
     };
   }
-  /* ---------- Período: últimos 12 / 24 meses, um ano, um mês, de… até…, tudo ---------- */
-  function parsePeriod(p, lastComp, firstComp) {
-    const L = lastComp || '9999-12', F = firstComp || '0000-01';
-    let m;
-    if (p === 'all') return { from: F, to: L, name: 'todo o período', kind: 'all' };
-    if (p === 'last24') return { from: monthsBack(L, 23), to: L, name: 'últimos 24 meses', kind: 'last24' };
-    if ((m = /^(?:y:)?(\d{4})$/.exec(p))) return { from: m[1] + '-01', to: m[1] + '-12', name: m[1], kind: 'y:' + m[1] };
-    if ((m = /^m:(\d{4}-\d{2})$/.exec(p))) return { from: m[1], to: m[1], name: monthLabel(m[1]), kind: 'm', month: m[1] };
-    if ((m = /^r:(\d{4}-\d{2}):(\d{4}-\d{2})$/.exec(p))) { const [a, b] = m[1] <= m[2] ? [m[1], m[2]] : [m[2], m[1]]; return { from: a, to: b, name: monthLabel(a) + ' a ' + monthLabel(b), kind: 'r' }; }
-    return { from: monthsBack(L, 11), to: L, name: 'últimos 12 meses', kind: 'last12' };
+  // O valor do último mês escrito em cima da barra dele.
+  const rotuloUltimo = { id: 'rotuloUltimo', afterDatasetsDraw(c) {
+    const vals = c.data.datasets[0].data, n = vals.length - 1, b = c.getDatasetMeta(0).data[n]; if (!b || !vals[n]) return;
+    const t = numBR(vals[n]), g = c.ctx; g.save(); g.font = '700 11px ' + (getComputedStyle(document.body).fontFamily || 'sans-serif'); g.fillStyle = cssv('--text'); g.textAlign = 'center';
+    const meio = g.measureText(t).width / 2; g.fillText(t, Math.min(b.x, c.width - meio - 1), b.y - 6); g.restore();
+  } };
+  function drawCharts(d) {
+    if (typeof Chart === 'undefined') return;
+    const mk = (id, cfg) => { const el = $(id); if (el) st.charts.push(new Chart(el, cfg)); };
+    const cor = cssv('--accent'), clara = cor + '80'; // --accent é sempre #rrggbb
+    d.graficos.forEach((g, n) => {
+      const o = baseOpts();
+      o.plugins.tooltip.callbacks.label = (c) => (c.raw ? money(c.raw) + (g.refs[c.dataIndex] ? ' · referência ' + numBR(g.refs[c.dataIndex]) : '') : 'não veio');
+      mk('fpG' + n, { type: 'bar', plugins: [rotuloUltimo], data: { labels: g.comps.map(lbl), datasets: [{ label: g.nome, data: g.vals, backgroundColor: g.vals.map((v, k) => (k === g.vals.length - 1 ? cor : clara)), borderRadius: 4, maxBarThickness: 24 }] }, options: o });
+    });
+    if (st.anos && d.anos.length) {
+      const o = baseOpts(); o.scales.x.stacked = o.scales.y.stacked = true; o.plugins.tooltip.displayColors = true;
+      o.plugins.legend = { position: 'bottom', labels: { color: cssv('--muted'), boxWidth: 10, boxHeight: 10, padding: 14 } };
+      o.plugins.tooltip.callbacks.label = (c) => ` ${c.dataset.label}: ${money(c.raw)}`;
+      const bar = (nome, f, cv) => ({ label: nome, data: d.anos.map((a) => r2(f(a))), backgroundColor: cssv(cv), borderColor: cssv('--surface'), borderWidth: { top: 2 }, borderRadius: 3, maxBarThickness: 46 });
+      mk('fpAnos', { type: 'bar', data: { labels: d.anos.map((a) => a.y), datasets: [bar('Líquido', (a) => a.liq, '--accent'), bar('Imposto de renda', (a) => a.ir, '--s2'), bar('Previdência', (a) => a.prev, '--s7'), bar('Outros descontos', (a) => a.desc - a.ir - a.prev, '--s-other')] }, options: o });
+    }
   }
-  const isTimeDisc = (i) => i.d > 0 && !(i.v > 0) && RE_TIME.test(norm(i.desc));
-  const lbl = (c) => { const [y, m] = c.split('-'); return MONTHS[Number(m) - 1] + '/' + y.slice(2); };
-  const SER = ['--s1', '--s2', '--s3', '--s4', '--s5', '--s6', '--s7', '--s8'];
 
-  /* ---------- Folhas repetidas ---------- */
+  /* ---------- Recibos ---------- */
   function dupHTML() {
     if (!st.dups.length) return '';
     const dupFiles = dupOnlyFiles();
-    return `<div class="panel fp-sec fp-dupwarn"><h3>⚠ ${st.dups.length === 1 ? 'Uma folha foi enviada repetida' : st.dups.length + ' folhas foram enviadas repetidas'}</h3>
-      <p class="fp-note" style="margin-top:0">O app achou recibos iguais (mesmo mês, mesmas verbas e valores) em mais de um arquivo e considerou só um de cada: os valores <b>não</b> foram somados nem aparecem em colunas repetidas.</p>
+    return `<div class="fp-dupwarn"><h3>${st.dups.length === 1 ? 'Uma folha foi enviada repetida' : st.dups.length + ' folhas foram enviadas repetidas'}</h3>
+      <p class="fp-note">O app considerou só uma de cada: os valores não foram somados.</p>
       <ul>${st.dups.map((d) => `<li>${d.s.comp ? monthLabel(d.s.comp) : 'mês ?'}${!isMensal(d.s) ? ' · ' + esc(d.s.tipo) : ''}: <b>${esc(d.s.fileName)}</b> é igual a <b>${esc(d.of.fileName)}</b></li>`).join('')}</ul>
       ${dupFiles.length ? `<button type="button" class="danger" data-fp-deldups>Remover ${dupFiles.length === 1 ? 'o arquivo repetido' : 'os ' + dupFiles.length + ' arquivos repetidos'}</button>` : ''}</div>`;
   }
@@ -704,265 +676,45 @@
     const dupU = new Set(st.dups.map((d) => d.s.uid));
     return st.files.filter((f) => { const all = st.allSlips.filter((s) => s.fileId === f.id); return all.length && all.every((s) => dupU.has(s.uid)); });
   }
-
-  /* ---------- Destino do bruto (barra 100% por ano) ---------- */
-  function aggOf(list) {
-    const g = { bruto: 0, liq: 0, n: new Set() };
-    for (const s of list) { g.bruto += s.totV || 0; g.liq += s.liq != null ? s.liq : (s.totV || 0) - (s.totD || 0); if (s.comp) g.n.add(s.comp); for (const i of s.items) if (i.d > 0 && !(i.v > 0)) { const k = dgroup(i); g[k] = (g[k] || 0) + i.d; } }
-    return g;
+  function envioHTML() {
+    return `<div class="fp-envio"><label class="primary link-btn" for="fpUpload" style="cursor:pointer">＋ Enviar recibos (PDF)</label><input id="fpUpload" type="file" accept=".pdf,application/pdf" multiple hidden>
+      <button type="button" data-fp-portal aria-expanded="${!!st.portal}">Buscar no portal da Prefeitura</button></div>${st.portal ? portalHTML() : ''}`;
   }
-  const PARTS = [['liq', 'Líquido (o que caiu na conta)', '--green'], ...DGROUPS.map((g) => [g[0], g[1], g[2]])];
-  function destinoHTML(pSlips, P) {
-    const tot = aggOf(pSlips), totSum = PARTS.reduce((a, p) => a + (tot[p[0]] || 0), 0);
-    if (!totSum) return '<p class="fp-note">Sem folhas no período.</p>';
-    const bar = (g) => { const sum = PARTS.reduce((a, p) => a + (g[p[0]] || 0), 0); return `<div class="fp-cbar">${PARTS.filter((p) => (g[p[0]] || 0) > 0.004).map((p) => { const pc = g[p[0]] / sum * 100; return `<span style="width:${pc}%;background:var(${p[2]})" title="${esc(p[1])}: ${money(g[p[0]])} (${numBR(pc, 1)}%)"></span>`; }).join('')}</div>`; };
-    const years = [...new Set(pSlips.map((s) => s.comp?.slice(0, 4)).filter(Boolean))].sort().reverse();
-    const rows = [`<div class="fp-crow"><b>${esc(P.name.replace(/^./, (c) => c.toUpperCase()))}</b>${bar(tot)}</div>`]
-      .concat(years.length > 1 ? years.map((y) => `<div class="fp-crow"><span>${y}</span>${bar(aggOf(pSlips.filter((s) => s.comp?.startsWith(y))))}</div>`) : []).join('');
-    const n = tot.n.size || 1;
-    const leg = PARTS.filter((p) => (tot[p[0]] || 0) > 0.004).map((p) => `<tr><td><i style="background:var(${p[2]})"></i>${esc(p[1])}</td><td><b>${money(tot[p[0]] / totSum * 100)}</b></td><td>${money(tot[p[0]])}</td><td>${money(tot[p[0]] / n)}</td></tr>`).join('');
-    return `${rows}<div class="scroll"><table class="fp-tbl fp-leg no-arrange no-mcard"><thead><tr><th>Para onde foi</th><th>De cada R$ 100</th><th>Total</th><th>Por mês</th></tr></thead><tbody>${leg}<tr class="fp-tot"><td>Bruto</td><td>${money(100)}</td><td>${money(totSum)}</td><td>${money(totSum / n)}</td></tr></tbody></table></div>`;
-  }
-
-  /* ---------- Ponto: faltas, horas, esquecimento de batida ---------- */
-  function pontoData(slips) {
-    const by = new Map();
-    for (const s of slips) for (const i of s.items) if (isTimeDisc(i)) { const k = key(i); const o = by.get(k) || { name: label(i), tot: 0, ref: 0, months: new Set() }; o.tot += i.d; o.ref += i.ref || 0; if (s.comp) o.months.add(s.comp); by.set(k, o); }
-    return [...by.entries()].sort((a, b) => b[1].tot - a[1].tot);
-  }
-  function pontoHTML(pSlips, allSlips) {
-    const all = pontoData(allSlips);
-    if (!all.length) return '<p class="fp-note">Nenhum desconto de ponto (faltas, horas, atrasos, esquecimento de batida) nas folhas enviadas.</p>';
-    const per = pontoData(pSlips);
-    const cols = all.slice(0, 5);
-    const years = [...new Set(allSlips.map((s) => s.comp?.slice(0, 4)).filter(Boolean))].sort().reverse();
-    const yrow = (y) => { const ys = allSlips.filter((s) => s.comp?.startsWith(y)); const d = new Map(pontoData(ys)); const total = [...d.values()].reduce((a, o) => a + o.tot, 0); const months = new Set(ys.filter((s) => s.items.some(isTimeDisc)).map((s) => s.comp)).size; return `<tr><td><b>${y}</b></td><td>${months || '—'}</td>${cols.map(([k]) => { const o = d.get(k); return `<td>${o ? money(o.tot) + `<br><small>${o.months.size} ${o.months.size === 1 ? 'mês' : 'meses'}${o.ref ? ' · ref. ' + numBR(o.ref) : ''}</small>` : '<span class="miss">—</span>'}</td>`; }).join('')}<td><b>${total ? money(total) : '—'}</b></td></tr>`; };
-    return `${per.length ? '<div class="fp-ch" style="height:240px"><canvas id="fpChPonto" role="img" aria-label="Descontos de ponto por mês"></canvas></div>' : '<p class="fp-note">Nenhum desconto de ponto neste período.</p>'}
-      <div class="scroll" style="margin-top:10px"><table class="fp-tbl no-arrange no-mcard"><thead><tr><th>Ano</th><th>Meses com desconto</th>${cols.map(([, o]) => `<th>${esc(o.name)}</th>`).join('')}<th>Total</th></tr></thead><tbody>${years.map(yrow).join('')}</tbody></table></div>
-      <p class="fp-note">"ref." é a referência somada do recibo (horas ou dias). Passe o mouse nas barras para ver o valor de cada mês.</p>`;
-  }
-
-  /* ---------- Comparar dois meses ---------- */
-  function compareHTML(A, B) {
-    if (!A || !B) return '';
-    const m = new Map();
-    for (const [side, s] of [['a', A], ['b', B]]) for (const i of s.items) { const k = key(i); const o = m.get(k) || { name: label(i), a: 0, b: 0, ha: false, hb: false }; o[side] += amt(i); o['h' + side] = true; m.set(k, o); }
-    const rows = [...m.values()].sort((x, y) => Math.abs(y.b - y.a) - Math.abs(x.b - x.a));
-    const v = (has, n) => (has ? `<span class="${n < 0 ? 'neg' : ''}">${n < 0 ? '−' : ''}${money(Math.abs(n))}</span>` : '<span class="miss">—</span>');
-    const d = (n) => (Math.abs(n) < 0.005 ? '<span class="miss">igual</span>' : `<span class="${n > 0 ? 'up' : 'dn'}">${n > 0 ? '+' : '−'}${money(Math.abs(n))}</span>`);
-    const tot = (t, a, b) => `<tr class="fp-tot"><td>${t}</td><td>${money(a)}</td><td>${money(b)}</td><td>${d(b - a)}</td></tr>`;
-    const nm = (s) => monthLabel(s.comp) + (!isMensal(s) ? ' · ' + esc(s.tipo) : '');
-    return `<div class="scroll"><table class="fp-tbl fp-cmp no-arrange no-mcard"><thead><tr><th>Verba</th><th>${nm(A)}</th><th>${nm(B)}</th><th>Efeito no líquido</th></tr></thead><tbody>
-      ${rows.map((o) => `<tr><td>${esc(o.name)}</td><td>${v(o.ha, o.a)}</td><td>${v(o.hb, o.b)}</td><td>${d(o.b - o.a)}</td></tr>`).join('')}
-      ${tot('Vencimentos', A.totV || 0, B.totV || 0)}${tot('Descontos', -(A.totD || 0), -(B.totD || 0))}${tot('Líquido', A.liq || 0, B.liq || 0)}</tbody></table></div>
-      <p class="fp-note">Descontos aparecem com sinal de menos. Ordenado pelas verbas que mais mudaram.</p>`;
-  }
-
-  /* ---------- Verbas mês a mês com linha do tempo ---------- */
-  function verbasCtrlHTML() {
-    const all = st.tblAll, n = all.length; if (!n) return '';
-    const win = Math.min(st.tblWin, n);
-    let end = st.tblEnd; if (end == null || end >= n) { end = all.findLastIndex((s) => s.comp <= st.tblTo); if (end < 0) end = n - 1; }
-    end = Math.max(win - 1, end); st.tblEnd = end;
-    const wins = [6, 12, 24, 36].filter((w) => w < n).concat([n]);
-    return `<div class="fp-tnav">
-      <div class="fp-seg" role="group" aria-label="Quantos meses mostrar">${wins.map((w) => `<button type="button" data-fp-win="${w}" class="${w === win ? 'on' : ''}">${w === n ? 'Todas' : w + ' meses'}</button>`).join('')}</div>
-      ${win < n ? `<div class="fp-slide"><button type="button" data-fp-step="-1" aria-label="Recuar um mês">‹</button><input type="range" id="fpTblPos" min="${win - 1}" max="${n - 1}" step="1" value="${end}" aria-label="Mover a janela de meses"><button type="button" data-fp-step="1" aria-label="Avançar um mês">›</button></div>` : ''}
-      <span class="fp-note" id="fpTblLbl"></span></div>`;
-  }
-  function verbasFill() {
-    const all = st.tblAll, win = Math.min(st.tblWin, all.length), end = st.tblEnd;
-    const cols = all.slice(end - win + 1, end + 1);
-    const t = $('fpTblTable'), l = $('fpTblLbl');
-    if (t) t.innerHTML = tableHTML(cols);
-    if (l && cols.length) l.textContent = `${monthLabel(cols[0].comp)} a ${monthLabel(cols.at(-1).comp)} · ${cols.length} de ${all.length} folhas`;
-    const r = $('fpTblPos'); if (r && Number(r.value) !== end) r.value = end;
-  }
-
-  /* ---------- Gráficos ---------- */
-  function drawCharts(d) {
-    destroyCharts();
-    if (typeof Chart === 'undefined') return;
-    const mk = (id, cfg) => { const el = $(id); if (el) st.charts.push(new Chart(el, cfg)); };
-    const many = d.months.length > 36, pr = many ? 0 : 3;
-    const line = (label, data, color, extra = {}) => ({ label, data, borderColor: color, backgroundColor: color, borderWidth: 2, pointRadius: pr, pointHoverRadius: 5, tension: 0.25, spanGaps: false, ...extra });
-    const noLegend = (o) => { o.plugins.legend.display = false; return o; };
-    // Variação do líquido mês a mês
-    const vo = noLegend(baseOpts({ zero: true }));
-    vo.interaction = { mode: 'nearest', axis: 'x', intersect: false };
-    vo.plugins.tooltip.callbacks.label = (c) => ` ${c.raw >= 0 ? '+' : '−'}${money(Math.abs(c.raw))} sobre ${monthLabel(d.vars[c.dataIndex].prev)}`;
-    vo.plugins.tooltip.callbacks.afterLabel = (c) => d.vars[c.dataIndex].parts.map((x) => `${x.name}: ${x.d > 0 ? '+' : '−'}${money(Math.abs(x.d))}`);
-    mk('fpChVar', { type: 'bar', data: { labels: d.vars.map((v) => lbl(v.comp)), datasets: [{ label: 'Variação do líquido', data: d.vars.map((v) => v.diff), backgroundColor: d.vars.map((v) => cssv(v.diff >= 0 ? '--green' : '--red')), borderRadius: 4, maxBarThickness: 26 }] }, options: vo });
-    // Maiores verbas
-    const tv = d.top, hOpts = noLegend(baseOpts({ zero: true }));
-    hOpts.indexAxis = 'y'; hOpts.interaction = { mode: 'nearest', axis: 'y', intersect: false };
-    hOpts.scales = { x: { ticks: { color: cssv('--muted'), callback: (v) => shortMoney(v) }, grid: { color: cssv('--grid') }, border: { display: false }, beginAtZero: true }, y: { ticks: { color: cssv('--text'), autoSkip: false, callback: function (v) { const s = this.getLabelForValue(v); return s.length > 26 ? s.slice(0, 25) + '…' : s; } }, grid: { display: false } } };
-    hOpts.plugins.tooltip.callbacks.label = (c) => ` ${money(c.parsed.x)}`;
-    mk('fpChTop', { type: 'bar', data: { labels: tv.map((x) => x.name), datasets: [{ label: 'Total no período', data: tv.map((x) => x.v), backgroundColor: tv.map((x) => cssv(x.other ? '--s-other' : '--s1')), borderRadius: 4, barThickness: 14 }] }, options: hOpts });
-    // Peso dos descontos no bruto
-    const pct = (m, v) => (m.bruto ? r2(v / m.bruto * 100) : null);
-    mk('fpChLoad', { type: 'line', data: { labels: d.months.map((m) => lbl(m.comp)), datasets: [line('Todos os descontos', d.months.map((m) => pct(m, m.desc)), cssv('--s8')), line('Imposto de renda', d.months.map((m) => pct(m, m.g.ir || 0)), cssv('--s2')), line('Previdência', d.months.map((m) => pct(m, m.g.prev || 0)), cssv('--s7'))] }, options: baseOpts({ pct: true, zero: true }) });
-    // Ponto (barras empilhadas por verba)
-    if (d.ponto.keys.length) {
-      const po = baseOpts({ zero: true }); po.scales.x.stacked = true; po.scales.y.stacked = true;
-      po.plugins.tooltip.callbacks.label = (c) => c.raw ? ` ${c.dataset.label}: ${money(c.raw)}${d.ponto.refs[c.datasetIndex][c.dataIndex] ? ' (ref. ' + numBR(d.ponto.refs[c.datasetIndex][c.dataIndex]) + ')' : ''}` : null;
-      po.plugins.tooltip.filter = (c) => !!c.raw;
-      mk('fpChPonto', { type: 'bar', data: { labels: d.ponto.comps.map(lbl), datasets: d.ponto.keys.map((k, i) => ({ label: k.name, data: d.ponto.vals[i], backgroundColor: cssv(k.other ? '--s-other' : SER[i]), borderColor: cssv('--surface'), borderWidth: { top: 2 }, borderRadius: 3, maxBarThickness: 30 })) }, options: po });
-    }
-    // Evolução de uma verba
-    if (d.verba) {
-      const eo = noLegend(baseOpts({ zero: true }));
-      eo.plugins.tooltip.callbacks.label = (c) => c.raw == null ? ' não veio' : ` ${money(c.raw)}${d.verba.refs[c.dataIndex] ? ' · ref. ' + numBR(d.verba.refs[c.dataIndex]) : ''}`;
-      mk('fpChVerba', { type: 'bar', data: { labels: d.verba.comps.map(lbl), datasets: [{ label: d.verba.name, data: d.verba.vals, backgroundColor: cssv(d.verba.side === 'd' ? '--s8' : '--s1'), borderRadius: 3, maxBarThickness: 26 }] }, options: eo });
-    }
-    // Ano a ano
-    const ys = d.years, yOpts = baseOpts({ zero: true });
-    yOpts.scales.x.stacked = true; yOpts.scales.y.stacked = true;
-    const bar = (label, data, color) => ({ label, data, backgroundColor: color, borderColor: cssv('--surface'), borderWidth: { top: 2 }, borderRadius: 3, maxBarThickness: 46 });
-    mk('fpChYears', { type: 'bar', data: { labels: ys.map((a) => a.y), datasets: [bar('Líquido', ys.map((a) => r2(a.liq)), cssv('--green')), bar('Imposto de renda', ys.map((a) => r2(a.ir)), cssv('--s2')), bar('Previdência', ys.map((a) => r2(a.prev)), cssv('--s7')), bar('Outros descontos', ys.map((a) => r2(a.desc - a.ir - a.prev)), cssv('--s-other'))] }, options: yOpts });
-    // FGTS acumulado
-    if (d.fgts.length) {
-      const fo = noLegend(baseOpts({ zero: true }));
-      fo.plugins.tooltip.callbacks.label = (c) => ` acumulado ${money(c.raw)} · no mês ${money(d.fgts[c.dataIndex].m)}`;
-      mk('fpChFgts', { type: 'line', data: { labels: d.fgts.map((x) => lbl(x.comp)), datasets: [line('FGTS depositado', d.fgts.map((x) => x.acc), cssv('--s3'), { pointRadius: d.fgts.length > 36 ? 0 : 2, fill: { target: 'origin' }, backgroundColor: 'color-mix(in srgb,' + cssv('--s3') + ' 14%, transparent)' })] }, options: fo });
-    }
+  function recibosHTML() {
+    const bySlip = new Map(); for (const s of st.allSlips) { if (!bySlip.has(s.fileId)) bySlip.set(s.fileId, []); bySlip.get(s.fileId).push(s); }
+    const dupOf = new Map(st.dups.map((d) => [d.s.uid, d.of]));
+    const fileRow = (f) => {
+      const ss = bySlip.get(f.id) || [], err = st.errors.find((e) => e.f.id === f.id), dd = ss.filter((s) => dupOf.has(s.uid));
+      return `<div class="fp-file"><div><b>${esc(f.name)}</b><small>${err ? `<span class="fp-err">${esc(err.msg)}</span>` : ss.map((s) => `${s.comp ? monthLabel(s.comp) : 'mês ?'} · ${esc(s.tipo)}${s.liq != null ? ' · líquido ' + money(s.liq) : ''}`).join(' | ')}${dd.length ? `<br><span class="fp-err">Repetida: igual a ${esc(dupOf.get(dd[0].uid).fileName)}, não entra nas contas</span>` : ''}</small></div><div class="acts"><button type="button" data-fp-open="${f.id}">Abrir</button><button type="button" class="danger" data-fp-del="${f.id}">Remover</button></div></div>`;
+    };
+    const comp = (f) => bySlip.get(f.id)?.map((s) => s.comp).filter(Boolean).sort().at(-1) || '';
+    const anos = new Map(); for (const f of st.files) { const y = comp(f).slice(0, 4) || 'Sem mês'; if (!anos.has(y)) anos.set(y, []); anos.get(y).push(f); }
+    const ultimo = [...anos.keys()].filter((y) => y !== 'Sem mês').sort().at(-1);
+    const top = `<h2>Recibos enviados</h2><small class="muted">${st.files.length} ${st.files.length === 1 ? 'arquivo' : 'arquivos'}</small>`;
+    const html = envioHTML() + dupHTML() + [...anos.keys()].sort().reverse().map((y) => `<details class="fp-fy"${y === 'Sem mês' || y === ultimo ? ' open' : ''}><summary>${y} <small class="muted">· ${anos.get(y).length}</small></summary><div class="fp-files">${anos.get(y).sort((a, b) => comp(b).localeCompare(comp(a))).map(fileRow).join('')}</div></details>`).join('')
+      + '<p class="fp-note">🔒 Só você vê os seus recibos. As conferências são automáticas e ajudam a achar erros; na dúvida, fale com o RH.</p>';
+    return { top, html };
   }
 
   async function render(reload = true) {
     const host = $('folhaHost'); if (!host) return;
-    if (reload) { if (st.loading) return; st.loading = true; if (!host.innerHTML) host.innerHTML = '<div class="panel"><p class="muted">Lendo as folhas…</p></div>'; try { await readAll(); } finally { st.loading = false; } }
+    if (reload) { if (st.loading) return; st.loading = true; if (!host.innerHTML) host.innerHTML = '<div class="fp-card"><p class="muted">Lendo as folhas…</p></div>'; try { await readAll(); } finally { st.loading = false; } }
+    const foco = host.contains(document.activeElement) ? document.activeElement.id : '';
     destroyCharts();
-    const slips = st.slips.slice().sort((a, b) => (a.comp || '').localeCompare(b.comp || '') || (a.tipo || '').localeCompare(b.tipo || ''));
-    const notes = analyze(slips), sn = seen();
-    const open = notes.filter((n) => !sn.has(n.id));
-    const cnt = (lv) => open.filter((n) => n.level === lv).length;
-    const mensal = slips.filter((s) => isMensal(s) && s.comp);
-    const prevOf = (s) => { const l = slips.filter((x) => isMensal(x) && x.comp && x.comp < s.comp && (x.cnpj || x.employer) === (s.cnpj || s.employer)); return l.at(-1) || null; };
-    const upload = `<button type="button" data-fp-portal>Buscar no portal da Prefeitura</button> <label class="primary link-btn" for="fpUpload" style="cursor:pointer">＋ Enviar folhas (PDF)</label><input id="fpUpload" type="file" accept=".pdf,application/pdf" multiple hidden>`;
-    let html = `<div class="panel"><div class="fp-head"><div><h2>Folha de pagamento</h2><p class="fp-note">🔒 Privado · só você vê. O recibo é lido no seu navegador e fica guardado na sua conta. Pode enviar vários arquivos (ou anos) de uma vez.</p></div><div>${upload}</div></div>${st.portal ? portalHTML() : ''}${st.busy ? `<p class="fp-note">${esc(st.busy)}</p>` : ''}`;
+    const busy = st.busy ? `<p class="fp-note" role="status">${esc(st.busy)}</p>` : '';
     if (!st.files.length) {
-      html += `<div class="fp-empty"><p style="margin:14px 0 0">Envie os recibos de pagamento (holerite ou contracheque em PDF) de cada mês. O app confere:</p><ul>
-        <li>as contas do recibo (soma dos vencimentos, dos descontos e o líquido);</li>
-        <li>o IRRF pela tabela do ano (com a redução de 2026) e a previdência (INSS ou regime próprio);</li>
-        <li>o FGTS e as verbas em percentual, como adicional por tempo de serviço e insalubridade;</li>
-        <li>mês a mês: verba que deixou de vir, desconto novo, horas pagas a outro valor, meses sem folha e folhas enviadas repetidas.</li></ul>
-        <p class="fp-note">E mostra a evolução do salário, para onde vai o bruto, o ponto (faltas e horas), comparações entre meses e o resumo de cada ano.</p></div></div>`;
-      host.innerHTML = html; return;
+      host.innerHTML = `<div class="fp-card fp-empty"><div class="fp-top"><h2>Folha de pagamento</h2></div><p>Envie os recibos de pagamento (PDF) de cada mês. O app mostra:</p><ul>
+        <li>se as contas, o imposto de renda, a previdência e o FGTS estão certos;</li><li>o que mudou de um mês para o outro;</li><li>gráficos do que varia, como horas extras e sobreaviso.</li></ul>
+        ${envioHTML()}${busy}<p class="fp-note">🔒 Só você vê os seus recibos.</p></div>`;
+      return;
     }
-    // Período
-    const extras = getExtras();
-    const allMonths = monthly(slips, true), allMensal = monthly(slips, false);
-    const years = [...new Set(allMonths.map((m) => m.comp.slice(0, 4)))].sort().reverse();
-    const lastComp = allMonths.at(-1)?.comp, firstComp = allMonths[0]?.comp;
-    st.lastComp = lastComp;
-    let period = getPeriod(); if (/^(?:y:)?\d{4}$/.test(period) && !years.includes(period.slice(-4))) period = 'last12';
-    const P = parsePeriod(period, lastComp, firstComp);
-    const inP = (c) => c >= P.from && c <= P.to;
-    const pSlipsAll = slips.filter((s) => s.comp && inP(s.comp));
-    const pSlips = pSlipsAll.filter((s) => extras || isMensal(s));
-    const pMonths = monthly(pSlipsAll, extras);
-    const sum = { bruto: 0, desc: 0, liq: 0, g: {} };
-    for (const m of pMonths) { sum.bruto += m.bruto; sum.desc += m.desc; sum.liq += m.liq; for (const [g, v] of Object.entries(m.g)) sum.g[g] = (sum.g[g] || 0) + v; }
-    const nMonths = pMonths.length;
-    const sel = P.kind;
-    // Mês em mm/aaaa (o campo "month" do navegador segue o idioma do computador e pode vir em inglês).
-    const meses = []; if (firstComp && lastComp) { let [y, m] = lastComp.split('-').map(Number); const [y0, m0] = firstComp.split('-').map(Number);
-      while (y > y0 || (y === y0 && m >= m0)) { meses.push(`${y}-${String(m).padStart(2, '0')}`); if (--m < 1) { m = 12; y--; } } }
-    const mIn = (id, v, lab) => `<label class="fp-mi">${lab}<select id="${id}">${(meses.includes(v) ? meses : [v, ...meses]).map((c) => `<option value="${c}"${c === v ? ' selected' : ''}>${c.slice(5)}/${c.slice(0, 4)}</option>`).join('')}</select></label>`;
-    html += `<div class="fp-period"><label>Período <select id="fpPeriod" aria-label="Período dos gráficos e da conferência">
-        <option value="last12"${sel === 'last12' ? ' selected' : ''}>Últimos 12 meses</option>
-        <option value="last24"${sel === 'last24' ? ' selected' : ''}>Últimos 24 meses</option>
-        ${years.map((y) => `<option value="y:${y}"${sel === 'y:' + y ? ' selected' : ''}>Ano de ${y}</option>`).join('')}
-        <option value="m"${sel === 'm' ? ' selected' : ''}>Um mês…</option>
-        <option value="r"${sel === 'r' ? ' selected' : ''}>De… até…</option>
-        <option value="all"${sel === 'all' ? ' selected' : ''}>Todo o período${years.length > 1 ? ` (${years.at(-1)} a ${years[0]})` : ''}</option></select></label>
-      ${sel === 'm' ? mIn('fpPM', P.from, 'Mês') : ''}${sel === 'r' ? mIn('fpPFrom', P.from, 'De') + mIn('fpPTo', P.to, 'até') : ''}
-      <label class="fp-opt"><input type="checkbox" data-fp-extras ${extras ? 'checked' : ''}> incluir 13º e férias nos totais</label>
-      <span class="fp-note">${nMonths} ${nMonths === 1 ? 'mês' : 'meses'} com folha no período · ${slips.length} ${slips.length === 1 ? 'folha' : 'folhas'} no total</span></div></div>`;
-    html += dupHTML();
-    // Resumo
-    const last = slips.filter((s) => isMensal(s) && s.comp && inP(s.comp)).at(-1) || pSlipsAll.at(-1) || mensal.at(-1) || slips.at(-1);
-    if (last) {
-      const ch = isMensal(last) ? liqChange(last, prevOf(last)) : null;
-      const taxes = (sum.g.ir || 0) + (sum.g.prev || 0);
-      html += `<div class="fp-kpis">
-        <div><small>Líquido · ${last.comp ? monthLabel(last.comp) : '—'}</small><strong>${last.liq != null ? money(last.liq) : '—'}</strong><span>${ch ? `${ch.diff >= 0 ? '+' : '−'}${money(Math.abs(ch.diff))} sobre o mês anterior` : 'bruto ' + money(last.totV)}</span></div>
-        <div><small>Líquido · ${esc(P.name)}</small><strong>${money(sum.liq)}</strong><span>média de ${money(nMonths ? sum.liq / nMonths : 0)} por mês</span></div>
-        <div><small>Bruto · ${esc(P.name)}</small><strong>${money(sum.bruto)}</strong><span>descontos de ${money(sum.desc)} (${sum.bruto ? numBR(sum.desc / sum.bruto * 100, 1) : '0'}%)</span></div>
-        <div><small>IR + previdência</small><strong>${money(taxes)}</strong><span>${sum.bruto ? numBR(taxes / sum.bruto * 100, 1) + '% do bruto' : ''} · IR ${money(sum.g.ir || 0)}</span></div>
-        <div><small>Avisos a conferir</small><strong>${open.length}</strong><span>${[cnt('erro') && cnt('erro') + ' erro' + (cnt('erro') > 1 ? 's' : ''), cnt('aviso') && cnt('aviso') + ' de atenção', cnt('info') && cnt('info') + ' informativo' + (cnt('info') > 1 ? 's' : '')].filter(Boolean).join(' · ') || 'tudo conferido'}</span></div></div>`;
-    }
-    html += `<div class="panel fp-sec"><h3>Mapa dos meses</h3>${heatmapHTML(allMonths, notes, sn)}</div>`;
-    // Destino do bruto + variação do líquido
-    const vars = [];
-    for (const s of slips.filter((x) => isMensal(x) && x.comp && inP(x.comp))) { const p = prevOf(s); const c = liqChange(s, p); if (c) vars.push({ comp: s.comp, prev: p.comp, diff: r2(c.diff), parts: c.parts }); }
-    html += `<div class="fp-grid">
-      <div class="panel fp-sec"><h3>Destino de cada R$ 100 do bruto <small class="muted">· ${esc(P.name)}</small></h3>${destinoHTML(pSlips, P)}</div>
-      <div class="panel fp-sec"><h3>Quanto o líquido mudou de um mês para o outro</h3>${vars.length ? '<div class="fp-ch"><canvas id="fpChVar" role="img" aria-label="Variação do líquido mês a mês"></canvas></div><p class="fp-note">Só folhas mensais. Passe o mouse numa barra para ver as verbas que explicam a mudança.</p>' : '<p class="fp-note">Precisa de pelo menos dois meses seguidos no período.</p>'}</div>
-      <div class="panel fp-sec"><h3>Maiores verbas <small class="muted">· ${esc(P.name)}</small></h3><div class="fp-ch" style="height:${Math.max(150, 46 + topVerbas(pSlips).length * 32)}px"><canvas id="fpChTop" role="img" aria-label="Vencimentos que mais somaram no período"></canvas></div></div>
-      <div class="panel fp-sec"><h3>Peso dos descontos no bruto</h3><div class="fp-ch tall"><canvas id="fpChLoad" role="img" aria-label="Percentual do bruto que vai para descontos, imposto de renda e previdência"></canvas></div><p class="fp-note">Quanto de cada R$ 100 de bruto ficou em descontos, mês a mês.</p></div>
-    </div>`;
-    // Ponto
-    html += `<div class="panel fp-sec"><h3>Ponto: faltas, horas e esquecimentos de batida <small class="muted">· gráfico: ${esc(P.name)} · tabela: todos os anos</small></h3>${pontoHTML(pSlipsAll, slips)}</div>`;
-    // Comparar dois meses
-    const opts = slips.filter((s) => s.comp).slice().reverse();
-    const defB = st.cmpB && opts.find((s) => s.uid === st.cmpB) || last || opts[0];
-    const defA = st.cmpA && opts.find((s) => s.uid === st.cmpA) || (defB && prevOf(defB)) || opts[1] || opts[0];
-    const optHTML = (cur) => opts.map((s) => `<option value="${esc(s.uid)}"${s === cur ? ' selected' : ''}>${monthLabel(s.comp)}${!isMensal(s) ? ' · ' + esc(s.tipo) : ''}</option>`).join('');
-    html += `<div class="panel fp-sec"><h3>Comparar dois meses</h3><div class="fp-cmpctl"><label>Mês <select id="fpCmpA">${optHTML(defA)}</select></label><span>com</span><label><select id="fpCmpB" aria-label="Segundo mês">${optHTML(defB)}</select></label></div>${compareHTML(defA, defB)}</div>`;
-    // Evolução de uma verba
-    const vmap = new Map();
-    for (const s of slips) for (const i of s.items) { const k = key(i); const o = vmap.get(k) || { name: label(i), side: i.d > 0 && !(i.v > 0) ? 'd' : 'v', tot: 0, n: 0 }; o.tot += i.v || i.d || 0; o.n++; vmap.set(k, o); }
-    const vlist = [...vmap.entries()].sort((a, b) => (a[1].side === b[1].side ? b[1].tot - a[1].tot : a[1].side === 'v' ? -1 : 1));
-    const vk = st.verba && vmap.has(st.verba) ? st.verba : (vlist.find(([, o]) => o.side === 'd' && /esquec|batida|hora|falta/.test(norm(o.name))) || vlist[0])?.[0];
-    let verba = null;
-    if (vk) {
-      const comps = [...new Set(pSlips.map((s) => s.comp))].sort();
-      const vals = [], refs = [];
-      for (const c of comps) { let v = null, r = 0; for (const s of pSlips.filter((x) => x.comp === c)) for (const i of s.items) if (key(i) === vk) { v = (v || 0) + (i.v || i.d || 0); r += i.ref || 0; } vals.push(v == null ? null : r2(v)); refs.push(r); }
-      const got = vals.filter((v) => v != null);
-      verba = { name: vmap.get(vk).name, side: vmap.get(vk).side, comps, vals, refs, got };
-    }
-    const vstats = verba && verba.got.length ? `<div class="fp-vstats"><span>Veio em <b>${verba.got.length}</b> de ${verba.comps.length} meses</span><span>Média <b>${money(verba.got.reduce((a, b) => a + b, 0) / verba.got.length)}</b></span><span>Menor <b>${money(Math.min(...verba.got))}</b></span><span>Maior <b>${money(Math.max(...verba.got))}</b></span><span>Total <b>${money(verba.got.reduce((a, b) => a + b, 0))}</b></span></div>` : '<p class="fp-note">Essa verba não veio no período.</p>';
-    html += `
-      <div class="panel fp-sec"><h3>Evolução de uma verba <small class="muted">· ${esc(P.name)}</small></h3><select id="fpVerba" aria-label="Verba" style="width:100%;margin-bottom:10px">${['v', 'd'].map((sd) => `<optgroup label="${sd === 'v' ? 'Vencimentos' : 'Descontos'}">${vlist.filter(([, o]) => o.side === sd).map(([k, o]) => `<option value="${esc(k)}"${k === vk ? ' selected' : ''}>${esc(o.name)}</option>`).join('')}</optgroup>`).join('')}</select>${verba && verba.got.length ? '<div class="fp-ch" style="height:220px"><canvas id="fpChVerba" role="img" aria-label="Valor da verba mês a mês"></canvas></div>' : ''}${vstats}</div>`;
-    // Verbas mês a mês (linha do tempo própria)
-    st.tblAll = slips.filter((s) => s.comp); st.tblTo = P.to;
-    html += `<div class="panel fp-sec"><h3>Verbas mês a mês</h3>${verbasCtrlHTML()}<div id="fpTblTable"></div><p class="fp-note">Verde: vencimento maior ou desconto menor que no mês anterior; vermelho: o contrário. O número pequeno é a referência (horas, dias ou %). Use a barra para andar pelos meses.</p></div>`;
-    // FGTS
-    let acc = 0; const fgts = slips.filter((s) => s.comp && s.valFGTS > 0).map((s) => ({ comp: s.comp, m: s.valFGTS, acc: r2(acc += s.valFGTS) }));
-    html += `
-      <div class="panel fp-sec"><h3>FGTS depositado</h3>${fgts.length ? `<div class="fp-ch"><canvas id="fpChFgts" role="img" aria-label="FGTS depositado acumulado"></canvas></div><p class="fp-note">Soma de ${money(acc)} em ${fgts.length} ${fgts.length === 1 ? 'folha' : 'folhas'} (o "FGTS do mês" do recibo, sem os rendimentos da Caixa). Confira com o extrato do FGTS no app do FGTS.</p>` : '<p class="fp-note">Os recibos enviados não trazem o valor do FGTS do mês.</p>'}</div>`;
-    // Conferência
-    const pList = slips.filter((s) => s.comp && inP(s.comp));
-    html += `<div class="panel fp-sec"><h3>Conferência mês a mês <small class="muted">· ${esc(P.name)}</small><label class="muted" style="font-weight:400;font-size:12.5px;display:inline-flex;gap:6px;align-items:center;margin-left:auto"><input type="checkbox" data-fp-showseen ${st.showSeen ? 'checked' : ''} style="width:15px;height:15px;margin:0"> mostrar os já conferidos</label></h3>
-      ${pList.slice().reverse().map((s) => notesHTML(notes, s, prevOf(s))).join('') || '<p class="fp-note">Nenhuma folha neste período.</p>'}
-      ${slips.filter((s) => !s.comp).map((s) => notesHTML(notes, s, null)).join('')}
-      <p class="fp-note">Conferência automática para ajudar: na dúvida, fale com o RH. IRRF pela tabela mensal da Receita (e a redução da Lei 15.270/2025 a partir de 2026); INSS pela tabela progressiva do ano.</p></div>`;
-    // Ano a ano
-    const Y = yearsHTML(allMonths);
-    html += `<div class="panel fp-sec"><h3>Ano a ano</h3><div class="fp-ch"><canvas id="fpChYears" role="img" aria-label="Líquido, imposto de renda, previdência e outros descontos por ano"></canvas></div>${Y.html}</div>`;
-    // Arquivos
-    const bySlip = new Map(); for (const s of st.allSlips) { if (!bySlip.has(s.fileId)) bySlip.set(s.fileId, []); bySlip.get(s.fileId).push(s); }
-    const dupOf = new Map(st.dups.map((d) => [d.s.uid, d.of]));
-    const fileRow = (f) => {
-      const ss = bySlip.get(f.id) || [], err = st.errors.find((e) => e.f.id === f.id);
-      const dd = ss.filter((s) => dupOf.has(s.uid));
-      return `<div class="fp-file${dd.length ? ' dup' : ''}"><div><b>${esc(f.name)}</b><small>${err ? `<span class="fp-err">${esc(err.msg)}</span>` : ss.map((s) => `${s.comp ? monthLabel(s.comp) : 'mês ?'} · ${esc(s.tipo)}${s.liq != null ? ' · líquido ' + money(s.liq) : ''}`).join(' | ')}${dd.length ? `<br><span class="fp-err">Repetida: igual a ${esc(dupOf.get(dd[0].uid).fileName)}, não entra nas contas</span>` : ''}</small></div><div class="acts"><button type="button" data-fp-open="${f.id}">Abrir</button><button type="button" class="danger" data-fp-del="${f.id}">Remover</button></div></div>`;
-    };
-    const fYearComp = (f) => bySlip.get(f.id)?.map((s) => s.comp).filter(Boolean).sort().at(-1) || '';
-    const fGroups = new Map(); for (const f of st.files) { const y = fYearComp(f).slice(0, 4) || 'Sem mês'; if (!fGroups.has(y)) fGroups.set(y, []); fGroups.get(y).push(f); }
-    const fKeys = [...fGroups.keys()].sort().reverse();
-    html += `<div class="panel fp-sec"><h3>Folhas enviadas (${st.files.length})</h3>${st.files.length <= 12 ? `<div class="fp-files">${st.files.slice().reverse().map(fileRow).join('')}</div>`
-      : fKeys.map((y, k) => `<details class="fp-fy"${k === 0 ? ' open' : ''}><summary>${y} <small class="muted">· ${fGroups.get(y).length} ${fGroups.get(y).length === 1 ? 'arquivo' : 'arquivos'}</small></summary><div class="fp-files">${fGroups.get(y).slice().sort((a, b) => fYearComp(b).localeCompare(fYearComp(a))).map(fileRow).join('')}</div></details>`).join('')}</div>`;
-    host.innerHTML = html;
-    verbasFill();
-    // Dados do gráfico de ponto
-    const pk = pontoData(pSlipsAll), pComps = [...new Set(pSlipsAll.map((s) => s.comp))].sort();
-    const keys = pk.slice(0, 7).map(([k, o]) => ({ k, name: o.name })); if (pk.length > 7) keys.push({ other: true, name: 'Outros', ks: new Set(pk.slice(7).map(([k]) => k)) });
-    const pv = keys.map((K) => pComps.map((c) => { let v = 0; for (const s of pSlipsAll.filter((x) => x.comp === c)) for (const i of s.items) if (isTimeDisc(i) && (K.other ? K.ks.has(key(i)) : key(i) === K.k)) v += i.d; return r2(v); }));
-    const pr = keys.map((K) => pComps.map((c) => { let v = 0; for (const s of pSlipsAll.filter((x) => x.comp === c)) for (const i of s.items) if (isTimeDisc(i) && (K.other ? K.ks.has(key(i)) : key(i) === K.k)) v += i.ref || 0; return r2(v); }));
-    try { drawCharts({ months: pMonths, sum, top: topVerbas(pSlips), years: Y.list, allMensal, vars, ponto: { keys, comps: pComps, vals: pv, refs: pr }, verba, fgts }); } catch (e) { console.warn('Folha: gráficos', e); }
+    const slips = st.slips.slice().sort((a, b) => (a.comp || '').localeCompare(b.comp || '') || Number(isMensal(a)) - Number(isMensal(b)) || (a.tipo || '').localeCompare(b.tipo || ''));
+    const parte = slips.length ? st.parte : 'recibos';
+    const t = parte === 'graficos' ? graficosHTML(slips) : parte === 'recibos' ? recibosHTML() : mesHTML(slips);
+    const seg = slips.length ? `<div class="fp-seg" role="group" aria-label="Partes da folha">${[['mes', 'O mês'], ['graficos', 'Gráficos'], ['recibos', 'Recibos']].map(([k, n]) => `<button type="button" id="fpP-${k}" data-fp-parte="${k}" class="${k === parte ? 'on' : ''}" aria-pressed="${k === parte}">${n}</button>`).join('')}</div>` : '';
+    host.innerHTML = `<div class="fp-card"><div class="fp-top">${t.top}${seg}</div>${busy}${t.html}</div>`;
+    if (foco) $(foco)?.focus({ preventScroll: true });
+    if (t.graficos) try { drawCharts(t); } catch (e) { console.warn('Folha: gráficos', e); }
   }
 
   // Favorito "Enviar ao Fiscaliza": roda no portal da Prefeitura (Atende.Net/IPM, já logado), baixa os recibos
@@ -1011,7 +763,7 @@
       added++;
     }
     st.busy = '';
-    if (added) { window.CA_CLOUD?.scheduleSync?.(); document.dispatchEvent(new CustomEvent('ca-file-uploaded', { detail: { kind: KIND } })); }
+    if (added) { st.parte = 'mes'; st.uid = st.cmp = ''; window.CA_CLOUD?.scheduleSync?.(); document.dispatchEvent(new CustomEvent('ca-file-uploaded', { detail: { kind: KIND } })); }
     if (op.portal) window.CA_TOAST?.(`Portal da Prefeitura: ${added} ${added === 1 ? 'folha nova' : 'folhas novas'}${rep ? `, ${rep} já estava${rep > 1 ? 'm' : ''} aqui` : ''}${bad.length ? `, ${bad.length} não ${bad.length > 1 ? 'são recibos' : 'é recibo'}` : ''}.`);
     else if (bad.length) alert(`Não reconheci como recibo de pagamento: ${bad.join(', ')}.\nO app procura as colunas de vencimentos (ou proventos) e descontos. Se a sua folha é de outro formato, fale com o suporte.`);
     else if (added) window.CA_TOAST?.(added === 1 ? 'Folha enviada.' : added + ' folhas enviadas.');
@@ -1031,21 +783,21 @@
   document.addEventListener('change', (e) => {
     const t = e.target;
     if (t.id === 'fpUpload' && t.files?.length) { const fl = [...t.files]; t.value = ''; upload(fl); }
-    if (t.matches?.('[data-fp-showseen]')) { st.showSeen = t.checked; render(false); }
-    if (t.id === 'fpPeriod') { const L = st.lastComp || ''; setPeriod(t.value === 'm' ? 'm:' + L : t.value === 'r' ? 'r:' + monthsBack(L, 11) + ':' + L : t.value); st.tblEnd = null; render(false); }
-    if (t.id === 'fpPM' && /^\d{4}-\d{2}$/.test(t.value)) { setPeriod('m:' + t.value); st.tblEnd = null; render(false); }
-    if ((t.id === 'fpPFrom' || t.id === 'fpPTo') && $('fpPFrom')?.value && $('fpPTo')?.value) { setPeriod('r:' + $('fpPFrom').value + ':' + $('fpPTo').value); st.tblEnd = null; render(false); }
-    if (t.id === 'fpCmpA' || t.id === 'fpCmpB') { st.cmpA = $('fpCmpA').value; st.cmpB = $('fpCmpB').value; render(false); }
-    if (t.id === 'fpVerba') { st.verba = t.value; render(false); }
-    if (t.matches?.('[data-fp-extras]')) { try { localStorage.setItem(EXTRAS_KEY, t.checked ? '1' : '0'); } catch (x) { /* ignora */ } render(false); }
+    if (t.id === 'fpMes') { st.uid = t.value; st.cmp = ''; render(false); }
+    if (t.id === 'fpCmp') { st.cmp = t.value; render(false); }
+    if (t.id === 'fpPeriod') { guardar(PERIOD_KEY, t.value); render(false); }
+    if (t.id === 'fpVerba') { guardar(VERBA_KEY, t.value); render(false); }
   });
-  document.addEventListener('input', (e) => { if (e.target.id === 'fpTblPos') { st.tblEnd = Number(e.target.value); verbasFill(); } });
+  // "Ano a ano": o gráfico só é desenhado com o quadro aberto (fechado, ele não tem tamanho).
+  document.addEventListener('toggle', (e) => { if (e.target.matches?.('[data-fp-anos]') && e.target.open !== st.anos) { st.anos = e.target.open; if (st.anos) render(false); } }, true);
   document.addEventListener('click', async (e) => {
-    const nav = e.target.closest?.('#folha [data-fp-win],#folha [data-fp-step]');
+    const nav = e.target.closest?.('#folha [data-fp-parte],#folha [data-fp-ir],#folha [data-fp-vistos],#folha [data-fp-iguais]');
     if (nav) {
-      if (nav.dataset.fpWin) { const w = Number(nav.dataset.fpWin), n = st.tblAll.length; st.tblWin = w; if (st.tblEnd != null) st.tblEnd = Math.max(Math.min(w, n) - 1, st.tblEnd); const h = nav.closest('.fp-sec'); h.querySelector('.fp-tnav').outerHTML = verbasCtrlHTML(); verbasFill(); }
-      else { const n = st.tblAll.length, w = Math.min(st.tblWin, n); st.tblEnd = Math.min(n - 1, Math.max(w - 1, st.tblEnd + Number(nav.dataset.fpStep))); verbasFill(); }
-      return;
+      if (nav.dataset.fpParte) st.parte = nav.dataset.fpParte;
+      else if (nav.dataset.fpIr) { st.uid = nav.dataset.fpIr; st.cmp = ''; }
+      else if (nav.matches('[data-fp-vistos]')) st.showSeen = !st.showSeen;
+      else st.iguais = !st.iguais;
+      return render(false);
     }
     if (e.target.closest?.('#folha [data-fp-deldups]')) {
       const list = dupOnlyFiles(); if (!list.length) return;
@@ -1057,15 +809,7 @@
     if (e.target.closest?.('#folha [data-fp-portal]')) { st.portal = !st.portal; return render(false); }
     if (e.target.closest?.('#folha [data-fp-copiar]')) { try { await navigator.clipboard.writeText(favoritoJS()); window.CA_TOAST?.('Endereço do botão copiado.'); } catch (x) { prompt('Copie o endereço do botão:', favoritoJS()); } return; }
     if (e.target.closest?.('#folha [data-fp-favorito]')) { e.preventDefault(); window.CA_TOAST?.('Arraste este botão para a barra de favoritos. Ele funciona no portal da Prefeitura.'); return; }
-    const t = e.target.closest?.('#folha [data-fp-seen],#folha [data-fp-open],#folha [data-fp-del],#folha [data-fp-month]'); if (!t) return;
-    if (t.dataset.fpMonth) {
-      // Mapa dos meses: abre o ano daquele mês e vai até a conferência dele.
-      const c = t.dataset.fpMonth; setPeriod('y:' + c.slice(0, 4)); st.tblEnd = null; await render(false);
-      const el = $('fp-m-' + c) || $('fp-m-' + c + '-x');
-      if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); el.classList.add('fp-flash'); setTimeout(() => el.classList.remove('fp-flash'), 1600); }
-      else window.CA_TOAST?.('Não há folha de ' + monthLabel(c, true) + '. Envie o recibo desse mês.');
-      return;
-    }
+    const t = e.target.closest?.('#folha [data-fp-seen],#folha [data-fp-open],#folha [data-fp-del]'); if (!t) return;
     if (t.dataset.fpSeen) { setSeen(t.dataset.fpSeen, !seen().has(t.dataset.fpSeen)); return render(false); }
     const f = st.files.find((x) => String(x.id) === (t.dataset.fpOpen || t.dataset.fpDel)); if (!f) return;
     if (t.dataset.fpOpen) { const url = URL.createObjectURL(f.blob); window.open(url, '_blank', 'noopener'); setTimeout(() => URL.revokeObjectURL(url), 60000); return; }
