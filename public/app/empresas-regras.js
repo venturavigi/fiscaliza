@@ -216,6 +216,37 @@ export function procurarFino(linhas, condicoes, codigos) {
   return linhas.filter((r) => cs.every(({ f, v }) => [].concat(f.valor(r, codigos)).some((x) => COMPARA[f.modo](String(x || ''), v))));
 }
 
+/* ---------- colunas da tabela: ordem e filtro no título ---------- */
+/* tipo do filtro: texto e comeca (como na busca fina), datas ({ de, ate } em AAAA-MM-DD), niveis (lista dos marcados) e situacao (a mesma escolha do alto da aba). */
+export const COLUNAS = [
+  { id: 'nome', nome: 'Empresa', tipo: 'texto', ordens: ['De A a Z', 'De Z a A'], chave: (r) => r.nome, filtro: (r) => r.nome + ' ' + r.razao },
+  { id: 'cnpj', nome: 'CNPJ', tipo: 'comeca', ordens: ['Menor primeiro', 'Maior primeiro'], chave: (r) => r.id, filtro: (r) => r.id },
+  { id: 'atividade', nome: 'Atividade principal', tipo: 'texto', ordens: ['De A a Z', 'De Z a A'], chave: (r) => r.atividade, filtro: ({ item: [e], atividade }) => cnae(e[11]) + ' ' + e[11] + ' ' + atividade },
+  { id: 'endereco', nome: 'Endereço', tipo: 'texto', ordens: ['De A a Z', 'De Z a A'], chave: (r) => r.endereco, filtro: (r) => r.endereco + ' ' + r.bairro },
+  { id: 'inicio', nome: 'Data início', tipo: 'datas', ordens: ['Mais antiga primeiro', 'Mais nova primeiro'], chave: ({ item: [e] }) => (data(e[10]) ? e[10] : '') },
+  { id: 'risco', nome: 'Grau de risco', tipo: 'niveis', ordens: ['Maior risco primeiro', 'Menor risco primeiro'], chave: (r) => (r.risco ? String(NIVEIS_RISCO.indexOf(r.risco)) : '') },
+  { id: 'situacao', nome: 'Situação', tipo: 'situacao', ordens: ['De A a Z', 'De Z a A'], chave: (r) => r.situacao },
+];
+export const ORDEM_PADRAO = { coluna: 'inicio', desce: true };
+const coluna = (id) => COLUNAS.find((c) => c.id === id);
+export const temFiltro = (v) => (Array.isArray(v) ? v.length > 0 : v && typeof v === 'object' ? !!(v.de || v.ate) : !!String(v || '').trim());
+/* filtros: { idDaColuna: valor }; todos precisam valer, e o que está vazio não conta. */
+export function filtrarColunas(linhas, filtros) {
+  const fs = Object.entries(filtros).filter(([, v]) => temFiltro(v)).map(([id, v]) => {
+    const c = coluna(id);
+    if (c.tipo === 'niveis') return (r) => v.includes(r.risco);
+    if (c.tipo === 'datas') { const de = (v.de || '').replace(/-/g, ''), ate = (v.ate || '').replace(/-/g, ''); return (r) => { const d = c.chave(r); return !!d && (!de || d >= de) && (!ate || d <= ate); }; }
+    return (r) => COMPARA[c.tipo](c.filtro(r), String(v).trim());
+  });
+  return fs.length ? linhas.filter((r) => fs.every((f) => f(r))) : linhas;
+}
+/* Quem não tem o dado fica sempre no fim; empate segue a ordem do nome, em que a lista já vem. */
+const ALFABETO = new Intl.Collator('pt-BR');
+export function ordenar(linhas, { coluna: id, desce }) {
+  const { chave } = coluna(id), s = desce ? -1 : 1;
+  return linhas.map((r) => [chave(r), r]).sort(([a], [b]) => (!a || !b ? !a - !b : s * ALFABETO.compare(a, b))).map(([, r]) => r);
+}
+
 /* ---------- sugestões na Agenda e nos Retornos ---------- */
 const PESO = (r) => (r.ativa ? 0 : 1);
 /* Até 8 empresas para o que está sendo digitado (nome, CNPJ, rua…), as ativas primeiro. Com comPrefixo, "Vistoria padaria" procura

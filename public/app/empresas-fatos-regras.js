@@ -1,7 +1,7 @@
 /* Contas dos fatos e curiosidades sobre as empresas de Indaial (sem tela, testadas em tests/empresas.test.mjs).
    Tudo sai da lista da Receita. "Ativa" é a situação cadastral: muita empresa que parou continua ativa lá, então os números são pista, não prova.
    As linhas são as de preparar() (empresas-regras.js); no item, e = estabelecimento: 5 situação, 6 data da situação, 10 abertura, 11 atividade principal. */
-import { bonito, ruaDe, numeroDe, chaveNome, semAcento, contar, cnae, SETORES, setorDe, fatos } from './empresas-regras.js?v=5';
+import { bonito, ruaDe, numeroDe, chaveNome, semAcento, contar, cnae, SETORES, setorDe, fatos } from './empresas-regras.js?v=6';
 
 const est = (r) => r.item[0], valida = (d) => /^(1[89]|20)\d{2}(0[1-9]|1[0-2])([0-2]\d|3[01])$/.test(d || '');
 const ano = (d) => Number(d.slice(0, 4)), fechou = (r) => est(r)[5] === '08' && valida(est(r)[6]);

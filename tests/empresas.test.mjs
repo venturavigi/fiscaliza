@@ -57,6 +57,17 @@ test('busca fina procura só no campo escolhido', () => {
   assert.equal(f(['telefone', '3308-0000']).length, 2); assert.equal(f(['risco', 'Médio']).length, 2); assert.equal(f(['numero', ' ']).length, 2);
   for (const c of E.CAMPOS_FINOS) assert.doesNotThrow(() => f([c.id, c.opcoes?.[0] || 'x']), c.id);
 });
+test('tabela: a mais nova primeiro, ordem e filtro por coluna', () => {
+  const b = base(), modelo = b.itens[0], nova = (raiz, abertura, nome) => [Object.assign([...modelo[0]], { 0: raiz, 4: nome, 10: abertura }), ...modelo.slice(1)];
+  b.itens = [nova('40000000', '20200101', 'BETA'), nova('30000000', '20251130', 'DELTA'), nova('20000000', '', 'ALFA'), nova('10000000', '20200101', 'ÁGUIA')];
+  const l = E.preparar(b, E.lerRisco(tabelaRisco)), nomes = (x) => x.map((r) => r.nome), por = (coluna, desce) => nomes(E.ordenar(l, { coluna, desce })), f = (o) => nomes(E.filtrarColunas(l, o));
+  assert.deepEqual(nomes(E.ordenar(l, E.ORDEM_PADRAO)), ['DELTA', 'ÁGUIA', 'BETA', 'ALFA']); // sem data no fim; empate pelo nome
+  assert.deepEqual(por('inicio', false), ['ÁGUIA', 'BETA', 'DELTA', 'ALFA']); assert.deepEqual(por('nome', true), ['DELTA', 'BETA', 'ALFA', 'ÁGUIA']); assert.equal(por('cnpj', false)[0], 'ÁGUIA');
+  assert.deepEqual(f({ inicio: { de: '2020-01-01', ate: '2020-12-31' } }), ['ÁGUIA', 'BETA']); assert.deepEqual(f({ inicio: { de: '2025-01-01' } }), ['DELTA']);
+  assert.deepEqual(f({ nome: 'aguia' }), ['ÁGUIA']); assert.deepEqual(f({ cnpj: '30.000' }), ['DELTA']); assert.equal(f({ atividade: '5611-2', endereco: 'flores centro' }).length, 4);
+  assert.equal(f({ risco: ['baixo'] }).length, 0); assert.equal(f({ risco: ['medio', ''] }).length, 4); assert.equal(f({ risco: [], nome: ' ', inicio: {} }).length, 4);
+  for (const c of E.COLUNAS) assert.equal(por(c.id, true).length, 4, c.id);
+});
 test('sugestões na Agenda e nos Retornos, campos extras e fatos', () => {
   const b = base(), l = E.preparar(b, E.lerRisco(tabelaRisco));
   assert.equal(E.sugerir(l, 'pad').itens.length, 1); assert.equal(E.sugerir(l, 'pa').itens.length, 0); assert.equal(E.sugerir(l, '11.111.1').itens[0].id, '11111111000191');
