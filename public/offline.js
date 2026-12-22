@@ -292,8 +292,17 @@ async function tudoDe(t, cols = '*', monta = (x) => x, ordem = 'id') {
 const CHAVES = { configuracoes: 'chave', arquivo_pastas: 'nome', areas: 'nome', feriados_excecoes: 'dia', informes_ocultos: 'chave', informe_reacoes: 'informe_id', mensagem_leituras: 'mensagem_id', sobreaviso: 'mes' };
 const COL_NORMA = 'id,tipo,numero,ano,data,esfera,orgao,ementa,situacao,url,assuntos,fonte,texto_hash,criado_por,criado_em,atualizado_por,atualizado_em,area';
 const COL_ARQ = 'id,nome,pasta,caminho,tamanho,tipo,criado_por,criado_em,atualizado_por,atualizado_em,area,tipo_doc,titulo,norma_id,aba,descricao';
+/* As ruas só mudam quando o Administrador busca de novo na aba Ruas, e essa busca renova a data de todas: a mesma quantidade e a data mais
+   nova já no aparelho querem dizer que nada mudou, e a tabela (a maior de todas) não é baixada. */
+async function ruasIguais() {
+  const aqui = await tabela('enderecos'); if (!aqui?.length) return false;
+  const { data, count, error } = await sb().from('enderecos').select('atualizado_em', { count: 'exact' }).order('atualizado_em', { ascending: false }).limit(1);
+  if (error) throw error;
+  return count === aqui.length && aqui.some((r) => r.atualizado_em === data[0]?.atualizado_em);
+}
 async function copiar(t) {
   let ls;
+  if (t === 'enderecos' && await ruasIguais()) return;
   if (t === 'agendamentos') { const d = new Date(Date.now() - 180 * 86400000).toISOString().slice(0, 10); ls = await tudoDe(t, '*', (x) => x.gte('dia', d)); }
   else ls = await tudoDe(t, '*', (x) => x, CHAVES[t] || 'id');
   await bd('tabelas', 'put', ls, t);
