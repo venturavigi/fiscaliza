@@ -3,8 +3,8 @@
    horários dele (como numa agenda de calendário); agendamentos no mesmo horário ficam lado a lado. */
 import { html, useState, useRef, useEffect, S, q, tentar, confirmar, useDados, Autor, Janela, Campo, SeletorEquipe, Etiqueta, equipe, veTudo, equipesGravaveis,
   hojeISO, iso, deISO, somaDias, dataBR, DIAS_SEMANA, CampoEndereco, LinkMapa, BotoesEquipe, CampoData, nomePessoa } from './base.js?v=9';
-import { CampoEmpresa } from './empresas-dados.js?v=2';
-import { enderecoDe, extrasDaEmpresa } from './empresas-regras.js?v=5';
+import { CampoEmpresa } from './empresas-dados.js?v=3';
+import { enderecoDe, extrasDaEmpresa } from './empresas-regras.js?v=6';
 import { ajustes, camposExtras, CamposExtras } from './ajustes.js?v=2';
 import { horariosDaAgenda, textoDosCampos } from './ajustes-regras.js?v=1';
 import { useCelular } from './movel.js?v=1';
