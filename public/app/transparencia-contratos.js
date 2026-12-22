@@ -1,14 +1,22 @@
-/* Aba Transparência: "Contratos e licitações". Do Diário Oficial dos Municípios, que a coleta do app já traz todo dia, e do PNCP. Nada é digitado nem enviado. */
+/* Aba Transparência: "Contratos". Do Diário Oficial dos Municípios, que a coleta do app já traz todo dia, e do PNCP. Nada é digitado nem enviado. */
 import { html, useState, useEffect, S, q, dataBR, hojeISO, msgErro, toast, comProgresso, Janela } from './base.js?v=9';
 import { reais, curto, nomeIgual } from './transparencia-regras.js?v=1';
-import { lerPublicacoes, porEmpresa, contar, pedidosContratos, pedidosLicitacoes, lerContrato, lerLicitacao, vencendo } from './contratos-regras.js?v=1';
+import { lerPublicacoes, porEmpresa, contar, pedidosContratos, pedidosLicitacoes, lerContrato, lerLicitacao, vencendo } from './contratos-regras.js?v=2';
 import { empresas, Ficha } from './empresas-dados.js?v=4';
-import { n, cnpjBR, Quadro, Cartoes, Barras, Colunas, baixarExcel } from './transparencia-pecas.js?v=1';
+import { juntarContratos, contratosDaPlanilha } from './diario-transp-regras.js?v=1';
+import { n, cnpjBR, Quadro, Cartoes, Barras, Colunas, baixarExcel } from './transparencia-pecas.js?v=2';
 import { IconeBaixar } from './icone-baixar.js?v=1';
 
 let guardado = null;
-/* As publicações já lidas; ficam na memória até recarregar o app. */
-export const contratosDoDiario = () => (guardado ||= q(S.sb.rpc('transp_contratos')).then(lerPublicacoes).catch((e) => { guardado = null; throw e; }));
+addEventListener('vs-mudou', () => { guardado = null; });
+export async function linhasDaTabela(id) { const tudo = []; for (let de = 0; ; de += 20) { const p = await q(S.sb.from('transp_tabela_partes').select('n,linhas').eq('tabela', id).order('n').range(de, de + 19)); for (const x of p) tudo.push(...x.linhas); if (p.length < 20) return tudo; } }
+/* As publicações já lidas, com a planilha "Contratos e aditivos" do portal junto, quando foi enviada: o contrato que está nas duas conta uma vez. Fica na memória até algo mudar.
+   A lista leva também `juntos`, `soPortal` e `repetidos`. */
+export const contratosDoDiario = () => (guardado ||= (async () => {
+  const pubs = lerPublicacoes(await q(S.sb.rpc('transp_contratos'))); let portal = [];
+  try { for (const t of await q(S.sb.from('transp_tabelas').select('*').eq('consulta', 'contratos-e-seus-aditivos').eq('publicado', true))) portal.push(...contratosDaPlanilha({ ...t, linhas: await linhasDaTabela(t.id) })); } catch { portal = []; }
+  const { lista, ...contas } = juntarContratos(pubs, portal); return Object.assign(lista, contas);
+})().catch((e) => { guardado = null; throw e; }));
 
 /* Pede ao PNCP direto e, se o navegador não puder, pelo repasse do próprio site (functions/pncp). */
 let direto = true;
@@ -35,9 +43,9 @@ const buscarPncp = () => (doPncp ||= (async () => {
 export function ListaPublicacoes({ itens, limite: inicial = 25, onAbrir }) {
   const [limite, setLimite] = useState(inicial); useEffect(() => setLimite(inicial), [itens]);
   if (!itens.length) return html`<p class="vs-vazio">Nada encontrado.</p>`;
-  return html`<ul class="vs-tr-pubs">${itens.slice(0, limite).map((x) => html`<li key=${x.id}><div class="topo"><span class="vs-tr-tipo">${x.tipo}${x.numero ? ' ' + x.numero : ''}</span><small class="muted">${dataBR(x.data)}${x.secretaria ? ' · ' + x.secretaria : ''}</small></div>
+  return html`<ul class="vs-tr-pubs">${itens.slice(0, limite).map((x) => html`<li key=${x.id}><div class="topo"><span class="vs-tr-tipo">${x.tipo}${x.numero ? ' ' + x.numero : ''}</span><small class="muted">${x.semData ? x.data.slice(0, 4) : dataBR(x.data)}${x.secretaria ? ' · ' + x.secretaria : ''}${x.portal ? ' · só no portal' : x.noPortal ? ' · Diário e portal' : ''}</small></div>
       ${x.empresa && !onAbrir ? (x.valor ? html`<b>${reais(x.valor)}</b>` : '') : x.empresa ? html`<button type="button" class="link-btn" onClick=${() => onAbrir({ nome: x.empresa, cnpj: x.cnpj, chave: x.cnpj || nomeIgual(x.empresa) })}>${x.empresa}</button> ${x.cnpj ? html`<small class="muted">${cnpjBR(x.cnpj)}</small>` : ''}${x.valor ? html` <b>${reais(x.valor)}</b>` : ''}` : ''}
-      <p>${x.objeto || x.titulo}</p>${x.original ? html`<a href=${x.original} target="_blank" rel="noopener noreferrer">Abrir a publicação</a>` : ''}</li>`)}</ul>
+      <p>${x.objeto || x.titulo}</p>${x.fim ? html`<small class="muted">Até ${dataBR(x.fim)}. </small>` : ''}${x.original ? html`<a href=${x.original} target="_blank" rel="noopener noreferrer">Abrir a publicação</a>` : ''}</li>`)}</ul>
     ${itens.length > limite ? html`<p class="vs-acoes"><button type="button" onClick=${() => setLimite(limite + 50)}>Mostrar mais (${n(itens.length - limite)})</button></p>` : ''}`;
 }
 
@@ -54,31 +62,31 @@ export function EmpresaContratada({ e, onFechar }) {
 }
 
 /* O que só o PNCP tem: o valor e quando o contrato acaba, e as licitações que ainda recebem proposta. */
-function DoPncp({ onAbrir }) {
+export function DoPncp({ onAbrir, licitacoes, jaTem }) {
   const [st, setSt] = useState(null), [falhou, setFalhou] = useState(false), [vez, setVez] = useState(0), [limite, setLimite] = useState(15);
   useEffect(() => { let vivo = true; setFalhou(false); comProgresso(buscarPncp(), 'Buscando contratos no PNCP…').then((x) => vivo && setSt(x), () => vivo && setFalhou(true)); return () => { vivo = false; }; }, [vez]);
-  if (falhou) return html`<${Quadro} largo titulo="Valor e vencimento dos contratos"><p class="note">O PNCP (Portal Nacional de Contratações Públicas) não respondeu agora. As publicações abaixo não dependem dele.</p>
+  if (falhou) return html`<${Quadro} largo titulo=${licitacoes ? 'No PNCP' : 'Valor e vencimento dos contratos'}><p class="note">O PNCP (Portal Nacional de Contratações Públicas) não respondeu agora. As publicações abaixo não dependem dele.</p>
     <p class="vs-linha"><button type="button" onClick=${() => setVez(vez + 1)}>Tentar de novo</button> <a href="https://pncp.gov.br/app/contratos?q=indaial" target="_blank" rel="noopener noreferrer">Abrir o PNCP</a></p><//>`;
-  if (!st) return html`<${Quadro} largo titulo="Valor e vencimento dos contratos"><p class="vs-vazio">Buscando no PNCP…</p><//>`;
+  if (!st) return html`<${Quadro} largo titulo=${licitacoes ? 'No PNCP' : 'Valor e vencimento dos contratos'}><p class="vs-vazio">Buscando no PNCP…</p><//>`;
+  if (licitacoes) { const l = st.licitacoes.filter((x) => !jaTem(x)); return l.length ? html`<${Quadro} largo titulo="Abertas só no PNCP" nota="Recebem propostas e ainda não foram achadas no Diário Oficial."><ul class="vs-tr-pubs">${l.map((x) => html`<li key=${x.id}><div class="topo"><span class="vs-tr-tipo">${x.modalidade} ${x.numero}</span><small class="muted">propostas até ${dataBR(x.encerra.slice(0, 10))}, ${x.encerra.slice(11)}${x.valor ? ' · ' + reais(x.valor) : ''}</small></div><p>${x.objeto}</p><a href=${x.link} target="_blank" rel="noopener noreferrer">Abrir no PNCP</a></li>`)}</ul><//>` : null; }
   const { vigentes, faixas } = vencendo(st.contratos, hojeISO()), cores = ['#dc2626', '#ea580c', '#eab308', 'var(--s1)'];
   return html`${vigentes.length ? html`<div class="vs-fatos-grade"><${Quadro} titulo="Quando os contratos acabam" nota=${`${n(vigentes.length)} contratos em vigor no PNCP.`}><${Barras} itens=${faixas.map((f, i) => ({ nome: f.nome, v: f.n, cor: cores[i], rotulo: `${n(f.n)} (${curto(f.v)})` }))} /><//>
       <${Quadro} titulo="Maiores contratos em vigor"><${Barras} itens=${[...vigentes].sort((a, b) => b.valor - a.valor).slice(0, 8).map((x) => ({ nome: x.empresa, v: x.valor, rotulo: curto(x.valor), dica: x.objeto, ir: () => onAbrir({ nome: x.empresa, cnpj: x.cnpj, chave: x.cnpj || nomeIgual(x.empresa) }) }))} /><//></div>
     <${Quadro} largo titulo="Contratos que acabam primeiro"><div class="scroll" style="max-height:none"><table class="vs-tab vs-tr-dados"><thead><tr><th>Acaba em</th><th>Faltam</th><th>Empresa</th><th>Objeto</th><th class="num">Valor</th></tr></thead><tbody>
       ${vigentes.slice(0, limite).map((x) => html`<tr key=${x.id}><td class="junto">${dataBR(x.fim)}</td><td class="junto">${n(x.falta)} dia(s)</td><td>${x.empresa}</td><td><a href=${x.link} target="_blank" rel="noopener noreferrer">${x.objeto.slice(0, 160)}</a></td><td class="num">${reais(x.valor)}</td></tr>`)}</tbody></table></div>
-      ${vigentes.length > limite ? html`<p class="vs-acoes"><button type="button" onClick=${() => setLimite(limite + 50)}>Mostrar mais (${n(vigentes.length - limite)})</button></p>` : ''}<//>` : html`<${Quadro} largo titulo="Valor e vencimento dos contratos"><p class="vs-vazio">O PNCP não tem contratos em vigor da Prefeitura.</p><//>`}
-    <${Quadro} largo titulo="Licitações abertas">${st.licitacoes.length ? html`<ul class="vs-tr-pubs">${st.licitacoes.map((x) => html`<li key=${x.id}><div class="topo"><span class="vs-tr-tipo">${x.modalidade} ${x.numero}</span><small class="muted">propostas até ${dataBR(x.encerra.slice(0, 10))}, ${x.encerra.slice(11)}${x.valor ? ' · ' + reais(x.valor) : ''}</small></div><p>${x.objeto}</p><a href=${x.link} target="_blank" rel="noopener noreferrer">Abrir no PNCP</a></li>`)}</ul>` : html`<p class="vs-vazio">Nenhuma licitação de Indaial recebendo propostas no PNCP.</p>`}<//>`;
+      ${vigentes.length > limite ? html`<p class="vs-acoes"><button type="button" onClick=${() => setLimite(limite + 50)}>Mostrar mais (${n(vigentes.length - limite)})</button></p>` : ''}<//>` : html`<${Quadro} largo titulo="Valor e vencimento dos contratos"><p class="vs-vazio">O PNCP não tem contratos em vigor da Prefeitura.</p><//>`}`;
 }
 
 export function Contratos({ onAbrir }) {
-  const [l, setL] = useState(null), [erro, setErro] = useState(''), [busca, setBusca] = useState(''), [tipo, setTipo] = useState(''), [sec, setSec] = useState('');
+  let [l, setL] = useState(null); const [erro, setErro] = useState(''), [busca, setBusca] = useState(''), [tipo, setTipo] = useState(''), [sec, setSec] = useState('');
   useEffect(() => { let vivo = true; contratosDoDiario().then((x) => vivo && setL(x), (e) => vivo && setErro(msgErro(e))); return () => { vivo = false; }; }, []);
   if (!l) return erro ? html`<p class="red">${erro}</p>` : html`<p class="vs-vazio">Carregando…</p>`;
-  const firmados = l.filter((x) => !x.licitacao), ha30 = new Date(Date.parse(hojeISO()) - 30 * 864e5).toISOString().slice(0, 10), novos = l.filter((x) => x.data >= ha30), empresas = porEmpresa(firmados), chave = nomeIgual(busca), so = busca.replace(/\D/g, '');
+  const todos = l; l = todos.filter((x) => !x.licitacao); const firmados = l, ha30 = new Date(Date.parse(hojeISO()) - 30 * 864e5).toISOString().slice(0, 10), novos = l.filter((x) => x.data >= ha30), empresas = porEmpresa(firmados), chave = nomeIgual(busca), so = busca.replace(/\D/g, '');
   const vistos = l.filter((x) => (!tipo || x.tipo === tipo) && (!sec || x.secretaria === sec) && (!busca.trim() || nomeIgual(`${x.empresa} ${x.objeto} ${x.titulo}`).includes(chave) || (so.length > 2 && x.cnpj?.includes(so))));
-  const meses = {}; for (const x of firmados) meses[x.data.slice(0, 7)] = (meses[x.data.slice(0, 7)] || 0) + 1;
-  const excel = () => baixarExcel('contratos-e-licitacoes.xlsx', [{ nome: 'Publicações', colunas: [{ t: 'Data', l: 12 }, { t: 'Tipo', l: 20 }, { t: 'Número', l: 12 }, { t: 'Secretaria', l: 26 }, { t: 'Empresa', l: 40 }, { t: 'CNPJ', l: 20 }, { t: 'Valor', l: 18 }, { t: 'Objeto', l: 80 }], linhas: vistos.map((x) => [dataBR(x.data), x.tipo, x.numero, x.secretaria, x.empresa, cnpjBR(x.cnpj), x.valor ? reais(x.valor) : '', x.objeto || x.titulo]) }]).catch((e) => toast(msgErro(e)));
-  return html`<p class="note">Buscado sozinho no Diário Oficial dos Municípios${l.length ? `, de ${dataBR(l.at(-1).data)} a ${dataBR(l[0].data)}` : ''}, e no PNCP.</p>
-    <${Cartoes} itens=${[['Contratos', n(firmados.filter((x) => x.tipo === 'Contrato').length), 'publicados no período'], ['Registros de preços', n(firmados.filter((x) => x.tipo === 'Registro de preços').length), 'preço combinado para comprar depois'], ['Aditivos e rescisões', n(firmados.filter((x) => /Aditivo|Rescis/.test(x.tipo)).length), 'mudanças em contratos e atas'], ['Últimos 30 dias', n(novos.length), 'publicações, com as licitações']]} />
+  const pubs = l.filter((x) => !x.portal), meses = {}; for (const x of firmados) if (!x.semData) meses[x.data.slice(0, 7)] = (meses[x.data.slice(0, 7)] || 0) + 1;
+  const excel = () => baixarExcel('contratos.xlsx', [{ nome: 'Publicações', colunas: [{ t: 'Data', l: 12 }, { t: 'Tipo', l: 20 }, { t: 'Número', l: 12 }, { t: 'Secretaria', l: 26 }, { t: 'Empresa', l: 40 }, { t: 'CNPJ', l: 20 }, { t: 'Valor', l: 18 }, { t: 'Objeto', l: 80 }], linhas: vistos.map((x) => [dataBR(x.data), x.tipo, x.numero, x.secretaria, x.empresa, cnpjBR(x.cnpj), x.valor ? reais(x.valor) : '', x.objeto || x.titulo]) }]).catch((e) => toast(msgErro(e)));
+  return html`<p class="note">Buscado sozinho no Diário Oficial dos Municípios${pubs.length ? `, de ${dataBR(pubs.at(-1).data)} a ${dataBR(pubs[0].data)}` : ''}, e no PNCP.${todos.juntos || todos.soPortal ? ` A planilha do portal foi juntada: contratos que estão nas duas fontes e contam uma vez, ${n(todos.juntos)}; só no portal, ${n(todos.soPortal)}.` : ' O extrato do Diário quase nunca traz o valor; a planilha "Contratos e aditivos" do portal completa.'}${todos.repetidos ? ` Publicações repetidas ou corrigidas, que contam uma vez: ${n(todos.repetidos)}.` : ''}</p>
+    <${Cartoes} itens=${[['Contratos', n(firmados.filter((x) => x.tipo === 'Contrato').length), 'no período'], ['Registros de preços', n(firmados.filter((x) => x.tipo === 'Registro de preços').length), 'preço combinado para comprar depois'], ['Aditivos e rescisões', n(firmados.filter((x) => /Aditivo|Rescis/.test(x.tipo)).length), 'mudanças em contratos e atas'], ['Últimos 30 dias', n(novos.length), 'publicações']]} />
     <${DoPncp} onAbrir=${onAbrir} />
     <div class="vs-fatos-grade"><${Quadro} titulo="Empresas que mais aparecem" nota="Contratos, aditivos e registros de preços."><${Barras} itens=${empresas.slice(0, 10).map((x) => ({ nome: x.nome, v: x.n, rotulo: n(x.n), ir: () => onAbrir(x) }))} /><//>
       <${Quadro} titulo="Por secretaria"><${Barras} itens=${contar(firmados, (x) => x.secretaria).slice(0, 10).map((x) => ({ ...x, rotulo: n(x.v), ir: () => setSec(x.nome) }))} /><//></div>

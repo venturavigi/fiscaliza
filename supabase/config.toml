@@ -4,3 +4,6 @@ verify_jwt = false
 
 [functions.backup]
 verify_jwt = false
+
+[functions.diario-dados]
+verify_jwt = false

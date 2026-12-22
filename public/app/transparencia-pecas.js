@@ -24,6 +24,9 @@ export function Colunas({ itens, cores, rotulo = curto, aria }) {
 }
 export const Sinal = ({ r }) => { const [c, t] = semaforo(r); return html`<span class=${'vs-risco ' + c}>${t}</span>`; };
 
+/* A marca de um envio: o resumo (sha-256) do que foi lido. O mesmo conteúdo dá a mesma marca, mesmo salvo de novo no portal ou com outro nome. */
+export async function marcaDe(conteudo) { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(conteudo))); return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join(''); }
+
 export async function baixarExcel(nome, abas) {
   const { montarXLSX } = await import('./planilha.js?v=2');
   const l = document.createElement('a'); l.href = URL.createObjectURL(new Blob([montarXLSX(abas)], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
