@@ -1,8 +1,8 @@
 /* Aba Configurações (só Administrativo, Coordenação e Administrador): pessoas, senhas, equipes e histórico (só Administrador). As ruas ficam na aba Ruas. */
-import { html, useState, useEffect, useRef, S, avisar, q, tentar, confirmar, useDados, carregarBase, Janela, Campo, NIVEIS, podeModerar, quandoBR, dataBR, toast, msgErro, funcao, pessoasVisiveis } from './base.js?v=8';
+import { html, useState, useEffect, useRef, S, avisar, q, tentar, confirmar, useDados, carregarBase, Janela, Campo, NIVEIS, podeModerar, quandoBR, dataBR, toast, msgErro, funcao, pessoasVisiveis } from './base.js?v=9';
 import { GRUPOS_ICONES, ICONES_EQUIPE, IconeEquipe, sugerirIcone } from './icones-equipe.js?v=1';
 import { sugerirUsuario } from './regras.js?v=4';
-import { useRegistrosBackup, Situacao, PastaDoBackup } from './backup.js?v=4';
+import { useRegistrosBackup, Situacao, PastaDoBackup } from './backup.js?v=5';
 
 export const SENHA_PADRAO = '12345678';
 
@@ -118,7 +118,7 @@ function Pessoas() {
       <div class="vs-cab"><div><h2>Usuários</h2>
         <p class="note">Fiscal fica em uma equipe: vê e inclui agenda e retornos só dela. Administrativo, Coordenação e Administrador podem estar em qualquer equipe (ou em nenhuma) e continuam vendo e incluindo em todas; a equipe deles só decide os post-its da equipe. Só o Administrador dá o nível de Administrador.</p></div>
         <button class="primary" onClick=${() => setNova(true)}>+ Nova pessoa</button></div>
-      <div class="scroll" style="max-height:none;margin-top:10px"><table class="vs-tab vs-usuarios">
+      <div class="scroll" style="max-height:none;margin-top:10px"><table class="vs-tab vs-usuarios vs-usu-cartoes">
         <colgroup><col style="width:17%" /><col style="width:10%" /><col style="width:13%" /><col style="width:12%" /><col style="width:7%" /><col style="width:9%" /><col style="width:9%" /><col style="width:8%" /><col style="width:15%" /></colgroup>
         <thead><tr><th>Nome</th><th>Usuário</th><th>Nível</th><th>Equipe</th><th class="c">Senha</th>
           <th class="c" title="No dia do aniversário, o app posta um informe para todos (só o dia e o mês)">Aniversário</th>

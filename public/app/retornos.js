@@ -1,7 +1,7 @@
 /* Aba Retornos: a planilha de controle, com a Situação calculada todo dia. A linha fica vermelha só quando atrasa. */
 import { html, useState, S, q, carregarBase, tentar, confirmar, useDados, Autor, Janela, Campo, SeletorEquipe, Etiqueta, veTudo, equipesGravaveis,
-  hojeISO, somaDias, dataBR, nomePessoa, CampoEndereco, LinkMapa, BotoesEquipe, CampoData, pessoasVisiveis } from './base.js?v=8';
-import { camposExtras, CamposExtras } from './ajustes.js?v=1';
+  hojeISO, somaDias, dataBR, nomePessoa, CampoEndereco, LinkMapa, BotoesEquipe, CampoData, pessoasVisiveis } from './base.js?v=9';
+import { camposExtras, CamposExtras } from './ajustes.js?v=2';
 import { textoDosCampos } from './ajustes-regras.js?v=1';
 import { situacao, ordenarRetornos, lerPlanilha } from './regras.js?v=4';
 

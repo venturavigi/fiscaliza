@@ -1,10 +1,10 @@
 /* Aba Legislação: busca inteligente (sinônimos, sem acento, por radical) nas normas, artigo por artigo, e nos arquivos de legislação;
    balão com a ementa ao parar o mouse no nome da lei; ficha da norma com o texto, o índice e a busca dentro do texto
    (anterior / próxima e caixa para mudar a busca). As normas entram pelos arquivos de legislação (legis-arquivos.js). */
-import { html, useState, useEffect, useRef, S, q, tentar, confirmar, useDados, Autor, Janela, Campo, veTudo, podeModerar, souAutor,
-  dataBR, msgErro, toast } from './base.js?v=8';
+import { html, abrirDoArmazenamento, useState, useEffect, useRef, S, q, tentar, confirmar, useDados, Autor, Janela, Campo, veTudo, podeModerar, souAutor,
+  dataBR, msgErro, toast } from './base.js?v=9';
 import { trechoHTML } from './regras.js?v=4';
-import { ArquivosLegislacao, SeletorArea, useAreas, areaDe, useBalao, resumoNorma, resumoDe, marcarTrecho } from './legis-arquivos.js?v=12';
+import { ArquivosLegislacao, SeletorArea, useAreas, areaDe, useBalao, resumoNorma, resumoDe, marcarTrecho } from './legis-arquivos.js?v=13';
 
 const ESFERAS = { federal: 'Federal', sc: 'Santa Catarina', municipal: 'Municipal' };
 const TIPOS = ['Lei', 'Lei Complementar', 'Decreto', 'Decreto-Lei', 'RDC', 'Resolução', 'Portaria', 'Instrução Normativa', 'Medida Provisória', 'Nota Técnica', 'Outro'];
@@ -149,11 +149,7 @@ function Busca({ texto, setTexto, area, setArea, areas, contar, exata, setExata 
 
 /* Uma norma (ou um arquivo de legislação que não virou norma) achada na busca, no mesmo modelo nos dois modos.
    Parar o mouse no nome da lei abre o balão com a ementa completa. */
-async function abrirArquivo(a) {
-  const { data, error } = await S.sb.storage.from('arquivos').createSignedUrl(a.caminho, 300);
-  if (error) { toast(msgErro(error)); return; }
-  window.open(data.signedUrl, '_blank', 'noopener');
-}
+const abrirArquivo = (a) => abrirDoArmazenamento(a.caminho, a.nome);
 function Resultado({ n, arquivo, hits, texto, exata }) {
   const balao = useBalao(() => (n ? resumoNorma(n) : resumoDe(arquivo)));
   const link = n ? '#/legislacao/' + n.id + sufixo(texto, exata) : null;

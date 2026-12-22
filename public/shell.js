@@ -44,7 +44,7 @@
     for (const f of document.querySelectorAll('#authBox form')) f.querySelectorAll('input,button').forEach((x) => { x.disabled = true; });
     return;
   }
-  const sb = window.supabase.createClient(C.supabaseUrl, C.supabaseKey, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
+  const sb = window.supabase.createClient(C.supabaseUrl, C.supabaseKey, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, ...(window.VS_OFFLINE?.guardaSessao ? { storage: window.VS_OFFLINE.guardaSessao } : {}) } });
   let user = null;
   const INATIVO_MS = 2 * 60 * 60 * 1000, ATIVIDADE_KEY = 'vs_ultima_atividade';
   let ultimaAtividade = 0, atividadeSalva = 0, vigiaInativo = 0, saindoInativo = false;
@@ -58,7 +58,8 @@
     if (agora - atividadeSalva < 30000) return;
     atividadeSalva = agora; try { localStorage.setItem(ATIVIDADE_KEY, String(agora)); } catch (e) { /* memória da aba */ }
   };
-  const expirouPorInatividade = () => { const t = lerAtividade(); return !!t && Date.now() - t >= INATIVO_MS; };
+  // No aplicativo do celular a conta fica aberta: sem internet não daria para entrar de novo (quem protege é o bloqueio do aparelho).
+  const expirouPorInatividade = () => { if (window.VS_OFFLINE?.noApp) return false; const t = lerAtividade(); return !!t && Date.now() - t >= INATIVO_MS; };
   const pararVigiaInativo = () => { if (vigiaInativo) clearInterval(vigiaInativo); vigiaInativo = 0; };
   const sairPorInatividade = async () => {
     if (saindoInativo) return;
@@ -198,6 +199,7 @@
     if (error) console.warn('Preferências', error);
   }
   async function loadPrefs() {
+    if (window.VS_OFFLINE?.noApp && !window.VS_OFFLINE.rede()) return; // sem internet, ficam as deste aparelho
     for (const k of prefKeys()) localStorage.removeItem(k); // eram de outra conta neste navegador
     const { data, error } = await sb.from(PREFS).select('data').eq('user_id', user.id).maybeSingle();
     if (error) { console.warn('Preferências', error); return; }
@@ -221,9 +223,11 @@
       if (!lerAtividade()) registrarAtividade();
       user = u; dbName = 'app-recibos-' + u.id;
       iniciarVigiaInativo();
+      window.VS_OFFLINE?.entrar(u.id);
       show('app');
       window.APP_USER = u; document.dispatchEvent(new CustomEvent('app-user', { detail: u }));
       window.CA_RENDER_FOLHA?.(); // primeiro o que já está neste aparelho
+      if (window.VS_OFFLINE?.noApp && !(await window.VS_OFFLINE.conferirRede())) return; // sem internet: ficam os recibos deste aparelho
       try { await loadPrefs(); } catch (e) { console.warn(e); }
       try { if (await syncDown()) document.dispatchEvent(new CustomEvent('ca-cloud-files-restored')); else window.CA_RENDER_FOLHA?.(); }
       catch (e) { console.warn('Recibos da conta', e); syncNote('Não foi possível conferir os recibos da sua conta agora. Os deste aparelho continuam aqui.'); window.CA_RENDER_FOLHA?.(); }
@@ -286,16 +290,24 @@
     } catch (err) { status(msgOf(err), true); }
     finally { busy(f, false); }
   });
+  const semRede = () => { if (!window.VS_OFFLINE?.noApp || window.VS_OFFLINE.rede()) return false; window.CA_TOAST('Sem internet. Para sair da conta é preciso estar conectado.'); return true; };
   window.APP_SAIR = async () => {
-    if (!(await window.caConfirm('Sair da sua conta neste aparelho?', { ok: 'Sair' }))) return;
+    if (semRede()) return;
+    const presos = (await window.VS_OFFLINE?.fila().catch(() => []))?.length || 0;
+    if (!(await window.caConfirm(presos ? `Atenção: ${presos === 1 ? 'uma alteração feita' : presos + ' alterações feitas'} sem internet ainda não ${presos === 1 ? 'foi enviada e será perdida' : 'foram enviadas e serão perdidas'} se você sair agora. Sair mesmo assim?` : 'Sair da sua conta neste aparelho?', { ok: 'Sair', danger: !!presos }))) return;
     clearTimeout(prefTimer); await savePrefs().catch(() => {});
+    await window.VS_OFFLINE?.sair();
     ultimaAtividade = 0; atividadeSalva = 0; try { localStorage.removeItem(ATIVIDADE_KEY); } catch (e) { /* memória da aba */ }
     await sb.auth.signOut(); leave();
   };
   window.APP_APAGAR_COPIA = async () => {
+    if (semRede()) return;
     if (!(await window.caConfirm('Apagar a cópia dos recibos guardada neste aparelho e sair? Os recibos continuam na sua conta e voltam quando você entrar de novo.', { ok: 'Apagar e sair', danger: true }))) return;
     for (const [, p] of sending) await p.catch(() => {});
+    const presos = (await window.VS_OFFLINE?.fila().catch(() => []))?.length || 0;
+    if (presos && !(await window.caConfirm(`Há ${presos} alteração(ões) feitas sem internet que ainda não foram enviadas. Apagar mesmo assim?`, { ok: 'Apagar', danger: true }))) return;
     try { await local('clear'); } catch (e) { /* ignora */ }
+    await window.VS_OFFLINE?.sair();
     for (const k of prefKeys()) localStorage.removeItem(k);
     ultimaAtividade = 0; atividadeSalva = 0; try { localStorage.removeItem(ATIVIDADE_KEY); } catch (e) { /* memória da aba */ }
     await sb.auth.signOut(); leave();

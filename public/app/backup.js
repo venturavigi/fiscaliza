@@ -4,8 +4,8 @@
    se um horário passou com o app fechado), o app grava uma pasta nova com a data, só com as informações do app:
    Retornos e Agenda em Excel por equipe, Legislação em PDF, Arquivos e Colinhas (pela função do servidor "backup").
    O que não mudou desde o último backup é copiado da pasta anterior, sem baixar de novo. No fim, um aviso no canto da tela. */
-import { html, useState, useEffect, S, q, useDados, quandoBR, toast, msgErro, comProgresso, hojeISO, veTudo } from './base.js?v=8';
-import { camposExtras } from './ajustes.js?v=1';
+import { html, useState, useEffect, S, q, useDados, quandoBR, toast, msgErro, comProgresso, hojeISO, veTudo } from './base.js?v=9';
+import { camposExtras } from './ajustes.js?v=2';
 import { planilhasDoBackup } from './backup-planilhas.js?v=2';
 import { gerarColinhaPDF } from './colinha-pdf.js?v=1';
 

@@ -5,7 +5,7 @@
      Quadro de cima curto: alertas de palavras, cidade, última atualização, baixar o PDF de qualquer edição desde 03/10/2011
      e abrir o site do Diário. Clicar numa publicação abre o documento inteiro. */
 export const PRIMEIRA_EDICAO = '2011-10-03';
-import { html, useState, useEffect, S, q, useDados, veTudo, toast, msgErro, dataBR, hojeISO, somaDias, Janela, quandoBR, nomePessoa, esc, souAutor, confirmar, tentar, CampoData } from './base.js?v=8';
+import { html, useState, useEffect, S, q, useDados, veTudo, toast, msgErro, dataBR, hojeISO, somaDias, Janela, quandoBR, nomePessoa, esc, souAutor, confirmar, tentar, CampoData } from './base.js?v=9';
 
 export const PADRAO = 'Indaial';
 const SITE_DOE = 'https://portal.doe.sea.sc.gov.br/';

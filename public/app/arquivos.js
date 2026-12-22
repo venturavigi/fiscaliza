@@ -2,10 +2,10 @@
    em pastas. Ao enviar, o app lê o texto do arquivo no navegador (PDF, Word, Excel, LibreOffice, PowerPoint, texto) e guarda junto,
    para procurar dentro dele e para a busca de vários itens no visualizador (busca-itens.js). Nome e descrição: só quem não é Fiscal muda.
    Os arquivos de legislação ficam na aba Legislação (aba = 'legislacao'). */
-import { html, useState, useRef, useEffect, useMemo, S, q, tentar, confirmar, useDados, toast, msgErro, quandoBR, nomePessoa, souAutor, podeModerar, veTudo, Janela, Campo } from './base.js?v=8';
+import { html, abrirDoArmazenamento, useState, useRef, useEffect, useMemo, S, q, tentar, confirmar, useDados, toast, msgErro, quandoBR, nomePessoa, souAutor, podeModerar, veTudo, Janela, Campo } from './base.js?v=9';
 import { lerArquivo, extensao } from './ler-arquivo.js?v=3';
 import { itensDaBusca, buscarItens, destacar, riscoDasLinhas, sugestoesDoItem, cnaeDaLinha, linkIBGE } from './busca-itens.js?v=4';
-import { Colinha } from './colinha.js?v=3';
+import { Colinha } from './colinha.js?v=4';
 
 const LIMITE = 25 * 1024 * 1024, MAX_TEXTO = 200000;
 const tamanho = (b) => (b < 1024 ? b + ' B' : b < 1048576 ? Math.round(b / 1024) + ' KB' : (b / 1048576).toFixed(1).replace('.', ',') + ' MB');
@@ -86,11 +86,7 @@ export function Arquivos() {
     setEnviando(''); dispatchEvent(new Event('vs-mudou'));
     if (entrada.current) entrada.current.value = '';
   };
-  const baixar = async (a) => {
-    const { data, error } = await S.sb.storage.from('arquivos').createSignedUrl(a.caminho, 120, { download: a.nome });
-    if (error) { toast(msgErro(error)); return; }
-    const l = document.createElement('a'); l.href = data.signedUrl; l.rel = 'noopener'; document.body.appendChild(l); l.click(); l.remove();
-  };
+  const baixar = (a) => abrirDoArmazenamento(a.caminho, a.nome, { baixar: true });
   const apagar = async (a) => {
     if (!(await confirmar(`Apagar "${a.nome}"? Ele some para todos.`, { ok: 'Apagar', danger: true }))) return;
     await tentar(async () => {
@@ -293,11 +289,7 @@ function Visualizador({ a, onFechar, onBaixar }) {
     else if ((e.key === 'Enter' || e.key === 'Tab') && sug.i >= 0) { e.preventDefault(); escolher(sug.itens[sug.i]); }
     else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); setSug({ itens: [], i: -1 }); }
   };
-  const abrirOriginal = async () => {
-    const { data, error } = await S.sb.storage.from('arquivos').createSignedUrl(a.caminho, 300);
-    if (error) { toast(msgErro(error)); return; }
-    window.open(data.signedUrl, '_blank', 'noopener');
-  };
+  const abrirOriginal = () => abrirDoArmazenamento(a.caminho, a.nome);
   const copiar = async () => {
     const t = resultados.map((r) => `${r.item.rotulo}\n` + (r.achados.length ? r.achados.map((x) => '   ' + x.linha).join('\n') : '   (nada encontrado)')).join('\n\n');
     try { await navigator.clipboard.writeText(t); toast('Resultado copiado. Cole onde quiser (Ctrl+V).'); } catch { toast('Não consegui copiar.'); }

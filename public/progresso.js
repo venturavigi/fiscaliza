@@ -132,6 +132,7 @@ function instalarProgresso() {
   if (instalado || typeof window === 'undefined' || !window.fetch) return;
   instalado = true;
   const original = window.fetch.bind(window);
+  window.VS_FETCH_DIRETO = original; // sem a barra: trabalho de fundo do uso sem internet (offline.js)
   window.fetch = function (entrada, op) {
     let url = '', metodo = 'GET';
     try { url = typeof entrada === 'string' ? entrada : entrada?.url || String(entrada); metodo = String(op?.method || entrada?.method || 'GET').toUpperCase(); } catch (e) { /* segue sem barra */ }

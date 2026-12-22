@@ -1,0 +1,164 @@
+/* Formato para celular (até 700 px de largura): barra de atalhos de baixo, cartões no lugar das tabelas largas e o quadro do aplicativo. */
+.vs-so-celular,.vs-qr-cel{display:none}
+.vs-qr{display:flex!important;align-items:center;gap:12px;margin-top:6px;padding-top:12px!important;border-top:1px solid var(--line)!important;border-radius:0!important}
+.vs-qr img{flex:none;background:#fff;border-radius:8px;padding:4px}
+.vs-qr span{display:grid;gap:3px}
+.vs-qr small{color:var(--muted);line-height:1.35}
+.vs-conta-pop:has(.vs-qr){min-width:310px}
+.vs-rede{display:block;margin:0 0 12px;padding:10px 14px;border-radius:10px;border:1px solid color-mix(in srgb,#eab308 55%,var(--line));background:color-mix(in srgb,#eab308 16%,var(--surface));color:var(--text);text-decoration:none;font-size:13.5px}
+.vs-rede.decidir{border-color:var(--red);background:color-mix(in srgb,var(--red) 12%,var(--surface))}
+.vs-lista-simples{margin:10px 0 14px;padding-left:20px;line-height:1.7}
+.vs-pends,.vs-atalhos{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:10px}
+.vs-pend{border:1px solid var(--line-strong);border-radius:12px;padding:12px 14px}
+.vs-pend.decidir{border-color:var(--red)}
+.vs-pend small{display:block;margin-top:2px}
+.vs-pend p{margin:8px 0;overflow-wrap:anywhere}
+.vs-pend-dif{background:var(--surface-2);border-radius:10px;padding:2px 12px;margin-bottom:10px}
+.vs-atalhos li{display:flex;align-items:center;gap:8px;border:1px solid var(--line-strong);border-radius:12px;padding:6px 6px 6px 12px}
+.vs-atalho-nome{flex:1;display:flex;align-items:center;gap:10px;font-weight:600;min-width:0}
+.vs-atalho-nome svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.vs-atalhos button{min-width:42px;min-height:42px;padding:0}
+
+@media (max-width:700px){
+  .vs-so-celular{display:flex}
+  .vs-qr-pc{display:none}.vs-qr-cel{display:block}
+  .vs-qr img{width:72px;height:72px}
+  html,body{overflow-x:clip}
+  /* campos com letra de 16 px: o celular não dá zoom sozinho ao tocar */
+  .vs input:not([type=checkbox]):not([type=radio]),.vs select,.vs textarea,.vs-dlg input:not([type=checkbox]):not([type=radio]),.vs-dlg select,.vs-dlg textarea,.auth-card input{font-size:16px}
+  .vs{grid-template-rows:56px auto 1fr;padding-bottom:calc(64px + env(safe-area-inset-bottom))}
+  .vs-view{padding:12px 10px 24px}
+  .vs-main{padding:0 10px}
+  .panel{padding:16px 14px;margin-bottom:12px}
+  .vs-kpis.discreto .vs-kpi small{display:none}
+  .vs-form .vs-3c,.vs .vs-3c{grid-template-columns:minmax(0,1fr)}
+
+  /* alto da tela */
+  .vs-top{padding:0 10px;gap:8px}
+  .vs-top h1{font-size:18px;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .vs-top-dir{gap:8px;flex:none}
+  .vs-top .vs-top-equipe,.vs-atualizar-txt{display:none}
+  .vs-top .vs-atualizar{padding:8px 10px}
+  .vs-atualizar:disabled svg{animation:vs-gira 1.1s linear infinite}
+  .vs-menu-btn{display:none!important}
+  .vs-top .vs-conta-btn{padding:4px!important}
+  .vs-conta-pop{max-width:calc(100vw - 20px)}
+  .vs-conta-pop:has(.vs-qr){min-width:min(290px,calc(100vw - 20px))}
+
+  /* barra de atalhos; o menu inteiro abre em "Mais" */
+  .vs-baixo{position:fixed;left:0;right:0;bottom:0;z-index:24;display:flex;height:calc(60px + env(safe-area-inset-bottom));padding-bottom:env(safe-area-inset-bottom);background:var(--surface);border-top:1px solid var(--line-strong)}
+  .vs .vs-baixo>*{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:0 2px;border:0;border-radius:0;background:none;box-shadow:none;color:var(--muted);text-decoration:none;font-size:11px;font-weight:600}
+  .vs .vs-baixo .ativo{color:var(--accent)}
+  .vs-baixo i{position:relative;display:block;line-height:0}
+  .vs-baixo svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  .vs-baixo span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .vs-baixo i .vs-badge{position:absolute;left:14px;top:-7px;min-width:17px;height:17px;padding:0 4px;font-size:10.5px;font-style:normal;line-height:17px}
+  .vs-side{width:min(300px,86vw);padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+  .vs-nav-item{padding:12px}
+  .vs-progresso{bottom:calc(72px + env(safe-area-inset-bottom))!important;right:10px}
+  .toast{bottom:calc(76px + env(safe-area-inset-bottom))!important}
+
+  /* janelas ocupam a tela toda */
+  .vs-dlg,.vs-dlg.larga{width:100vw;max-width:100vw;height:100dvh;max-height:100dvh;margin:0;border:0;border-radius:0;padding:14px 14px calc(20px + env(safe-area-inset-bottom))}
+  .vs-dlg-top{position:sticky;top:-14px;z-index:6;margin:-14px -14px 12px;padding:12px 14px;background:var(--surface);border-bottom:1px solid var(--line)}
+  .vs-dlg-top h3{min-width:0;overflow-wrap:anywhere}
+  .vs-dlg-top .link-btn{min-width:42px;min-height:42px;flex:none}
+
+  /* Visão Geral */
+  .vs-visao,.vs-visao>*,.vs-informes-lista{min-width:0;grid-template-columns:minmax(0,1fr)}
+  .vs-informes-lista{max-height:none;padding:0}
+  .vs-informe{height:auto;min-height:0;gap:10px;padding:12px}
+  .vs-informe:hover{transform:none}
+  .vs-informe-emoji{width:36px;height:36px;font-size:22px}
+  .vs-informe h3{white-space:normal;overflow:visible;overflow-wrap:anywhere}
+  .vs-hoje{height:auto!important;max-height:none!important}
+  .vs-clima-topo{flex-wrap:wrap}
+  .vs-clima-onde{align-items:flex-start;text-align:left}
+  .vs-clima-dias{display:flex;overflow-x:auto;scrollbar-width:none}
+  .vs-clima-dia{flex:0 0 52px}
+
+  /* sugestões empurram o que vem abaixo, em vez de cobrir o botão */
+  .vs-arq-busca .vs-sug{position:static;max-height:210px;margin-top:4px}
+
+  /* Agenda: um dia por vez */
+  .vs-cab:has(.vs-semana-btn) .note{display:none}
+  .vs-dias{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin:4px 0 14px}
+  .vs .vs-dias button{display:grid;justify-items:center;gap:1px;padding:7px 0 5px;border-radius:12px;box-shadow:none;min-width:0}
+  .vs-dias small{font-size:10.5px;color:var(--muted)}
+  .vs-dias b{font-size:17px}
+  .vs-dias i{font-style:normal;font-size:11px;font-weight:700;height:14px;line-height:14px;color:var(--accent)}
+  .vs .vs-dias .hoje{border-color:var(--accent)}
+  .vs .vs-dias .ativo{background:var(--accent);border-color:var(--accent);color:#fff}
+  .vs-dias .ativo :is(small,i){color:#fff}
+  .vs-dia-cel h3{font-size:14px}
+  .vs-dia-cel>.primary{width:100%;min-height:46px;margin-top:6px}
+  .vs-ag-cartao{display:grid;grid-template-columns:48px minmax(0,1fr);gap:12px;padding:12px;margin-bottom:8px;border:1px solid var(--line);border-left:5px solid var(--tag);border-radius:12px;background:color-mix(in srgb,var(--tag) 7%,var(--surface));cursor:pointer}
+  .vs-ag-cartao p{margin:3px 0;font-size:13.5px;overflow-wrap:anywhere}
+  .vs-ag-cartao b{overflow-wrap:anywhere}
+  .vs-ag-cartao small{display:block}
+  .vs-ag-quando{display:grid;align-content:start;font-variant-numeric:tabular-nums}
+  .vs-ag-quando small{color:var(--muted)}
+
+  /* Retornos e Usuários: cada linha vira um cartão, com o nome da coluna na frente do valor */
+  .vs-view .scroll:has(>table.vs-ret),.vs-view .scroll:has(>table.vs-usu-cartoes){border:0;overflow:visible;border-radius:0}
+  .vs table:is(.vs-ret,.vs-usu-cartoes),.vs table:is(.vs-ret,.vs-usu-cartoes) tbody{display:block;width:100%}
+  .vs table:is(.vs-ret,.vs-usu-cartoes) :is(thead,colgroup){display:none}
+  .vs table:is(.vs-ret,.vs-usu-cartoes) tr{display:flex;flex-wrap:wrap;align-content:flex-start;height:auto!important;gap:4px 14px;padding:12px;margin-bottom:10px;border:1px solid var(--line-strong);border-radius:12px;background:var(--surface);opacity:1}
+  .vs table:is(.vs-ret,.vs-usu-cartoes) td{display:block;position:static;width:auto;height:auto!important;max-width:100%;min-width:0;padding:0!important;border:0!important;background:none!important;text-align:left!important;font-size:13.5px}
+  .vs table:is(.vs-ret,.vs-usu-cartoes) td::before{font-size:12px;font-weight:600;color:var(--muted);margin-right:5px}
+  .vs-ret-cel{height:auto!important;min-height:0!important}
+  .vs table:is(.vs-ret,.vs-usu-cartoes) td:empty{display:none}
+  .vs .vs-ret tr.atraso{border-color:color-mix(in srgb,#ef4444 55%,var(--line));background:color-mix(in srgb,#ef4444 14%,var(--surface))}
+  .vs .vs-ret tr.contato{border-color:#eab308;background:color-mix(in srgb,#facc15 24%,var(--surface))}
+  .vs .vs-ret td:is(.est,.end,.obs,.acoes){flex:1 1 100%}
+  .vs .vs-ret td.est{font-size:15px;font-weight:700}
+  .vs .vs-ret td.obs:has(.vs-ret-cel:empty),.vs .vs-ret td.end:has(.vs-ret-cel:empty){display:none}
+  .vs .vs-ret td.eq br{display:none}
+  .vs .vs-ret td.eq small{margin-left:8px}
+  .vs .vs-ret .vs-ret-cel{-webkit-line-clamp:4}
+  .vs .vs-ret td.acoes{display:flex;align-items:center;margin-top:6px}
+  .vs .vs-ret td.acoes button{min-height:40px;padding:6px 16px;font-size:14px}
+  .vs .vs-ret td.acoes .vs-ret-x{width:42px;height:40px;margin-left:auto;opacity:.8}
+  .vs .vs-ret td .vs-estado{margin:0;min-height:36px}
+  .vs :not(.vs-ret-hist)>.scroll .vs-ret td:nth-child(3)::before,.vs .vs-ret-hist td:nth-child(4)::before{content:"Vistoria"}
+  .vs :not(.vs-ret-hist)>.scroll .vs-ret td:nth-child(4)::before{content:"Prazo (dias)"}
+  .vs :not(.vs-ret-hist)>.scroll .vs-ret td:nth-child(5)::before,.vs .vs-ret-hist td:nth-child(5)::before{content:"Retorno"}
+  .vs .vs-ret-hist td:nth-child(6)::before{content:"Concluído"}
+  .vs .vs-ret td.vs-vazio::before{content:none!important}
+  .vs .vs-ret-hist td.sel{order:-1}
+  .vs .vs-ret-hist td.est{flex:1 1 70%}
+
+  .vs table.vs-usu-cartoes td{flex:1 1 40%}
+  .vs table.vs-usu-cartoes td:first-child{flex:1 1 100%;font-size:15px;font-weight:700}
+  .vs table.vs-usu-cartoes td:nth-child(2){flex:1 1 100%;color:var(--muted)}
+  .vs table.vs-usu-cartoes td:nth-child(n+3):nth-child(-n+4)::before{display:block;margin:4px 0 2px}
+  .vs table.vs-usu-cartoes td:nth-child(3)::before{content:"Nível"}
+  .vs table.vs-usu-cartoes td:nth-child(4)::before{content:"Equipe"}
+  .vs table.vs-usu-cartoes td:nth-child(5)::before{content:"Senha"}
+  .vs table.vs-usu-cartoes td:nth-child(6)::before{content:"Aniversário"}
+  .vs table.vs-usu-cartoes td:nth-child(7)::before{content:"Sobreaviso"}
+  .vs table.vs-usu-cartoes td:nth-child(8)::before{content:"Backup"}
+  .vs table.vs-usu-cartoes td:nth-child(9){flex:1 1 100%;margin-top:6px}
+  .vs table.vs-usu-cartoes td:nth-child(n+5):nth-child(-n+8){display:flex;align-items:center;min-height:36px}
+  .vs .vs-usu-cartoes .vs-usuario-acoes{justify-content:flex-start}
+
+  /* Arquivos de legislação: nome, área, tipo e botões (sem tamanho e quem enviou) */
+  .vs-arq-painel .scroll{border:0;overflow:visible}
+  .vs table.vs-arq,.vs table.vs-arq tbody{display:block}
+  .vs table.vs-arq thead{display:none}
+  .vs table.vs-arq tr{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}
+  .vs table.vs-arq td{display:block;position:static;min-width:0;width:auto;padding:0!important;border:0!important;background:none!important;text-align:left!important}
+  .vs table.vs-arq td:nth-child(2){flex:1 1 80%}
+  .vs table.vs-arq td:is(:nth-child(5),:nth-child(6)):not(.acoes){display:none}
+  .vs table.vs-arq td select{min-width:0;max-width:42vw}
+  .vs table.vs-arq td.acoes{flex:1 1 100%}
+  .vs table.vs-arq td.acoes>*{margin:0 8px 0 0}
+
+  /* Legislação: o texto da norma com mais espaço */
+  .vs-disp{padding:6px 2px;text-align:left}
+  .vs-acha{top:56px;margin:0 -8px 12px}
+  .vs-acha input{flex:1 1 100%}
+}
+@keyframes vs-gira{to{transform:rotate(360deg)}}
+/* No aplicativo não há mouse nem teclado: some o que só serve no computador */
+.no-app .vs-top .vs-conta-nome{display:none}

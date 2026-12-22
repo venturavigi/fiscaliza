@@ -1,26 +1,27 @@
 /* Estrutura do app: barra lateral com as abas, barra do topo e a aba aberta.
    O login fica no shell.js, que avisa com o evento "app-user" quando alguém entra. */
-import { html, render, useState, useEffect, S, avisar, useSessao, carregarBase, carregarRuas, NIVEIS, veTudo, podeModerar, q, hojeISO, Janela, Campo, tentar, toast, msgErro, funcao } from './base.js?v=8';
-import { VisaoGeral } from './visao.js?v=22';
-import { Agenda } from './agenda.js?v=14';
-import { Retornos } from './retornos.js?v=14';
-import { Legislacao } from './legislacao.js?v=20';
-import { DiarioOficial } from './diario.js?v=14';
+import { html, render, useState, useEffect, S, avisar, useSessao, carregarBase, carregarRuas, NIVEIS, veTudo, podeModerar, q, hojeISO, Janela, Campo, tentar, toast, msgErro, funcao } from './base.js?v=9';
+import { VisaoGeral } from './visao.js?v=23';
+import { Agenda } from './agenda.js?v=15';
+import { Retornos } from './retornos.js?v=15';
+import { Legislacao } from './legislacao.js?v=21';
+import { DiarioOficial } from './diario.js?v=15';
 import { IconeEquipe } from './icones-equipe.js?v=1';
-import { Usuarios, SENHA_PADRAO } from './usuarios.js?v=17';
-import { Arquivos } from './arquivos.js?v=12';
-import { Ruas, ehAdministrador } from './ruas.js?v=6';
-import { DocumentosRH } from './rh.js?v=14';
-import { MensagensNumero } from './mensagens.js?v=9';
-import { Colinha } from './colinha.js?v=3';
-import { Perfil } from './perfil.js?v=6';
-import { AvisoExclusoes } from './exclusoes.js?v=2';
-import { BackupAutomatico } from './backup.js?v=4';
-import { Manutencao } from './manutencao.js?v=1';
-import { ajustes, carregarAjustes } from './ajustes.js?v=1';
+import { Usuarios, SENHA_PADRAO } from './usuarios.js?v=18';
+import { Arquivos } from './arquivos.js?v=13';
+import { Ruas, ehAdministrador } from './ruas.js?v=7';
+import { DocumentosRH } from './rh.js?v=15';
+import { MensagensNumero } from './mensagens.js?v=10';
+import { Colinha } from './colinha.js?v=4';
+import { Perfil } from './perfil.js?v=7';
+import { AvisoExclusoes } from './exclusoes.js?v=3';
+import { BackupAutomatico } from './backup.js?v=5';
+import { Manutencao } from './manutencao.js?v=2';
+import { ajustes, carregarAjustes } from './ajustes.js?v=2';
 import { abasAjustadas, podeVer } from './ajustes-regras.js?v=1'; // a lista das abas (nome, ordem e quem vê) fica aqui
-import { Sobreaviso, AvisoSobreaviso } from './sobreaviso.js?v=7';
-import { Calendario } from './calendario.js?v=3';
+import { Sobreaviso, AvisoSobreaviso } from './sobreaviso.js?v=8';
+import { BarraDeBaixo, EscolherAtalhos, AvisoRede, UsoSemInternet, BaixarApp, noApp, useCelular, atalhosEmUso } from './movel.js?v=1';
+import { Calendario } from './calendario.js?v=4';
 
 const I = (d) => html`<svg viewBox="0 0 24 24" aria-hidden="true"><path d=${d} /></svg>`;
 const ICONES = {
@@ -44,7 +45,7 @@ const ICONES = {
 };
 const ADMIN = [{ id: 'usuarios', nome: 'Configurações' }];
 const SO_ADMINISTRADOR = [{ id: 'manutencao', nome: 'Manutenção' }];
-const FORA_DO_MENU = [{ id: 'perfil', nome: 'Meu perfil' }]; // aberto pelo menu do nome, no topo
+const FORA_DO_MENU = [{ id: 'perfil', nome: 'Meu perfil' }, { id: 'offline', nome: 'Uso sem internet' }]; // aberto pelo menu do nome, no topo
 const senhaFraca = (s) => s.length < 8;
 
 /* Clicar no logo recarrega o app e abre a Visão Geral (a aba é trocada só depois de recarregar, para o navegador ainda perguntar se há algo sem salvar). */
@@ -150,9 +151,11 @@ function Conta() {
     </button>
     ${aberto ? html`<div class="vs-conta-pop">
       <a href="#/perfil" onClick=${() => setAberto(false)}>Meu perfil</a>
+      ${noApp ? html`<a href="#/offline" onClick=${() => setAberto(false)}>Uso sem internet</a>` : ''}
       <a href="/privacidade.html" target="_blank" rel="noopener">Privacidade e termos</a>
       <button type="button" onClick=${ir(() => window.APP_APAGAR_COPIA?.())}>Apagar cópia deste aparelho</button>
       <button type="button" onClick=${ir(() => window.APP_SAIR?.())}>Sair</button>
+      <${BaixarApp} />
     </div>` : ''}
   </div>`;
 }
@@ -174,7 +177,7 @@ function AtualizarSite() {
     } finally { setPasso(''); }
   };
   return html`<button type="button" class="vs-atualizar" disabled=${!!passo} onClick=${rodar}
-    title="Busca normas novas e o Diário Oficial e recarrega as telas (as ruas e os CEPs de Indaial são buscados na aba Ruas)">${I(ICONES.atualizar)} ${passo || 'Atualizar o site'}</button>`;
+    title="Busca normas novas e o Diário Oficial e recarrega as telas (as ruas e os CEPs de Indaial são buscados na aba Ruas)">${I(ICONES.atualizar)} <span class="vs-atualizar-txt">${passo || 'Atualizar o site'}</span></button>`;
 }
 
 function Pendente() {
@@ -196,7 +199,8 @@ function App() {
     .filter((a) => a.id !== 'sobreaviso' || S.perfil?.sobreaviso_acesso || podeModerar());
   const admin = pend ? [] : [...(veTudo() ? ADMIN : []), ...(ehAdministrador() ? SO_ADMINISTRADOR : [])];
   const atual = [...abas, ...admin, ...FORA_DO_MENU].find((a) => a.id === r) || abas.find((a) => a.id === 'visao');
-  const [trocarSenha, setTrocarSenha] = useState(false);
+  const [trocarSenha, setTrocarSenha] = useState(false), [atalhos, setAtalhos] = useState(false);
+  const celular = useCelular();
 
   useEffect(() => {
     const f = document.getElementById('folha'); if (!f) return;
@@ -207,12 +211,16 @@ function App() {
     document.title = atual.nome + ' · ' + (window.APP_CONFIG?.name || 'App');
   }, [atual.id, S.perfil?.trocar_senha]);
 
+  const naBarra = new Set(celular && !pend ? atalhosEmUso([...abas, ...admin]).map((a) => a.id) : []); // no celular, o número fica no atalho
+  // Número ao lado da aba: mensagens novas, retornos em atraso e agendamentos novos.
+  const numero = (id) => (pend ? '' : id === 'visao' && !S.perfil?.trocar_senha ? html`<${MensagensNumero} />` : id === 'retornos' ? html`<${Atrasados} />` : id === 'agenda' ? html`<${AgendaNovos} aberta=${atual.id === 'agenda'} />` : '');
   const item = (a) => html`<a href=${'#/' + a.id} class=${'vs-nav-item' + (a.id === atual.id ? ' ativo' : '')} aria-current=${a.id === atual.id ? 'page' : null}>
-    ${I(ICONES[a.id])}<span>${a.nome}</span>${a.id === 'visao' && !pend && !S.perfil?.trocar_senha ? html`<${MensagensNumero} />` : ''}${a.id === 'retornos' && !pend ? html`<${Atrasados} />` : ''}${a.id === 'agenda' && !pend ? html`<${AgendaNovos} aberta=${atual.id === 'agenda'} />` : ''}</a>`;
+    ${I(ICONES[a.id])}<span>${a.nome}</span>${naBarra.has(a.id) ? '' : numero(a.id)}</a>`;
 
   let corpo = null;
   if (S.perfil?.trocar_senha) corpo = html`<${NovaSenha} obrigatoria />`;
   else if (atual.id === 'folha') corpo = null;
+  else if (atual.id === 'offline') corpo = html`<${UsoSemInternet} />`;
   else if (atual.id === 'perfil') corpo = html`<${Perfil} onTrocarSenha=${() => setTrocarSenha(true)} />`;
   else if (pend) corpo = html`<${Pendente} />`;
   else if (atual.id === 'visao') corpo = html`<${VisaoGeral} />`;
@@ -237,6 +245,7 @@ function App() {
         ${NIVEIS[S.perfil?.nivel] ? html`<span class="vs-nivel">${NIVEIS[S.perfil.nivel]}</span>` : ''}</div>
       <nav>${abas.map(item)}
         ${admin.length ? html`<div class="vs-nav-grupo">ADMINISTRAÇÃO</div>${admin.map(item)}` : ''}</nav>
+      <button type="button" class="vs-tema vs-so-celular" onClick=${() => { setMenu(false); setAtalhos(true); }}>${I(ICONES.menu)} Escolher os atalhos de baixo</button>
       <button type="button" class="vs-tema" onClick=${tema}>${I(ICONES.tema)} Tema claro / escuro</button>
     </aside>
     ${menu ? html`<div class="vs-veu" onClick=${() => setMenu(false)}></div>` : ''}
@@ -253,7 +262,9 @@ function App() {
         <${Conta} />
       </div>
     </header>
-    <div class=${'vs-view' + (corpo ? '' : ' vazio')}>${corpo}</div>
+    <div class=${'vs-view' + (corpo ? '' : ' vazio')}>${corpo ? html`<${AvisoRede} />` : ''}${corpo}</div>
+    ${celular && !pend && !S.perfil?.trocar_senha ? html`<${BarraDeBaixo} abas=${[...abas, ...admin]} atual=${atual.id} icone=${(id) => I(ICONES[id])} numero=${numero} maisAberto=${menu} onMais=${() => setMenu(!menu)} />` : ''}
+    ${atalhos ? html`<${EscolherAtalhos} abas=${[...abas, ...admin]} icone=${(id) => I(ICONES[id])} onFechar=${() => setAtalhos(false)} />` : ''}
     ${trocarSenha ? html`<${NovaSenha} onFechar=${() => setTrocarSenha(false)} />` : ''}`;
 }
 
