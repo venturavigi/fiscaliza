@@ -28,7 +28,7 @@ export function lerLinha(l) {
       out.push(l.slice(i, f).trim()); if (p < 0) break; i = p + 1;
     }
   }
-  return out;
+  return JSON.parse(JSON.stringify(out)); // cópias próprias: um pedaço de texto cortado (slice) segura na memória o texto de 2 MB de onde saiu, e a busca lê 27 GB
 }
 
 /* Estabelecimentos de Indaial num pedaço de texto com linhas inteiras. */

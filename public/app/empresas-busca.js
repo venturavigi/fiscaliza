@@ -2,7 +2,7 @@
    A cada arquivo da Receita terminado manda um bloco para o .txt do andamento; ao continuar, os que já estão no .txt não são baixados.
    Os arquivos da Receita (perto de 8 GB) passam por aqui em pedaços: descompacta, fica só com Indaial e joga o resto fora; nada vai para o disco nem para o Supabase.
    Chegam pelo repasse do próprio site (functions/receita), porque o site da Receita não aceita ser lido direto por outra página. */
-import { FASE1, FASE2, CODIGOS, TODOS_ARQUIVOS, linhasDeIndaial, linhasDasRaizes, lerLinha, inicioDoZip, comprimidoDoZip } from './empresas-regras.js?v=2';
+import { FASE1, FASE2, CODIGOS, TODOS_ARQUIVOS, linhasDeIndaial, linhasDasRaizes, lerLinha, inicioDoZip, comprimidoDoZip } from './empresas-regras.js?v=3';
 
 const PEDACO = 8 * 1024 * 1024, JUNTOS = 6, ADIANTADOS = 10;
 let baixado = 0, pulado = 0, total = 0, inicio = 0, achadas = 0;
