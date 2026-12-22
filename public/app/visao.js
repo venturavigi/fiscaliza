@@ -1,5 +1,5 @@
 /* Aba Visão Geral: previsão do tempo (tempo.js), informes gerais (com curtidas), o resumo do dia e os post-its (meus e da equipe). */
-import { html, useState, useEffect, S, q, tentar, confirmar, useDados, Autor, Janela, Campo, Etiqueta, equipesGravaveis, souAutor, podeModerar,
+import { html, useState, useEffect, useRef, S, q, tentar, confirmar, useDados, Autor, Janela, Campo, Etiqueta, equipesGravaveis, souAutor, podeModerar,
   hojeISO, dataBR, deISO, DIAS_SEMANA, nomePessoa, nomeEquipe, funcao, quandoBR } from './base.js?v=9';
 import { Mensagens } from './mensagens.js?v=11';
 import { VoceSabia } from './empresas-fatos.js?v=1';
@@ -227,6 +227,7 @@ function Tempo() {
 
 function FormPostit({ postit, equipePadrao, onFechar }) {
   const [f, set] = useState({ texto: postit?.texto || '', cor: postit?.cor || 'amarelo' });
+  const f0 = (postit?.texto || '').length > 160 || (postit?.texto || '').split('\n').length > 5; // texto longo abre num campo maior, para ler inteiro
   const equipeId = postit?.id ? postit.equipe_id : (equipePadrao ?? null); // Meus post-its: sem equipe; da equipe: a minha equipe
   const salvar = async (e) => {
     e.preventDefault();
@@ -236,7 +237,7 @@ function FormPostit({ postit, equipePadrao, onFechar }) {
   };
   return html`<${Janela} titulo=${(postit ? 'Editar post-it' : 'Novo post-it') + (equipeId ? ' da equipe ' + nomeEquipe(equipeId) : ' (só você vê)')} onFechar=${onFechar}>
     <form class="vs-form" onSubmit=${salvar}>
-      <textarea rows="5" maxlength="1000" required autofocus placeholder="Anotação…" value=${f.texto} onInput=${(e) => set({ ...f, texto: e.target.value })}
+      <textarea rows=${f0 ? 14 : 5} maxlength="1000" required autofocus placeholder="Anotação…" value=${f.texto} onInput=${(e) => set({ ...f, texto: e.target.value })}
         style=${'background:' + CORES[f.cor] + ';color:#1f2937'}></textarea>
       <div class="vs-campo"><span>Cor</span><div class="vs-cores">
         ${Object.entries(CORES).map(([k, c]) => html`<label style=${'--pc:' + c} title=${k}><input type="radio" name="cor" checked=${f.cor === k} onChange=${() => set({ ...f, cor: k })} /></label>`)}
@@ -247,14 +248,23 @@ function FormPostit({ postit, equipePadrao, onFechar }) {
   <//>`;
 }
 
+/* Todos os post-its têm o mesmo tamanho; o texto que não cabe termina em "…" e aparece "Ler tudo". */
 function Postit({ p, onEditar }) {
+  const texto = useRef(null), [cortado, setCortado] = useState(false);
+  useEffect(() => {
+    const el = texto.current, medir = () => setCortado(el.scrollHeight > el.clientHeight + 2);
+    medir();
+    const ob = new ResizeObserver(medir); ob.observe(el); return () => ob.disconnect();
+  }, [p.texto]);
   const arquivar = async () => { if (await confirmar('Arquivar este post-it? Ele some da lista.', { ok: 'Arquivar' })) await tentar(() => q(S.sb.from('postits').update({ arquivado: true }).eq('id', p.id)), 'Post-it arquivado.'); };
   let h = 0; for (const c of p.id) h = (h * 31 + c.charCodeAt(0)) | 0;
   return html`<div class="vs-postit" style=${'--pc:' + CORES[p.cor] + ';--rot:' + ((h % 5) - 2) * 0.6 + 'deg'}>
     <span class="vs-pi-eq" title="Quem vê este post-it">${p.equipe_id ? '👥 Equipe ' + nomeEquipe(p.equipe_id) : '🔒 Só você'}</span>
-    <p onClick=${() => onEditar(p)} style="cursor:pointer;padding-top:8px">${p.texto}</p>
-    <div class="vs-pi-rod"><span>${nomePessoa(p.criado_por)}${p.atualizado_por && p.atualizado_por !== p.criado_por ? ' · mudado por ' + nomePessoa(p.atualizado_por) : ''}</span>
-      <button onClick=${arquivar} title="Arquivar">✓</button></div>
+    <p ref=${texto} role="button" tabindex="0" title="Clique para ler inteiro ou editar" onClick=${() => onEditar(p)}
+      onKeyDown=${(e) => { if (e.key === 'Enter') { e.preventDefault(); onEditar(p); } }}>${p.texto}</p>
+    <div class="vs-pi-rod"><span class="vs-pi-quem">${nomePessoa(p.criado_por)}${p.atualizado_por && p.atualizado_por !== p.criado_por ? ' · mudado por ' + nomePessoa(p.atualizado_por) : ''}</span>
+      ${cortado ? html`<button class="vs-pi-ler" onClick=${() => onEditar(p)}>Ler tudo</button>` : ''}
+      <button onClick=${arquivar} title="Arquivar" aria-label="Arquivar">✓</button></div>
   </div>`;
 }
 

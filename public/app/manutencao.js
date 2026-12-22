@@ -5,6 +5,7 @@ import { ajustes, gravarParte } from './ajustes.js?v=2';
 import { abasAjustadas, QUEM, AGENDA, MEIAS_HORAS, problemaNaAgenda, COR, CORES, corLegivel, TIPOS_CAMPO, MAX_CAMPOS, problemaNosCampos, lerNumero, comDeducao, problemaNaTabela } from './ajustes-regras.js?v=2';
 import { TIPOS_DOC } from './ler-arquivo.js?v=3';
 import { URL_TEMPO } from './tempo.js?v=1';
+import { IconeBaixar } from './icone-baixar.js?v=1';
 
 const PARTES = [['ajustes', 'Ajustes do app'], ['tabelas', 'Tabelas da Folha'], ['saude', 'Saúde do app'], ['manual', 'Manual do dono']];
 const Opcoes = ({ lista, valor }) => lista.map(([k, t]) => html`<option value=${k} selected=${k === valor}>${t}</option>`);
@@ -284,7 +285,7 @@ const CAPITULOS = [['abrir', 'O site não abre'], ['supabase', 'O Supabase pauso
   ['backup', 'O backup parou'], ['espaco', 'O espaço está acabando'], ['tempo', 'A previsão do tempo sumiu'], ['ajustes', 'Mudar abas, horários, cor e campos'], ['tabelas', 'Atualizar INSS e IRRF'], ['modelos', 'Mudar o texto de um documento'], ['pessoas', 'Pessoas, senhas e equipes'], ['ajuda', 'Quando chamar alguém que programa']];
 const Manual = () => html`<section class="panel"><div class="vs-cab"><div><h2>Manual do dono</h2>
     <p class="note">Passo a passo, com imagens. <b>Baixe o PDF e guarde no computador:</b> se o site sair do ar, o manual daqui também sai.</p></div>
-    <div class="vs-linha"><a class="vs-btn" href="/manual/" target="_blank" rel="noopener">Abrir o manual</a><a class="vs-btn vs-btn-forte" href="/manual/manual-do-dono.pdf" download="Manual do dono - Fiscaliza.pdf">Baixar em PDF</a></div></div>
+    <div class="vs-linha"><a class="vs-btn" href="/manual/" target="_blank" rel="noopener">Abrir o manual</a><a class="vs-btn vs-btn-forte" href="/manual/manual-do-dono.pdf" download="Manual do dono - Fiscaliza.pdf"><${IconeBaixar} />Baixar em PDF</a></div></div>
   <ul class="vs-mn-cap">${CAPITULOS.map(([k, t]) => html`<li><a href=${'/manual/#' + k} target="_blank" rel="noopener">${t}</a></li>`)}</ul></section>`;
 
 export function Manutencao() {
