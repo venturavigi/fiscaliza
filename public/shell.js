@@ -301,4 +301,3 @@
     if (event === 'INITIAL_SESSION' && !session) { show('auth'); form('login'); }
   });
 })();
-

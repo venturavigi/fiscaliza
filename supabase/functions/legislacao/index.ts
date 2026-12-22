@@ -764,4 +764,3 @@ Deno.serve(async (req) => {
     return resp({ erro: (e as Error).message || 'Erro no servidor.' }, 400);
   }
 });
-

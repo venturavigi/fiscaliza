@@ -58,10 +58,32 @@ function useAniversarios() {
 }
 const diaMes = (s) => (s ? s.slice(3, 5) + '/' + s.slice(0, 2) : '');
 
+/* Excluir a conta não tem volta (não passa pela lixeira): a janela diz o que some e pede o nome de usuário. */
+function ExcluirConta({ p, onFechar, onDesativar }) {
+  const nome = p.nome || p.usuario || p.email, chave = p.usuario || p.email;
+  const [txt, setTxt] = useState(''), [ocupado, setOcupado] = useState(false), [erro, setErro] = useState('');
+  const certo = txt.trim().toLowerCase() === String(chave).toLowerCase();
+  const apagar = async (e) => {
+    e.preventDefault(); if (!certo) return;
+    setOcupado(true); setErro('');
+    try { await funcao({ acao: 'conta_apagar', id: p.id }); toast(`Conta de ${nome} excluída.`); onFechar(); await carregarBase(); }
+    catch (err) { setErro(msgErro(err)); setOcupado(false); }
+  };
+  return html`<${Janela} titulo=${'Excluir a conta de ' + nome} onFechar=${onFechar}>
+    <form class="vs-form" onSubmit=${apagar}>
+      <p><b class="red">Não dá para desfazer.</b> Somem de vez os recibos, os dados pessoais, os documentos de RH, os post-its e as mensagens que essa pessoa enviou ou recebeu diretamente.</p>
+      ${p.ativo ? html`<p class="note">Se a pessoa só saiu da equipe, prefira desativar: ela não vê mais nada do app e nada é apagado. <button type="button" class="link-btn" onClick=${onDesativar}>Desativar a conta</button></p>` : ''}
+      <${Campo} rotulo=${'Para confirmar, digite ' + chave}><input value=${txt} autocomplete="off" autocapitalize="off" spellcheck="false" autofocus onInput=${(e) => setTxt(e.target.value)} /><//>
+      ${erro ? html`<p class="red">${erro}</p>` : ''}
+      <div class="vs-acoes"><button type="button" onClick=${onFechar}>Cancelar</button><button class="danger-btn" disabled=${!certo || ocupado}>${ocupado ? 'Excluindo…' : 'Excluir de vez'}</button></div>
+    </form>
+  <//>`;
+}
+
 function Pessoas() {
   useDados(() => carregarBase(), ['perfis']);
   const { aniv, recarregarAniv } = useAniversarios();
-  const [nova, setNova] = useState(false);
+  const [nova, setNova] = useState(false), [excluir, setExcluir] = useState(null);
   const souAdmin = S.perfil?.nivel === 'administrador';
   const mudar = async (p, campo, valor) => {
     await tentar(() => q(S.sb.from('perfis').update({ [campo]: valor }).eq('id', p.id)), 'Salvo.').catch(() => {});
@@ -80,12 +102,6 @@ function Pessoas() {
   const desativar = async (p) => {
     if (p.ativo && !(await confirmar(`Desativar ${p.nome || p.email}? A pessoa não verá mais nada do app (a Folha dela continua guardada).`, { ok: 'Desativar', danger: true }))) return;
     mudar(p, 'ativo', !p.ativo);
-  };
-  const excluir = async (p) => {
-    const nome = p.nome || p.usuario || p.email;
-    if (!(await confirmar(`Excluir permanentemente a conta de ${nome}? Os dados vinculados à conta também podem ser apagados. Esta ação não pode ser desfeita.`, { ok: 'Excluir conta', danger: true }))) return;
-    try { await funcao({ acao: 'conta_apagar', id: p.id }); toast(`Conta de ${nome} excluída.`); await carregarBase(); }
-    catch (err) { toast(msgErro(err)); }
   };
   const pend = pessoasVisiveis().filter((p) => p.nivel === 'pendente' && p.ativo);
   const outros = pessoasVisiveis().filter((p) => !(p.nivel === 'pendente' && p.ativo));
@@ -124,7 +140,7 @@ function Pessoas() {
             <td class="c"><input type="checkbox" checked=${!!p.backup} disabled=${!podeModerar()} aria-label=${'Backup no computador de ' + (p.nome || p.usuario)}
               title=${podeModerar() ? 'Marque quem guarda o backup no próprio computador' : 'Só a Coordenação e o Administrador mudam'} onChange=${(e) => mudar(p, 'backup', e.target.checked)} /></td>
             <td class="c"><div class="vs-usuario-acoes">${eu ? 'ativo' : html`<button class=${p.ativo ? 'danger-btn' : ''} disabled=${travado} onClick=${() => desativar(p)}>${p.ativo ? 'Desativar' : 'Reativar'}</button>`}
-              ${souAdmin && !eu ? html`<button type="button" class="danger-btn" onClick=${() => excluir(p)}>Excluir</button>` : ''}</div></td></tr>`;
+              ${souAdmin && !eu ? html`<button type="button" class="danger-btn" onClick=${() => setExcluir(p)}>Excluir</button>` : ''}</div></td></tr>`;
         })}
       </tbody></table></div>
       <p class="note">As contas são criadas aqui. Toda conta nova e todo reset usam a senha ${SENHA_PADRAO}, e a pessoa troca no primeiro acesso.
@@ -132,6 +148,7 @@ function Pessoas() {
     </div>
     <${HorariosBackup} />
     ${nova ? html`<${NovaPessoa} onFechar=${() => setNova(false)} />` : ''}
+    ${excluir ? html`<${ExcluirConta} p=${excluir} onFechar=${() => setExcluir(null)} onDesativar=${() => { setExcluir(null); desativar(excluir); }} />` : ''}
   </div>`;
 }
 
@@ -278,4 +295,3 @@ function Historico() {
 export function Usuarios() {
   return html`<div><${Pessoas} /><${Equipes} />${S.perfil?.nivel === 'administrador' ? html`<${Historico} />` : ''}</div>`;
 }
-

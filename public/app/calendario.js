@@ -1,10 +1,9 @@
 /* Calendário mensal com feriados nacionais e datas cadastradas pela Coordenação. */
-import { html, useState, useEffect, S, podeModerar, toast } from './base.js?v=8';
+import { html, useState, useEffect, podeModerar, confirmar, CampoData, dataBR, toast } from './base.js?v=8';
 import { feriadosDoPeriodo, adicionarFeriado, alternarFeriado } from './feriados.js?v=2';
 
 const isoLocal = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-const nomeMes = (d) => d.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
-const fmtDia = (s) => Number(s.slice(8, 10));
+const nomeMes = (d) => { const t = d.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' }); return t[0].toUpperCase() + t.slice(1); };
 
 export function Calendario() {
   const [mes, setMes] = useState(() => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1); });
@@ -20,8 +19,12 @@ export function Calendario() {
   const celulas = Array.from({ length: Math.ceil((desloc + total) / 7) * 7 }, (_, i) => i - desloc + 1);
   const hoje = isoLocal(new Date());
   const irMes = (n) => setMes((d) => new Date(d.getFullYear(), d.getMonth() + n, 1));
+  const tirar = async (f) => {
+    if (!(await confirmar(`Tirar "${f.nome}" (${dataBR(f.dia)}) do calendário? Ele também sai da Agenda e da conta de horas do Sobreaviso.`, { ok: 'Tirar', danger: true }))) return;
+    try { await alternarFeriado(f.dia, f.nome, false); await carregar(); } catch (e) { toast(e.message); }
+  };
   const salvar = async (e) => {
-    e.preventDefault(); if (!dia || !nome.trim()) return;
+    e.preventDefault(); if (!dia || !nome.trim()) return toast('Preencha o nome e a data.');
     setSalvando(true);
     try { await adicionarFeriado(dia, nome); setNome(''); setDia(''); await carregar(); toast('Feriado adicionado ao calendário.'); }
     catch (err) { toast(err.message || 'Não foi possível salvar o feriado.'); }
@@ -37,12 +40,12 @@ export function Calendario() {
       ${celulas.map((n) => {
         const valido = n >= 1 && n <= total, data = valido ? isoLocal(new Date(mes.getFullYear(), mes.getMonth(), n)) : '';
         const doDia = valido ? feriados.filter((f) => f.dia === data && f.ativo !== false) : [];
-        return html`<article class=${'vs-cal-dia' + (!valido ? ' fora' : '') + (data === hoje ? ' hoje' : '')}>
-          ${valido ? html`<span class="vs-cal-num">${n}</span>${doDia.map((f) => html`<div class=${'vs-cal-evento' + (f.manual ? ' manual' : '')} title=${f.nome}>${f.nome}${f.manual ? html`<small> · manual</small>` : ''}${podeModerar() ? html`<button type="button" aria-label=${'Desmarcar ' + f.nome} title="Desmarcar feriado" onClick=${async () => { try { await alternarFeriado(f.dia, f.nome, false); await carregar(); } catch (e) { toast(e.message); } }}>×</button>` : ''}</div>`)}` : ''}
+        return html`<article class=${'vs-cal-dia' + (!valido ? ' fora' : '') + (data === hoje ? ' hoje' : '') + (valido && podeModerar() ? ' pode' : '') + (valido && data === dia ? ' escolhido' : '')}
+          title=${valido && podeModerar() ? 'Clique para usar esta data no formulário abaixo' : null} onClick=${() => { if (valido && podeModerar()) setDia(data); }}>
+          ${valido ? html`<span class="vs-cal-num">${n}</span>${doDia.map((f) => html`<div class=${'vs-cal-evento' + (f.manual ? ' manual' : '')} title=${f.nome}>${f.nome}${f.manual ? html`<small> · manual</small>` : ''}${podeModerar() ? html`<button type="button" aria-label=${'Desmarcar ' + f.nome} title="Tirar do calendário" onClick=${(e) => { e.stopPropagation(); tirar(f); }}>×</button>` : ''}</div>`)}` : ''}
         </article>`;
       })}
     </div>
-    ${podeModerar() ? html`<form class="vs-cal-add" onSubmit=${salvar}><h3>Adicionar feriado ou data especial</h3><label>Nome<input required maxlength="120" value=${nome} placeholder="Ex.: Feriado municipal" onInput=${(e) => setNome(e.target.value)} /></label><label>Data<input required type="date" value=${dia} onInput=${(e) => setDia(e.target.value)} /></label><button class="primary" disabled=${salvando}>${salvando ? 'Salvando…' : 'Adicionar ao calendário'}</button></form>` : ''}
+    ${podeModerar() ? html`<form class="vs-cal-add" onSubmit=${salvar}><h3>Adicionar feriado ou data especial</h3><label>Nome<input required maxlength="120" value=${nome} placeholder="Ex.: Feriado municipal" onInput=${(e) => setNome(e.target.value)} /></label><label>Data<${CampoData} required valor=${dia} onTroca=${setDia} /></label><button class="primary" disabled=${salvando}>${salvando ? 'Salvando…' : 'Adicionar ao calendário'}</button></form>` : ''}
   </section>`;
 }
-

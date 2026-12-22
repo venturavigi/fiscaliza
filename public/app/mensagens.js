@@ -5,10 +5,11 @@ import { html, useState, useEffect, useMemo, S, pessoasVisiveis, q, useDados, Ja
 const ENVELOPE = 'M3 6h18v12H3zM3 7l9 7 9-7';
 /* Cores do aviso que aparece na Visão Geral de quem recebe (as mesmas dos post-its). */
 export const CORES_MSG = { amarelo: '#fde68a', verde: '#bbf7d0', azul: '#bfdbfe', rosa: '#fbcfe8', laranja: '#fed7aa', vermelho: '#fca5a5' };
-/* Marca como lida: quem enviou passa a ver que esta pessoa leu. */
+/* Confirma a leitura: quem enviou é avisado e a mensagem continua na caixa, como lida. */
 export const marcarLida = (m) => S.sb.from('mensagem_leituras').upsert({ mensagem_id: m.id, usuario_id: S.user.id }, { onConflict: 'mensagem_id,usuario_id', ignoreDuplicates: true })
   .then(({ error }) => { if (error) throw error; dispatchEvent(new Event('vs-mudou')); });
-export const confirmarLeitura = (m) => S.sb.from('mensagem_leituras').upsert({ mensagem_id: m.id, usuario_id: S.user.id, arquivada: true }, { onConflict: 'mensagem_id,usuario_id' })
+/* Tira da própria caixa (quem enviou continua vendo que foi lida). */
+const arquivar = (m) => S.sb.from('mensagem_leituras').upsert({ mensagem_id: m.id, usuario_id: S.user.id, arquivada: true }, { onConflict: 'mensagem_id,usuario_id' })
   .then(({ error }) => { if (error) throw error; dispatchEvent(new Event('vs-mudou')); });
 
 export async function carregar() {
@@ -43,9 +44,9 @@ export function Envelope() {
   const [aberto, setAberto] = useState(false);
   useEffect(() => { const f = () => setAberto(true); addEventListener('vs-abrir-mensagens', f); return () => removeEventListener('vs-abrir-mensagens', f); }, []);
   useEffect(() => {
-    const canal = S.sb.channel('vs-aviso-leitura-' + S.user.id).on('postgres_changes', { event: '*', schema: 'public', table: 'mensagem_leituras' }, async (evento) => {
+    const canal = S.sb.channel('vs-aviso-leitura-' + S.user.id).on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'mensagem_leituras' }, async (evento) => {
       const leitura = evento.new;
-      if (!leitura?.mensagem_id || !leitura.arquivada || leitura.usuario_id === S.user.id) return;
+      if (!leitura?.mensagem_id || leitura.usuario_id === S.user.id) return;
       const { data } = await S.sb.from('mensagens').select('id,remetente,assunto').eq('id', leitura.mensagem_id).eq('remetente', S.user.id).maybeSingle();
       if (!data) return;
       toast(`${nomePessoa(leitura.usuario_id)} confirmou a leitura${data.assunto ? ': ' + data.assunto : ' da sua mensagem'}.`);
@@ -74,7 +75,8 @@ function Caixa({ dados, erro, recarregar, onFechar }) {
   const abrir = async (m) => {
     setAberta(aberta === m.id ? null : m.id);
   };
-  const tirar = (m) => tentar(async () => { await confirmarLeitura(m); recarregar(); }, 'Leitura confirmada. A mensagem saiu da sua caixa.').catch(() => {});
+  const confirmarLida = (m) => tentar(async () => { await marcarLida(m); recarregar(); }, 'Leitura confirmada.').catch(() => {});
+  const tirar = (m) => tentar(async () => { await arquivar(m); recarregar(); }, 'A mensagem saiu da sua caixa.').catch(() => {});
   const apagar = async (m) => {
     if (!(await confirmar('Apagar esta mensagem para todos que receberam?', { ok: 'Apagar', danger: true }))) return;
     tentar(async () => { await q(S.sb.from('mensagens').delete().eq('id', m.id)); recarregar(); }, 'Mensagem apagada.').catch(() => {});
@@ -114,7 +116,8 @@ function Caixa({ dados, erro, recarregar, onFechar }) {
             <div class="vs-linha">
               ${aba === 'recebidas' ? html`
                 <button type="button" onClick=${() => setNova({ destino: 'pessoa', para_pessoa: m.remetente, assunto: m.assunto ? 'Re: ' + m.assunto.replace(/^re:\s*/i, '') : '' })}>Enviar mensagem a ${nomePessoa(m.remetente)}</button>
-                <label class="vs-msg-confirm"><input type="checkbox" onChange=${() => tirar(m)} /> Confirmo que li; tirar da minha tela</label>`
+                ${m.lida ? html`<button type="button" class="link-btn" onClick=${() => tirar(m)}>Tirar da minha caixa</button>`
+                  : html`<button type="button" class="primary" onClick=${() => confirmarLida(m)}>Confirmar que li</button>`}`
               : html`<button type="button" class="danger" onClick=${() => apagar(m)}>Apagar para todos</button>`}
             </div>
           </div>` : ''}
@@ -161,4 +164,3 @@ function NovaMensagem({ inicial, onFechar, onEnviada }) {
     </form>
   </${Janela}>`;
 }
-

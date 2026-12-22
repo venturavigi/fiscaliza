@@ -26,4 +26,3 @@ create policy "sobreaviso: mudar" on public.sobreaviso for update to authenticat
 drop trigger if exists sobreaviso_carimbo on public.sobreaviso;
 create trigger sobreaviso_carimbo before insert or update on public.sobreaviso
   for each row execute function public.carimbo();
-

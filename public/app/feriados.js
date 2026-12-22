@@ -37,4 +37,3 @@ export async function adicionarFeriado(dia, nome) {
   if (error) throw error;
   cache.clear(); dispatchEvent(new Event('vs-feriados-mudou'));
 }
-
