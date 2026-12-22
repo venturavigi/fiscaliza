@@ -168,6 +168,15 @@ test('linha da busca colorida pelo nível de risco', async () => {
   assert.deepEqual([1, 2, 3, 4, 6, 8].map(r), ['alto', 'medio', 'medio', '', 'alto', 'medio']);
 });
 
+test('código CNAE da linha e o endereço da atividade no site do IBGE', async () => {
+  const { cnaeDaLinha, linkIBGE } = await import('../public/app/busca-itens.js');
+  const casos = { '0111-3/01 | Cultivo de arroz | I - Baixo': '0111301', '5620101;Refeições;Alto': '5620101', '4721.1/02.00 - PADARIA E CONFEITARIA': '4721102',
+    'Ver a atividade 5620-1/01 na lista': '5620101', 'Código CNAE | Descrição | Nível de Risco': '', 'RESOLUÇÃO NORMATIVA n° 01, de 12 de setembro de 2025': '',
+    'CNPJ 12.345.678/0001-90': '', 'Telefone 3333-4444': '', 'Condomínios residenciais para idosos | III - Alto': '' };
+  for (const [l, c] of Object.entries(casos)) assert.equal(cnaeDaLinha(l), c, l);
+  assert.equal(linkIBGE('5620101'), 'https://concla.ibge.gov.br/busca-online-cnae.html?subclasse=5620101&tipo=cnae&versao=9&view=subclasse');
+});
+
 test('sugestões do documento enquanto escreve o item (a partir de 3 letras)', async () => {
   const { sugestoesDoItem } = await import('../public/app/busca-itens.js');
   const linhas = ['Código | Atividade | Grau de risco', '4721-1/02 | Padaria e confeitaria com predominância de revenda | Médio',
