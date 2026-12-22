@@ -2,7 +2,7 @@
    O login fica no shell.js, que avisa com o evento "app-user" quando alguém entra. */
 import { html, render, useState, useEffect, S, avisar, useSessao, carregarBase, carregarRuas, NIVEIS, veTudo, podeModerar, q, hojeISO, Janela, Campo, tentar, toast, msgErro, funcao } from './base.js?v=8';
 import { VisaoGeral } from './visao.js?v=21';
-import { Agenda } from './agenda.js?v=12';
+import { Agenda } from './agenda.js?v=13';
 import { Retornos } from './retornos.js?v=13';
 import { Legislacao } from './legislacao.js?v=19';
 import { DiarioOficial } from './diario.js?v=14';
@@ -16,8 +16,8 @@ import { Colinha } from './colinha.js?v=3';
 import { Perfil } from './perfil.js?v=5';
 import { AvisoExclusoes } from './exclusoes.js?v=2';
 import { BackupAutomatico } from './backup.js?v=3';
-import { Sobreaviso } from './sobreaviso.js?v=5';
-import { Calendario } from './calendario.js?v=2';
+import { Sobreaviso } from './sobreaviso.js?v=6';
+import { Calendario } from './calendario.js?v=3';
 
 const I = (d) => html`<svg viewBox="0 0 24 24" aria-hidden="true"><path d=${d} /></svg>`;
 const ICONES = {
