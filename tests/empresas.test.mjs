@@ -32,6 +32,19 @@ test('ficha, busca e arquivo .txt', () => {
   assert.deepEqual(E.procurar(l, '', 'outras').map((r) => r.nome), ['LETRA LTDA']);
   assert.match(E.emTexto(b).join(''), /2 empresas\r\n[\s\S]*CNPJ: 11\.111\.111\/0001-91\r\n/);
 });
+test('andamento em .txt: vai e volta igual, e o que ficou pela metade não vale', () => {
+  const cod = { 'Cnaes.zip': codigos.cnaes, 'Motivos.zip': codigos.motivos, 'Naturezas.zip': codigos.naturezas, 'Qualificacoes.zip': codigos.qualificacoes, 'Paises.zip': {} };
+  const arquivos = Object.fromEntries(E.TODOS_ARQUIVOS.map((n) => [n, { tamanho: 9, linhas: Object.entries(cod[n] || {}) }]));
+  arquivos['Estabelecimentos3.zip'].linhas = E.linhasDeIndaial(texto); arquivos['Empresas1.zip'].linhas = [['11111111', 'ZE LTDA', '2062', '49', '10000,00', '03', '']];
+  const t = E.textoDoAndamento({ mes: '2026-12', arquivos }), a = E.lerAndamento(t);
+  assert.ok(a.completo); assert.deepEqual(a.arquivos, arquivos); assert.deepEqual(E.lerAndamento(t.replace(/\r/g, '')).arquivos, arquivos);
+  assert.equal(E.conferirBase(E.baseDoAndamento(a)).itens[0][0][4], 'PADARIA "DO ZÉ"; CAFÉ');
+  const meio = E.lerAndamento(t.slice(0, t.indexOf('#FIM Empresas1.zip')));
+  assert.ok(!meio.completo && meio.arquivos['Empresas0.zip'] && !meio.arquivos['Empresas1.zip']);
+  const semUm = E.lerAndamento(t.replace('#FIM Estabelecimentos3.zip 9 2', '#FIM Estabelecimentos3.zip 9 5')); // linha apagada à mão: refaz a lista e o que depende dela
+  assert.ok(!semUm.arquivos['Estabelecimentos3.zip'] && semUm.arquivos['Estabelecimentos4.zip'] && !semUm.arquivos['Empresas1.zip']);
+  assert.equal(E.lerAndamento('qualquer texto'), null); assert.throws(() => E.conferirBase({ formato: 1, mes: '2026-12', codigos: {}, itens: [1] }), /alterados/);
+});
 test('repasse da Receita: só os arquivos certos, em pedaços, e o mês mais novo completo', async () => {
   const antes = globalThis.fetch, pedidos = [];
   const ir = (caminho, headers = {}) => onRequestGet({ request: new Request('https://x.dev/receita/' + caminho.join('/'), { headers }), params: { caminho } });
@@ -43,6 +56,7 @@ test('repasse da Receita: só os arquivos certos, em pedaços, e o mês mais nov
   };
   try {
     const l = await (await ir(['arquivos'])).json(); assert.equal(l.mes, '2026-12'); assert.equal(Object.keys(l.arquivos).length, 36);
+    assert.equal((await (await ir(['arquivos', '2026-12'])).json()).mes, '2026-12'); assert.equal((await ir(['arquivos', '2020-01'])).status, 502);
     const r = await ir(['2026-12', 'Simples.zip'], { range: 'bytes=0-2' });
     assert.equal(r.status, 206); assert.equal(await r.text(), 'abc'); assert.equal(r.headers.get('set-cookie'), null);
     const n = pedidos.length;

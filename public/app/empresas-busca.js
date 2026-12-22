@@ -1,15 +1,17 @@
 /* Busca das empresas de Indaial na base aberta do CNPJ, em segundo plano (Web Worker), no computador de quem mandou.
+   A cada arquivo da Receita terminado manda um bloco para o .txt do andamento; ao continuar, os que já estão no .txt não são baixados.
    Os arquivos da Receita (perto de 8 GB) passam por aqui em pedaços: descompacta, fica só com Indaial e joga o resto fora; nada vai para o disco nem para o Supabase.
    Chegam pelo repasse do próprio site (functions/receita), porque o site da Receita não aceita ser lido direto por outra página. */
-import { FASE1, FASE2, CODIGOS, linhasDeIndaial, linhasDasRaizes, lerLinha, inicioDoZip, comprimidoDoZip, montarBase } from './empresas-regras.js?v=1';
+import { FASE1, FASE2, CODIGOS, TODOS_ARQUIVOS, linhasDeIndaial, linhasDasRaizes, lerLinha, inicioDoZip, comprimidoDoZip } from './empresas-regras.js?v=2';
 
 const PEDACO = 8 * 1024 * 1024, JUNTOS = 6, ADIANTADOS = 10;
-let baixado = 0, total = 0, inicio = 0, achadas = 0;
+let baixado = 0, pulado = 0, total = 0, inicio = 0, achadas = 0;
 const espera = (ms) => new Promise((ok) => setTimeout(ok, ms));
 
+/* Internet que cai ou site da Receita fora do ar: insiste por cerca de uma hora antes de desistir. */
 async function pedir(url, de, ate, conta) {
   let erro = '';
-  for (let n = 0; n < 12; n++) {
+  for (let n = 0; n < 70; n++) {
     if (n) await espera(Math.min(60000, 2000 * 2 ** (n - 1)));
     try {
       const r = await fetch(url, { headers: { Range: `bytes=${de}-${ate}` }, cache: 'no-store', signal: AbortSignal.timeout(300000) });
@@ -20,12 +22,12 @@ async function pedir(url, de, ate, conta) {
       } else { erro = 'resposta ' + r.status; await r.body?.cancel(); if (r.status === 404) break; }
     } catch (e) { erro = e.message; }
   }
-  throw new Error(`Não deu para baixar um arquivo da Receita (${erro}). Tente de novo mais tarde.`);
+  throw new Error(`Não deu para baixar um arquivo da Receita (${erro}). Continue mais tarde.`);
 }
-const avisar = () => postMessage({ tipo: 'andamento', baixado, total, achadas, segundos: (Date.now() - inicio) / 1000 });
+const avisar = () => postMessage({ tipo: 'andamento', baixado, pulado, total, achadas, segundos: (Date.now() - inicio) / 1000 });
 
 /* Baixa os arquivos em ordem, com vários pedaços ao mesmo tempo, e entrega a "linhas" pedaços de texto só com linhas inteiras. */
-async function percorrer(arquivos, linhas) {
+async function percorrer(arquivos, linhas, feito) {
   const fila = arquivos.flatMap((a) => Array.from({ length: Math.ceil(a.tamanho / PEDACO) }, (_, i) => ({ a, de: i * PEDACO, ate: Math.min(a.tamanho, (i + 1) * PEDACO) - 1 })));
   let ativos = 0; const vez = [];
   const pega = () => (ativos < JUNTOS ? (ativos++, null) : new Promise((ok) => vez.push(ok)));
@@ -54,25 +56,30 @@ async function percorrer(arquivos, linhas) {
       if (b.length > falta) b = b.subarray(0, falta);
       falta -= b.length; if (b.length) await Promise.race([w.write(b), ler.then(() => { throw new Error('Arquivo da Receita com defeito.'); })]);
     }
-    await w.close(); await ler;
+    await w.close(); await ler; feito(a);
   }
 }
 
-async function buscar({ origem }) {
+async function buscar({ origem, andamento }) {
   inicio = Date.now();
-  const r = await fetch(origem + '/receita/arquivos', { cache: 'no-store' }), lista = await r.json().catch(() => ({}));
+  const r = await fetch(origem + '/receita/arquivos' + (andamento ? '/' + andamento.mes : ''), { cache: 'no-store' }), lista = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(lista.erro || 'O site da Receita não respondeu. Tente de novo mais tarde.');
-  const arq = (nome) => ({ nome, tamanho: lista.arquivos[nome], url: `${origem}/receita/${lista.mes}/${nome}` });
-  const f1 = FASE1.map(arq), f2 = FASE2.map(arq), cod = Object.entries(CODIGOS);
-  total = [...f1, ...f2, ...cod.map(([, n]) => arq(n))].reduce((s, a) => s + a.tamanho, 0);
-  const estabelecimentos = [], empresas = [], simples = [], socios = [], codigos = {};
-  for (const [k] of cod) codigos[k] = {};
-  const tabela = Object.fromEntries(cod.map(([k, n]) => [n, k]));
-  await percorrer(cod.map(([, n]) => arq(n)), (t, nome) => { for (const l of t.split('\n')) if (l) { const c = lerLinha(l.replace(/\r$/, '')); codigos[tabela[nome]][c[0]] = c[1]; } });
-  await percorrer(f1, (t) => { for (const c of linhasDeIndaial(t)) estabelecimentos.push(c); achadas = estabelecimentos.length; });
-  if (!estabelecimentos.length) throw new Error('Nenhuma empresa de Indaial apareceu nos arquivos da Receita. O formato deles pode ter mudado.');
-  const raizes = new Set(estabelecimentos.map((c) => c[0]));
-  await percorrer(f2, (t, nome) => { (nome[0] === 'E' ? empresas : nome.startsWith('Si') ? simples : socios).push(...linhasDasRaizes(t, raizes)); });
-  postMessage({ tipo: 'pronto', base: montarBase({ mes: lista.mes, estabelecimentos, empresas, simples, socios, codigos }) });
+  const prontos = andamento?.arquivos || {}, arq = (nome) => ({ nome, tamanho: lista.arquivos[nome], url: `${origem}/receita/${lista.mes}/${nome}` });
+  if (Object.entries(prontos).some(([n, a]) => a.tamanho !== lista.arquivos[n])) throw new Error('A Receita trocou os arquivos desse mês depois que a busca parou. Comece uma busca nova.');
+  const cod = Object.values(CODIGOS).map(arq), f1 = FASE1.map(arq), f2 = FASE2.map(arq);
+  total = [...cod, ...f1, ...f2].reduce((s, a) => s + a.tamanho, 0);
+  pulado = baixado = Object.values(prontos).reduce((s, a) => s + a.tamanho, 0);
+  achadas = FASE1.reduce((s, n) => s + (prontos[n]?.linhas.length || 0), 0);
+  if (!andamento) postMessage({ tipo: 'mes', mes: lista.mes });
+  avisar();
+  const linhas = Object.fromEntries(TODOS_ARQUIVOS.map((n) => [n, prontos[n]?.linhas || []]));
+  const fazer = (arquivos, ler) => percorrer(arquivos.filter((a) => !prontos[a.nome]), (t, nome) => { for (const c of ler(t)) linhas[nome].push(c); if (nome[0] === 'E' && nome[1] === 's') achadas = FASE1.reduce((s, n) => s + linhas[n].length, 0); },
+    (a) => postMessage({ tipo: 'arquivo', nome: a.nome, tamanho: a.tamanho, linhas: linhas[a.nome] }));
+  await fazer(cod, (t) => t.split('\n').filter((l) => l.trim()).map((l) => lerLinha(l.replace(/\r$/, ''))));
+  await fazer(f1, linhasDeIndaial);
+  if (!achadas) throw new Error('Nenhuma empresa de Indaial apareceu nos arquivos da Receita. O formato deles pode ter mudado.');
+  const raizes = new Set(FASE1.flatMap((n) => linhas[n].map((c) => c[0])));
+  await fazer(f2, (t) => linhasDasRaizes(t, raizes));
+  postMessage({ tipo: 'pronto' });
 }
 onmessage = (e) => buscar(e.data).catch((err) => postMessage({ tipo: 'erro', erro: err.message || String(err) }));
