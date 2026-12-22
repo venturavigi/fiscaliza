@@ -13,7 +13,7 @@ const nomeDe = (i) => i.servidor || pessoa(i.servidor_id)?.nome || 'Fiscal sem c
 const fiscaisAtivos = () => S.pessoas.filter((p) => p.ativo && p.nivel === 'fiscal').sort((a, b) => (a.nome || a.email).localeCompare(b.nome || b.email, 'pt-BR'));
 
 /* A grade serve para ver e para editar. Editando: onPintar(id, dias) e onFeriado(dia). */
-function Grade({ mes, linhas, feriados, nomesFeriados, hoje, editando, onPintar, onFeriado, onContato }) {
+function Grade({ mes, linhas, feriados, nomesFeriados, hoje, editando, onPintar, onFeriado }) {
   const n = diasNoMes(mes), dias = Array.from({ length: n }, (_, i) => i + 1);
   const arrasto = useRef(null), toque = useRef(false);
   useEffect(() => {
@@ -41,8 +41,7 @@ function Grade({ mes, linhas, feriados, nomesFeriados, hoje, editando, onPintar,
     </div>
     ${linhas.map((i) => html`<div class="vs-sob-linha" role="row" key=${i.servidor_id || i.servidor}>
       <div class="vs-sob-nome" role="rowheader"><b>${nomeDe(i)}</b>
-        ${editando ? html`<input type="text" maxlength="40" autocomplete="off" placeholder="Telefone" aria-label=${'Contato de ' + nomeDe(i)} value=${i.contato} onInput=${(e) => onContato(i.servidor_id, e.target.value)} />`
-          : html`<span class="vs-sob-sub">${i.contato ? html`<span>${i.contato}</span>` : ''}<${Etiqueta} equipeId=${pessoa(i.servidor_id)?.equipe_id} /></span>`}</div>
+        <${Etiqueta} equipeId=${pessoa(i.servidor_id)?.equipe_id} /></div>
       <div class="vs-sob-dias">${dias.map((d) => {
         const sim = i.dias.includes(d), c = 'vs-sob-cel' + classe(d) + (sim ? ' sim' : '');
         return editando
@@ -62,8 +61,8 @@ const Legenda = ({ editando }) => html`<div class="vs-sob-legenda">
 async function baixarExcel(mes, linhas, feriados) {
   const { montarXLSX } = await import('./planilha.js?v=1');
   const bytes = montarXLSX([{ nome: 'Sobreaviso ' + mes.slice(5, 7) + '-' + mes.slice(0, 4),
-    colunas: [{ t: 'Servidor', l: 28 }, { t: 'Dias de sobreaviso', l: 50 }, { t: 'Contato', l: 22 }, { t: 'Horas no mês', l: 16 }],
-    linhas: linhas.map((i) => [nomeDe(i), i.dias.map(dois).join(', '), i.contato || '', horasDe(i.dias, mes, feriados) + ' h']) }]);
+    colunas: [{ t: 'Servidor', l: 28 }, { t: 'Dias de sobreaviso', l: 50 }, { t: 'Horas no mês', l: 16 }],
+    linhas: linhas.map((i) => [nomeDe(i), i.dias.map(dois).join(', '), horasDe(i.dias, mes, feriados) + ' h']) }]);
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([bytes], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
   a.download = `Sobreaviso ${mes.slice(0, 7)}.xlsx`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
@@ -98,21 +97,18 @@ export function Sobreaviso() {
   const podeSair = async () => !ed?.mudou || confirmar('Sair sem salvar as mudanças da escala?', { ok: 'Sair sem salvar', cancel: 'Continuar editando', danger: true });
   const irPara = async (m) => { if (!(await podeSair())) return; setEd(null); setMes(m); };
   const cancelar = async () => { if (await podeSair()) setEd(null); };
-  const editar = async () => {
-    // Os telefones de quem ainda não está nesta escala vêm da escala anterior mais recente.
-    let antes = [];
-    try { antes = (await q(S.sb.from('sobreaviso').select('itens').lt('mes', mes).order('mes', { ascending: false }).limit(1)))?.[0]?.itens || []; } catch (e) { /* fica em branco */ }
-    const guardado = new Map(linhas.map((i) => [i.servidor_id, i])), telefone = new Map(antes.map((i) => [i.servidor_id, i.contato]));
-    const ativos = fiscaisAtivos().map((p) => { const g = guardado.get(p.id); return { servidor_id: p.id, servidor: p.nome || p.email, contato: (g ? g.contato : telefone.get(p.id)) || '', dias: g?.dias || [] }; });
+  const editar = () => {
+    const guardado = new Map(linhas.map((i) => [i.servidor_id, i]));
+    const ativos = fiscaisAtivos().map((p) => { const g = guardado.get(p.id); return { ...g, servidor_id: p.id, servidor: p.nome || p.email, dias: g?.dias || [] }; });
     const outros = linhas.filter((i) => i.dias.length && !ativos.some((a) => a.servidor_id === i.servidor_id));
     setEd({ linhas: [...ativos, ...outros], feriados: escala?.feriados || [], mudou: false });
   };
-  const mudarLinha = (id, d) => setEd((e) => e && ({ ...e, mudou: true, linhas: e.linhas.map((x) => (x.servidor_id === id ? { ...x, ...d } : x)) }));
+  const mudarDias = (id, dias) => setEd((e) => e && ({ ...e, mudou: true, linhas: e.linhas.map((x) => (x.servidor_id === id ? { ...x, dias } : x)) }));
   const trocarFeriado = (d) => setEd((e) => ({ ...e, mudou: true, feriados: pintar(e.feriados, d, d, !e.feriados.includes(d)) }));
   const salvar = async () => {
     setOcupado(true);
     try {
-      const itens = ed.linhas.map((x) => ({ servidor_id: x.servidor_id, servidor: x.servidor, contato: String(x.contato || '').trim().slice(0, 40), dias: limparDias(x.dias, mes) }));
+      const itens = ed.linhas.map((x) => ({ ...x, dias: limparDias(x.dias, mes) }));
       await tentar(() => q(S.sb.from('sobreaviso').upsert({ mes, feriados: ed.feriados, itens }, { onConflict: 'mes' })), 'Escala salva.');
       setEd(null); setVez((v) => v + 1);
     } catch (e) { /* tentar já mostra a mensagem e a edição continua aberta */ } finally { setOcupado(false); }
@@ -133,7 +129,7 @@ export function Sobreaviso() {
     ${!pronto ? html`<p class="vs-vazio">Carregando…</p>` : st.erro ? html`<p class="red">${st.erro}</p>`
       : ed ? html`
         ${ed.linhas.length ? html`<${Grade} mes=${mes} linhas=${ed.linhas} feriados=${ed.feriados} nomesFeriados=${nomesFeriados} hoje=${hoje} editando
-            onPintar=${(id, dias) => mudarLinha(id, { dias })} onContato=${(id, contato) => mudarLinha(id, { contato })} onFeriado=${trocarFeriado} />`
+            onPintar=${mudarDias} onFeriado=${trocarFeriado} />`
           : html`<p class="vs-vazio">Nenhum fiscal ativo cadastrado.</p>`}
         <${Legenda} editando />
         <div class="vs-sob-salvar"><span class="muted">${ed.mudou ? 'Há mudanças ainda não salvas.' : 'Nada mudou ainda.'}</span>
@@ -143,7 +139,7 @@ export function Sobreaviso() {
           <p class="muted">${podeEditar ? 'Use o botão no alto para marcar os dias de cada fiscal.' : mes < atual ? 'Nada foi guardado neste mês.' : 'Ela aparece aqui quando a Coordenação montar.'}</p></div>`
       : html`
         ${hoje ? html`<div class="vs-sob-hoje"><span>Hoje, dia ${dois(hoje)}</span>${deHoje.length
-          ? deHoje.map((i) => html`<b>${nomeDe(i)}${i.contato ? html` <small>${i.contato}</small>` : ''}</b>`) : html`<span class="muted">ninguém na escala</span>`}</div>` : ''}
+          ? deHoje.map((i) => html`<b>${nomeDe(i)}</b>`) : html`<span class="muted">ninguém na escala</span>`}</div>` : ''}
         <${Grade} mes=${mes} linhas=${comDias} feriados=${feriados} nomesFeriados=${nomesFeriados} hoje=${hoje} />
         <${Legenda} />
         <p class="note">${feriados.length ? `Feriados considerados: ${diasEmTexto(feriados)}. ` : ''}${semDias.length ? `Sem dias neste mês: ${semDias.map(nomeDe).join(', ')}. ` : ''}${mes < atual ? 'Mês encerrado, só para consulta. ' : ''}Atualizada por ${nomePessoa(escala.atualizado_por || escala.criado_por)}, ${quandoBR(escala.atualizado_em)}.</p>`}
