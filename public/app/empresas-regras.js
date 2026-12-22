@@ -147,3 +147,47 @@ export function emTexto(base) {
 }
 
 export const tamanho = (b) => (b < 1048576 ? Math.max(1, Math.round(b / 1024)) + ' KB' : (b / 1048576).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' MB');
+
+/* ---------- O .txt do andamento da busca ----------
+   Um bloco por arquivo da Receita já terminado: "#ARQUIVO nome", as linhas de Indaial como vieram e "#FIM nome tamanho linhas".
+   Bloco sem o #FIM certo não vale: a busca lê esse arquivo da Receita de novo. */
+const INICIO = 'FISCALIZA EMPRESAS DE INDAIAL', N = '\r\n';
+export const inicioDoAndamento = (mes) => `${INICIO} | dados da Receita Federal de ${mes}${N}Andamento da busca. Não altere: para continuar ou inserir no app, abra em Empresas, "Escolher arquivo .txt".${N}`;
+export const blocoDoAndamento = (nome, tamanho, linhas) => `#ARQUIVO ${nome}${N}` + linhas.map((c) => c.map((x) => '"' + x.replace(/"/g, '""') + '"').join(';') + N).join('') + `#FIM ${nome} ${tamanho} ${linhas.length}${N}`;
+export function lerAndamento(texto) {
+  const t = texto.replace(/^\ufeff/, ''), mes = t.startsWith(INICIO) && (/^[^\r\n]* (\d{4}-\d{2})\r?\n/.exec(t) || [])[1];
+  if (!mes) return null;
+  const arquivos = {}; let nome = '', linhas = [];
+  for (const bruta of t.split('\n')) {
+    const l = bruta.replace(/\r$/, '');
+    if (l.startsWith('#ARQUIVO ')) { nome = l.slice(9); linhas = []; }
+    else if (l.startsWith('#FIM ')) {
+      const [, n, tam, qtd] = l.split(' ');
+      if (n === nome && TODOS_ARQUIVOS.includes(n) && Number(qtd) === linhas.length && Number(tam) > 0) arquivos[n] = { tamanho: Number(tam), linhas };
+      nome = '';
+    } else if (nome && l) linhas.push(lerLinha(l));
+  }
+  // Empresas, Simples e Sócios foram filtrados pela lista de estabelecimentos: só valem se ela estiver inteira.
+  if (!FASE1.every((n) => arquivos[n])) for (const n of FASE2) delete arquivos[n];
+  return { mes, arquivos, completo: TODOS_ARQUIVOS.every((n) => arquivos[n]) };
+}
+export function textoDoAndamento({ mes, arquivos }) {
+  return inicioDoAndamento(mes) + TODOS_ARQUIVOS.filter((n) => arquivos[n]).map((n) => blocoDoAndamento(n, arquivos[n].tamanho, arquivos[n].linhas)).join('');
+}
+export function baseDoAndamento({ mes, arquivos }) {
+  const junta = (p) => TODOS_ARQUIVOS.filter((n) => n.startsWith(p)).flatMap((n) => arquivos[n].linhas);
+  const codigos = Object.fromEntries(Object.entries(CODIGOS).map(([k, n]) => [k, Object.fromEntries(arquivos[n].linhas)]));
+  return montarBase({ mes, estabelecimentos: junta('Estabelecimentos'), empresas: junta('Empresas'), simples: junta('Simples'), socios: junta('Socios'), codigos });
+}
+
+/* O .txt para ler (emTexto) leva no fim os mesmos dados compactados, para o app poder ler o arquivo de volta. */
+export const MARCA_DADOS = 'DADOS PARA O FISCALIZA LER (não altere): ';
+/* Confere a base que veio de um arquivo antes de mostrar ou salvar. */
+export function conferirBase(b) {
+  const textos = (l, max) => Array.isArray(l) && l.length <= max && l.every((x) => typeof x === 'string');
+  const certa = b?.formato === 1 && /^\d{4}-\d{2}$/.test(b.mes) && Array.isArray(b.itens) && b.itens.length > 0
+    && Object.keys(CODIGOS).every((k) => b.codigos?.[k] && Object.values(b.codigos[k]).every((x) => typeof x === 'string'))
+    && b.itens.every((i) => Array.isArray(i) && textos(i[0], 28) && i[0].length === 28 && textos(i[1], 6) && textos(i[2], 6) && Array.isArray(i[3]) && i[3].every((s) => textos(s, 10)));
+  if (!certa) throw new Error('Os dados deste arquivo estão incompletos ou foram alterados.');
+  return b;
+}
