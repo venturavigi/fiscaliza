@@ -1,6 +1,6 @@
 /* Gera o PDF de um Documento RH (A4) a partir dos blocos do modelo, com o cabeçalho e o rodapé dos modelos oficiais.
    Usa o pdf-lib (public/vendor/pdf-lib.min.js, licença MIT), carregado só quando alguém gera um documento. */
-import { partes } from './rh-modelos.js?v=2';
+import { partes } from './rh-modelos.js?v=3';
 
 let carregando = null;
 function pdfLib() {

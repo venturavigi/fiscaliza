@@ -422,4 +422,30 @@ update perfis set aniversario = false where id = '00000000-0000-0000-0000-000000
 
 reset role;
 select teste.igual((select count(*) from atividades where tabela = 'colinhas'), 3::bigint, 'colinhas entram no histórico');
+
+-- Manutenção: ajustes e tabelas só o Administrador; textos dos modelos, quem vê tudo; campos extras; saúde do app.
+insert into auth.users (id, email, raw_app_meta_data, raw_user_meta_data) values
+  ('00000000-0000-0000-0000-0000000000f1', 'fabio.f@fiscaliza.local', '{"criado_pelo_app":"sim"}', '{}'), ('00000000-0000-0000-0000-0000000000f2', 'celia.c@fiscaliza.local', '{"criado_pelo_app":"sim"}', '{}');
+update perfis set nivel = 'fiscal', ativo = true, equipe_id = (select id from equipes order by nome limit 1) where id = '00000000-0000-0000-0000-0000000000f1';
+update perfis set nivel = 'coordenacao', ativo = true where id = '00000000-0000-0000-0000-0000000000f2';
+set role authenticated;
+select teste.como('00000000-0000-0000-0000-0000000000f2');
+select teste.falha($$update configuracoes set valor = '{"cor":"#1d4ed8"}' where chave = 'ajustes'$$, 'Coordenação não muda os ajustes do app');
+select teste.falha($$update configuracoes set valor = '{"inss":[]}' where chave = 'folha_tabelas'$$, 'Coordenação não muda as tabelas da Folha');
+update configuracoes set valor = '{"ferias":{"nome":"Férias"}}' where chave = 'rh_modelos_ajustes';
+select teste.igual((select valor #>> '{ferias,nome}' from configuracoes where chave = 'rh_modelos_ajustes'), 'Férias', 'Coordenação muda o texto dos modelos');
+select teste.falha($$select saude_do_app()$$, 'saúde do app só para o Administrador');
+select teste.como('00000000-0000-0000-0000-0000000000f1');
+update configuracoes set valor = '{}' where chave = 'rh_modelos_ajustes';
+select teste.igual((select valor #>> '{ferias,nome}' from configuracoes where chave = 'rh_modelos_ajustes'), 'Férias', 'Fiscal não muda o texto dos modelos');
+insert into retornos (estabelecimento, data_vistoria, dias_retorno, equipe_id, extras) values ('Extra Teste', '2026-12-01', 30, (select equipe_id from perfis where id = '00000000-0000-0000-0000-0000000000f1'), '{"c_1":"123"}');
+select teste.igual((select extras ->> 'c_1' from retornos where estabelecimento = 'Extra Teste'), '123', 'Fiscal preenche o campo extra');
+select teste.falha($$update retornos set extras = '[]' where estabelecimento = 'Extra Teste'$$, 'extras precisa ser um objeto');
+select teste.como('00000000-0000-0000-0000-00000000000a');
+update configuracoes set valor = '{"cor":"#1d4ed8"}' where chave = 'ajustes';
+select teste.igual((select valor ->> 'cor' from configuracoes where chave = 'ajustes'), '#1d4ed8', 'Administrador muda os ajustes');
+select teste.falha($$update configuracoes set valor = '"x"' where chave = 'ajustes'$$, 'ajuste que não é objeto');
+select teste.igual((select (saude_do_app() ->> 'banco')::bigint > 0), true, 'Administrador vê a saúde do app');
+reset role;
+select teste.igual((select resumo from atividades where tabela = 'configuracoes' order by id desc limit 1), 'Ajustes do app', 'o histórico mostra o nome do ajuste, não o conteúdo');
 select 'regras ok';

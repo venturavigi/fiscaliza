@@ -1,25 +1,26 @@
-/* Aba Agenda: semana de segunda a domingo, de 30 em 30 minutos (08:00–11:30 e 13:00–16:30), como a planilha.
+/* Aba Agenda: semana de segunda a domingo, de 30 em 30 minutos (08:00–11:30 e 13:00–16:30, ou os horários dos Ajustes do app).
    Clicar e arrastar nos horários de um dia marca o período inteiro. Cada agendamento é um bloco que ocupa todos os
    horários dele (como numa agenda de calendário); agendamentos no mesmo horário ficam lado a lado. */
 import { html, useState, useRef, useEffect, S, q, tentar, confirmar, useDados, Autor, Janela, Campo, SeletorEquipe, Etiqueta, equipe, veTudo, equipesGravaveis,
   hojeISO, iso, deISO, somaDias, dataBR, DIAS_SEMANA, CampoEndereco, LinkMapa, BotoesEquipe, CampoData, nomePessoa } from './base.js?v=8';
+import { ajustes, camposExtras, CamposExtras } from './ajustes.js?v=1';
+import { horariosDaAgenda, textoDosCampos } from './ajustes-regras.js?v=1';
 import { feriadosDoPeriodo } from './feriados.js?v=3';
 
-const manha = ['08:00', '08:30', '09:00', '09:30', '10:00', '10:30', '11:00', '11:30'];
-const tarde = ['13:00', '13:30', '14:00', '14:30', '15:00', '15:30', '16:00', '16:30'];
-export const HORARIOS = [...manha, ...tarde];
+// Horários da grade: 08:00–11:30 e 13:00–16:30, ou os escolhidos em Manutenção → Ajustes (lidos ao abrir a aba).
+let { manha, todos: HORARIOS } = horariosDaAgenda();
 const min = (h) => { const [a, b] = h.split(':').map(Number); return a * 60 + b; };
 const hm = (m) => String(Math.floor(m / 60)).padStart(2, '0') + ':' + String(m % 60).padStart(2, '0');
 /* O horário da grade em que um agendamento começa (o mais próximo antes dele). */
-export const vaga = (hora) => { const m = min(hora.slice(0, 5)); let v = HORARIOS[0]; for (const h of HORARIOS) if (min(h) <= m) v = h; return v; };
-export const segunda = (d) => { const x = deISO(d); const w = (x.getDay() + 6) % 7; x.setDate(x.getDate() - w); return iso(x); };
+const vaga = (hora) => { const m = min(hora.slice(0, 5)); let v = HORARIOS[0]; for (const h of HORARIOS) if (min(h) <= m) v = h; return v; };
+const segunda = (d) => { const x = deISO(d); const w = (x.getDay() + 6) % 7; x.setDate(x.getDate() - w); return iso(x); };
 
 function FormAgendamento({ ag, onFechar }) {
   const minhas = equipesGravaveis();
   const [f, set] = useState({
-    titulo: ag.titulo || '', dia: ag.dia, hora: (ag.hora || '08:00').slice(0, 5), duracao_min: ag.duracao_min || 30,
+    titulo: ag.titulo || '', dia: ag.dia, hora: (ag.hora || HORARIOS[0]).slice(0, 5), duracao_min: ag.duracao_min || 30,
     equipes: !veTudo() ? [minhas[0]?.id].filter(Boolean) : ag.equipes?.length ? ag.equipes : ag.equipe_id ? [ag.equipe_id] : [S.perfil?.equipe_id || minhas[0]?.id].filter(Boolean),
-    endereco: ag.endereco || '', observacao: ag.observacao || '',
+    endereco: ag.endereco || '', observacao: ag.observacao || '', extras: ag.extras || {},
   });
   const [erro, setErro] = useState('');
   const marcar = (id, sim) => set({ ...f, equipes: sim ? [...f.equipes, id] : f.equipes.filter((x) => x !== id) });
@@ -29,6 +30,7 @@ function FormAgendamento({ ag, onFechar }) {
     if (!veTudo() && f.equipes.some((id) => id !== S.perfil?.equipe_id)) return setErro('Fiscal só agenda para a própria equipe.');
     if (!veTudo() && !f.equipes.includes(S.perfil?.equipe_id)) return setErro('Inclua a sua equipe no agendamento.');
     const d = { ...f, titulo: f.titulo.trim(), endereco: f.endereco.trim(), duracao_min: Number(f.duracao_min), equipe_id: f.equipes[0] };
+    if (!camposExtras('agendamentos').length) delete d.extras;
     await tentar(() => q(ag.id ? S.sb.from('agendamentos').update(d).eq('id', ag.id) : S.sb.from('agendamentos').insert(d)), 'Agendamento salvo.');
     onFechar();
   };
@@ -51,6 +53,7 @@ function FormAgendamento({ ag, onFechar }) {
       </div></div>` : minhas.length ? html`<div class="vs-campo"><span>Equipe</span><div><${Etiqueta} equipeId=${minhas[0].id} /></div></div>` : ''}
       <${CampoEndereco} valor=${f.endereco} onTroca=${(v) => set({ ...f, endereco: v })} />
       <${Campo} rotulo="Observação (opcional)"><textarea rows="3" maxlength="2000" value=${f.observacao} onInput=${(e) => set({ ...f, observacao: e.target.value })}></textarea><//>
+      <${CamposExtras} tabela="agendamentos" valor=${f.extras} onTroca=${(v) => set({ ...f, extras: v })} />
       ${erro ? html`<p class="red">${erro}</p>` : ''}
       ${ag.id ? html`<p class="note"><${Autor} r=${ag} /></p>` : ''}
       <div class="vs-acoes">${ag.id ? html`<button type="button" class="danger-btn esq" onClick=${apagar}>Apagar</button>` : ''}
@@ -61,6 +64,8 @@ function FormAgendamento({ ag, onFechar }) {
 }
 
 export function Agenda() {
+  ({ manha, todos: HORARIOS } = horariosDaAgenda(ajustes()));
+  const extras = camposExtras('agendamentos');
   const [ini, setIni] = useState(segunda(hojeISO()));
   const [filtro, setFiltro] = useState(''), [form, setForm] = useState(null);
   const fim = somaDias(ini, 6), hoje = hojeISO();
@@ -73,7 +78,7 @@ export function Agenda() {
   const escolherDia = () => { const i = seletor.current?.querySelector('.vs-data-nativo'); if (!i) return; try { i.showPicker(); } catch (e) { i.focus(); i.click(); } };
   const cores = (a) => (a.equipes?.length ? a.equipes : [a.equipe_id]).map((id) => equipe(id)?.cor || '#2563eb');
 
-  // Linha da grade de cada horário: 1 = cabeçalho, 2–9 manhã, 10 = almoço, 11–18 tarde.
+  // Linha da grade de cada horário: 1 = cabeçalho, depois a manhã, uma linha fina (almoço) e a tarde.
   const linhaDe = (h) => { const i = HORARIOS.indexOf(h); return i < manha.length ? i + 2 : i + 3; };
   const FIM = min(HORARIOS[HORARIOS.length - 1]) + 30;
   // Blocos de cada dia, com a linha de início e de fim; os que se cruzam ganham colunas lado a lado.
@@ -117,7 +122,7 @@ export function Agenda() {
     return html`<div class=${'vs-ag-item' + (b.r1 - b.r0 > 1 ? ' longo' : '')} key=${a.id}
       style=${`grid-column:${i + 2};grid-row:${b.r0}/${b.r1};--tag:${cs[0]}${cs.length > 1 ? ';--tag2:' + cs[1] : ''};width:calc(${100 / b.cols}% - 4px);margin-left:calc(${(100 * b.col) / b.cols}% + 2px)`}
       onPointerDown=${(e) => e.stopPropagation()} onClick=${() => setForm(a)}
-      title=${a.titulo + '\n' + a.hora.slice(0, 5) + '–' + hm(b.m0 + Number(a.duracao_min || 30)) + (a.endereco ? '\n' + a.endereco : '') + (a.observacao ? '\n' + a.observacao : '')}>
+      title=${a.titulo + '\n' + a.hora.slice(0, 5) + '–' + hm(b.m0 + Number(a.duracao_min || 30)) + (a.endereco ? '\n' + a.endereco : '') + (textoDosCampos(extras, a.extras) ? '\n' + textoDosCampos(extras, a.extras) : '') + (a.observacao ? '\n' + a.observacao : '')}>
       <b>${a.titulo}</b>
       ${a.endereco ? html`<small class="vs-ag-end"><${LinkMapa} endereco=${a.endereco}>📍 ${a.endereco}<//></small>` : ''}
       <small>${a.hora.slice(0, 5)}–${hm(b.m0 + Number(a.duracao_min || 30))}${(a.equipes || []).length > 1 ? ' · ' + a.equipes.map((id) => equipe(id)?.nome).filter(Boolean).join(' + ') : ''}</small>
@@ -135,17 +140,17 @@ export function Agenda() {
         <button onClick=${() => setIni(segunda(hoje))}>Hoje</button>
         <button onClick=${() => setIni(somaDias(ini, 7))} aria-label="Próxima semana">▶</button>
         <span ref=${seletor}><${CampoData} valor=${ini} onTroca=${(v) => v && setIni(segunda(v))} title="Ir para a semana do dia" /></span>
-        <button class="primary" onClick=${() => setForm({ dia: dias.includes(hoje) ? hoje : ini, hora: '08:00' })}>+ Agendar</button>
+        <button class="primary" onClick=${() => setForm({ dia: dias.includes(hoje) ? hoje : ini, hora: HORARIOS[0] })}>+ Agendar</button>
       </div>
     </div>
     ${veTudo() ? html`<${BotoesEquipe} valor=${filtro} onTroca=${setFiltro} />` : ''}
     ${erro ? html`<p class="red">${erro}</p>` : ''}
-    <div class="vs-ag-wrap"><div class="vs-ag">
+    <div class="vs-ag-wrap"><div class="vs-ag" style=${`grid-template-rows:auto repeat(${manha.length},minmax(36px,auto)) ${HORARIOS.length > manha.length ? `8px repeat(${HORARIOS.length - manha.length},minmax(36px,auto))` : ''}`}>
       <div class="vs-ag-cab" style="grid-column:1;grid-row:1"></div>
       ${dias.map((d, i) => { const f = feriados.find((x) => x.dia === d && x.ativo !== false); return html`<button type="button" class=${'vs-ag-cab' + (d === hoje ? ' hoje' : '') + (f ? ' feriado' : '')} style=${`grid-column:${i + 2};grid-row:1`} onClick=${escolherDia} title=${f ? f.nome : 'Escolher outro dia'}>${dataBR(d)}<small>${DIAS_SEMANA[deISO(d).getDay()]}${f ? ' · ' + f.nome : ''}</small></button>`; })}
       ${horas}
       ${dias.map((d, i) => HORARIOS.map((h) => cel(d, h, i)))}
-      <div class="vs-ag-almoco" style=${`grid-row:${manha.length + 2}`}></div>
+      ${HORARIOS.length > manha.length ? html`<div class="vs-ag-almoco" style=${`grid-row:${manha.length + 2}`}></div>` : ''}
       ${dias.map((d, i) => blocos(d).map((b) => bloco(b, i)))}
     </div></div>
     <div class="vs-linha" style="margin-top:10px">${S.equipes.map((e) => html`<${Etiqueta} equipeId=${e.id} />`)}</div>
