@@ -3,8 +3,9 @@
    se salva no banco (compactado, supabase/empresas.sql) ou em .txt no computador. Durante a busca, o andamento vai para um .txt que a pessoa escolhe:
    se algo parar, a busca continua por ele. O campo "Inserir por arquivo" lê os dois tipos de .txt. Cada aparelho guarda uma cópia e só baixa de novo quando a base muda. */
 import { html, useState, useEffect, useMemo, useRef, S, q, toast, confirmar, msgErro, quandoBR, nomePessoa, comProgresso } from './base.js?v=9';
-import { procurar, procurarFino, CAMPOS_FINOS, NOME_RISCO, NIVEIS_RISCO, bonito, fatos, data, emTexto, soAtivas, contaAtivas, tamanho, mesBR, TODOS_ARQUIVOS, textoDoAndamento, lerAndamento, baseDoAndamento, conferirBase, MARCA_DADOS } from './empresas-regras.js?v=4';
-import { empresas, comprimir, abrir, base64, deBase64, copia, Ficha, mesDaReceita } from './empresas-dados.js?v=1';
+import { procurar, procurarFino, CAMPOS_FINOS, NOME_RISCO, emTexto, soAtivas, contaAtivas, tamanho, mesBR, TODOS_ARQUIVOS, textoDoAndamento, lerAndamento, baseDoAndamento, conferirBase, MARCA_DADOS } from './empresas-regras.js?v=5';
+import { empresas, comprimir, abrir, base64, deBase64, copia, Ficha, mesDaReceita } from './empresas-dados.js?v=2';
+import { Fatos } from './empresas-fatos.js?v=1';
 import { IconeBaixar } from './icone-baixar.js?v=1';
 
 const LIMITE_BANCO = 500 * 1048576, PARTE = 524288;
@@ -79,7 +80,7 @@ async function mostrarResultado(base) {
 /* Começa do zero (andamento vazio) ou continua: as partes que já estão no andamento não são baixadas de novo. */
 function comecar(andamento = null, arquivo = null) {
   descartar();
-  const w = new Worker(new URL('./empresas-busca.js?v=4', import.meta.url), { type: 'module' });
+  const w = new Worker(new URL('./empresas-busca.js?v=5', import.meta.url), { type: 'module' });
   addEventListener('beforeunload', segurar); document.addEventListener('visibilitychange', acordado); acordado(); emUso(); relogio = setInterval(emUso, 60000);
   const falhou = (erro) => { parar(); removeEventListener('beforeunload', segurar); mudar({ fase: 'erro', erro, w: null }); };
   w.onerror = () => falhou('A busca parou por um erro no navegador.');
@@ -190,38 +191,6 @@ function BuscaFina({ cond, onTroca }) {
         : html`<input type="search" aria-label=${f.nome} placeholder="Procurar só neste campo" value=${c.valor} onInput=${(e) => mudarLinha(i, { valor: e.target.value })} />`}
       ${cond.length > 1 ? html`<button type="button" class="link-btn" aria-label="Tirar este campo" onClick=${() => onTroca(cond.filter((_, k) => k !== i))}>✕</button>` : ''}</div>`; })}
     ${cond.length < 6 ? html`<button type="button" class="link-btn" onClick=${() => onTroca([...cond, { campo: CAMPOS_FINOS.find((x) => !cond.some((c) => c.campo === x.id)).id, valor: '' }])}>+ Outro campo</button>` : ''}</div>`;
-}
-
-/* Fatos sobre as empresas ativas, abaixo da tabela. Clicar abre a empresa ou faz a busca. */
-function Fatos({ st, onAbrir, onBuscar }) {
-  const f = useMemo(() => fatos(st.lista, st.meta?.mes, st.base.codigos), [st.lista]);
-  if (!f.ativas) return null;
-  const pc = (x) => (x ? (x / f.ativas * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + '% das ativas' : ''), aberta = (r) => data(r.item[0][10]);
-  const nome = (r) => bonito(r.nome), i = f.atividades[0], b = f.bairros[0], c = f.capitais[0], rua = f.ruas[0];
-  const cartoes = [
-    i && ['Atividade com mais empresas', i.nome, n(i.n) + ' empresas', () => onBuscar('atividade', i.codigo)],
-    c && ['Maior capital social', nome(c.r), c.valor + ' declarados', () => onAbrir(c.r)],
-    f.antiga && ['Mais antiga em atividade', nome(f.antiga), 'Aberta em ' + aberta(f.antiga), () => onAbrir(f.antiga)],
-    f.nova && ['Mais nova', nome(f.nova), 'Aberta em ' + aberta(f.nova), () => onAbrir(f.nova)],
-    b && ['Bairro com mais empresas', b.nome, n(b.n) + ' empresas', () => onBuscar('bairro', b.nome)],
-    rua && ['Rua com mais empresas', rua.nome, n(rua.n) + ' empresas', () => onBuscar('rua', rua.nome)],
-    f.endereco && ['Endereço com mais empresas', f.endereco.nome, n(f.endereco.n) + ' empresas no mesmo número', () => onBuscar(['rua', 'numero'], [f.endereco.nome.slice(0, f.endereco.nome.lastIndexOf(',')), f.endereco.nome.slice(f.endereco.nome.lastIndexOf(',') + 2)])],
-    f.filiais && ['Mais unidades em Indaial', nome(f.filiais.r), n(f.filiais.n) + ' com a matriz e as filiais', () => onBuscar('cnpj', f.filiais.r.item[0][0])],
-    f.maisAtividades && ['Mais atividades registradas', nome(f.maisAtividades.r), n(f.maisAtividades.n) + ' atividades', () => onAbrir(f.maisAtividades.r)],
-    f.maisSocios && ['Mais sócios', nome(f.maisSocios.r), n(f.maisSocios.n) + ' sócios', () => onAbrir(f.maisSocios.r)],
-    f.ano && ['Ano em que mais abriram', f.ano.ano, n(f.ano.n) + ' das que seguem ativas', () => onBuscar('abertura', '/' + f.ano.ano)],
-    ['Abertas nos últimos 12 meses', n(f.abertas), 'e que seguem ativas'],
-    !st.meta?.so_ativas && ['Fechadas nos últimos 12 meses', n(f.fechadas), 'baixadas na Receita'],
-    ['MEI', n(f.mei), pc(f.mei), () => onBuscar('mei', 'Sim')],
-    ['Optantes pelo Simples', n(f.simples), pc(f.simples), () => onBuscar('simples', 'Sim')],
-  ].filter(Boolean);
-  const Lista = ({ titulo, itens }) => html`<section><h4>${titulo}</h4><ol>${itens.map(([t, v, ir]) => html`<li><button type="button" class="link-btn" onClick=${ir}>${t}</button><small>${v}</small></li>`)}</ol></section>`;
-  return html`<section class="vs-emp-fatos"><h3>Fatos sobre as empresas ativas</h3><p class="note">Contas feitas com os dados da Receita de ${mesBR(st.meta?.mes)}. O capital social é o declarado pela própria empresa. Clique para ver.</p>
-    ${Object.keys(st.risco || {}).length ? html`<div class="vs-emp-niveis">${[...NIVEIS_RISCO, ''].map((x) => html`<button type="button" onClick=${() => onBuscar('risco', NOME_RISCO[x])}><span class=${'vs-risco ' + (x || 'nada')}>${NOME_RISCO[x]}</span> <b>${n(f.risco[x])}</b></button>`)}</div>` : ''}
-    <div class="vs-emp-cartoes">${cartoes.map(([t, v, s, ir]) => { const d = html`<small>${t}</small><b>${v}</b><small>${s}</small>`; return ir ? html`<button type="button" onClick=${ir}>${d}</button>` : html`<div>${d}</div>`; })}</div>
-    <div class="vs-emp-listas"><${Lista} titulo="Atividades com mais empresas" itens=${f.atividades.map((x) => [x.nome, n(x.n), () => onBuscar('atividade', x.codigo)])} />
-      <${Lista} titulo="Bairros com mais empresas" itens=${f.bairros.map((x) => [x.nome, n(x.n), () => onBuscar('bairro', x.nome)])} />
-      <${Lista} titulo="Maiores capitais sociais" itens=${f.capitais.map((x) => [nome(x.r), x.valor, () => onAbrir(x.r)])} /></div></section>`;
 }
 
 export function Empresas() {

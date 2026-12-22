@@ -1,7 +1,7 @@
 /* Dados da aba Empresas para todo o app: a lista guardada (uma cópia por aparelho), o grau de risco das atividades (a tabela da aba Arquivos),
    a ficha da empresa e o campo que sugere empresas na Agenda e nos Retornos. A busca na Receita fica em empresas.js. */
 import { html, useState, useEffect, useRef, S, q, tentar, msgErro, Janela, LinkMapa } from './base.js?v=9';
-import { preparar, procurar, ficha, enderecoDe, atividadesDe, bonito, lerRisco, sugerir, candidatas, mesBR, NOME_RISCO } from './empresas-regras.js?v=4';
+import { preparar, procurar, ficha, enderecoDe, atividadesDe, bonito, lerRisco, sugerir, candidatas, mesBR, NOME_RISCO } from './empresas-regras.js?v=5';
 
 /* ---------- compactar e guardar ---------- */
 export const comprimir = async (base) => new Uint8Array(await new Response(new Blob([JSON.stringify(base)]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer());
