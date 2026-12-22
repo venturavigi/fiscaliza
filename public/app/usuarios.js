@@ -1,5 +1,6 @@
 /* Aba Configurações (só Administrativo, Coordenação e Administrador): pessoas, senhas, equipes e histórico (só Administrador). As ruas ficam na aba Ruas. */
-import { html, useState, useEffect, S, q, tentar, confirmar, useDados, carregarBase, Janela, Campo, NIVEIS, podeModerar, quandoBR, dataBR, toast, msgErro, funcao, ICONES_EQUIPE, IconeEquipe, sugerirIcone, pessoasVisiveis } from './base.js?v=8';
+import { html, useState, useEffect, useRef, S, avisar, q, tentar, confirmar, useDados, carregarBase, Janela, Campo, NIVEIS, podeModerar, quandoBR, dataBR, toast, msgErro, funcao, pessoasVisiveis } from './base.js?v=8';
+import { GRUPOS_ICONES, ICONES_EQUIPE, IconeEquipe, sugerirIcone } from './icones-equipe.js?v=1';
 import { sugerirUsuario } from './regras.js?v=4';
 import { useRegistrosBackup, Situacao, PastaDoBackup } from './backup.js?v=3';
 
@@ -146,7 +147,6 @@ function Pessoas() {
       <p class="note">As contas são criadas aqui. Toda conta nova e todo reset usam a senha ${SENHA_PADRAO}, e a pessoa troca no primeiro acesso.
         Com "Aniversário" marcado (vem marcado em toda conta nova), o app posta um informe para todos no dia do aniversário da pessoa (só o dia e o mês), usando a data de nascimento que ela preencheu no Meu perfil. É o único informe que o app posta sozinho.</p>
     </div>
-    <${HorariosBackup} />
     ${nova ? html`<${NovaPessoa} onFechar=${() => setNova(false)} />` : ''}
     ${excluir ? html`<${ExcluirConta} p=${excluir} onFechar=${() => setExcluir(null)} onDesativar=${() => { setExcluir(null); desativar(excluir); }} />` : ''}
   </div>`;
@@ -195,53 +195,129 @@ function HorariosBackup() {
   </div>`;
 }
 
+const iniciais = (n) => { const p = String(n || '?').trim().split(/\s+/); return (p[0][0] + (p.length > 1 ? p[p.length - 1][0] : '')).toUpperCase(); };
+const esperarTela = () => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
+const COR_SEM_EQUIPE = '#94a3b8';
+
+/* Segurar e arrastar uma pessoa: o cartão dela sai do lugar e acompanha o mouse (ou o dedo, segurando um instante) até ser solto.
+   aoSoltar(pessoa, equipeId) devolve true quando a pessoa mudou de equipe; se não mudou, o cartão volta para o lugar de onde saiu. */
+function useArrastar(aoSoltar) {
+  const quadro = useRef(null), cartao = useRef(null), g = useRef(null), soltarRef = useRef(null);
+  const [arr, setArr] = useState(null), [sobre, setSobre] = useState(undefined), [chegou, setChegou] = useState(null);
+  soltarRef.current = aoSoltar;
+  const posicionar = (d, extra = 'rotate(2.5deg) scale(1.04)') => { if (cartao.current) cartao.current.style.transform = `translate(${d.x - d.dx}px,${d.y - d.dy}px) ${extra}`; };
+  useEffect(() => {
+    const alvoEm = (x, y) => { const el = document.elementFromPoint(x, y)?.closest('[data-equipe]'); return el && quadro.current?.contains(el) ? (el.dataset.equipe || null) : undefined; };
+    const comecar = () => {
+      const d = g.current; if (!d || d.ativo) return;
+      d.ativo = true; document.body.classList.add('vs-arrastando');
+      setChegou(null); setArr({ p: d.p, w: d.w, cor: d.cor, origem: d.p.equipe_id || null });
+      const rolar = () => { // perto da borda da tela, a página rola sozinha
+        if (g.current !== d || d.fim) return;
+        const v = d.y < 70 ? -10 : d.y > innerHeight - 70 ? 10 : 0;
+        if (v) { scrollBy(0, v); setSobre(alvoEm(d.x, d.y)); }
+        posicionar(d); requestAnimationFrame(rolar);
+      };
+      requestAnimationFrame(rolar);
+    };
+    const limpar = () => { clearTimeout(g.current?.t); g.current = null; document.body.classList.remove('vs-arrastando'); setArr(null); setSobre(undefined); };
+    const terminar = async (cancelar) => {
+      const d = g.current; if (!d || d.fim) return;
+      if (!d.ativo) { limpar(); return; }
+      d.fim = true;
+      const eq = cancelar ? undefined : alvoEm(d.x, d.y);
+      const mudou = eq !== undefined && soltarRef.current(d.p, eq);
+      setSobre(undefined);
+      await esperarTela();
+      // O cartão desliza até o lugar da pessoa na lista (a nova ou a de antes).
+      const r = quadro.current?.querySelector(`[data-pessoa="${d.p.id}"]`)?.getBoundingClientRect();
+      if (r && cartao.current && !matchMedia('(prefers-reduced-motion:reduce)').matches) {
+        cartao.current.style.transition = 'transform .24s cubic-bezier(.2,.8,.2,1)';
+        cartao.current.style.transform = `translate(${r.left}px,${r.top}px)`;
+        await new Promise((ok) => setTimeout(ok, 240));
+      }
+      limpar();
+      if (mudou) setChegou(d.p.id);
+    };
+    const mover = (e) => {
+      const d = g.current; if (!d || d.fim || e.pointerId !== d.id) return;
+      const longe = Math.hypot(e.clientX - d.x0, e.clientY - d.y0);
+      d.x = e.clientX; d.y = e.clientY;
+      if (!d.ativo) { if (d.toque) { if (longe > 10) limpar(); return; } if (longe < 5) return; comecar(); }
+      posicionar(d); setSobre(alvoEm(d.x, d.y));
+    };
+    const soltou = (e) => { if (e.pointerId === g.current?.id) terminar(false); };
+    const cancelou = (e) => { if (e.pointerId === g.current?.id) terminar(true); };
+    const tecla = (e) => { if (e.key === 'Escape' && g.current?.ativo) terminar(true); };
+    const segurar = (e) => { if (g.current?.ativo) e.preventDefault(); }; // no celular, a página não rola nem abre menu enquanto arrasta
+    const menu = (e) => { if (g.current?.toque) e.preventDefault(); };
+    const el = quadro.current;
+    addEventListener('pointermove', mover); addEventListener('pointerup', soltou); addEventListener('pointercancel', cancelou); addEventListener('keydown', tecla);
+    el.addEventListener('touchmove', segurar, { passive: false }); el.addEventListener('contextmenu', menu);
+    quadro.comecar = comecar;
+    return () => {
+      removeEventListener('pointermove', mover); removeEventListener('pointerup', soltou); removeEventListener('pointercancel', cancelou); removeEventListener('keydown', tecla);
+      el.removeEventListener('touchmove', segurar); el.removeEventListener('contextmenu', menu);
+      clearTimeout(g.current?.t); g.current = null; document.body.classList.remove('vs-arrastando');
+    };
+  }, []);
+  const pegar = (p, cor) => (e) => {
+    if (e.button || g.current) return;
+    const r = e.currentTarget.getBoundingClientRect(), toque = e.pointerType === 'touch';
+    if (toque) e.target.releasePointerCapture?.(e.pointerId);
+    g.current = { p, cor, id: e.pointerId, toque, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, dx: e.clientX - r.left, dy: e.clientY - r.top, w: r.width };
+    if (toque) g.current.t = setTimeout(quadro.comecar, 260);
+  };
+  const refCartao = (el) => { cartao.current = el; if (el && g.current && !g.current.fim) posicionar(g.current); };
+  return { quadro, refCartao, arr, sobre, chegou, pegar };
+}
+
 function Equipes() {
   const [form, setForm] = useState(null);
-  const sem = pessoasVisiveis().filter((p) => p.ativo && p.nivel === 'fiscal' && !p.equipe_id);
-  // Arrastar uma pessoa para outra equipe (ou para "Sem equipe") muda a equipe dela.
-  const [arrastando, setArrastando] = useState(null), [sobre, setSobre] = useState(undefined);
   const souAdmin = S.perfil?.nivel === 'administrador';
-  const podeMover = (p) => p && (souAdmin || p.nivel !== 'administrador');
-  const soltar = async (ev, equipeId) => {
-    ev.preventDefault(); setSobre(undefined);
-    const p = S.pessoas.find((x) => x.id === (ev.dataTransfer.getData('text/x-pessoa') || arrastando));
-    setArrastando(null);
-    if (!podeMover(p) || (p.equipe_id || null) === equipeId) return;
-    const nomeEq = equipeId ? S.equipes.find((e) => e.id === equipeId)?.nome : '';
+  const podeMover = (p) => souAdmin || p.nivel !== 'administrador';
+  const gravar = async (p, equipeId) => {
+    const nomeEq = S.equipes.find((e) => e.id === equipeId)?.nome;
     await tentar(() => q(S.sb.from('perfis').update({ equipe_id: equipeId }).eq('id', p.id)), `${p.nome || p.usuario} ${equipeId ? 'agora está na equipe ' + nomeEq : 'ficou sem equipe'}.`).catch(() => {});
-    await carregarBase();
+    await carregarBase(); // se a gravação falhou, a pessoa volta para a equipe de antes
   };
-  const alvo = (equipeId) => ({
-    onDragOver: (ev) => { if (!arrastando) return; ev.preventDefault(); ev.dataTransfer.dropEffect = 'move'; if (sobre !== equipeId) setSobre(equipeId); },
-    onDragLeave: (ev) => { if (!ev.currentTarget.contains(ev.relatedTarget)) setSobre(undefined); },
-    onDrop: (ev) => soltar(ev, equipeId),
+  const { quadro, refCartao, arr, sobre, chegou, pegar } = useArrastar((p, equipeId) => {
+    if ((p.equipe_id || null) === equipeId) return false;
+    S.pessoas = S.pessoas.map((x) => (x.id === p.id ? { ...x, equipe_id: equipeId } : x)); avisar(); // aparece na hora; o banco grava em seguida
+    gravar(p, equipeId);
+    return true;
   });
-  const item = (p, cor) => html`<li draggable=${podeMover(p) ? 'true' : 'false'} class=${'vs-arrastavel' + (arrastando === p.id ? ' arrastando' : '')}
-      title="Segure e arraste para outra equipe"
-      onDragStart=${(ev) => { ev.dataTransfer.setData('text/x-pessoa', p.id); ev.dataTransfer.effectAllowed = 'move'; setArrastando(p.id); }}
-      onDragEnd=${() => { setArrastando(null); setSobre(undefined); }}>
-    <span class="vs-ini" style=${'background:' + cor}>${(p.nome || '?')[0].toUpperCase()}</span>
-    <span>${p.nome || p.usuario}</span><small class="muted">${NIVEIS[p.nivel]}</small></li>`;
-  const semEquipe = pessoasVisiveis().filter((p) => !p.equipe_id && p.ativo && p.nivel !== 'pendente');
+  const miolo = (p) => html`<span class="vs-ini">${iniciais(p.nome || p.usuario)}</span>
+    <span class="vs-membro-txt"><b>${p.nome || p.usuario}</b><small>${NIVEIS[p.nivel]}</small></span>
+    ${podeMover(p) ? html`<svg class="vs-pega" viewBox="0 0 10 16" width="10" height="16" aria-hidden="true"><path d="M2 2h.01M8 2h.01M2 8h.01M8 8h.01M2 14h.01M8 14h.01" /></svg>` : ''}`;
+  const ativos = pessoasVisiveis().filter((p) => p.ativo && p.nivel !== 'pendente');
+  const coluna = (id, nome, cor, eq) => {
+    const membros = ativos.filter((p) => (p.equipe_id || null) === id);
+    const alvo = arr && arr.origem !== id, aqui = alvo && sobre === id;
+    return html`<section key=${id || 'sem'} data-equipe=${id || ''} aria-label=${nome} style=${'--tag:' + cor}
+        class=${'vs-equipe' + (eq ? '' : ' vs-sem-equipe') + (alvo ? ' alvo' : '') + (aqui ? ' soltar' : '')}>
+      <div class="vs-equipe-top"><b>${nome}</b><span>${membros.length} ${membros.length === 1 ? 'pessoa' : 'pessoas'}</span>
+        ${eq ? html`<button type="button" class="link-btn" onClick=${() => setForm(eq)}>Editar</button>` : ''}</div>
+      <ul>
+        ${membros.map((p) => html`<li key=${p.id} data-pessoa=${p.id} title=${podeMover(p) ? 'Segure e arraste para outra equipe' : ''}
+          class=${'vs-membro' + (podeMover(p) ? ' movel' : '') + (arr?.p.id === p.id ? ' vaga' : '') + (chegou === p.id ? ' chegou' : '')}
+          onPointerDown=${podeMover(p) ? pegar(p, cor) : null}>${miolo(p)}</li>`)}
+        ${aqui ? html`<li key="solte" class="vs-solte">Solte para mudar para ${eq ? nome : '"Sem equipe"'}</li>`
+          : !membros.length ? html`<li key="vazio" class="vs-vazia">${arr ? 'Arraste até aqui' : eq ? 'Ninguém ainda. Arraste alguém para cá.' : 'Todos estão em uma equipe.'}</li>` : ''}
+      </ul>
+    </section>`;
+  };
+  const fiscaisSem = ativos.filter((p) => p.nivel === 'fiscal' && !p.equipe_id);
   return html`<div class="panel">
-    <div class="vs-cab"><div><h2>Equipes</h2><p class="note">Áreas de atuação. Cada Fiscal fica em uma equipe; quem vê todas as equipes pode estar em uma ou em nenhuma.
-      Para mudar alguém de equipe, segure o nome com o mouse e arraste para a outra equipe.</p></div>
+    <div class="vs-cab"><div><h2>Equipes</h2><p class="note">Para mudar alguém de equipe, segure o cartão da pessoa e arraste até a outra equipe.
+      Cada Fiscal fica em uma equipe; quem vê todas as equipes pode estar em uma ou em nenhuma.</p></div>
       <button class="primary" onClick=${() => setForm({})}>+ Nova equipe</button></div>
-    <div class="vs-equipes">
-      ${S.equipes.map((e) => {
-        const membros = pessoasVisiveis().filter((p) => p.equipe_id === e.id && p.ativo && p.nivel !== 'pendente');
-        return html`<div class=${'vs-equipe' + (sobre === e.id ? ' soltar' : '')} style=${'--tag:' + e.cor} ...${alvo(e.id)}>
-          <div class="vs-equipe-top"><b>${e.nome}</b><span>${membros.length} pessoa(s)</span>
-            <button class="link-btn" onClick=${() => setForm(e)}>Editar</button></div>
-          <ul>${membros.length ? membros.map((p) => item(p, e.cor)) : html`<li class="muted">Ninguém ainda.</li>`}</ul>
-        </div>`;
-      })}
-      <div class=${'vs-equipe vs-sem-equipe' + (sobre === null ? ' soltar' : '')} style="--tag:#94a3b8" ...${alvo(null)}>
-        <div class="vs-equipe-top"><b>Sem equipe</b><span>${semEquipe.length} pessoa(s)</span></div>
-        <ul>${semEquipe.length ? semEquipe.map((p) => item(p, '#94a3b8')) : html`<li class="muted">Ninguém.</li>`}</ul>
-      </div>
+    <div class=${'vs-equipes' + (arr ? ' movendo' : '')} ref=${quadro}>
+      ${S.equipes.map((e) => coluna(e.id, e.nome, e.cor, e))}
+      ${coluna(null, 'Sem equipe', COR_SEM_EQUIPE, null)}
     </div>
-    ${sem.length ? html`<p class="note red">Fiscais sem equipe: ${sem.map((p) => p.nome || p.usuario).join(', ')}.</p>` : ''}
+    ${arr ? html`<div class="vs-membro vs-cartao-solto" ref=${refCartao} aria-hidden="true" style=${`--tag:${arr.cor};width:${arr.w}px`}>${miolo(arr.p)}</div>` : ''}
+    ${fiscaisSem.length ? html`<p class="note red">Fiscais sem equipe: ${fiscaisSem.map((p) => p.nome || p.usuario).join(', ')}.</p>` : ''}
     ${form ? html`<${FormEquipe} e=${form} onFechar=${() => setForm(null)} />` : ''}
   </div>`;
 }
@@ -266,9 +342,12 @@ function FormEquipe({ e: eq, onFechar }) {
     <form class="vs-form" onSubmit=${salvar}>
       <${Campo} rotulo="Nome"><input value=${nome} required maxlength="60" onInput=${(e) => { setNome(e.target.value); if (!escolheu) setIcone(''); }} /><//>
       <div class="vs-campo"><span>Ícone${podeIcone ? '' : ' (só a Coordenação e o Administrador mudam)'}</span>
-        <div class="vs-icones" role="radiogroup" aria-label="Ícone da equipe" style=${'--tag:' + cor}>
-          ${Object.entries(ICONES_EQUIPE).map(([k, [rot]]) => html`<button type="button" role="radio" aria-checked=${ic === k} class=${ic === k ? 'ativo' : ''} title=${rot} aria-label=${rot}
-            disabled=${!podeIcone} onClick=${() => { setIcone(k); setEscolheu(true); }}><${IconeEquipe} icone=${k} tamanho="22" /></button>`)}
+        <p class="vs-icone-atual" style=${'--tag:' + cor}><span><${IconeEquipe} icone=${ic} tamanho="26" /></span><b>${(ICONES_EQUIPE[ic] || ICONES_EQUIPE.grupo)[0]}</b></p>
+        <div class="vs-icones-grupos" role="radiogroup" aria-label="Ícone da equipe" style=${'--tag:' + cor}>
+          ${GRUPOS_ICONES.map(([grupo, icones]) => html`<div><small>${grupo}</small><div class="vs-icones">
+            ${Object.entries(icones).map(([k, [rot]]) => html`<button type="button" role="radio" aria-checked=${ic === k} class=${ic === k ? 'ativo' : ''} title=${rot} aria-label=${rot}
+              disabled=${!podeIcone} onClick=${() => { setIcone(k); setEscolheu(true); }}><${IconeEquipe} icone=${k} tamanho="22" /></button>`)}
+          </div></div>`)}
         </div></div>
       <${Campo} rotulo="Cor na agenda"><input type="color" value=${cor} onInput=${(e) => setCor(e.target.value)} style="height:40px;padding:2px" /><//>
       <div class="vs-acoes">${eq.id && podeModerar() ? html`<button type="button" class="danger-btn esq" onClick=${apagar}>Apagar</button>` : ''}<button type="button" onClick=${onFechar}>Cancelar</button><button class="primary">Salvar</button></div>
@@ -293,5 +372,5 @@ function Historico() {
 }
 
 export function Usuarios() {
-  return html`<div><${Pessoas} /><${Equipes} />${S.perfil?.nivel === 'administrador' ? html`<${Historico} />` : ''}</div>`;
+  return html`<div><${Pessoas} /><${Equipes} /><${HorariosBackup} />${S.perfil?.nivel === 'administrador' ? html`<${Historico} />` : ''}</div>`;
 }
