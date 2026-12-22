@@ -76,12 +76,13 @@ const TABELAS = {
   mensagens: 'as mensagens', mensagem_leituras: 'as mensagens', dom_publicacoes: 'o Diário dos Municípios', doe_publicacoes: 'o Diário do Estado',
   doe_alertas: 'os alertas do Diário', doe_edicoes: 'as edições do Diário', enderecos: 'as ruas', endereco_numeros: 'os números das ruas',
   bairros: 'os bairros', atividades: 'o histórico', exclusoes: 'a lixeira', recibos: 'os recibos', preferencias: 'as preferências',
-  backup_registros: 'a situação do backup', legis_fontes: 'as fontes', legis_coletas: 'as coletas', avisos: 'os avisos',
+  backup_registros: 'a situação do backup', legis_fontes: 'as fontes', legis_coletas: 'as coletas', empresas_base: 'as empresas', avisos: 'os avisos',
 };
 const FUNCOES = {
   buscar_normas: 'Buscando nas normas', buscar_arquivos: 'Buscando nos arquivos', buscar_dom: 'Buscando no Diário dos Municípios',
   buscar_doe: 'Buscando no Diário do Estado', arquivos_iguais: 'Conferindo se o arquivo já existe', renomear_pasta: 'Renomeando a pasta',
   restaurar_exclusao: 'Restaurando', confirmar_exclusao: 'Confirmando a exclusão', osm_gravar: 'Gravando as ruas', osm_finalizar: 'Terminando as ruas',
+  empresas_gravar: 'Salvando as empresas', empresas_publicar: 'Salvando as empresas', empresas_ler: 'Carregando as empresas',
   aniversarios: 'Carregando os aniversários', postar_aniversarios: 'Postando os aniversários', dom_tipos: 'Carregando os tipos do Diário',
 };
 const ACOES = {

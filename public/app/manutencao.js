@@ -2,7 +2,7 @@
    #/manutencao (ajustes), /tabelas (INSS e IRRF da Folha), /saude (o que está funcionando) e /manual (o manual do dono, em public/manual/). */
 import { html, useState, useEffect, S, q, tentar, confirmar, msgErro, Campo, Janela, funcao, hojeISO, quandoBR, pessoasVisiveis } from './base.js?v=9';
 import { ajustes, gravarParte } from './ajustes.js?v=2';
-import { abasAjustadas, QUEM, AGENDA, MEIAS_HORAS, problemaNaAgenda, COR, CORES, corLegivel, TIPOS_CAMPO, MAX_CAMPOS, problemaNosCampos, lerNumero, comDeducao, problemaNaTabela } from './ajustes-regras.js?v=1';
+import { abasAjustadas, QUEM, AGENDA, MEIAS_HORAS, problemaNaAgenda, COR, CORES, corLegivel, TIPOS_CAMPO, MAX_CAMPOS, problemaNosCampos, lerNumero, comDeducao, problemaNaTabela } from './ajustes-regras.js?v=2';
 import { TIPOS_DOC } from './ler-arquivo.js?v=3';
 import { URL_TEMPO } from './tempo.js?v=1';
 
