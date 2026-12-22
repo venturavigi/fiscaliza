@@ -14,7 +14,7 @@ let noApp = instalado;
 try { if (instalado) sessionStorage.setItem('vs_no_app', '1'); else noApp = sessionStorage.getItem('vs_no_app') === '1'; } catch (e) { /* sem armazenamento */ }
 if (noApp) document.documentElement.classList.add('no-app');
 
-const REGRAS = import('/app/offline-regras.js?v=1');
+const REGRAS = import('/app/offline-regras.js?v=2');
 REGRAS.catch(() => {});
 const ESPERA_REDE = 9000, CADA = 5 * 60000;
 /* Tabelas guardadas inteiras (as grandes, com texto, têm cuidado próprio em copiarTudo). */

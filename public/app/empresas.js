@@ -2,18 +2,13 @@
    A busca roda no computador dele (empresas-busca.js, em segundo plano) e continua se ele trocar de aba do app. No fim o app mostra o tamanho e pergunta
    se salva no banco (compactado, supabase/empresas.sql) ou em .txt no computador. Durante a busca, o andamento vai para um .txt que a pessoa escolhe:
    se algo parar, a busca continua por ele. O campo "Inserir por arquivo" lê os dois tipos de .txt. Cada aparelho guarda uma cópia e só baixa de novo quando a base muda. */
-import { html, useState, useEffect, useMemo, useRef, S, q, toast, confirmar, msgErro, quandoBR, nomePessoa, Janela, LinkMapa, comProgresso } from './base.js?v=9';
-import { preparar, procurar, ficha, emTexto, soAtivas, contaAtivas, tamanho, mesBR, TODOS_ARQUIVOS, textoDoAndamento, lerAndamento, baseDoAndamento, conferirBase, MARCA_DADOS } from './empresas-regras.js?v=3';
+import { html, useState, useEffect, useMemo, useRef, S, q, toast, confirmar, msgErro, quandoBR, nomePessoa, comProgresso } from './base.js?v=9';
+import { procurar, procurarFino, CAMPOS_FINOS, NOME_RISCO, NIVEIS_RISCO, bonito, fatos, data, emTexto, soAtivas, contaAtivas, tamanho, mesBR, TODOS_ARQUIVOS, textoDoAndamento, lerAndamento, baseDoAndamento, conferirBase, MARCA_DADOS } from './empresas-regras.js?v=4';
+import { empresas, comprimir, abrir, base64, deBase64, copia, Ficha, mesDaReceita } from './empresas-dados.js?v=1';
 
 const LIMITE_BANCO = 500 * 1048576, PARTE = 524288;
 const administrador = () => S.perfil?.nivel === 'administrador';
 const n = (x) => Number(x).toLocaleString('pt-BR');
-
-/* ---------- compactar e guardar ---------- */
-const comprimir = async (base) => new Uint8Array(await new Response(new Blob([JSON.stringify(base)]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer());
-const abrir = async (bytes) => JSON.parse(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).text());
-function base64(b) { let s = ''; for (let i = 0; i < b.length; i += 32768) s += String.fromCharCode(...b.subarray(i, i + 32768)); return btoa(s); }
-const deBase64 = (t) => Uint8Array.from(atob(t), (c) => c.charCodeAt(0));
 
 async function gravar(base, bytes, soAs) {
   const versao = crypto.randomUUID(), partes = Math.ceil(bytes.length / PARTE);
@@ -26,33 +21,7 @@ async function gravar(base, bytes, soAs) {
     await q(S.sb.rpc('empresas_publicar', { p_versao: versao, p_mes: base.mes, p_total: base.itens.length, p_ativas: contaAtivas(base), p_so_ativas: soAs, p_bytes: bytes.length, p_partes: partes }));
   }, 'Salvando as empresas…');
   await copia('readwrite', (s) => s.put({ versao, bytes }, 'atual')).catch(() => {});
-}
-
-/* Cópia no aparelho (só dados públicos da Receita), para não gastar o tráfego do Supabase a cada visita. */
-function copia(modo, f) {
-  return new Promise((ok, erro) => {
-    const a = indexedDB.open('fiscaliza-empresas', 1);
-    a.onupgradeneeded = () => a.result.createObjectStore('base');
-    a.onerror = () => erro(a.error);
-    a.onsuccess = () => { const db = a.result, t = db.transaction('base', modo), r = f(t.objectStore('base')); t.oncomplete = () => { db.close(); ok(r.result); }; t.onerror = t.onabort = () => { db.close(); erro(t.error); }; };
-  });
-}
-async function carregar() {
-  const guardada = await copia('readonly', (s) => s.get('atual')).catch(() => null);
-  let meta;
-  try { meta = await q(S.sb.from('empresas_base').select('*').maybeSingle()); }
-  catch (e) { if (!guardada || /permiss/i.test(e.message)) throw e; return { meta: guardada.meta || null, base: await abrir(guardada.bytes), copia: true }; } // sem internet
-  if (!meta) return { meta: null, base: null };
-  if (guardada?.versao === meta.versao) { if (!guardada.meta) copia('readwrite', (s) => s.put({ ...guardada, meta }, 'atual')).catch(() => {}); return { meta, base: await abrir(guardada.bytes) }; }
-  const bytes = new Uint8Array(meta.bytes); let p = 0;
-  for (let i = 0; i < meta.partes; i++) {
-    const t = await q(S.sb.rpc('empresas_ler', { p_versao: meta.versao, p_n: i }));
-    if (!t) throw new Error('A base de empresas acabou de ser trocada. Abra a aba de novo.');
-    const b = deBase64(t); bytes.set(b, p); p += b.length;
-  }
-  const base = await abrir(bytes);
-  copia('readwrite', (s) => s.put({ versao: meta.versao, meta, bytes }, 'atual')).catch(() => {});
-  return { meta, base };
+  dispatchEvent(new Event('vs-empresas-mudou'));
 }
 
 /* ---------- a busca na Receita: fica fora da tela, para continuar em outra aba do app ---------- */
@@ -109,7 +78,7 @@ async function mostrarResultado(base) {
 /* Começa do zero (andamento vazio) ou continua: as partes que já estão no andamento não são baixadas de novo. */
 function comecar(andamento = null, arquivo = null) {
   descartar();
-  const w = new Worker(new URL('./empresas-busca.js?v=3', import.meta.url), { type: 'module' });
+  const w = new Worker(new URL('./empresas-busca.js?v=4', import.meta.url), { type: 'module' });
   addEventListener('beforeunload', segurar); document.addEventListener('visibilitychange', acordado); acordado(); emUso(); relogio = setInterval(emUso, 60000);
   const falhou = (erro) => { parar(); removeEventListener('beforeunload', segurar); mudar({ fase: 'erro', erro, w: null }); };
   w.onerror = () => falhou('A busca parou por um erro no navegador.');
@@ -208,25 +177,69 @@ function Resultado({ p, meta }) {
       <button type="button" class="primary" disabled=${ocupado || !cabe} onClick=${salvar}>${ocupado ? 'Salvando…' : 'Salvar no banco'}</button></div></div>`;
 }
 
-function Ficha({ r, codigos, onFechar }) {
-  return html`<${Janela} titulo=${r.nome} larga onFechar=${onFechar}>
-    ${ficha(r.item, codigos).map(([g, l]) => html`<section class="vs-emp-ficha"><h4>${g}</h4><dl>${l.map(([k, v]) => html`<div><dt>${k}</dt><dd>${k === 'Endereço' ? html`<${LinkMapa} endereco=${v} />` : v}</dd></div>`)}</dl></section>`)}
-  <//>`;
+const PRIMEIRAS = 25; // linhas mostradas antes do primeiro "Mostrar mais", para os fatos não ficarem longe demais
+
+/* Busca fina: cada linha procura só no campo escolhido; com mais de uma, todas precisam valer. */
+function BuscaFina({ cond, onTroca }) {
+  const mudarLinha = (i, o) => onTroca(cond.map((c, k) => (k === i ? { ...c, ...o } : c)));
+  return html`<div class="vs-emp-fina" role="group" aria-label="Busca fina">
+    ${cond.map((c, i) => { const f = CAMPOS_FINOS.find((x) => x.id === c.campo); return html`<div class="vs-emp-cond">
+      <select aria-label="Campo" value=${c.campo} onChange=${(e) => mudarLinha(i, { campo: e.target.value, valor: '' })}>${CAMPOS_FINOS.map((x) => html`<option value=${x.id} selected=${x.id === c.campo}>${x.nome}</option>`)}</select>
+      ${f.opcoes ? html`<select aria-label=${f.nome} value=${c.valor} onChange=${(e) => mudarLinha(i, { valor: e.target.value })}><option value="">Escolha…</option>${f.opcoes.map((o) => html`<option value=${o} selected=${o === c.valor}>${o}</option>`)}</select>`
+        : html`<input type="search" aria-label=${f.nome} placeholder="Procurar só neste campo" value=${c.valor} onInput=${(e) => mudarLinha(i, { valor: e.target.value })} />`}
+      ${cond.length > 1 ? html`<button type="button" class="link-btn" aria-label="Tirar este campo" onClick=${() => onTroca(cond.filter((_, k) => k !== i))}>✕</button>` : ''}</div>`; })}
+    ${cond.length < 6 ? html`<button type="button" class="link-btn" onClick=${() => onTroca([...cond, { campo: CAMPOS_FINOS.find((x) => !cond.some((c) => c.campo === x.id)).id, valor: '' }])}>+ Outro campo</button>` : ''}</div>`;
+}
+
+/* Fatos sobre as empresas ativas, abaixo da tabela. Clicar abre a empresa ou faz a busca. */
+function Fatos({ st, onAbrir, onBuscar }) {
+  const f = useMemo(() => fatos(st.lista, st.meta?.mes, st.base.codigos), [st.lista]);
+  if (!f.ativas) return null;
+  const pc = (x) => (x ? (x / f.ativas * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + '% das ativas' : ''), aberta = (r) => data(r.item[0][10]);
+  const nome = (r) => bonito(r.nome), i = f.atividades[0], b = f.bairros[0], c = f.capitais[0], rua = f.ruas[0];
+  const cartoes = [
+    i && ['Atividade com mais empresas', i.nome, n(i.n) + ' empresas', () => onBuscar('atividade', i.codigo)],
+    c && ['Maior capital social', nome(c.r), c.valor + ' declarados', () => onAbrir(c.r)],
+    f.antiga && ['Mais antiga em atividade', nome(f.antiga), 'Aberta em ' + aberta(f.antiga), () => onAbrir(f.antiga)],
+    f.nova && ['Mais nova', nome(f.nova), 'Aberta em ' + aberta(f.nova), () => onAbrir(f.nova)],
+    b && ['Bairro com mais empresas', b.nome, n(b.n) + ' empresas', () => onBuscar('bairro', b.nome)],
+    rua && ['Rua com mais empresas', rua.nome, n(rua.n) + ' empresas', () => onBuscar('rua', rua.nome)],
+    f.endereco && ['Endereço com mais empresas', f.endereco.nome, n(f.endereco.n) + ' empresas no mesmo número', () => onBuscar(['rua', 'numero'], [f.endereco.nome.slice(0, f.endereco.nome.lastIndexOf(',')), f.endereco.nome.slice(f.endereco.nome.lastIndexOf(',') + 2)])],
+    f.filiais && ['Mais unidades em Indaial', nome(f.filiais.r), n(f.filiais.n) + ' com a matriz e as filiais', () => onBuscar('cnpj', f.filiais.r.item[0][0])],
+    f.maisAtividades && ['Mais atividades registradas', nome(f.maisAtividades.r), n(f.maisAtividades.n) + ' atividades', () => onAbrir(f.maisAtividades.r)],
+    f.maisSocios && ['Mais sócios', nome(f.maisSocios.r), n(f.maisSocios.n) + ' sócios', () => onAbrir(f.maisSocios.r)],
+    f.ano && ['Ano em que mais abriram', f.ano.ano, n(f.ano.n) + ' das que seguem ativas', () => onBuscar('abertura', '/' + f.ano.ano)],
+    ['Abertas nos últimos 12 meses', n(f.abertas), 'e que seguem ativas'],
+    !st.meta?.so_ativas && ['Fechadas nos últimos 12 meses', n(f.fechadas), 'baixadas na Receita'],
+    ['MEI', n(f.mei), pc(f.mei), () => onBuscar('mei', 'Sim')],
+    ['Optantes pelo Simples', n(f.simples), pc(f.simples), () => onBuscar('simples', 'Sim')],
+  ].filter(Boolean);
+  const Lista = ({ titulo, itens }) => html`<section><h4>${titulo}</h4><ol>${itens.map(([t, v, ir]) => html`<li><button type="button" class="link-btn" onClick=${ir}>${t}</button><small>${v}</small></li>`)}</ol></section>`;
+  return html`<section class="vs-emp-fatos"><h3>Fatos sobre as empresas ativas</h3><p class="note">Contas feitas com os dados da Receita de ${mesBR(st.meta?.mes)}. O capital social é o declarado pela própria empresa. Clique para ver.</p>
+    ${Object.keys(st.risco || {}).length ? html`<div class="vs-emp-niveis">${[...NIVEIS_RISCO, ''].map((x) => html`<button type="button" onClick=${() => onBuscar('risco', NOME_RISCO[x])}><span class=${'vs-risco ' + (x || 'nada')}>${NOME_RISCO[x]}</span> <b>${n(f.risco[x])}</b></button>`)}</div>` : ''}
+    <div class="vs-emp-cartoes">${cartoes.map(([t, v, s, ir]) => { const d = html`<small>${t}</small><b>${v}</b><small>${s}</small>`; return ir ? html`<button type="button" onClick=${ir}>${d}</button>` : html`<div>${d}</div>`; })}</div>
+    <div class="vs-emp-listas"><${Lista} titulo="Atividades com mais empresas" itens=${f.atividades.map((x) => [x.nome, n(x.n), () => onBuscar('atividade', x.codigo)])} />
+      <${Lista} titulo="Bairros com mais empresas" itens=${f.bairros.map((x) => [x.nome, n(x.n), () => onBuscar('bairro', x.nome)])} />
+      <${Lista} titulo="Maiores capitais sociais" itens=${f.capitais.map((x) => [nome(x.r), x.valor, () => onAbrir(x.r)])} /></div></section>`;
 }
 
 export function Empresas() {
   const b = useBusca();
-  const [st, setSt] = useState({ carregando: true }), [busca, setBusca] = useState(''), [sit, setSit] = useState('ativas'), [limite, setLimite] = useState(100), [aberta, setAberta] = useState(null), campo = useRef(null);
+  const [st, setSt] = useState({ carregando: true }), [busca, setBusca] = useState(''), [sit, setSit] = useState('ativas'), [limite, setLimite] = useState(PRIMEIRAS), [aberta, setAberta] = useState(null), campo = useRef(null);
+  const [fina, setFina] = useState(false), [cond, setCond] = useState([{ campo: 'numero', valor: '' }]), [mesNovo, setMesNovo] = useState('');
   useEffect(() => {
     let vivo = true;
-    const f = () => carregar().then((d) => vivo && setSt((a) => (a.meta && a.meta.versao === d.meta?.versao ? a : { ...d, lista: d.base ? preparar(d.base) : [] })), (e) => vivo && setSt((a) => ({ ...a, carregando: false, erro: msgErro(e) })));
+    const f = () => empresas().then((d) => vivo && setSt(d), (e) => vivo && setSt((a) => ({ ...a, carregando: false, erro: msgErro(e) })));
     f(); if (administrador()) retomar().catch(() => {}); addEventListener('vs-mudou', f); return () => { vivo = false; removeEventListener('vs-mudou', f); };
   }, []);
-  const achadas = useMemo(() => procurar(st.lista || [], busca, sit), [st.lista, busca, sit]);
   const m = st.meta;
+  useEffect(() => { if (administrador() && m) mesDaReceita().then((x) => setMesNovo(x > m.mes ? x : ''), () => {}); }, [m?.versao]);
+  const achadas = useMemo(() => { const l = procurar(st.lista || [], busca, sit); return fina ? procurarFino(l, cond, st.base.codigos) : l; }, [st.lista, busca, sit, fina, cond]);
+  const buscarPor = (campo, valor) => { setBusca(''); setSit('ativas'); setFina(true); setCond([].concat(campo).map((c, i) => ({ campo: c, valor: [].concat(valor)[i] }))); setLimite(PRIMEIRAS); topo.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+  const topo = useRef(null);
   const apagar = async () => {
     if (!(await confirmar('Apagar do banco a lista de empresas de Indaial? Para ter de novo, será preciso repetir a busca na Receita.', { ok: 'Apagar', danger: true }))) return;
-    try { await q(S.sb.rpc('empresas_apagar')); await copia('readwrite', (s) => s.clear()).catch(() => {}); toast('Lista apagada do banco.'); dispatchEvent(new Event('vs-mudou')); } catch (e) { toast(msgErro(e)); }
+    try { await q(S.sb.rpc('empresas_apagar')); await copia('readwrite', (s) => s.clear()).catch(() => {}); toast('Lista apagada do banco.'); dispatchEvent(new Event('vs-empresas-mudou')); dispatchEvent(new Event('vs-mudou')); } catch (e) { toast(msgErro(e)); }
   };
   const comecarBusca = async () => {
     if (await confirmar('Buscar as empresas de Indaial na Receita Federal? Este computador vai ler cerca de 8 GB pela internet, o que pode levar de meia hora a algumas horas. ' + (podeGravar ? 'Na próxima janela, escolha onde guardar o .txt do andamento: se algo parar, a busca continua por ele. ' : '') + 'Nada vai para o banco sem você confirmar no fim. Evite fazer isso pela internet do celular.', { ok: 'Buscar' })) {
@@ -237,19 +250,25 @@ export function Empresas() {
     <div class="vs-cab"><div><h2>Empresas de Indaial</h2><p class="note">${m ? `${n(m.total)} empresas${m.so_ativas ? ' ativas' : ` (${n(m.ativas)} ativas)`}, dados da Receita Federal de ${mesBR(m.mes)}. Salvo por ${nomePessoa(m.criado_por)}, ${quandoBR(m.criado_em)}, ocupando ${tamanho(m.bytes)} no banco.` : 'Dados abertos do CNPJ, da Receita Federal.'}</p></div>
       ${administrador() && !b.fase ? html`<div class="vs-acoes">${m ? html`<button type="button" class="danger-btn" onClick=${apagar}>Apagar do banco</button>` : ''}
         <button type="button" class="primary vs-emp-buscar" onClick=${comecarBusca}>${m ? 'Buscar de novo na Receita' : 'Buscar na Receita'}</button></div>` : ''}</div>
+    ${mesNovo && !b.fase ? html`<p class="vs-emp-novo"><b>Há dados novos da Receita: ${mesBR(mesNovo)}.</b> A lista daqui é de ${mesBR(m.mes)}. Para atualizar, clique em "Buscar de novo na Receita", num computador.</p>` : ''}
     ${administrador() && !b.fase ? html`<div class="vs-emp-arquivo"><span><b>Inserir por arquivo</b> <small class="muted">O .txt do andamento de uma busca, para continuar, ou o .txt de uma lista pronta.</small></span>
       <button type="button" onClick=${() => escolherArquivo(campo.current)}>Escolher arquivo .txt</button>
       <input ref=${campo} type="file" accept=".txt,text/plain" hidden onChange=${(e) => { const f = e.target.files[0]; e.target.value = ''; if (f) abrirArquivo(f); }} /></div>` : ''}
     ${b.fase === 'buscando' ? html`<${Andamento} ...${b} />` : b.fase === 'pronto' ? html`<${Resultado} p=${b.pronto} meta=${m} />` : b.fase === 'erro' || b.fase === 'parada' ? html`<${Parada} b=${b} />` : ''}
     ${st.erro ? html`<p class="red">${st.erro}</p>` : st.carregando ? html`<p class="vs-vazio">Carregando…</p>` : !st.base ? html`<p class="vs-vazio">${administrador() ? 'Ainda não há empresas salvas. Clique em "Buscar na Receita".' : 'Ainda não há empresas salvas. O Administrador precisa fazer a busca.'}</p>` : html`
-      <div class="vs-ruas-busca"><input type="search" placeholder="Nome, CNPJ, rua, bairro, atividade, sócio…" aria-label="Procurar empresa" value=${busca} onInput=${(e) => { setBusca(e.target.value); setLimite(100); }} />
-        ${m?.so_ativas ? '' : html`<select aria-label="Situação" value=${sit} onChange=${(e) => { setSit(e.target.value); setLimite(100); }}><option value="ativas">Só ativas</option><option value="outras">Fechadas e outras</option><option value="">Todas</option></select>`}
+      <div class="vs-ruas-busca" ref=${topo}><input type="search" placeholder="Nome, CNPJ, rua, atividade…" aria-label="Procurar empresa" value=${busca} onInput=${(e) => { setBusca(e.target.value); setLimite(PRIMEIRAS); }} />
+        <button type="button" class=${fina ? 'ativo' : ''} aria-expanded=${fina} onClick=${() => setFina(!fina)} title="Procurar só num campo: número do endereço, CEP, sócio…">Busca fina</button>
+        ${m?.so_ativas ? '' : html`<select aria-label="Situação" value=${sit} onChange=${(e) => { setSit(e.target.value); setLimite(PRIMEIRAS); }}><option value="ativas">Só ativas</option><option value="outras">Fechadas e outras</option><option value="">Todas</option></select>`}
         <small class="muted">${n(achadas.length)} encontrada(s)</small></div>
-      ${achadas.length ? html`<div class="scroll" style="max-height:none"><table class="vs-tab vs-emp-tab"><thead><tr><th>Empresa</th><th>CNPJ</th><th>Atividade principal</th><th>Endereço</th><th>Situação</th></tr></thead>
+      ${fina ? html`<${BuscaFina} cond=${cond} onTroca=${(c) => { setCond(c); setLimite(PRIMEIRAS); }} />` : ''}
+      ${st.risco && !Object.keys(st.risco).length ? html`<p class="note">A tabela de grau de risco não foi achada na aba Arquivos. O nome do arquivo precisa ter a palavra "risco".</p>` : ''}
+      ${achadas.length ? html`<div class="scroll" style="max-height:none"><table class="vs-tab vs-emp-tab"><thead><tr><th>Empresa</th><th>CNPJ</th><th>Atividade principal</th><th>Endereço</th><th>Grau de risco</th><th>Situação</th></tr></thead>
         <tbody>${achadas.slice(0, limite).map((r) => html`<tr key=${r.id} tabindex="0" onClick=${() => setAberta(r)} onKeyDown=${(e) => { if (e.key === 'Enter') setAberta(r); }}>
           <td><b>${r.nome}</b>${r.razao && r.razao !== r.nome ? html`<br /><small class="muted">${r.razao}</small>` : ''}</td><td class="nb">${r.cnpj}</td><td>${r.atividade}</td><td>${r.endereco}${r.bairro ? html`<br /><small class="muted">${r.bairro}</small>` : ''}</td>
+          <td class="risco"><span class=${'vs-risco ' + (r.risco || 'nada')} title=${r.risco ? '' : 'Nenhuma atividade desta empresa está na tabela de grau de risco'}>${NOME_RISCO[r.risco]}</span></td>
           <td class=${r.ativa ? 'green' : 'red'}>${r.situacao}</td></tr>`)}</tbody></table></div>` : html`<p class="vs-vazio">Nada com essa busca.</p>`}
-      ${achadas.length > limite ? html`<p class="vs-mais"><button type="button" onClick=${() => setLimite(limite + 100)}>Mostrar mais 100</button></p>` : ''}`}
-    ${aberta ? html`<${Ficha} r=${aberta} codigos=${st.base.codigos} onFechar=${() => setAberta(null)} />` : ''}
+      ${achadas.length > limite ? html`<p class="vs-mais"><button type="button" onClick=${() => setLimite(limite + 100)}>Mostrar mais 100</button></p>` : ''}
+      <${Fatos} st=${st} onAbrir=${setAberta} onBuscar=${buscarPor} />`}
+    ${aberta ? html`<${Ficha} r=${aberta} codigos=${st.base.codigos} risco=${st.risco} onFechar=${() => setAberta(null)} />` : ''}
   </div>`;
 }

@@ -77,7 +77,7 @@ export function AvisoRede() {
 }
 
 const TIPOS = { incluir: 'Incluir', mudar: 'Mudar', apagar: 'Apagar' }, ONDE = { agendamentos: 'Agenda', retornos: 'Retornos' };
-const CAMPOS = { titulo: 'O quê', dia: 'Dia', hora: 'Horário', duracao_min: 'Duração (min)', equipes: 'Equipes', equipe_id: 'Equipe', endereco: 'Endereço', observacao: 'Observação', extras: 'Outros campos',
+const CAMPOS = { titulo: 'O quê', dia: 'Dia', hora: 'Horário', duracao_min: 'Duração (min)', equipes: 'Equipes', equipe_id: 'Equipe', endereco: 'Endereço', observacao: 'Observação', extras: 'Outros campos', cnpj: 'Empresa (CNPJ)',
   estabelecimento: 'Estabelecimento', data_vistoria: 'Data da vistoria', dias_retorno: 'Dias para retorno', concluido_em: 'Concluído em', em_contato: 'Em contato', fiscal_id: 'Fiscal' };
 function valor(k, v) {
   if (v == null || v === '' || (Array.isArray(v) && !v.length)) return 'vazio';
