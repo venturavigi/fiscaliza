@@ -1,4 +1,4 @@
-/* Aba Documentos RH: a pessoa escolhe o documento, confere os campos (já preenchidos com os dados dela) e baixa o PDF pronto.
+/* Aba Documentos: a pessoa escolhe o documento, confere os campos (já preenchidos com os dados dela) e baixa o PDF pronto.
    Os dados pessoais (CPF, endereço, cargo…) ficam na tabela dados_pessoais, que só a própria pessoa vê; a pessoa preenche em Meu perfil (perfil.js).
    O que a pessoa escrever num documento e ainda não estava nos dados dela é guardado para os próximos.
    Cada PDF gerado fica em "Meus documentos" (tabela rh_documentos, só a pessoa vê): baixar de novo, editar ou excluir.
@@ -9,7 +9,7 @@ import { IMAGENS, baixarPDF } from './rh-pdf.js?v=2';
 import { baixarDOCX } from './rh-docx.js?v=1';
 import { textoDoModelo, modeloDeTexto } from './rh-importar.js?v=2';
 import { lerArquivo, extensao } from './ler-arquivo.js?v=3';
-import { useMeusDados, guardarDados, mascara } from './perfil.js?v=4';
+import { useMeusDados, guardarDados, mascara } from './perfil.js?v=5';
 
 const tipoInput = (c) => (c.tipo === 'data' ? 'date' : c.tipo === 'hora' ? 'time' : c.tipo === 'numero' ? 'number' : 'text');
 const CABECALHOS = { saude: 'Secretaria de Saúde (com rodapé da Vigilância)', prefeitura: 'Prefeitura de Indaial (brasão)', nenhum: 'Sem cabeçalho' };
@@ -234,7 +234,7 @@ export function DocumentosRH() {
   const apagarModelo = async (m) => { if (await confirmar(`Apagar o modelo "${m.nome}"? Os documentos já gerados continuam em Meus documentos de cada pessoa.`, { ok: 'Apagar', danger: true })) await tentar(() => q(S.sb.from('rh_modelos').delete().eq('id', m.id)), 'Modelo apagado.').catch(() => {}); };
   return html`<div>
     <div class="panel">
-      <div class="vs-cab"><div><h2>Documentos RH</h2><p class="note">Escolha o documento. O app preenche com os seus dados e gera o PDF com o cabeçalho oficial, pronto para assinar.</p></div>
+      <div class="vs-cab"><div><h2>Documentos</h2><p class="note">Escolha o documento. O app preenche com os seus dados e gera o PDF com o cabeçalho oficial, pronto para assinar.</p></div>
         ${veTudo() ? html`<button class="primary" onClick=${() => setImportar({})}>+ Novo modelo a partir de arquivo</button>` : ''}</div>
       <div class="vs-rh-lista">${modelos.map((m) => html`<div class="vs-rh-card-caixa">
         <button type="button" class="vs-rh-card" onClick=${() => setAberto({ modelo: m })}>

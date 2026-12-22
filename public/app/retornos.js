@@ -5,6 +5,17 @@ import { situacao, ordenarRetornos, lerPlanilha } from './regras.js?v=4';
 
 const mudou = () => dispatchEvent(new Event('vs-retornos-mudou'));
 
+/* Apaga um retorno, depois de confirmar. Devolve true quando apagou. */
+async function apagarRetorno(r) {
+  if (!(await confirmar('Apagar o retorno de "' + r.estabelecimento + '"? Ele some para todos; o Administrador ainda pode restaurar.', { ok: 'Apagar', danger: true }))) return false;
+  await tentar(() => q(S.sb.from('retornos').delete().eq('id', r.id)), 'Retorno apagado.'); mudou(); return true;
+}
+/* Conteúdo de uma célula em até 2 linhas, para todas as linhas da tabela terem a mesma altura; parar o mouse mostra o texto inteiro. */
+const Cel = ({ t, children }) => html`<div class="vs-ret-cel" title=${t || null}>${children ?? t}</div>`;
+
+/* X pequeno para apagar a linha: aparece ao passar o mouse nela; no celular, que não tem mouse, fica sempre visível. */
+const BotaoX = ({ rotulo, onClick }) => html`<button type="button" class="vs-ret-x" title=${rotulo} aria-label=${rotulo} onClick=${onClick}>✕</button>`;
+
 function Fiscais({ equipeId, valor, onTroca }) {
   const lista = pessoasVisiveis().filter((p) => p.ativo && p.nivel !== 'pendente' && (!equipeId || p.equipe_id === equipeId || p.nivel !== 'fiscal'));
   return html`<select value=${valor || ''} onChange=${(e) => onTroca(e.target.value || null)}>
@@ -25,10 +36,7 @@ function FormRetorno({ r, onFechar }) {
     await tentar(() => q(r.id ? S.sb.from('retornos').update(d).eq('id', r.id) : S.sb.from('retornos').insert(d)), 'Retorno salvo.');
     mudou(); onFechar();
   };
-  const apagar = async () => {
-    if (!(await confirmar('Apagar o retorno de "' + r.estabelecimento + '"? Ele some para todos; o Administrador ainda pode restaurar.', { ok: 'Apagar', danger: true }))) return;
-    await tentar(() => q(S.sb.from('retornos').delete().eq('id', r.id)), 'Retorno apagado.'); mudou(); onFechar();
-  };
+  const apagar = async () => { if (await apagarRetorno(r)) onFechar(); };
   return html`<${Janela} titulo=${r.id ? 'Retorno' : 'Novo retorno'} onFechar=${onFechar}>
     <form class="vs-form" onSubmit=${salvar}>
       <${Campo} rotulo="Estabelecimento"><input value=${f.estabelecimento} maxlength="200" required autofocus onInput=${(e) => set({ ...f, estabelecimento: e.target.value })} /><//>
@@ -143,11 +151,11 @@ function Historico({ eq, busca, onAbrir }) {
         ${!dados ? html`<tr><td colspan="9" class="vs-vazio">Carregando…</td></tr>` : !lista.length ? html`<tr><td colspan="9" class="vs-vazio">Nenhum retorno concluído${busca ? ' com essa busca' : ''}.</td></tr>` : ''}
         ${lista.slice(0, limite).map((r) => html`<tr class=${'feito clicavel' + (sel.has(r.id) ? ' marcado' : '')} onClick=${(e) => { if (!e.target.closest('a,button,input')) onAbrir(r); }}>
           <td class="sel"><input type="checkbox" checked=${sel.has(r.id)} onChange=${(e) => marcar(r.id, e.target.checked)} /></td>
-          <td class="est">${r.estabelecimento}</td><td class="end"><${LinkMapa} endereco=${r.endereco} /></td>
+          <td class="est"><${Cel} t=${r.estabelecimento} /></td><td class="end"><${Cel} t=${r.endereco}><${LinkMapa} endereco=${r.endereco} /><//></td>
           <td class="c">${dataBR(r.data_vistoria)}</td><td class="c">${dataBR(r.data_retorno)}</td><td class="c">${dataBR(r.concluido_em)}</td>
-          <td><${Etiqueta} equipeId=${r.equipe_id} />${r.fiscal_id ? html`<br /><small>${nomePessoa(r.fiscal_id)}</small>` : ''}</td>
-          <td class="obs"><div class="vs-obs" title=${r.observacao}>${r.observacao}</div></td>
-          <td class="acoes"><button onClick=${() => reabrir(r)}>Reabrir</button> <button class="danger-btn" onClick=${() => apagar([r.id])}>Excluir</button></td>
+          <td class="eq"><${Etiqueta} equipeId=${r.equipe_id} />${r.fiscal_id ? html`<br /><small>${nomePessoa(r.fiscal_id)}</small>` : ''}</td>
+          <td class="obs"><${Cel} t=${r.observacao} /></td>
+          <td class="acoes"><button onClick=${() => reabrir(r)}>Reabrir</button> <${BotaoX} rotulo=${'Excluir do histórico ' + r.estabelecimento} onClick=${() => apagar([r.id])} /></td>
         </tr>`)}
       </tbody></table></div>
     ${lista.length > limite ? html`<p><button type="button" onClick=${() => setLimite(limite + 300)}>Mostrar mais (${lista.length - limite} restantes)</button></p>` : ''}
@@ -192,13 +200,13 @@ export function Retornos() {
           ${!dados ? html`<tr><td colspan="9" class="vs-vazio">Carregando…</td></tr>` : !lista.length ? html`<tr><td colspan="9" class="vs-vazio">Nenhum retorno${busca ? ' com essa busca' : ''}.</td></tr>` : ''}
           ${lista.map((r) => { const s = situacao(r, hoje); return html`<tr class=${(s.contato ? 'contato' : s.atraso ? 'atraso' : s.feito ? 'feito' : '') + ' clicavel'}
             onClick=${(e) => { if (!e.target.closest('a,button,select')) setForm(r); }} title="Clique para abrir">
-            <td class="est">${r.estabelecimento}${r.anterior_id ? html`<br /><small class="muted">novo prazo</small>` : ''}</td>
-            <td class="end"><${LinkMapa} endereco=${r.endereco} /></td><td class="c">${dataBR(r.data_vistoria)}</td><td class="c">${r.dias_retorno}</td><td class="c">${dataBR(r.data_retorno)}</td>
+            <td class="est"><div class=${r.anterior_id ? 'com-prazo' : ''}><${Cel} t=${r.estabelecimento} />${r.anterior_id ? html`<small class="muted">novo prazo</small>` : ''}</div></td>
+            <td class="end"><${Cel} t=${r.endereco}><${LinkMapa} endereco=${r.endereco} /><//></td><td class="c">${dataBR(r.data_vistoria)}</td><td class="c">${r.dias_retorno}</td><td class="c">${dataBR(r.data_retorno)}</td>
             <td>${s.atraso ? html`<select class="vs-estado" value=${r.em_contato ? 'contato' : 'atrasado'} onChange=${(e) => estado(r, e.target.value === 'contato')} title="Mudar a situação">
               <option value="atrasado">${'Atrasado há ' + s.dias + (s.dias === 1 ? ' dia' : ' dias')}</option><option value="contato">Em contato</option></select>` : s.texto}</td>
-            <td><${Etiqueta} equipeId=${r.equipe_id} />${r.fiscal_id ? html`<br /><small>${nomePessoa(r.fiscal_id)}</small>` : ''}</td>
-            <td class="obs"><div class="vs-obs" title=${r.observacao}>${r.observacao}</div></td>
-            <td class="acoes">${s.feito ? html`<button onClick=${() => reabrir(r)}>Reabrir</button>` : html`<button onClick=${() => setConcluir(r)}>Concluir</button>`}</td>
+            <td class="eq"><${Etiqueta} equipeId=${r.equipe_id} />${r.fiscal_id ? html`<br /><small>${nomePessoa(r.fiscal_id)}</small>` : ''}</td>
+            <td class="obs"><${Cel} t=${r.observacao} /></td>
+            <td class="acoes">${s.feito ? html`<button onClick=${() => reabrir(r)}>Reabrir</button>` : html`<button onClick=${() => setConcluir(r)}>Concluir</button>`} <${BotaoX} rotulo=${'Apagar o retorno de ' + r.estabelecimento} onClick=${() => apagarRetorno(r).catch(() => {})} /></td>
           </tr>`; })}
         </tbody></table></div>
       <${DiasExtra} />

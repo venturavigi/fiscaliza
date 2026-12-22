@@ -81,6 +81,19 @@ export function riscoDasLinhas(linhas) {
   };
 }
 
+/* Código CNAE da linha (7 números da subclasse) ou ''. Aceita a célula que é só o código, com ou sem pontuação
+   (5620-1/01, 5620101, 4721.1/02.00), e o código pontuado no meio do texto. */
+const RE_CEL_COD = /^\s*(\d{4})[.\-\s]?(\d)\s*[\/\-.\s]?\s*(\d{2})(?:\s*[.\-\s]\s*\d{2})?\s*$/;
+const RE_COD_TEXTO = /(?<![\d.\-\/])(\d{4})\s?[.\-]\s?(\d)\s?[\/\-]\s?(\d{2})(?:\.\d{2})?(?![\d\/\-])/;
+export function cnaeDaLinha(linha) {
+  const l = String(linha || '');
+  for (const c of celulas(l)) { const m = c.match(RE_CEL_COD); if (m) return m[1] + m[2] + m[3]; }
+  const m = l.match(RE_COD_TEXTO);
+  return m ? m[1] + m[2] + m[3] : '';
+}
+/* Página da atividade no site do IBGE (Concla). */
+export const linkIBGE = (cnae) => `https://concla.ibge.gov.br/busca-online-cnae.html?subclasse=${cnae}&tipo=cnae&versao=9&view=subclasse`;
+
 /* Sugestões enquanto a pessoa escreve um item (a partir de 3 letras): pedaços do próprio documento que contêm o que foi escrito.
    Em planilha (células separadas por " | ", ";" ou tabulação) sugere a célula achada, com o código CNAE da linha na frente
    quando ele está em outra célula. Sem repetir; até "max" sugestões. Devolve [{ texto, n }] (n = linha do documento). */

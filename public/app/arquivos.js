@@ -4,7 +4,7 @@
    Os arquivos de legislação ficam na aba Legislação (aba = 'legislacao'). */
 import { html, useState, useRef, useEffect, useMemo, S, q, tentar, confirmar, useDados, toast, msgErro, quandoBR, nomePessoa, souAutor, podeModerar, veTudo, Janela, Campo } from './base.js?v=8';
 import { lerArquivo, extensao } from './ler-arquivo.js?v=3';
-import { itensDaBusca, buscarItens, destacar, riscoDasLinhas, sugestoesDoItem } from './busca-itens.js?v=3';
+import { itensDaBusca, buscarItens, destacar, riscoDasLinhas, sugestoesDoItem, cnaeDaLinha, linkIBGE } from './busca-itens.js?v=4';
 import { Colinha } from './colinha.js?v=3';
 
 const LIMITE = 25 * 1024 * 1024, MAX_TEXTO = 200000;
@@ -253,6 +253,7 @@ function Visualizador({ a, onFechar, onBaixar }) {
 
   const linhas = useMemo(() => (texto ? texto.split('\n') : []), [texto]);
   const risco = useMemo(() => riscoDasLinhas(linhas), [linhas]);
+  const cnaes = useMemo(() => linhas.map(cnaeDaLinha), [linhas]);
   const resultados = useMemo(() => (feito && linhas.length ? buscarItens(linhas, itensDaBusca(feito)) : null), [feito, linhas]);
   useEffect(() => { if (texto && pedido.trim() && !feito) setFeito(pedido); }, [texto]);
   useEffect(() => {
@@ -301,6 +302,13 @@ function Visualizador({ a, onFechar, onBaixar }) {
     const t = resultados.map((r) => `${r.item.rotulo}\n` + (r.achados.length ? r.achados.map((x) => '   ' + x.linha).join('\n') : '   (nada encontrado)')).join('\n\n');
     try { await navigator.clipboard.writeText(t); toast('Resultado copiado. Cole onde quiser (Ctrl+V).'); } catch { toast('Não consegui copiar.'); }
   };
+  /* Documento inteiro: a linha com código CNAE abre a atividade no site do IBGE (sem abrir quando a pessoa só está selecionando texto). */
+  const abrirCnae = (e) => {
+    if (e.type === 'keydown' && e.key !== 'Enter') return;
+    const n = e.target.closest?.('[data-n]')?.dataset.n;
+    if (n == null || !cnaes[n] || (e.type === 'click' && String(getSelection() || ''))) return;
+    window.open(linkIBGE(cnaes[n]), '_blank', 'noopener');
+  };
   const verNoDoc = (n) => { setLinhaAlvo(n); setAba('doc'); };
   const achadas = resultados ? resultados.reduce((s, r) => s + r.achados.length, 0) : 0;
   const comAchado = resultados ? resultados.filter((r) => r.achados.length).length : 0;
@@ -344,9 +352,11 @@ function Visualizador({ a, onFechar, onBaixar }) {
               <small class="muted">linha ${x.n + 1}</small> ${destacar(x.linha, r.item).map((p) => (p.marca ? html`<mark>${p.t}</mark>` : p.t))}</button></li>`)}</ul>`
               : html`<p class="muted">Nada encontrado para este item.</p>`}
           </section>`)}`}
-      </div>` : html`<div class="vs-arq-doc" ref=${doc}>
+      </div>` : html`${cnaes.some(Boolean) ? html`<p class="note">Clique numa linha com código CNAE para abrir a atividade no site do IBGE.</p>` : ''}
+      <div class="vs-arq-doc" ref=${doc} onClick=${abrirCnae} onKeyDown=${abrirCnae}>
         ${linhas.map((l, n) => (l.startsWith('### ') ? html`<h4 key=${n} data-n=${n}>${l.slice(4)}</h4>`
-          : html`<div key=${n} data-n=${n} class=${n === linhaAlvo ? 'alvo' : ''}><small>${n + 1}</small>${l}</div>`))}
+          : html`<div key=${n} data-n=${n} class=${(n === linhaAlvo ? 'alvo' : '') + (cnaes[n] ? ' cnae' : '')} role=${cnaes[n] ? 'link' : null} tabindex=${cnaes[n] ? 0 : null}
+            title=${cnaes[n] ? 'Abrir a atividade ' + cnaes[n] + ' no site do IBGE' : null}><small>${n + 1}</small>${l}</div>`))}
       </div>`}`}
   </${Janela}>`;
 }
