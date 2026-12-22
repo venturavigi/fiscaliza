@@ -70,3 +70,40 @@ test('avisa INSS errado, hora extra a outro valor, líquido que não bate e mês
   assert.ok(has(/líquido do recibo é/), 'líquido');
   assert.ok(has(/Faltam folhas de nov\/2026/), 'mês faltando');
 });
+
+const folha = (comp, verbas, liq = 0) => ({ comp, tipo: 'Mensal', liq, items: Object.entries(verbas).map(([desc, x]) => ({ code: '', desc, ref: 0, v: x > 0 ? x : 0, d: x < 0 ? -x : 0 })) });
+
+test('o que mudou entre dois meses: efeito no líquido, verba que não veio e verba igual', () => {
+  const a = folha('2026-11', { SALARIO: 5000, SOBREAVISO: 640, IRRF: -200 }, 5440);
+  const b = folha('2026-12', { SALARIO: 5000, SOBREAVISO: 960, IRRF: -260, 'ESQUECIMENTO DE BATIDA': -36 }, 5664);
+  const c = F.liqChange(b, a);
+  assert.equal(c.diff, 224);
+  assert.equal(JSON.stringify(c.parts.map((p) => [p.name, p.antes, p.agora, p.d])),
+    '[["Sobreaviso",640,960,320],["Irrf",-200,-260,-60],["Esquecimento De Batida",null,-36,-36],["Salario",5000,5000,0]]'.replace('Irrf', 'IRRF'));
+  assert.equal(F.liqChange(b, null), null);
+});
+
+test('soma a mesma verba quando ela vem em duas linhas do recibo', () => {
+  const a = folha('2026-11', { SOBREAVISO: 100 }), b = folha('2026-12', { SOBREAVISO: 100 });
+  b.items.push({ code: '', desc: 'SOBREAVISO', ref: 0, v: 50, d: 0 });
+  assert.equal(F.liqChange(b, a).parts[0].agora, 150);
+});
+
+test('escolhe para os gráficos só as verbas que variam', () => {
+  const so = [480, 640, 320, 640, 800, 480, 640, 960, 320, 800, 640, 960];
+  const slips = so.map((x, k) => folha('2026-' + String(k + 1).padStart(2, '0'), {
+    SALARIO: k < 6 ? 5000 : 5200, // um reajuste só: não varia
+    SOBREAVISO: x, IRRF: -200 - x / 10,
+    ...(k % 3 === 0 ? { 'ESQUECIMENTO DE BATIDA': -18 } : {}),
+    ...(k === 4 ? { 'DIFERENCA SALARIAL': 900 } : {}), // veio uma vez só
+  }));
+  assert.equal(JSON.stringify(F.variaveis(slips)), '["sobreaviso","esquecimento de batida"]');
+});
+
+test('série de uma verba: mês sem recibo e mês em que ela não veio', () => {
+  const slips = [folha('2026-01', { SOBREAVISO: 100 }), folha('2026-03', { SALARIO: 1 }), folha('2026-04', { SOBREAVISO: 300 })];
+  const s = F.serie(slips, 'sobreaviso');
+  assert.equal(JSON.stringify(s.comps), '["2026-01","2026-02","2026-03","2026-04"]');
+  assert.equal(JSON.stringify(s.vals), '[100,null,0,300]');
+  assert.equal(JSON.stringify([s.meses, s.vieram, s.total]), '[3,2,400]');
+});
