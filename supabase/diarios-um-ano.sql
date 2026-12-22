@@ -29,76 +29,80 @@ language sql security definer set search_path = '' as $$ select public.limpar_di
 revoke all on function public.limpar_doe(int) from public, anon, authenticated;
 grant execute on function public.limpar_doe(int) to service_role;
 
+-- Busca exata: a frase digitada, com as palavras inteiras e na mesma ordem, sem sinônimos nem variações.
+-- Maiúsculas, acentos e pontuação não contam ("alvara sanitario" acha "Alvará Sanitário"). Cada publicação guarda o texto já assim.
+create or replace function public.texto_exato(t text) returns text
+language sql immutable parallel safe set search_path = '' as $$ select ' ' || btrim(regexp_replace(public.sem_acento(t), '[^a-z0-9]+', ' ', 'g')) || ' ' $$;
+revoke all on function public.texto_exato(text) from public, anon;
+grant execute on function public.texto_exato(text) to authenticated, service_role;
+alter table public.dom_publicacoes add column if not exists exato text
+  generated always as (public.texto_exato(titulo || ' ' || categoria || ' ' || resumo || ' ' || coalesce(texto, ''))) stored;
+alter table public.doe_publicacoes add column if not exists exato text
+  generated always as (public.texto_exato(coalesce(assunto, '') || ' ' || coalesce(categoria, '') || ' ' || coalesce(resumo, '') || ' ' || coalesce(texto, ''))) stored;
+
 -- Lista do Diário dos Municípios, uma parte por vez: as publicações logo depois de (depois_data, depois_id).
 -- A busca é montada só com os filtros usados, para o banco aproveitar os índices.
-create or replace function public.listar_dom(q text default null, de date default null, ate date default null, categorias text[] default null,
+create or replace function public.listar_dom(q text default null, categorias text[] default null,
                                              quem text default null, depois_data date default null, depois_id bigint default null, limite int default 51)
 returns table (id bigint, titulo text, categoria text, entidade text, data date, inicio text, original_url text, pdf_url text)
 language plpgsql stable set search_path = '' as $$
-declare tq tsquery; f text := '';
+declare frase text; f text := '';
 begin
   if btrim(coalesce(q, '')) <> '' then
-    tq := public.expandir_busca(q);
-    if tq is null then return; end if;
-    f := f || ' and p.busca @@ $1';
+    frase := public.texto_exato(q);
+    if btrim(frase) = '' then return; end if;
+    f := f || ' and position($1 in p.exato) > 0';
   end if;
-  if de is not null then f := f || ' and p.data >= $2'; end if;
-  if ate is not null then f := f || ' and p.data <= $3'; end if;
-  if cardinality(categorias) > 0 then f := f || ' and p.categoria = any($4)'; end if;
+  if cardinality(categorias) > 0 then f := f || ' and p.categoria = any($2)'; end if;
   -- "Quem publicou": o nome curto da tela (INDAPREV e Convênio de Trânsito têm outro nome no Diário).
   if quem = 'INDAPREV' then f := f || ' and p.entidade ilike ''INDAPREV%''';
   elsif quem = 'Convênio de Trânsito' then f := f || ' and p.entidade ilike ''Indaial''';
-  elsif quem <> '' then f := f || ' and p.entidade = $5'; end if;
-  if depois_data is not null and depois_id is not null then f := f || ' and (p.data, p.id) < ($6, $7)'; end if;
+  elsif quem <> '' then f := f || ' and p.entidade = $3'; end if;
+  if depois_data is not null and depois_id is not null then f := f || ' and (p.data, p.id) < ($4, $5)'; end if;
   return query execute 'select p.id, p.titulo, p.categoria, p.entidade, p.data, left(coalesce(nullif(p.texto, ''''), p.resumo), 700), p.original_url, p.pdf_url
-    from public.dom_publicacoes p where true' || f || ' order by p.data desc, p.id desc limit $8'
-    using tq, de, ate, categorias, quem, depois_data, depois_id, least(greatest(coalesce(limite, 51), 1), 201);
+    from public.dom_publicacoes p where true' || f || ' order by p.data desc, p.id desc limit $6'
+    using frase, categorias, quem, depois_data, depois_id, least(greatest(coalesce(limite, 51), 1), 201);
 end $$;
-revoke all on function public.listar_dom(text, date, date, text[], text, date, bigint, int) from public, anon;
-grant execute on function public.listar_dom(text, date, date, text[], text, date, bigint, int) to authenticated;
+revoke all on function public.listar_dom(text, text[], text, date, bigint, int) from public, anon;
+grant execute on function public.listar_dom(text, text[], text, date, bigint, int) to authenticated;
 
 -- A mesma coisa no Diário do Estado (o texto inteiro só vem quando alguém abre a publicação).
 create or replace function public.listar_doe(q text default null, termo text default null, depois_data date default null, depois_id bigint default null, limite int default 51)
 returns table (id bigint, edicao text, data date, categoria text, assunto text, resumo text, pdf_url text, extrato_url text)
 language plpgsql stable set search_path = '' as $$
-declare tq tsquery; f text := '';
+declare frase text; f text := '';
 begin
   if btrim(coalesce(q, '')) <> '' then
-    tq := public.expandir_busca(q);
-    if tq is null then return; end if;
-    f := f || ' and p.busca @@ $1';
+    frase := public.texto_exato(q);
+    if btrim(frase) = '' then return; end if;
+    f := f || ' and position($1 in p.exato) > 0';
   end if;
   if termo <> '' then f := f || ' and p.termos @> array[$2]'; end if;
   if depois_data is not null and depois_id is not null then f := f || ' and (p.data, p.id) < ($3, $4)'; end if;
   return query execute 'select p.id, p.edicao, p.data, p.categoria, p.assunto, left(p.resumo, 700), p.pdf_url, p.extrato_url
     from public.doe_publicacoes p where true' || f || ' order by p.data desc, p.id desc limit $5'
-    using tq, termo, depois_data, depois_id, least(greatest(coalesce(limite, 51), 1), 201);
+    using frase, termo, depois_data, depois_id, least(greatest(coalesce(limite, 51), 1), 201);
 end $$;
 revoke all on function public.listar_doe(text, text, date, bigint, int) from public, anon;
 grant execute on function public.listar_doe(text, text, date, bigint, int) to authenticated;
 
--- Números do quadro de cima, contados no banco: a data mais nova, a mais antiga, o último dia com publicação antes de "dia"
--- e quantas publicações têm cada alerta da própria pessoa (as regras de acesso só mostram os dela).
-create or replace function public.dom_resumo(dia date default null) returns jsonb
+-- Quadro de cima: a hora da última atualização e quantas publicações têm cada alerta da própria pessoa (as regras de acesso
+-- só mostram os dela).
+create or replace function public.dom_resumo() returns jsonb
 language sql stable set search_path = '' as $$
   select jsonb_build_object(
-    'ultima', (select max(p.data) from public.dom_publicacoes p where p.data <= (now() at time zone 'America/Sao_Paulo')::date),
-    'primeira', (select min(p.data) from public.dom_publicacoes p),
-    'anterior', (select max(p.data) from public.dom_publicacoes p where p.data < dia),
-    'conferido', (select max(d.conferido_em) from public.dom_dias d),
-    'alertas', coalesce((select jsonb_object_agg(lower(a.termo), (select count(*) from public.dom_publicacoes p where p.termos @> array[a.termo])) from public.doe_alertas a), '{}'::jsonb))
+    'atualizado', (select max(d.conferido_em) from public.dom_dias d),
+    'alertas', coalesce((select jsonb_object_agg(lower(a.termo), (select count(*) from public.dom_publicacoes p where position(public.texto_exato(a.termo) in p.exato) > 0)) from public.doe_alertas a), '{}'::jsonb))
 $$;
 create or replace function public.doe_resumo() returns jsonb
 language sql stable set search_path = '' as $$
   select jsonb_build_object(
-    'primeira', (select min(p.data) from public.doe_publicacoes p),
-    'edicao', coalesce((select jsonb_build_object('numero', e.numero, 'data', e.data) from public.doe_edicoes e order by e.data desc limit 1),
-                       (select jsonb_build_object('numero', p.edicao, 'data', p.data) from public.doe_publicacoes p order by p.data desc limit 1)),
-    'coleta', (select max(c.quando) from public.legis_coletas c),
+    'atualizado', (select max(c.quando) from public.legis_coletas c),
+    'edicao', (select max(e.data) from public.doe_edicoes e),
     'alertas', coalesce((select jsonb_object_agg(lower(a.termo), (select count(*) from public.doe_publicacoes p where p.termos @> array[a.termo])) from public.doe_alertas a), '{}'::jsonb))
 $$;
-revoke all on function public.dom_resumo(date), public.doe_resumo() from public, anon;
-grant execute on function public.dom_resumo(date), public.doe_resumo() to authenticated;
+revoke all on function public.dom_resumo(), public.doe_resumo() from public, anon;
+grant execute on function public.dom_resumo(), public.doe_resumo() to authenticated;
 
 -- Os meses que já passaram vêm aos poucos, de madrugada (22h às 5h55), para não incomodar o site do Diário nem quem está usando.
 -- Quando o ano está completo, ou depois de 15 dias tentando, a tarefa se desliga sozinha.

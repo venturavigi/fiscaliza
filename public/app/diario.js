@@ -4,11 +4,12 @@
    - Diário do Estado: publicações do Diário Oficial de SC guardadas pela coleta. Abre mostrando só Indaial.
    Os dois guardam sempre o último ano. São milhares de publicações: a lista vem do banco em partes (50 e depois mais 100 por
    clique), só com o começo de cada texto; o texto inteiro é lido ao abrir a publicação.
-     Quadro de cima curto: alertas de palavras, cidade, última atualização, baixar o PDF de qualquer edição desde 03/10/2011
-     e abrir o site do Diário. Clicar numa publicação abre o documento inteiro. */
+     Também baixa o PDF de qualquer edição desde 03/10/2011. Clicar numa publicação abre o documento inteiro.
+   No quadro de cima das duas: a hora da última atualização ao lado do botão do site, a busca exata (a frase digitada) com os
+   filtros na mesma linha e, embaixo, os alertas de palavras. */
 export const PRIMEIRA_EDICAO = '2011-10-03';
 import { html, useState, useEffect, useRef, S, q, useDados, veTudo, toast, msgErro, dataBR, hojeISO, somaDias, Janela, quandoBR, nomePessoa, esc, souAutor, confirmar, tentar, CampoData } from './base.js?v=9';
-import { DIAS_GUARDADOS, separarParte, juntarPrimeira } from './diario-regras.js?v=1';
+import { DIAS_GUARDADOS, marcarFrases, separarParte, juntarPrimeira } from './diario-regras.js?v=1';
 import { IconeBaixar } from './icone-baixar.js?v=1';
 
 export const PADRAO = 'Indaial';
@@ -20,17 +21,13 @@ const funcao = async (body) => {
   return data;
 };
 
-/* Texto com as palavras procuradas marcadas (HTML seguro). */
-export function marcar(texto, palavras) {
-  const t = esc(texto);
-  const ps = palavras.filter((p) => p && p.length >= 3).map((p) => esc(p).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
-  return ps.length ? t.replace(new RegExp('(' + ps.join('|') + ')', 'gi'), '<mark>$1</mark>') : t;
-}
+/* Texto com as frases procuradas marcadas (HTML seguro). */
+export const marcar = (texto, frases) => marcarFrases(texto, frases).map((p) => (p.m ? `<mark>${esc(p.t)}</mark>` : esc(p.t))).join('');
 const curto = (s, n = 420) => { const t = String(s || '').replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n) + '…' : t; };
 
 /* A lista mostra as 50 primeiras e, a cada clique no fim, mais 100. */
 const PRIMEIROS = 50, MAIS = 100;
-/* Primeiro dia guardado. */
+/* Primeiro dia guardado (os alertas novos procuram desde aí). */
 const inicioGuardado = () => somaDias(hojeISO(), -DIAS_GUARDADOS);
 
 /* Lista lida do banco em partes. `funcaoBanco` recebe os filtros e o fim da parte anterior (depois_data, depois_id).
@@ -90,6 +87,13 @@ function Documento({ p, palavras, onFechar }) {
   <//>`;
 }
 
+/* Hora da última atualização, ao lado do botão que abre o site do Diário. */
+const Atualizado = ({ quando }) => (quando ? html`<small class="muted" title="Última atualização do Diário">Atualizado em ${dataHora(quando)}</small>` : '');
+const dataHora = (q) => { const d = new Date(q); return d.toLocaleDateString('pt-BR') + ' às ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); };
+/* Campo da busca exata, o primeiro do quadro. */
+const CampoBusca = ({ valor, onTroca, exemplo }) => html`<label class="vs-dio-campo vs-dio-busca"><span class="vs-doe-rot">Buscar a palavra ou frase exata</span>
+  <input type="search" placeholder=${exemplo} value=${valor} onInput=${(e) => onTroca(e.target.value)} /></label>`;
+
 /* Baixar: escolhe o dia e o app lista as edições daquele dia, com o PDF oficial. */
 function Baixar({ ultima }) {
   const [dia, setDia] = useState(hojeISO()), [eds, setEds] = useState(null), [ocupado, setOcupado] = useState(false);
@@ -103,7 +107,7 @@ function Baixar({ ultima }) {
     } catch (e) { toast(msgErro(e)); setEds([]); } finally { setOcupado(false); }
   };
   useEffect(() => { buscar(ultima || hojeISO()); }, [ultima]);
-  return html`<div class="vs-doe-item-topo"><span class="vs-doe-rot">Baixar</span>
+  return html`<div class="vs-dio-campo"><span class="vs-doe-rot">Baixar a edição do dia</span>
     <div class="vs-linha"><${CampoData} title="Dia da edição (desde 03/10/2011)" min=${PRIMEIRA_EDICAO} max=${hojeISO()} valor=${dia} onTroca=${(v) => v && buscar(v)} />
       ${ocupado ? html`<span class="muted">Procurando…</span>` : eds && !eds.length ? html`<span class="muted">Sem edição neste dia.</span>`
       : (eds || []).map((e) => html`<a class="vs-btn" href=${e.pdf_url} target="_blank" rel="noopener noreferrer" download><${IconeBaixar} />Edição ${e.numero}${e.tipo && e.tipo !== 'Ordinária' ? ' (' + e.tipo + ')' : ''}</a>`)}</div>
@@ -124,7 +128,7 @@ function Alertas({ onVer, contagem }) {
     } catch (err) { /* tentar já avisou */ } finally { setOcupado(false); }
   };
   const apagar = async (a) => { if (await confirmar(`Apagar o alerta "${a.termo}"?`, { ok: 'Apagar', danger: true })) await tentar(() => q(S.sb.from('doe_alertas').delete().eq('id', a.id)), 'Alerta apagado.'); };
-  return html`<div class="vs-doe-item-topo vs-doe-alertas"><span class="vs-doe-rot" title="A cada coleta o app procura estas palavras no Diário Oficial inteiro. Só você vê os seus alertas.">🔔 Meus alertas <small class="muted">(só você vê)</small></span>
+  return html`<div class="vs-dio-alertas"><span class="vs-doe-rot" title="A cada coleta o app procura estas palavras no Diário Oficial inteiro. Só você vê os seus alertas.">🔔 Meus alertas <small class="muted">(só você vê)</small></span>
     <div class="vs-linha">
       ${(dados || []).map((a) => html`<span class="vs-doe-alerta">
         <a href="#" onClick=${(e) => { e.preventDefault(); onVer(a.termo); }}>${a.termo}${contagem?.[a.termo.toLowerCase()] ? html` <b class="vs-doe-num">${contagem[a.termo.toLowerCase()]}</b>` : ''}</a>
@@ -151,28 +155,26 @@ function DiarioEstado() {
     try { const r = await funcao({ acao: 'coletar' }); toast(`Coleta feita: ${r.doe || 0} publicação(ões) nova(s) no Diário Oficial.`); dispatchEvent(new Event('vs-mudou')); }
     catch (e) { toast(msgErro(e)); } finally { setOcupado(false); }
   };
-  const palavras = [termo, ...busca.split(/\s+/)];
+  const palavras = [termo, busca];
   const lista = dados || [];
   return html`<div>
     <div class="panel vs-doe-topo">
       <div class="vs-cab"><h2>Diário Oficial de SC</h2>
         <div class="vs-linha">
+          <${Atualizado} quando=${extra?.atualizado} />
           <a class="vs-btn" href=${SITE_DOE} target="_blank" rel="noopener noreferrer">Abrir o site do Diário ↗</a>
           ${veTudo() ? html`<button class="primary" onClick=${coletar} disabled=${ocupado}>${ocupado ? 'Coletando…' : 'Coletar agora'}</button>` : ''}
         </div></div>
-      <div class="vs-doe-grade">
-        <${Alertas} onVer=${setTermo} contagem=${extra?.alertas} />
-        <div class="vs-doe-item-topo"><span class="vs-doe-rot">Cidade</span>
-          <select value=${termo} onChange=${(e) => setTermo(e.target.value)} style="width:auto">
+      <div class="vs-dio-filtros">
+        <${CampoBusca} valor=${escrito} onTroca=${setEscrito} exemplo="Ex.: extrato de contrato" />
+        <label class="vs-dio-campo"><span class="vs-doe-rot">Cidade ou alerta</span>
+          <select value=${termo} onChange=${(e) => setTermo(e.target.value)}>
             ${(extra?.termos || [PADRAO]).map((t) => html`<option value=${t}>${t}${t === PADRAO ? ' (padrão)' : ''}</option>`)}
             <option value="">Todas</option>
-          </select></div>
-        <div class="vs-doe-item-topo"><span class="vs-doe-rot">Buscar no resumo</span>
-          <input type="search" placeholder="Ex.: convênio, licitação" value=${escrito} onInput=${(e) => setEscrito(e.target.value)} style="width:180px" /></div>
-        <div class="vs-doe-item-topo"><span class="vs-doe-rot">Última atualização</span>
-          <span>${extra?.edicao ? html`Edição ${extra.edicao.numero} de ${dataBR(extra.edicao.data)}` : 'Nenhuma edição guardada ainda'}${extra?.coleta ? html`<br /><small class="muted">coleta ${quandoBR(extra.coleta)}</small>` : ''}${extra?.primeira ? html`<br /><small class="muted">guardado desde ${dataBR(extra.primeira)} (sempre o último ano)</small>` : ''}</span></div>
-        <${Baixar} ultima=${extra?.edicao?.data} />
+          </select></label>
+        <${Baixar} ultima=${extra?.edicao} />
       </div>
+      <${Alertas} onVer=${setTermo} contagem=${extra?.alertas} />
     </div>
     <div class="panel">
       <p class="note">${dados ? `${lista.length}${partes.haMais ? '+' : ''} publicação(ões)${termo ? ' com "' + termo + '"' : ''}${busca ? ' e "' + busca + '"' : ''}.` : 'Carregando…'} ${erro ? ' ' + erro : ''}</p>
@@ -228,11 +230,6 @@ function LinhaDom({ p, palavras, onAbrir, outroDia }) {
 function DiarioMunicipal() {
   const [escrito, setEscrito] = useState(''), [busca, setBusca] = useState(''), [entidade, setEntidade] = useState('');
   const [aberta, setAberta] = useState(null), [ocupado, setOcupado] = useState(false);
-  // Exibir: só as do dia escolhido ou contínuo (todas as datas, das mais novas para as mais antigas); a escolha fica neste aparelho.
-  const [modo, setModoEst] = useState(() => { try { return localStorage.getItem('vs_dom_modo') === 'continuo' ? 'continuo' : 'dia'; } catch { return 'dia'; } });
-  const setModo = (m) => { setModoEst(m); try { localStorage.setItem('vs_dom_modo', m); } catch { /* sem localStorage */ } };
-  const [diaEscolhido, setDia] = useState(hojeISO());
-  const dia = modo === 'dia' ? diaEscolhido : ''; // '' = todas as datas
   const [ocultos, setOcultosEst] = useState(lerOcultos), [verTipos, setVerTipos] = useState(false);
   const setOcultos = (l) => { setOcultosEst(l); try { localStorage.setItem('vs_dom_ocultos', JSON.stringify(l)); } catch { /* sem localStorage */ } };
   useEffect(() => { const t = setTimeout(() => setBusca(escrito.trim()), 350); return () => clearTimeout(t); }, [escrito]);
@@ -240,9 +237,9 @@ function DiarioMunicipal() {
   const visiveis = tipos.map((t) => t.categoria).filter((c) => !ocultos.includes(c));
   const filtrando = tipos.length > 0 && visiveis.length < tipos.length;
   const partes = usePartes('listar_dom', 'dom_publicacoes', filtrando && !visiveis.length ? null
-    : { q: busca || null, de: dia || null, ate: dia || null, categorias: filtrando ? visiveis : null, quem: entidade || null });
+    : { q: busca || null, categorias: filtrando ? visiveis : null, quem: entidade || null });
   const { dados, erro, haMais } = partes;
-  const extra = useDados(() => q(S.sb.rpc('dom_resumo', { dia: dia || null })), ['dom_publicacoes', 'dom_dias', 'doe_alertas'], [dia]).dados;
+  const extra = useDados(() => q(S.sb.rpc('dom_resumo')), ['dom_publicacoes', 'dom_dias', 'doe_alertas']).dados;
   const buscar = async () => {
     setOcupado(true);
     try {
@@ -254,54 +251,37 @@ function DiarioMunicipal() {
   };
   const alternar = (c) => setOcultos(ocultos.includes(c) ? ocultos.filter((x) => x !== c) : [...ocultos, c]);
   const lista = dados || [];
-  const anterior = dia ? extra?.anterior : null;
-  const diaAntigo = dia && dia < somaDias(hojeISO(), -30); // a busca do botão só confere os últimos 30 dias
-  const palavras = busca.split(/\s+/);
+  const palavras = [busca];
   return html`<div>
     <div class="panel vs-doe-topo">
       <div class="vs-cab"><h2>Diário Oficial dos Municípios · Indaial</h2>
         <div class="vs-linha">
+          <${Atualizado} quando=${extra?.atualizado} />
           <a class="vs-btn" href=${siteDom()} target="_blank" rel="noopener noreferrer" title="Abre o Diário dos Municípios em Indaial, no dia de hoje">Abrir o site do Diário ↗</a>
           <button class="primary" onClick=${buscar} disabled=${ocupado} title="Procura agora no site do Diário dos Municípios as publicações novas de Indaial">${ocupado ? 'Buscando… (até 2 minutos)' : 'Buscar'}</button>
         </div></div>
-      <div class="vs-doe-grade">
-        <${Alertas} onVer=${(t) => { setEscrito(t); setBusca(t); }} contagem=${extra?.alertas} />
-        <div class="vs-doe-item-topo"><span class="vs-doe-rot">Exibir</span>
-          <div class="vs-dom-modo" role="radiogroup" aria-label="Exibir">
-            <label><input type="radio" name="vs-dom-modo" checked=${modo === 'dia'} onChange=${() => setModo('dia')} /> Só do dia</label>
-            <label title="Todas as datas, das mais novas para as mais antigas"><input type="radio" name="vs-dom-modo" checked=${modo === 'continuo'} onChange=${() => setModo('continuo')} /> Contínuo</label>
-          </div>
-          ${modo === 'dia' ? html`<div class="vs-linha vs-dom-data">
-            <button type="button" title="Dia anterior" aria-label="Dia anterior" disabled=${dia <= inicioGuardado()} onClick=${() => setDia(somaDias(dia || hojeISO(), -1))}>‹</button>
-            <${CampoData} min=${inicioGuardado()} max=${hojeISO()} valor=${dia} onTroca=${(v) => v && setDia(v)} aria="Data das publicações" />
-            <button type="button" title="Dia seguinte" aria-label="Dia seguinte" disabled=${!dia || dia >= hojeISO()} onClick=${() => setDia(somaDias(dia, 1))}>›</button>
-          </div>
-          <button type="button" class="link-btn" onClick=${() => setDia(hojeISO())} disabled=${dia === hojeISO()}>Hoje</button>` : ''}</div>
-        <div class="vs-doe-item-topo"><span class="vs-doe-rot">Buscar no texto</span>
-          <input type="search" placeholder="Ex.: alvará, vigilância" value=${escrito} onInput=${(e) => setEscrito(e.target.value)} style="width:180px" /></div>
-        <div class="vs-doe-item-topo"><span class="vs-doe-rot">Quem publicou</span>
-          <select value=${entidade} onChange=${(e) => setEntidade(e.target.value)} style="width:auto">
+      <div class="vs-dio-filtros">
+        <${CampoBusca} valor=${escrito} onTroca=${setEscrito} exemplo="Ex.: alvará sanitário" />
+        <label class="vs-dio-campo"><span class="vs-doe-rot">Quem publicou</span>
+          <select value=${entidade} onChange=${(e) => setEntidade(e.target.value)}>
             <option value="">Todos de Indaial</option>
             ${ENTIDADES_DOM.map((t) => html`<option value=${t}>${t}</option>`)}
-          </select></div>
-        <div class="vs-doe-item-topo"><span class="vs-doe-rot">Última atualização</span>
-          <span>${extra?.ultima ? html`Publicações de ${dataBR(extra.primeira)} a ${dataBR(extra.ultima)}` : 'Nada guardado ainda'}${extra?.conferido ? html`<br /><small class="muted">última busca ${quandoBR(extra.conferido)} · sozinha às 6h e 18h</small>` : ''}<br /><small class="muted">fica guardado sempre o último ano</small></span></div>
+          </select></label>
+        <div class="vs-dio-campo"><span class="vs-doe-rot">Tipos de publicação</span>
+          <button type="button" class="vs-dio-tipos" onClick=${() => setVerTipos(!verTipos)} aria-expanded=${verTipos}>
+            ${filtrando ? `${visiveis.length} de ${tipos.length} marcados` : 'Todos'} <span aria-hidden="true">${verTipos ? '▴' : '▾'}</span></button></div>
       </div>
-      <div class="vs-dom-tipos">
-        <button type="button" class="link-btn" onClick=${() => setVerTipos(!verTipos)} aria-expanded=${verTipos}>
-          ${verTipos ? '▾' : '▸'} Tipos de publicação: ${filtrando ? `${visiveis.length} de ${tipos.length} marcados` : 'todos'}</button>
-        ${verTipos ? html`<div class="vs-dom-tipos-lista">
+      ${verTipos ? html`<div class="vs-dom-tipos vs-dom-tipos-lista">
           ${tipos.map((t) => html`<label key=${t.categoria}><input type="checkbox" checked=${!ocultos.includes(t.categoria)} onChange=${() => alternar(t.categoria)} />
             ${t.categoria} <small class="muted">${t.total}</small></label>`)}
           <span class="vs-linha"><button type="button" class="link-btn" onClick=${() => setOcultos([])}>Marcar todos</button>
             <button type="button" class="link-btn" onClick=${() => setOcultos(tipos.map((t) => t.categoria))}>Desmarcar todos</button></span>
         </div>` : ''}
-      </div>
+      <${Alertas} onVer=${(t) => { setEscrito(t); setBusca(t); }} contagem=${extra?.alertas} />
     </div>
     <div class="panel">
-      <p class="note">${dados ? `${lista.length}${haMais ? '+' : ''} publicação(ões)${dia ? ' de ' + dataCurta(dia) : ''}${busca ? ' com "' + busca + '"' : ''}${filtrando ? ' nos tipos marcados' : ''}. Clique numa publicação para ler inteira.` : 'Carregando…'} ${erro ? ' ' + erro : ''}</p>
+      <p class="note">${dados ? `${lista.length}${haMais ? '+' : ''} publicação(ões)${busca ? ' com "' + busca + '"' : ''}${filtrando ? ' nos tipos marcados' : ''}. Clique numa publicação para ler inteira.` : 'Carregando…'} ${erro ? ' ' + erro : ''}</p>
       ${dados && !lista.length ? html`<p class="vs-vazio">${filtrando && !visiveis.length ? 'Nenhum tipo marcado: marque pelo menos um em "Tipos de publicação".'
-        : dia ? html`Nenhuma publicação de Indaial guardada em ${dataCurta(dia)}.${anterior ? html` <button type="button" class="link-btn" onClick=${() => setDia(anterior)}>Ver ${dataCurta(anterior)}, o último dia antes com publicações</button>` : ''} ${diaAntigo ? html`<a href=${siteDom(dia)} target="_blank" rel="noopener noreferrer">Ver este dia no site do Diário ↗</a>` : 'Se acabou de sair, use "Buscar".'}`
         : 'Nada guardado neste filtro. Use "Buscar" para procurar agora no site.'}</p>` : ''}
       ${lista.map((p, i) => html`<${LinhaDom} key=${p.id} p=${p} outroDia=${i > 0 && lista[i - 1].data !== p.data} palavras=${palavras} onAbrir=${setAberta} />`)}
       <${BotaoMais} partes=${partes} />

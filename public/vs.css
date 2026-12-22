@@ -233,7 +233,6 @@ button.vs-ag-cab:hover{filter:brightness(.97);text-decoration:underline}
 .vs-estado{font:inherit;font-weight:650;padding:3px 6px;border-radius:8px;width:auto;color:inherit;background:transparent}
 .vs-leg-filtros.vs-linha{gap:14px 18px;align-items:flex-end;margin:12px 0}
 .vs-leg-filtros .vs-campo{margin:0;min-width:170px}
-.vs-doe-barra{display:flex;flex-wrap:wrap;gap:12px 18px;align-items:flex-end;margin-top:14px;padding-top:14px;border-top:1px solid var(--line)}
 .vs-doe-alerta{display:inline-flex;gap:6px;align-items:center;border:1px solid var(--line-strong);border-radius:999px;padding:3px 6px 3px 12px;margin:3px}
 .vs-doe-alerta button{padding:1px 7px;box-shadow:none;border-radius:999px}
 
@@ -369,11 +368,14 @@ button.vs-ag-hora:hover{color:var(--accent);background:color-mix(in srgb,var(--a
 .vs-atualizar:disabled{max-width:360px;overflow:hidden;text-overflow:ellipsis}
 /* Diário Oficial: quadro de cima curto */
 .vs-doe-topo .vs-cab{margin-bottom:10px}
-.vs-doe-grade{display:grid;grid-template-columns:minmax(220px,1.6fr) auto auto minmax(200px,1.2fr);gap:12px 22px;align-items:start}
-.vs-doe-item-topo{display:flex;flex-direction:column;gap:6px;min-width:0}
+.vs-dio-filtros{display:flex;flex-wrap:wrap;gap:12px 16px;align-items:flex-start}
+.vs-dio-campo{display:flex;flex-direction:column;gap:6px;min-width:0;flex:0 1 auto}
+.vs-dio-busca{flex:1 1 280px}
+.vs .vs-dio-filtros .vs-dio-busca input{width:100%}
+.vs .vs-dio-filtros .vs-dio-tipos{min-width:150px;display:flex;justify-content:space-between;gap:10px;font-weight:400;box-shadow:none}
+.vs-dio-alertas{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}
+@media (max-width:560px){.vs-dio-campo{flex:1 1 100%}.vs .vs-dio-filtros select,.vs .vs-dio-filtros .vs-dio-tipos{width:100%}}
 .vs-doe-rot{font-size:12px;font-weight:600;color:var(--muted)}
-@media (max-width:900px){.vs-doe-grade{grid-template-columns:1fr 1fr}}
-@media (max-width:560px){.vs-doe-grade{grid-template-columns:1fr}}
 .vs table.vs-ret td{text-align:center!important;vertical-align:middle}
 .vs table.vs-ret td.est,.vs table.vs-ret td.end,.vs table.vs-ret td.obs,.vs table.vs-ret th.esq{text-align:left!important}
 .vs-ret td .vs-estado{margin:0 auto}
@@ -585,9 +587,6 @@ button.vs-ag-hora:hover{color:var(--accent);background:color-mix(in srgb,var(--a
 .vs-dom-meta{font-weight:700;font-size:13.5px;margin-bottom:3px}
 .vs-dom-links a{font-size:13.5px}
 .vs-dom-linha p{margin:3px 0 0;font-size:13.5px;line-height:1.5;text-align:justify;overflow-wrap:anywhere}
-.vs .vs-dom-data button{min-height:34px;padding:2px 9px;box-shadow:none;font-size:16px;line-height:1}
-.vs .vs-dom-data{flex-wrap:nowrap;gap:6px}
-.vs .vs-dom-data input{height:36px;width:160px;flex:none}
 /* Painel "Hoje": não aumenta a linha; fica com a altura do quadro de informes (rola por dentro se precisar). */
 .vs-hoje{display:flex;flex-direction:column}
 .vs-hoje .vs-cab{margin-bottom:0}
@@ -641,8 +640,6 @@ button.vs-ag-hora:hover{color:var(--accent);background:color-mix(in srgb,var(--a
 .vs-clima-dia b{font-weight:600}
 .vs-clima-dia .muted{font-size:11px}
 /* Diário dos Municípios: exibir só do dia ou contínuo, e o "Mostrar mais 100" no fim da lista. */
-.vs-dom-modo{display:flex;gap:14px;font-size:13px;margin-bottom:4px}
-.vs-dom-modo label{display:flex;align-items:center;gap:5px;cursor:pointer;white-space:nowrap}
 .vs-dom-mais{display:flex;flex-direction:column;align-items:center;gap:4px;padding:14px 0 4px}
 /* ---------------------------------------------------------------- Arquivos: pastas e sugestões da busca no documento */
 .vs-arq-numeros button{padding:5px 12px}

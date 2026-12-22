@@ -12,7 +12,7 @@ grant execute on function teste.hoje() to authenticated, service_role;
 insert into dom_publicacoes (id, titulo, categoria, entidade, data, resumo, texto, termos)
   select g, 'PORTARIA ' || g, case when g % 4 = 0 then 'Decretos' else 'Portarias' end,
     case g % 20 when 0 then 'INDAPREV - Instituto' when 1 then 'Indaial' when 2 then 'Câmara de Vereadores de Indaial' else 'Prefeitura Municipal de Indaial' end,
-    teste.hoje() - ((9000 - g) / 20), 'resumo', case when g = 9000 then '' when g % 1000 = 7 then 'alvará sanitário ' else 'nomeia servidor ' end || case when g = 9000 then '' else repeat('texto do ato número ' || g || ' ', 150) end,
+    teste.hoje() - ((9000 - g) / 20), 'resumo', case when g = 9000 then '' when g % 1000 = 7 then 'Alvará  Sanitário nº 12/2026. ' else 'nomeia servidor ' end || case when g = 9000 then '' else repeat('texto do ato número ' || g || ' ', 150) end,
     case when g % 1000 = 7 then '{alvará}'::text[] else '{}' end
   from generate_series(1, 9000) g;
 insert into dom_dias (data) select teste.hoje() - g from generate_series(0, 449) g;
@@ -46,23 +46,25 @@ select teste.igual((select max(char_length(inicio)) from parte1), 700, 'só o co
 select teste.igual((select count(*) from listar_dom(limite => 5000)), 201::bigint, 'uma parte tem limite');
 -- A busca acha no ano inteiro, com os filtros.
 select teste.igual((select count(*) from listar_dom('alvara')), 7::bigint, 'busca sem acento no ano inteiro');
+select teste.igual((select count(*) from listar_dom('ALVARÁ sanitário nº 12/2026')), 7::bigint, 'a frase digitada');
+select teste.igual((select count(*) from listar_dom('sanitário alvará')), 0::bigint, 'na mesma ordem');
+select teste.igual((select count(*) from listar_dom('alvarás')), 0::bigint, 'sem variação da palavra');
+select teste.igual((select count(*) from listar_dom('alvar')), 0::bigint, 'só palavra inteira');
+select teste.igual((select count(*) from listar_dom('%')), 0::bigint, 'só pontuação não acha nada');
 select teste.igual((select count(*) from listar_dom('alvara', categorias => '{Decretos}')), 0::bigint, 'com o tipo');
-select teste.igual((select count(*) from listar_dom(de => teste.hoje() - 200, ate => teste.hoje() - 200)), 20::bigint, 'um dia de meses atrás');
-select teste.igual((select count(*) from listar_dom(de => teste.hoje(), quem => 'INDAPREV')), 1::bigint, 'INDAPREV pelo nome curto');
-select teste.igual((select count(*) from listar_dom(de => teste.hoje(), quem => 'Convênio de Trânsito')), 1::bigint, 'Convênio de Trânsito');
-select teste.igual((select count(*) from listar_dom(de => teste.hoje(), quem => 'Câmara de Vereadores de Indaial')), 1::bigint, 'Câmara');
+select teste.igual((select count(*) from listar_dom(quem => 'INDAPREV', limite => 5) where entidade = 'INDAPREV - Instituto'), 5::bigint, 'INDAPREV pelo nome curto');
+select teste.igual((select count(*) from listar_dom(quem => 'Convênio de Trânsito', limite => 5) where entidade = 'Indaial'), 5::bigint, 'Convênio de Trânsito');
+select teste.igual((select count(*) from listar_dom(quem => 'Câmara de Vereadores de Indaial', limite => 5) where entidade like 'Câmara%'), 5::bigint, 'Câmara');
 select teste.igual((select count(*) from listar_dom(quem => ''' or true --')), 0::bigint, 'texto estranho no filtro não vira comando');
-select teste.igual((dom_resumo(teste.hoje() - 10) ->> 'anterior')::date, teste.hoje() - 11, 'último dia antes');
 select teste.igual((dom_resumo() -> 'alertas' ->> 'alvará')::int, 7, 'conta o alerta da pessoa');
 select teste.igual((select count(*) from listar_doe('convenio', 'Indaial', limite => 201)), 201::bigint, 'Estado: busca e limite');
 select teste.igual((select max(l.data) from listar_doe(depois_data => teste.hoje() - 5, depois_id => 395) l), teste.hoje() - 6, 'Estado: a parte seguinte');
-select teste.igual((doe_resumo() ->> 'primeira')::date, teste.hoje() - 365, 'Estado: desde quando');
 -- Quem não foi liberado não vê nada, e a busca do ano é rápida.
 select teste.como(null);
 select teste.igual((select count(*) from listar_dom()), 0::bigint, 'sem conta liberada, nada');
 select teste.como('00000000-0000-0000-0000-00000000000b');
 set statement_timeout = '2s';
-select count(*) from listar_dom('nomeia servidor'); select count(*) from listar_dom('alvara'); select dom_resumo(teste.hoje()); select * from dom_tipos();
+select count(*) from listar_dom('palavra que não existe'); select count(*) from listar_dom('alvara'); select dom_resumo(); select * from dom_tipos();
 reset statement_timeout;
 delete from doe_alertas;
 set role postgres;
