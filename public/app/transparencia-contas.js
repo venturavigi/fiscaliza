@@ -2,10 +2,11 @@
 import { html, useState, useEffect, toast, msgErro, hojeISO, comProgresso } from './base.js?v=9';
 import { reais, curto, mesCurto } from './transparencia-regras.js?v=1';
 import { ultimoBimestre, endereco, ateMes, resumir, mudou, mudouTexto, enderecoGestao, ultimoQuadrimestre, limites, mesAMes } from './siconfi-regras.js?v=2';
-import { Quadro, Cartoes, Barras, Legenda, Colunas, baixarExcel } from './transparencia-pecas.js?v=1';
-import { porEmpresa } from './contratos-regras.js?v=1';
-import { contratosDoDiario, ListaPublicacoes } from './transparencia-contratos.js?v=1';
-import { GUIA } from './consultas-regras.js?v=1';
+import { Quadro, Cartoes, Barras, Legenda, Colunas, baixarExcel } from './transparencia-pecas.js?v=2';
+import { porEmpresa } from './contratos-regras.js?v=2';
+import { contratosDoDiario } from './transparencia-contratos.js?v=2';
+import { NovidadesSaude } from './transparencia-diario.js?v=1';
+import { GUIA } from './consultas-regras.js?v=2';
 import { IconeBaixar } from './icone-baixar.js?v=1';
 
 const GUARDA = 'vs_siconfi_1', ANOS = 6;
@@ -21,7 +22,7 @@ async function pedir(chave, dias, enderecos, resumo) {
     return r;
   } catch (e) { if (g) return g.r; throw e instanceof TypeError ? new Error('Não consegui abrir o site do Tesouro Nacional (Siconfi). Confira a internet; no trabalho, a rede pode estar bloqueando.') : e; }
 }
-async function contasDoMunicipio(hoje) {
+export async function contasDoMunicipio(hoje) {
   const pegar = (ano, b, dias) => pedir(ano + '-' + b, dias, [endereco(ano, b, '01'), endereco(ano, b, '02')], (a1, a2) => resumir(ano, b, a1, a2));
   let { ano, bimestre } = ultimoBimestre(hoje), atual = null;
   for (let i = 0; i < 4 && !atual; i++) { atual = await pegar(ano, bimestre, 1); if (!atual && --bimestre < 1) { ano--; bimestre = 6; } } // relatório ainda não entregue: usa o anterior
@@ -85,6 +86,7 @@ export function Saude({ onAbrir }) {
   const r = st.anos[0], antes = r.bimestre < 6 ? st.mesmoPeriodo : st.anos[1], area = (x) => x?.areas.find((a) => a.nome === 'Saúde')?.v || 0, nomeAno = (x) => x.ano + (x.bimestre < 6 ? ` até ${ateMes(x.bimestre)}` : ''), velhos = [...st.anos].reverse(), lim = mais?.limites.find((x) => x.nome === 'Saúde');
   const contra = antes ? `sobre ${r.bimestre < 6 ? 'mesmo período de ' : ''}${antes.ano}` : '', m = (a, b) => (b > 0 ? `${mudouTexto(mudou(a, b))} ${contra}` : ''), empresas = porEmpresa(pub || []).slice(0, 10);
   return html`<p class="note">Gastos: Siconfi, do Tesouro Nacional, ${nomeAno(r)}. Contratos: Diário Oficial dos Municípios. Os dois são buscados sozinhos.</p>
+    <${NovidadesSaude} />
     <${Cartoes} itens=${[['Gasto com Saúde', curto(area(r)), m(area(r), area(antes))], ['Parte do gasto total', pct((area(r) / r.despesa) * 100), 'de tudo o que o município gastou'], ...(lim ? [['Impostos aplicados em Saúde', pct(lim.pc), `a lei exige ${pct(lim.limite)}`, lim.pc < lim.limite ? 'red' : '']] : []), ...(r.vigilancia == null ? [] : [['Vigilância Sanitária', curto(r.vigilancia), m(r.vigilancia, antes?.vigilancia)], ['Vigilância na Saúde', pct((r.vigilancia / area(r)) * 100), 'do gasto com Saúde']])]} />
     <div class="vs-fatos-grade">
       <${Quadro} titulo="Gasto com Saúde por ano"><${Colunas} aria="Gasto com Saúde por ano" cores=${['var(--s1)']} itens=${velhos.map((x) => ({ nome: nomeAno(x), v: [area(x)], dica: `${nomeAno(x)}: ${reais(area(x))}` }))} /><//>
@@ -92,6 +94,5 @@ export function Saude({ onAbrir }) {
       ${r.saude.length ? html`<${Quadro} titulo="Onde o dinheiro da Saúde foi gasto"><${Barras} itens=${r.saude.map((x) => { const y = antes?.saude.find((z) => z.nome === x.nome)?.v; return { nome: x.nome, v: x.v, rotulo: curto(x.v) + (y ? ` (${mudouTexto(mudou(x.v, y))})` : ''), dica: reais(x.v), cor: x.nome === 'Vigilância Sanitária' ? 'var(--s3)' : null }; })} /><//>` : ''}
       <${Quadro} titulo="Empresas com contrato na Saúde" nota="Contratos e registros de preços publicados no Diário Oficial."><${Barras} itens=${empresas.map((x) => ({ nome: x.nome, v: x.n, rotulo: `${x.n} ${x.n > 1 ? 'publicações' : 'publicação'}`, ir: () => onAbrir(x) }))} /><//>
     </div>
-    ${pub?.length ? html`<${Quadro} largo titulo="Últimas publicações da Saúde"><${ListaPublicacoes} itens=${pub} limite=${10} onAbrir=${onAbrir} /><//>` : ''}
     <${Quadro} largo titulo="Consultar no portal"><ul class="vs-tr-links">${GUIA.find((g) => g.grupo === 'Saúde').itens.map((x) => html`<li><a href=${x.link} target="_blank" rel="noopener noreferrer">${x.nome}</a> <span class="muted">${x.para}</span></li>`)}</ul><//>`;
 }

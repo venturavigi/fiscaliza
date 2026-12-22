@@ -3,7 +3,7 @@
 import { html, useState, useEffect, useRef, S, q, NIVEIS, veTudo } from './base.js?v=9';
 import { ajustes } from './ajustes.js?v=4';
 import { IconeEquipe } from './icones-equipe.js?v=1';
-import { organograma, NIVEIS_ORG, ALCANCES, acessosDo, quadroDeAcessos, paradaDe, GRUPOS, PECAS, LIGACOES, vizinhas, TAREFAS } from './organizacao-regras.js?v=2';
+import { organograma, NIVEIS_ORG, ALCANCES, acessosDo, quadroDeAcessos, paradaDe, GRUPOS, PECAS, LIGACOES, vizinhas, TAREFAS } from './organizacao-regras.js?v=3';
 
 const DESENHOS = [['equipe', 'Organograma'], ['acessos', 'Quem acessa o quê'], ['mapa', 'Como o app funciona']];
 const nomeDe = (p) => p.nome || p.usuario || p.email;

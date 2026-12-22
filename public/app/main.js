@@ -11,7 +11,8 @@ import { Usuarios, SENHA_PADRAO } from './usuarios.js?v=21';
 import { Arquivos } from './arquivos.js?v=16';
 import { Ruas, ehAdministrador } from './ruas.js?v=8';
 import { Empresas } from './empresas.js?v=9';
-import { Transparencia } from './transparencia.js?v=2';
+import { Transparencia } from './transparencia.js?v=3';
+import { SaudeNumero } from './transparencia-diario.js?v=1';
 import { AvisoEmpresas } from './empresas-dados.js?v=4';
 import { DocumentosRH } from './rh.js?v=19';
 import { MensagensNumero } from './mensagens.js?v=11';
@@ -20,7 +21,7 @@ import { Perfil } from './perfil.js?v=7';
 import { AvisoExclusoes } from './exclusoes.js?v=3';
 import { BackupAutomatico } from './backup.js?v=8';
 import { contarUso } from './uso.js?v=1';
-import { Manutencao } from './manutencao.js?v=10';
+import { Manutencao } from './manutencao.js?v=11';
 import { ajustes, carregarAjustes } from './ajustes.js?v=4';
 import { abasAjustadas, podeVer } from './ajustes-regras.js?v=3'; // a lista das abas (nome, ordem e quem vê) fica aqui
 import { Sobreaviso, AvisoSobreaviso } from './sobreaviso.js?v=12';
@@ -219,7 +220,7 @@ function App() {
 
   const naBarra = new Set(celular && !pend ? atalhosEmUso([...abas, ...admin]).map((a) => a.id) : []); // no celular, o número fica no atalho
   // Número ao lado da aba: mensagens novas, retornos em atraso e agendamentos novos.
-  const numero = (id) => (pend ? '' : id === 'visao' && !S.perfil?.trocar_senha ? html`<${MensagensNumero} />` : id === 'retornos' ? html`<${Atrasados} />` : id === 'agenda' ? html`<${AgendaNovos} aberta=${atual.id === 'agenda'} />` : '');
+  const numero = (id) => (pend ? '' : id === 'visao' && !S.perfil?.trocar_senha ? html`<${MensagensNumero} />` : id === 'retornos' ? html`<${Atrasados} />` : id === 'agenda' ? html`<${AgendaNovos} aberta=${atual.id === 'agenda'} />` : id === 'transparencia' ? html`<${SaudeNumero} />` : '');
   const item = (a) => html`<a href=${'#/' + a.id} class=${'vs-nav-item' + (a.id === atual.id ? ' ativo' : '')} aria-current=${a.id === atual.id ? 'page' : null}>
     ${I(ICONES[a.id])}<span>${a.nome}</span>${naBarra.has(a.id) ? '' : numero(a.id)}</a>`;
 
