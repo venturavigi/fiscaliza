@@ -239,6 +239,7 @@ function resumo(t) {
   for (let i = 0; i < t.length; i++) { const c = t.charCodeAt(i); h1 = Math.imul(h1 ^ c, 16777619) >>> 0; h2 = Math.imul(h2 + c, 2246822519) >>> 0; }
   return h1.toString(16).padStart(8, '0') + h2.toString(16).padStart(8, '0') + t.length.toString(16);
 }
+
 /* Leitores das fontes oficiais usadas pela coleta. Só transformam o que a fonte devolve em listas simples;
    quem baixa e grava é o index.ts. Funções puras, testadas em tests/vigilancia.test.mjs.
    - Senado (Dados Abertos): lista JSON de leis e decretos federais do ano, com ementa.
@@ -556,6 +557,8 @@ function revogacaoCitada(texto, n) {
   }
   return achou;
 }
+
+
 const CORS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-coleta-segredo',
@@ -1077,6 +1080,25 @@ async function contaSenha(db: DB, perfil: Perfil, id: string) {
   await db.from('perfis').update({ atualizado_em: new Date().toISOString() }).eq('id', id); // fica no histórico
   return { ok: true, senha: SENHA_PADRAO };
 }
+async function contaApagar(db: DB, perfil: Perfil, id: string) {
+  if (!admin || perfil.nivel !== 'administrador') throw new Error('Só o Administrador pode excluir contas.');
+  if (!id || id === perfil.id) throw new Error('Não é possível excluir sua própria conta por esta tela.');
+  const { data: alvo } = await db.from('perfis').select('id,nivel,nome').eq('id', id).maybeSingle();
+  if (!alvo) throw new Error('Pessoa não encontrada.');
+  if (alvo.nivel === 'administrador') {
+    const { count } = await admin.from('perfis').select('id', { count: 'exact', head: true }).eq('nivel', 'administrador').eq('ativo', true);
+    if ((count || 0) <= 1) throw new Error('Não é possível excluir o último Administrador ativo.');
+  }
+  const { data: arquivos, error: eList } = await admin.storage.from('recibos').list(id, { limit: 1000 });
+  if (eList) throw new Error('Não consegui conferir os recibos da conta (' + eList.message + ').');
+  if (arquivos?.length) {
+    const { error } = await admin.storage.from('recibos').remove(arquivos.map((x) => `${id}/${x.name}`));
+    if (error) throw new Error('Não consegui apagar os recibos da conta (' + error.message + ').');
+  }
+  const { error } = await admin.auth.admin.deleteUser(id);
+  if (error) throw new Error('Não consegui excluir a conta (' + error.message + ').');
+  return { ok: true };
+}
 
 /* Ruas de Indaial no OpenStreetMap (Overpass), para sugerir endereços na Agenda e nos Retornos. */
 const OVERPASS = 'https://overpass-api.de/api/interpreter';
@@ -1266,9 +1288,10 @@ Deno.serve(async (req) => {
       if (!veTudo(perfil)) return negado();
       return resp(await carregarEnderecos(db));
     }
-    if (corpo.acao === 'conta_criar' || corpo.acao === 'conta_senha') {
+    if (corpo.acao === 'conta_criar' || corpo.acao === 'conta_senha' || corpo.acao === 'conta_apagar') {
       if (!veTudo(perfil)) return resp({ erro: 'Só Coordenação, Administrativo ou Administrador criam contas e trocam senhas.' }, 403);
-      return resp(corpo.acao === 'conta_criar' ? await contaCriar(db, perfil!, corpo) : await contaSenha(db, perfil!, String(corpo.id || '')));
+      if (corpo.acao === 'conta_apagar' && perfil!.nivel !== 'administrador') return resp({ erro: 'Só o Administrador pode excluir contas.' }, 403);
+      return resp(corpo.acao === 'conta_criar' ? await contaCriar(db, perfil!, corpo) : corpo.acao === 'conta_senha' ? await contaSenha(db, perfil!, String(corpo.id || '')) : await contaApagar(db, perfil!, String(corpo.id || '')));
     }
     return resp({ erro: 'Ação desconhecida.' }, 400);
   } catch (e) {

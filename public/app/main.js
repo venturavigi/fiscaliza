@@ -1,22 +1,22 @@
 /* Estrutura do app: barra lateral com as abas, barra do topo e a aba aberta.
    O login fica no shell.js, que avisa com o evento "app-user" quando alguém entra. */
 import { html, render, useState, useEffect, S, avisar, useSessao, carregarBase, carregarRuas, NIVEIS, veTudo, podeModerar, IconeEquipe, q, hojeISO, Janela, Campo, tentar, toast, msgErro, funcao } from './base.js?v=8';
-import { VisaoGeral } from './visao.js?v=20';
-import { Agenda } from './agenda.js?v=11';
+import { VisaoGeral } from './visao.js?v=21';
+import { Agenda } from './agenda.js?v=12';
 import { Retornos } from './retornos.js?v=12';
 import { Legislacao } from './legislacao.js?v=19';
 import { DiarioOficial } from './diario.js?v=13';
-import { Usuarios, SENHA_PADRAO } from './usuarios.js?v=13';
+import { Usuarios, SENHA_PADRAO } from './usuarios.js?v=14';
 import { Arquivos } from './arquivos.js?v=11';
 import { Ruas, ehAdministrador } from './ruas.js?v=6';
 import { DocumentosRH } from './rh.js?v=12';
-import { Envelope } from './mensagens.js?v=7';
+import { Envelope } from './mensagens.js?v=8';
 import { Colinha } from './colinha.js?v=3';
 import { Perfil } from './perfil.js?v=4';
 import { AvisoExclusoes } from './exclusoes.js?v=2';
 import { BackupAutomatico } from './backup.js?v=3';
-import { Sobreaviso } from './sobreaviso.js?v=4';
-import { Calendario } from './calendario.js?v=1';
+import { Sobreaviso } from './sobreaviso.js?v=5';
+import { Calendario } from './calendario.js?v=2';
 
 const I = (d) => html`<svg viewBox="0 0 24 24" aria-hidden="true"><path d=${d} /></svg>`;
 const ICONES = {
