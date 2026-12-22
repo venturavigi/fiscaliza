@@ -32,6 +32,41 @@ test('ficha, busca e arquivo .txt', () => {
   assert.deepEqual(E.procurar(l, '', 'outras').map((r) => r.nome), ['LETRA LTDA']);
   assert.match(E.emTexto(b).join(''), /2 empresas\r\n[\s\S]*CNPJ: 11\.111\.111\/0001-91\r\n/);
 });
+const tabelaRisco = 'ESTADO\nCódigo CNAE | Descrição | Nível de Risco\n5611-2/01 | Restaurantes | II - Médio\n4729-6/02 | Conveniência, produto artesanal | I - Baixo\nConveniência, produto não artesanal | III - Alto\n0111-3/01 | Arroz | I - Baixo\nobservação solta\noutra | III - Alto';
+test('grau de risco: condições diferentes viram "depende", vale o mais importante e o que não está na tabela não é baixo', () => {
+  const r = E.lerRisco(tabelaRisco), item = (p, s = '') => [Object.assign(Array(28).fill(''), { 11: p, 12: s })];
+  assert.deepEqual(Object.fromEntries(Object.entries(r).map(([k, v]) => [k, v.nivel])), { 5611201: 'medio', 4729602: 'depende', '0111301': 'baixo' });
+  assert.deepEqual(r[4729602].opcoes.map((o) => o.nivel), ['baixo', 'alto']);
+  assert.equal(E.riscoDaEmpresa(item('0111301', '4729602,5611201'), r), 'medio'); assert.equal(E.riscoDaEmpresa(item('0111301', '4729602'), r), 'depende');
+  assert.equal(E.riscoDaEmpresa(item('0111301'), r), 'baixo'); assert.equal(E.riscoDaEmpresa(item('9999999'), r), '');
+  assert.equal(E.NOME_RISCO[E.riscoDaEmpresa(item('9999999'), r)], 'Não consta');
+  assert.deepEqual(E.atividadesDe(base().itens[0], codigos, r).map((a) => a.nivel), ['medio', 'depende', '']);
+});
+test('endereço numa linha só, com e sem complemento', () => {
+  const [a] = base().itens;
+  assert.equal(E.enderecoDe(a), 'Rua das Flores, 10 - Centro, Indaial - SC, 89080-126');
+  assert.equal(E.enderecoDe(a, true), 'Rua das Flores, 10, Sala 01 - Centro, Indaial - SC, 89080-126');
+  assert.equal(E.enderecoDe([Object.assign([...a[0]], { 13: 'RODOVIA', 14: 'RODOVIA BR-470', 15: 'SN', 16: '' })]), 'Rodovia BR-470 - Centro, Indaial - SC, 89080-126');
+  assert.equal(E.bonito("PADARIA D'AVILA E FILHOS LTDA"), "Padaria D'Avila e Filhos Ltda");
+});
+test('busca fina procura só no campo escolhido', () => {
+  const b = base(), l = E.preparar(b, E.lerRisco(tabelaRisco)), f = (...c) => E.procurarFino(l, c.map(([campo, valor]) => ({ campo, valor })), b.codigos).map((r) => r.nome.slice(0, 5));
+  assert.equal(f(['numero', '10']).length, 2); assert.equal(f(['numero', '1']).length, 0); assert.equal(f(['cep', '89080-1']).length, 2); assert.equal(f(['rua', 'centro']).length, 0);
+  assert.deepEqual(f(['socio', 'josé']), ['PADAR']); assert.deepEqual(f(['capital', '5.000']), ['PADAR']); assert.deepEqual(f(['numero', '10'], ['situacao', 'Baixada']), ['LETRA']);
+  assert.equal(f(['telefone', '3308-0000']).length, 2); assert.equal(f(['risco', 'Médio']).length, 2); assert.equal(f(['numero', ' ']).length, 2);
+  for (const c of E.CAMPOS_FINOS) assert.doesNotThrow(() => f([c.id, c.opcoes?.[0] || 'x']), c.id);
+});
+test('sugestões na Agenda e nos Retornos, campos extras e fatos', () => {
+  const b = base(), l = E.preparar(b, E.lerRisco(tabelaRisco));
+  assert.equal(E.sugerir(l, 'pad').itens.length, 1); assert.equal(E.sugerir(l, 'pa').itens.length, 0); assert.equal(E.sugerir(l, '11.111.1').itens[0].id, '11111111000191');
+  assert.equal(E.sugerir(l, 'Vistoria padaria').itens.length, 0);
+  const s = E.sugerir(l, 'Vistoria padaria do', true); assert.equal(s.prefixo, 'Vistoria '); assert.equal(s.itens.length, 1);
+  assert.deepEqual(E.candidatas(l, 'Zé').map((r) => r.id), ['11111111000191']); assert.deepEqual(E.candidatas(l, 'Letra').map((r) => r.id), ['3333333A000191']); assert.equal(E.candidatas(l, 'Mercado').length, 0);
+  assert.deepEqual(E.extrasDaEmpresa(l.find((r) => r.ativa), [{ id: 'a', rotulo: 'CNPJ', tipo: 'texto' }, { id: 'b', rotulo: 'Processo', tipo: 'texto' }], { b: '7' }), { a: '11.111.111/0001-91', b: '7' });
+  const f = E.fatos(l, '2026-12', b.codigos);
+  assert.equal(f.ativas, 1); assert.equal(f.atividades[0].n, 1); assert.equal(f.capitais[0].valor, 'R$ 10.000,00'); assert.equal(f.simples, 1); assert.equal(f.risco.medio, 1);
+  assert.doesNotThrow(() => E.fatos([], '2026-12', b.codigos));
+});
 test('andamento em .txt: vai e volta igual, e o que ficou pela metade não vale', () => {
   const cod = { 'Cnaes.zip': codigos.cnaes, 'Motivos.zip': codigos.motivos, 'Naturezas.zip': codigos.naturezas, 'Qualificacoes.zip': codigos.qualificacoes, 'Paises.zip': {} };
   const arquivos = Object.fromEntries(E.TODOS_ARQUIVOS.map((n) => [n, { tamanho: 9, linhas: Object.entries(cod[n] || {}) }]));

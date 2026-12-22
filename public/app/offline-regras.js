@@ -85,8 +85,8 @@ export function consultar(linhas, params) {
 const somaDias = (s, n) => { const [a, m, d] = s.slice(0, 10).split('-').map(Number); return new Date(Date.UTC(a, m - 1, d + n)).toISOString().slice(0, 10); };
 /* O que o banco calcula sozinho ao gravar (para a tela mostrar igual antes de enviar). */
 const PADROES = {
-  agendamentos: { participantes: '', observacao: '', endereco: '', equipes: [], extras: {}, duracao_min: 30 },
-  retornos: { endereco: '', observacao: '', extras: {}, em_contato: false, concluido_em: null, fiscal_id: null, anterior_id: null },
+  agendamentos: { participantes: '', observacao: '', endereco: '', equipes: [], extras: {}, cnpj: null, duracao_min: 30 },
+  retornos: { endereco: '', observacao: '', extras: {}, cnpj: null, em_contato: false, concluido_em: null, fiscal_id: null, anterior_id: null },
 };
 export function completar(tabela, r, { diasExtra = 1 } = {}) {
   const x = { ...PADROES[tabela], ...r };
