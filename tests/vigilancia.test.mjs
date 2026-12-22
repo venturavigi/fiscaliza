@@ -185,6 +185,9 @@ test('regras de acesso e busca no banco', { skip: !process.env.PGTESTE && 'defin
   assert.match(psql(['-d', 'fiscaliza_teste', '-f', 'tests/sql/regras.sql']), /regras ok/);
   for (const f of ['supabase/arquivo-pastas.sql', 'supabase/usuarios-backup-exclusoes.sql', 'supabase/bot-administrador.sql', 'supabase/mensagens-conversa-informes.sql', 'supabase/mensagens-conversa-informes.sql']) psql(['-d', 'fiscaliza_teste', '-f', f]);
   assert.match(psql(['-d', 'fiscaliza_teste', '-f', 'tests/sql/regras-mensagens.sql']), /regras das mensagens ok/);
+  // O agendamento (pg_cron) não existe no Postgres de teste: o arquivo pula essa parte sozinho.
+  for (const f of ['supabase/diario-municipal-dias.sql', 'supabase/diario-municipal-mais.sql', 'supabase/diarios-um-ano.sql', 'supabase/diarios-um-ano.sql']) psql(['-d', 'fiscaliza_teste', '-f', f]);
+  assert.match(psql(['-d', 'fiscaliza_teste', '-f', 'tests/sql/regras-diarios.sql']), /regras dos Diários ok/);
 });
 
 test('Diário dos Municípios: RSS da pesquisa vira publicações de Indaial', () => {

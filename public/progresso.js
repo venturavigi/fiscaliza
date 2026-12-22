@@ -79,8 +79,8 @@ const TABELAS = {
   backup_registros: 'a situação do backup', legis_fontes: 'as fontes', legis_coletas: 'as coletas', empresas_base: 'as empresas', avisos: 'os avisos',
 };
 const FUNCOES = {
-  buscar_normas: 'Buscando nas normas', buscar_arquivos: 'Buscando nos arquivos', buscar_dom: 'Buscando no Diário dos Municípios',
-  buscar_doe: 'Buscando no Diário do Estado', arquivos_iguais: 'Conferindo se o arquivo já existe', renomear_pasta: 'Renomeando a pasta',
+  buscar_normas: 'Buscando nas normas', buscar_arquivos: 'Buscando nos arquivos', listar_dom: 'Buscando no Diário dos Municípios', dom_resumo: 'Carregando o Diário dos Municípios',
+  listar_doe: 'Buscando no Diário do Estado', doe_resumo: 'Carregando o Diário do Estado', arquivos_iguais: 'Conferindo se o arquivo já existe', renomear_pasta: 'Renomeando a pasta',
   restaurar_exclusao: 'Restaurando', confirmar_exclusao: 'Confirmando a exclusão', osm_gravar: 'Gravando as ruas', osm_finalizar: 'Terminando as ruas',
   empresas_gravar: 'Salvando as empresas', empresas_publicar: 'Salvando as empresas', empresas_ler: 'Carregando as empresas',
   aniversarios: 'Carregando os aniversários', postar_aniversarios: 'Postando os aniversários', dom_tipos: 'Carregando os tipos do Diário',

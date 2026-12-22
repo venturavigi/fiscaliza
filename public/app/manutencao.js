@@ -209,7 +209,7 @@ const LIMITE = { banco: 500 * 1048576, arquivos: 1024 * 1048576 }; // plano grá
 const mb = (b) => (b / 1048576).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' MB';
 const horasDesde = (ts) => (Date.now() - new Date(ts)) / 3600000;
 const comPrazo = (p, s = 25) => Promise.race([p, new Promise((_, nao) => setTimeout(() => nao(new Error('demorou demais para responder')), s * 1000))]);
-const TAREFAS = { 'coleta-manha': 'Busca das 6h nos Diários Oficiais', 'coleta-tarde': 'Busca das 18h no Diário dos Municípios', 'aniversarios-madrugada': 'Avisos de aniversário (madrugada)', 'aniversarios-manha': 'Avisos de aniversário (manhã)' };
+const TAREFAS = { 'coleta-manha': 'Busca das 6h nos Diários Oficiais', 'coleta-tarde': 'Busca das 18h no Diário dos Municípios', 'aniversarios-madrugada': 'Avisos de aniversário (madrugada)', 'aniversarios-manha': 'Avisos de aniversário (manhã)', 'diarios-limpeza': 'Limpeza dos Diários com mais de 1 ano' };
 
 /* Cada conferência devolve [situação, o que achou, o que fazer]; "ok", "atencao" ou "erro". manual = parte do manual com o passo a passo. */
 const CONFERENCIAS = [
