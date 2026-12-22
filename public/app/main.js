@@ -1,7 +1,7 @@
 /* Estrutura do app: barra lateral com as abas, barra do topo e a aba aberta.
    O login fica no shell.js, que avisa com o evento "app-user" quando alguém entra. */
 import { html, render, useState, useEffect, S, avisar, useSessao, carregarBase, carregarRuas, NIVEIS, veTudo, podeModerar, q, hojeISO, Janela, Campo, tentar, toast, msgErro, funcao } from './base.js?v=8';
-import { VisaoGeral } from './visao.js?v=22';
+import { VisaoGeral } from './visao.js?v=23';
 import { Agenda } from './agenda.js?v=15';
 import { Retornos } from './retornos.js?v=15';
 import { Legislacao } from './legislacao.js?v=20';
@@ -11,7 +11,7 @@ import { Usuarios, SENHA_PADRAO } from './usuarios.js?v=18';
 import { Arquivos } from './arquivos.js?v=13';
 import { Ruas, ehAdministrador } from './ruas.js?v=6';
 import { DocumentosRH } from './rh.js?v=15';
-import { MensagensNumero } from './mensagens.js?v=9';
+import { MensagensNumero } from './mensagens.js?v=10';
 import { Colinha } from './colinha.js?v=4';
 import { Perfil } from './perfil.js?v=6';
 import { AvisoExclusoes } from './exclusoes.js?v=2';
@@ -19,7 +19,7 @@ import { BackupAutomatico } from './backup.js?v=5';
 import { Manutencao } from './manutencao.js?v=1';
 import { ajustes, carregarAjustes } from './ajustes.js?v=1';
 import { abasAjustadas, podeVer } from './ajustes-regras.js?v=1'; // a lista das abas (nome, ordem e quem vê) fica aqui
-import { Sobreaviso, AvisoSobreaviso } from './sobreaviso.js?v=7';
+import { Sobreaviso, AvisoSobreaviso } from './sobreaviso.js?v=9';
 import { Calendario } from './calendario.js?v=3';
 
 const I = (d) => html`<svg viewBox="0 0 24 24" aria-hidden="true"><path d=${d} /></svg>`;
