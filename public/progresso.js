@@ -137,8 +137,9 @@ function instalarProgresso() {
   window.fetch = function (entrada, op) {
     let url = '', metodo = 'GET';
     try { url = typeof entrada === 'string' ? entrada : entrada?.url || String(entrada); metodo = String(op?.method || entrada?.method || 'GET').toUpperCase(); } catch (e) { /* segue sem barra */ }
+    if (/\/functions\/v1\//.test(url) && metodo === 'POST') window.VS_CHAMADAS = (window.VS_CHAMADAS || 0) + 1; // contado na Saúde do app (uso.js)
     // Só os pedidos ao servidor do app e ao Supabase; o token de login e a previsão do tempo ficam de fora.
-    if (!url || /\/auth\/v1\/(token|user)/.test(url) || !(/supabase\.co/.test(url) || url.startsWith(location.origin) || url.startsWith('/'))) return original(entrada, op);
+    if (!url || /\/auth\/v1\/(token|user)/.test(url) || /\/rpc\/registrar_uso/.test(url) || !(/supabase\.co/.test(url) || url.startsWith(location.origin) || url.startsWith('/'))) return original(entrada, op);
     // Cancelar: um sinal próprio, ligado ao sinal de quem pediu (se houver).
     const ctrl = new AbortController();
     const antes = op?.signal || (typeof entrada !== 'string' && entrada?.signal) || null;

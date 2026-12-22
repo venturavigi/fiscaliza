@@ -19,7 +19,8 @@ import { Colinha } from './colinha.js?v=6';
 import { Perfil } from './perfil.js?v=7';
 import { AvisoExclusoes } from './exclusoes.js?v=3';
 import { BackupAutomatico } from './backup.js?v=8';
-import { Manutencao } from './manutencao.js?v=8';
+import { contarUso } from './uso.js?v=1';
+import { Manutencao } from './manutencao.js?v=9';
 import { ajustes, carregarAjustes } from './ajustes.js?v=4';
 import { abasAjustadas, podeVer } from './ajustes-regras.js?v=3'; // a lista das abas (nome, ordem e quem vê) fica aqui
 import { Sobreaviso, AvisoSobreaviso } from './sobreaviso.js?v=12';
@@ -281,6 +282,7 @@ async function entrar(u) {
   S.sb = window.APP_SB; S.user = u;
   try { await Promise.all([carregarBase(), carregarAjustes().catch(() => {})]); } catch (err) { console.warn('Perfil', err); S.perfil = null; avisar(); }
   if (!montado) { render(html`<${App} />`, document.getElementById('vsRoot')); montado = true; }
+  contarUso();
 }
 document.addEventListener('app-user', (e) => entrar(e.detail));
 if (window.APP_USER) entrar(window.APP_USER); // login terminou antes deste arquivo carregar

@@ -1127,3 +1127,27 @@ a.vs-btn.vs-btn-forte{background:var(--btn-accent);border-color:var(--btn-accent
   .vs-tr-tab thead,.vs-tr-tab td:is(.cnpj,.venc,.contas,.vencido){display:none}.vs-tr-tab,.vs-tr-tab tbody{display:block}
   .vs-tr-tab tbody tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;padding:10px 6px;border-top:1px solid var(--line)}.vs .vs-tr-tab.vs-tab tbody tr td{padding:0;border:0;background:none}
   .vs-tr-tab td:first-child{grid-column:1/-1}}
+@media (min-width:1100px){.vs-saude{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 32px}}
+/* Saúde do app: uso do plano grátis, acessos e o que pode ser excluído */
+.vs-uso{list-style:none;margin:12px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:22px 32px}
+.vs-uso-rec{--uso:var(--accent);min-width:0}.vs-uso-rec.atencao{--uso:#d28e05}.vs-uso-rec.erro{--uso:var(--red)}
+.vs-uso-rec p{margin:7px 0 0;color:var(--muted);font-size:12.5px}
+.vs-uso-topo{display:flex;justify-content:space-between;align-items:baseline;gap:10px}.vs-uso-pc{color:var(--muted);font-size:12.5px;white-space:nowrap}
+.vs-uso-num{margin:3px 0 8px;color:var(--muted)}.vs-uso-num strong{font-size:23px;line-height:1.15;color:var(--text)}
+.vs-uso-trilho{display:block;height:10px;border-radius:5px;background:color-mix(in srgb,var(--uso,var(--accent)) 16%,var(--surface));overflow:hidden}
+.vs-uso-trilho i{display:block;height:100%;min-width:3px;border-radius:0 4px 4px 0;background:var(--uso,var(--accent))}
+.vs-uso-rec .vs-uso-fazer{color:var(--text);padding:8px 10px;border-radius:8px;background:var(--warn-bg)}.vs-uso-rec.erro .vs-uso-fazer{background:var(--red-bg)}
+.vs-mn h3{margin:24px 0 4px;font-size:14px}
+.vs-uso-fora{list-style:none;margin:8px 0 12px;padding:0}.vs-uso-fora li{display:flex;flex-wrap:wrap;gap:2px 14px;padding:7px 0;border-top:1px solid var(--line)}.vs-uso-fora span{color:var(--muted)}
+.vs-uso-nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:12px 24px;margin:12px 0 18px}.vs-uso-nums dt{color:var(--muted);font-size:12.5px}.vs-uso-nums dd{margin:0;font-size:25px;font-weight:700;line-height:1.2}
+.vs-uso-dias{display:flex;gap:2px;height:110px;border-bottom:1px solid var(--line-strong)}
+.vs-uso-dias span{position:relative;flex:1;display:flex;align-items:flex-end;justify-content:center;min-width:0}.vs-uso-dias span:hover{background:var(--surface-2)}
+.vs-uso-dias i{width:100%;max-width:22px;border-radius:4px 4px 0 0;background:var(--accent)}
+.vs-uso-dias span:hover::after{content:attr(data-dica);position:absolute;bottom:calc(100% + 6px);left:50%;transform:translateX(-50%);z-index:5;white-space:nowrap;padding:5px 9px;border-radius:7px;background:var(--text);color:var(--surface);font-size:12px;pointer-events:none}
+.vs-uso-dias span:nth-child(-n+8):hover::after{left:0;transform:none}.vs-uso-dias span:nth-last-child(-n+8):hover::after{left:auto;right:0;transform:none}
+.vs-uso-eixo{display:flex;justify-content:space-between;color:var(--muted);font-size:12px;margin:4px 0 10px}
+.vs-uso-excl{list-style:none;margin:8px 0 0;padding:0}.vs-uso-excl li{display:grid;grid-template-columns:minmax(0,1fr) 92px 190px;gap:16px;align-items:center;padding:11px 0;border-top:1px solid var(--line)}
+.vs-uso-excl b{overflow-wrap:anywhere}.vs-uso-excl p{margin:2px 0 0;color:var(--muted);font-size:12.5px}.vs-uso-excl .vs-btn{text-align:center}.vs-uso-como{color:var(--muted)}
+.vs-uso-tam{text-align:right;font-weight:700;font-variant-numeric:tabular-nums}.vs-uso-tam small{display:block;font-weight:400;color:var(--muted)}
+.vs-uso-partes{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:9px}.vs-uso-partes li{display:grid;grid-template-columns:minmax(0,250px) minmax(0,1fr) 72px;gap:14px;align-items:center}.vs-uso-partes b{text-align:right;font-variant-numeric:tabular-nums}
+@media (max-width:560px){.vs-uso-excl li{grid-template-columns:minmax(0,1fr) auto}.vs-uso-excl li>:last-child{grid-column:1/-1;justify-self:start}.vs-uso-partes li{grid-template-columns:minmax(0,1fr) auto}.vs-uso-partes .vs-uso-trilho{grid-column:1/-1;grid-row:2}}
