@@ -3,7 +3,7 @@
    se salva no banco (compactado, supabase/empresas.sql) ou em .txt no computador. Durante a busca, o andamento vai para um .txt que a pessoa escolhe:
    se algo parar, a busca continua por ele. O campo "Inserir por arquivo" lê os dois tipos de .txt. Cada aparelho guarda uma cópia e só baixa de novo quando a base muda. */
 import { html, useState, useEffect, useMemo, useRef, S, q, toast, confirmar, msgErro, quandoBR, nomePessoa, comProgresso, CampoData } from './base.js?v=9';
-import { procurar, procurarFino, CAMPOS_FINOS, NOME_RISCO, NIVEIS_RISCO, COLUNAS, ORDEM_PADRAO, temFiltro, filtrarColunas, ordenar, data, emTexto, soAtivas, contaAtivas, tamanho, mesBR, TODOS_ARQUIVOS, textoDoAndamento, lerAndamento, baseDoAndamento, conferirBase, MARCA_DADOS } from './empresas-regras.js?v=6';
+import { procurar, procurarFino, sugerir, bonito, CAMPOS_FINOS, NOME_RISCO, NIVEIS_RISCO, COLUNAS, ORDEM_PADRAO, temFiltro, filtrarColunas, ordenar, data, emTexto, soAtivas, contaAtivas, tamanho, mesBR, TODOS_ARQUIVOS, textoDoAndamento, lerAndamento, baseDoAndamento, conferirBase, MARCA_DADOS } from './empresas-regras.js?v=6';
 import { empresas, comprimir, abrir, base64, deBase64, copia, Ficha, mesDaReceita } from './empresas-dados.js?v=3';
 import { Fatos } from './empresas-fatos.js?v=2';
 import { IconeBaixar } from './icone-baixar.js?v=1';
@@ -219,7 +219,43 @@ function MenuColuna({ c, pos, ordem, valor, soAtivas, onOrdem, onFiltro, onFecha
   </div>`;
 }
 
-export function Empresas() {
+/* Quem não é Administrador só procura: sem a lista, os totais e as curiosidades. As sugestões aparecem a partir da 3ª letra e clicar numa abre a ficha. */
+const SUGESTOES = 10;
+function SoBusca() {
+  const [st, setSt] = useState({ carregando: true }), [busca, setBusca] = useState(''), [sel, setSel] = useState(-1), [aberto, setAberto] = useState(true), [aberta, setAberta] = useState(null), fechar = useRef(0);
+  const mostrar = () => { clearTimeout(fechar.current); setAberto(true); };
+  useEffect(() => {
+    let vivo = true;
+    const f = () => empresas().then((d) => vivo && setSt(d), (e) => vivo && setSt((a) => ({ ...a, carregando: false, erro: msgErro(e) })));
+    f(); addEventListener('vs-mudou', f); return () => { vivo = false; removeEventListener('vs-mudou', f); };
+  }, []);
+  const pronta = busca.trim().length > 2 && !!st.base;
+  const achadas = useMemo(() => (pronta ? sugerir(st.lista, busca, false, SUGESTOES + 1).itens : []), [st.lista, busca, pronta]);
+  const itens = achadas.slice(0, SUGESTOES), mostra = aberto && pronta;
+  const abrirFicha = (r) => { setAberto(false); setAberta(r); };
+  const tecla = (e) => {
+    if (e.key === 'Escape') return setAberto(false);
+    if (!itens.length) return;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); setAberto(true); setSel(e.key === 'ArrowDown' ? (sel + 1) % itens.length : (Math.max(sel, 0) - 1 + itens.length) % itens.length); }
+    else if (e.key === 'Enter') { e.preventDefault(); if (mostra) abrirFicha(itens[Math.max(sel, 0)]); else setAberto(true); }
+  };
+  return html`<div class="panel vs-emp vs-emp-so">
+    <h2>Procurar empresa de Indaial</h2>
+    ${st.erro ? html`<p class="red">${st.erro}</p>` : ''}
+    ${!st.erro && !st.carregando && !st.base ? html`<p class="vs-vazio">Ainda não há empresas salvas. O Administrador precisa fazer a busca.</p>` : html`<div class="vs-sug-caixa">
+      <input type="search" autocomplete="off" role="combobox" aria-label="Procurar empresa" aria-expanded=${mostra && itens.length > 0} placeholder="Nome, CNPJ, rua, atividade…" value=${busca}
+        onInput=${(e) => { setBusca(e.target.value); setSel(-1); mostrar(); }} onFocus=${mostrar} onClick=${mostrar} onBlur=${() => { fechar.current = setTimeout(() => setAberto(false), 150); }} onKeyDown=${tecla} />
+      ${mostra ? html`<ul class="vs-sug vs-sug-emp" role="listbox">${itens.map((r, i) => html`<li key=${r.id} role="option" aria-selected=${i === sel} class=${i === sel ? 'sel' : ''} ref=${(el) => { if (el && i === sel) el.scrollIntoView({ block: 'nearest' }); }} onMouseDown=${(e) => e.preventDefault()} onClick=${() => abrirFicha(r)}>
+          <b>${r.nome}</b><small>${r.cnpj}${r.endereco ? ' · ' + bonito(r.endereco) : ''}${r.ativa ? '' : ' · ' + r.situacao}</small></li>`)}
+        ${!itens.length ? html`<li class="vs-sug-dica">Nenhuma empresa com essa busca.</li>` : achadas.length > SUGESTOES ? html`<li class="vs-sug-dica">Há mais empresas. Escreva mais um pouco para achar a certa.</li>` : ''}</ul>` : ''}</div>
+      <p class="note">${st.carregando && busca.trim() ? 'Carregando as empresas…' : 'Escreva pelo menos 3 letras e clique na empresa para abrir os dados dela.'}</p>`}
+    ${aberta ? html`<${Ficha} r=${aberta} codigos=${st.base.codigos} risco=${st.risco} onFechar=${() => setAberta(null)} />` : ''}
+  </div>`;
+}
+
+export function Empresas() { return administrador() ? html`<${TelaCompleta} />` : html`<${SoBusca} />`; }
+
+function TelaCompleta() {
   const b = useBusca();
   const [st, setSt] = useState({ carregando: true }), [busca, setBusca] = useState(''), [sit, setSit] = useState('ativas'), [limite, setLimite] = useState(PRIMEIRAS), [aberta, setAberta] = useState(null), campo = useRef(null);
   const [fina, setFina] = useState(false), [cond, setCond] = useState([{ campo: 'numero', valor: '' }]), [mesNovo, setMesNovo] = useState('');

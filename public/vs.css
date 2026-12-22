@@ -975,6 +975,7 @@ a.vs-btn.vs-btn-forte{background:var(--btn-accent);border-color:var(--btn-accent
 .vs-imp-fora{margin:0;padding-left:18px;max-height:120px;overflow:auto}
 
 /* Empresas (base aberta do CNPJ) */
+.vs-emp-so{min-height:min(520px,70vh)}.vs-emp-so .vs-sug-caixa{max-width:680px;margin:14px 0 8px}.vs-emp-so .vs-sug-caixa input{font-size:16px;padding:12px 14px}.vs-emp-so .vs-sug{max-height:min(420px,52vh)}.vs-emp-so .vs-sug li:not(.vs-sug-dica){padding:9px 11px}
 .vs-emp-quadro{border:1px solid var(--line);border-radius:10px;background:var(--surface-2);padding:14px 16px;margin:12px 0;display:grid;gap:8px}
 .vs-emp-quadro p{margin:0}.vs-emp-quadro progress{width:100%;height:12px;accent-color:var(--btn-accent)}
 .vs-emp .vs-ruas-busca select{width:auto;flex:none}
