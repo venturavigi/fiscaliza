@@ -1,7 +1,7 @@
 /* Planilha do Excel (.xlsx) sem biblioteca, para o backup: um zip (sem compressão) com alguns arquivos XML.
    montarXLSX([{ nome: 'Abertos', colunas: [{ t: 'Estabelecimento', l: 30 }], linhas: [['Padaria', ...]] }]) → Uint8Array.
    Tudo entra como texto (datas já em dd/mm/aaaa), com a primeira linha em negrito, fixa e com filtro. */
-import { zip } from './rh-docx.js?v=2';
+import { zip } from './rh-docx.js?v=3';
 
 const esc = (t) => String(t ?? '').replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const coluna = (i) => { let s = ''; for (i += 1; i > 0; i = Math.floor((i - 1) / 26)) s = String.fromCharCode(65 + ((i - 1) % 26)) + s; return s; };

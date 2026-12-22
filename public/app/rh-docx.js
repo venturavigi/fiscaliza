@@ -1,7 +1,7 @@
 /* Gera o Documento RH em Word (.docx), editável, com os mesmos blocos e o mesmo cabeçalho e rodapé do PDF.
    Sem biblioteca: o .docx é um zip (aqui sem compressão) com alguns arquivos XML. */
 import { partes } from './rh-modelos.js?v=3';
-import { IMAGENS } from './rh-pdf.js?v=3';
+import { IMAGENS } from './rh-pdf.js?v=4';
 
 /* ---------- zip sem compressão ---------- */
 const TAB_CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();

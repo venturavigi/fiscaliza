@@ -24,12 +24,14 @@ export function ordenarRetornos(lista, hoje) {
 
 /* Linhas copiadas da planilha (Ctrl+C no Google Planilhas = separadas por tabulação) ou um CSV. */
 const norm = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+/* Data que não existe no calendário (31/02) volta vazia: o banco recusaria a importação inteira. */
+const existe = (y, m, d) => { const x = new Date(Date.UTC(+y, m - 1, +d)); return y.length === 4 && +y >= 1900 && x.getUTCMonth() === m - 1 && x.getUTCDate() === +d ? `${y}-${m}-${d}` : ''; };
 export function lerData(t) {
   const s = String(t || '').trim();
-  let m = s.match(/^(\d{4})-(\d{2})-(\d{2})/); if (m) return `${m[1]}-${m[2]}-${m[3]}`;
+  let m = s.match(/^(\d{4})-(\d{2})-(\d{2})/); if (m) return existe(m[1], m[2], m[3]);
   m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/); if (!m) return '';
   const y = m[3].length === 2 ? '20' + m[3] : m[3];
-  return `${y}-${m[2].padStart(2, '0')}-${m[1].padStart(2, '0')}`;
+  return existe(y, m[2].padStart(2, '0'), m[1].padStart(2, '0'));
 }
 function dividirLinha(l, sep) {
   if (sep === '\t') return l.split('\t');
@@ -44,7 +46,7 @@ function dividirLinha(l, sep) {
 }
 export function lerPlanilha(texto, diasExtra = 1) {
   const linhas = String(texto || '').replace(/\r/g, '').split('\n').filter((l) => l.trim());
-  if (!linhas.length) return { itens: [], ignoradas: 0 };
+  if (!linhas.length) return { itens: [], ignoradas: 0, motivos: [] };
   const sep = linhas[0].includes('\t') ? '\t' : (linhas[0].split(';').length > linhas[0].split(',').length ? ';' : ',');
   let cols = { est: 0, end: 1, vis: 2, dias: 3, ret: 4, obs: 7 };
   let inicio = 0;
@@ -62,18 +64,20 @@ export function lerPlanilha(texto, diasExtra = 1) {
     };
     if (cols.obs < 0) cols.obs = cab.length > 7 ? 7 : -1;
   }
-  const itens = []; let ignoradas = 0;
+  const itens = [], motivos = []; // motivos: o que falta em cada linha que ficou de fora
   for (const l of linhas.slice(inicio)) {
     const c = dividirLinha(l, sep).map((x) => x.trim());
     const est = c[cols.est] || '', vis = lerData(c[cols.vis]);
     let dias = parseInt(String(c[cols.dias] || '').replace(/\D/g, ''), 10);
     const ret = cols.ret >= 0 ? lerData(c[cols.ret]) : '';
     if (!Number.isFinite(dias) && vis && ret) dias = difDias(ret, vis) - diasExtra;
-    if (!est || !vis || !Number.isFinite(dias)) { ignoradas++; continue; }
+    const falta = !est ? 'sem estabelecimento' : !vis ? (c[cols.vis] ? `a data "${c[cols.vis].slice(0, 20)}" não existe` : 'sem a data da vistoria')
+      : !Number.isFinite(dias) ? 'sem os dias para retorno' : dias < 0 || dias > 3650 ? 'os dias para retorno precisam ser de 0 a 3650' : '';
+    if (falta) { motivos.push((est.slice(0, 60) || 'Linha ' + (linhas.indexOf(l) + 1)) + ': ' + falta); continue; }
     itens.push({ estabelecimento: est.slice(0, 200), endereco: (c[cols.end] || '').slice(0, 300), data_vistoria: vis, dias_retorno: dias,
       observacao: (cols.obs >= 0 ? c[cols.obs] || '' : '').slice(0, 2000) });
   }
-  return { itens, ignoradas };
+  return { itens, ignoradas: motivos.length, motivos };
 }
 
 /* Trecho da busca: o banco marca as palavras achadas com \x01 e \x02. Vira HTML seguro com <mark>. */

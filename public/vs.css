@@ -946,3 +946,14 @@ a.vs-btn.vs-btn-forte{background:var(--btn-accent);border-color:var(--btn-accent
 @media (max-width:560px){.vs-saude li{grid-template-columns:1fr;gap:5px}.vs-saude-sit{justify-self:start}}
 .vs-mn-quadro .vs-acoes{margin-top:14px}
 .vs-mn-quadro .scroll{max-height:none}
+
+/* Textos longos sem espaço (links, códigos) e nomes de equipe compridos: quebram ou terminam em "…" dentro do lugar deles. */
+.vs-postit p,.vs-rh-card b,.vs-rh-card small,.vs-dom-linha h3,.vs-dom-meta,.vs-ag-cab small,.vs-dlg-top h3,.vs-doe-alerta a,.vs-botoes-eq button,.ca-confirm p,.vs-dlg{overflow-wrap:anywhere}
+.vs-rh-card b,.vs-rh-card small,.vs-doe-alerta,.vs-botoes-eq button,.vs-escolha label{max-width:100%}
+.vs-dlg-top h3,.vs-doe-alerta a{min-width:0}.vs-dlg-top .link-btn{flex:none}
+.vs-tag,.vs-col-cat{display:inline-block;box-sizing:border-box;max-width:100%;min-width:0;overflow:hidden;text-overflow:ellipsis;vertical-align:middle;white-space:nowrap}
+.vs-ret td.eq .vs-tag{max-width:150px}
+.vs-ag-item b,.vs-ag-end{display:-webkit-box!important;-webkit-box-orient:vertical;-webkit-line-clamp:3;line-clamp:3;overflow-wrap:anywhere;flex:none}
+.vs-ag-end{-webkit-line-clamp:2;line-clamp:2}.vs-ag-item.junto .vs-ag-end{-webkit-line-clamp:1;line-clamp:1}
+.vs-ag-cab small{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;line-clamp:3;overflow:hidden}
+.vs-imp-fora{margin:0;padding-left:18px;max-height:120px;overflow:auto}

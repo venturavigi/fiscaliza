@@ -47,6 +47,13 @@ test('lê as linhas copiadas da planilha de retornos', () => {
   assert.equal(lerPlanilha('Bar;Rua;01/12/2026;30').itens[0].dias_retorno, 30, 'CSV com ponto e vírgula, sem título');
 });
 
+test('planilha: data que não existe e prazo fora do limite ficam de fora, com o motivo, e o resto entra', () => {
+  const r = lerPlanilha('Bom;Rua A;10/12/2026;15\nData ruim;Rua B;31/02/2026;5\nSem data;Rua C;;5\nPrazo;Rua D;10/12/2026;9999\nBissexto;Rua E;29/02/2028;5');
+  assert.deepEqual(r.itens.map((i) => i.estabelecimento), ['Bom', 'Bissexto']);
+  assert.equal(r.ignoradas, 3);
+  assert.match(r.motivos.join('|'), /Data ruim: a data "31\/02\/2026" não existe\|Sem data: sem a data da vistoria\|Prazo: os dias/);
+});
+
 test('trecho da busca vira HTML seguro', () => {
   assert.equal(trechoHTML('a \x01pia\x02 <script>'), 'a <mark>pia</mark> &lt;script&gt;');
 });
