@@ -2,7 +2,7 @@
 import { html, useState, useEffect, useRef, S, avisar, q, tentar, confirmar, useDados, carregarBase, Janela, Campo, NIVEIS, podeModerar, quandoBR, dataBR, toast, msgErro, funcao, pessoasVisiveis } from './base.js?v=9';
 import { GRUPOS_ICONES, ICONES_EQUIPE, IconeEquipe, sugerirIcone } from './icones-equipe.js?v=1';
 import { sugerirUsuario } from './regras.js?v=5';
-import { useRegistrosBackup, Situacao, PastaDoBackup } from './backup.js?v=6';
+import { useRegistrosBackup, Situacao, PastaDoBackup } from './backup.js?v=7';
 
 export const SENHA_PADRAO = '12345678';
 

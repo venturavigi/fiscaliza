@@ -62,6 +62,7 @@ export function Ruas() {
   const cepsDa = (rua) => dados?.ceps.get(semAcento(rua)) || [];
   const faltaSql = /column|exist|schema cache|relation/i.test(erro || '');
   const rodar = async (f) => {
+    if (window.VS_OFFLINE?.noApp && !window.VS_OFFLINE.rede()) { toast('Sem internet. A busca das ruas e dos CEPs precisa de internet.'); return; }
     const c = new AbortController(); setParar(c);
     try { await f(c.signal); } catch (e) { toast('Não deu certo: ' + e.message); }
     finally { setPasso(''); setParar(null); }

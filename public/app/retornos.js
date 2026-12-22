@@ -3,8 +3,8 @@ import { html, useState, S, q, carregarBase, tentar, confirmar, useDados, Autor,
   hojeISO, somaDias, dataBR, nomePessoa, CampoEndereco, LinkMapa, BotoesEquipe, CampoData, pessoasVisiveis } from './base.js?v=9';
 import { CampoEmpresa, EmpresaDoRetorno } from './empresas-dados.js?v=3';
 import { enderecoDe, extrasDaEmpresa } from './empresas-regras.js?v=6';
-import { camposExtras, CamposExtras } from './ajustes.js?v=2';
-import { textoDosCampos } from './ajustes-regras.js?v=1';
+import { camposExtras, CamposExtras } from './ajustes.js?v=3';
+import { textoDosCampos } from './ajustes-regras.js?v=2';
 import { situacao, ordenarRetornos, lerPlanilha } from './regras.js?v=5';
 
 /* Observação da tabela, com os campos extras na frente; e o texto em que a busca procura. */

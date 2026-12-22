@@ -5,8 +5,8 @@
    Retornos e Agenda em Excel por equipe, Legislação em PDF, Arquivos e Colinhas (pela função do servidor "backup").
    O que não mudou desde o último backup é copiado da pasta anterior, sem baixar de novo. No fim, um aviso no canto da tela. */
 import { html, useState, useEffect, S, q, useDados, quandoBR, toast, msgErro, comProgresso, hojeISO, veTudo } from './base.js?v=9';
-import { camposExtras } from './ajustes.js?v=2';
-import { planilhasDoBackup } from './backup-planilhas.js?v=3';
+import { camposExtras } from './ajustes.js?v=3';
+import { planilhasDoBackup } from './backup-planilhas.js?v=4';
 import { gerarColinhaPDF } from './colinha-pdf.js?v=2';
 
 export const temPastaNoNavegador = () => typeof window !== 'undefined' && typeof window.showDirectoryPicker === 'function';

@@ -18,7 +18,7 @@ const REGRAS = import('/app/offline-regras.js?v=2');
 REGRAS.catch(() => {});
 const ESPERA_REDE = 9000, CADA = 5 * 60000;
 /* Tabelas guardadas inteiras (as grandes, com texto, têm cuidado próprio em copiarTudo). */
-const TABELAS = ['perfis', 'equipes', 'configuracoes', 'retornos', 'sinonimos', 'areas', 'arquivo_pastas', 'colinhas', 'feriados_excecoes', 'enderecos',
+const TABELAS = ['perfis', 'equipes', 'configuracoes', 'retornos', 'sinonimos', 'areas', 'arquivo_pastas', 'colinhas', 'feriados_excecoes', 'enderecos', 'endereco_numeros', 'bairros', 'ruas_ceps',
   'informes', 'informe_reacoes', 'postits', 'mensagens', 'mensagem_leituras', 'informes_ocultos', 'sobreaviso'];
 const GUARDADAS = new Set([...TABELAS, 'agendamentos', 'normas', 'norma_dispositivos', 'arquivos']);
 const GRAVAVEIS = new Set(['agendamentos', 'retornos']);
@@ -292,10 +292,25 @@ async function tudoDe(t, cols = '*', monta = (x) => x, ordem = 'id') {
 const CHAVES = { configuracoes: 'chave', arquivo_pastas: 'nome', areas: 'nome', feriados_excecoes: 'dia', informes_ocultos: 'chave', informe_reacoes: 'informe_id', mensagem_leituras: 'mensagem_id', sobreaviso: 'mes' };
 const COL_NORMA = 'id,tipo,numero,ano,data,esfera,orgao,ementa,situacao,url,assuntos,fonte,texto_hash,criado_por,criado_em,atualizado_por,atualizado_em,area';
 const COL_ARQ = 'id,nome,pasta,caminho,tamanho,tipo,criado_por,criado_em,atualizado_por,atualizado_em,area,tipo_doc,titulo,norma_id,aba,descricao';
+/* As tabelas da aba Ruas só mudam quando o Administrador busca de novo as ruas ou os CEPs, e o que muda ganha data nova: a mesma quantidade e a
+   data mais nova já no aparelho querem dizer que nada mudou, e a tabela não é baixada. O desenho das ruas e dos bairros (geometria), que nenhuma
+   tela usa, fica de fora. */
+const RUAS = {
+  enderecos: 'id,logradouro,bairro,cidade,bairros,tipo,ref,rodovia,extensao_m,osm_ids,atualizado_em',
+  endereco_numeros: '*', ruas_ceps: '*',
+  bairros: 'id,osm_id,nome,tipo,limites,area_km2,lat,lon,ruas,atualizado_em',
+};
+async function ruasIguais(t) {
+  const aqui = await tabela(t); if (!aqui?.length) return false;
+  const { data, count, error } = await sb().from(t).select('atualizado_em', { count: 'exact' }).order('atualizado_em', { ascending: false }).limit(1);
+  if (error) throw error;
+  return count === aqui.length && aqui.some((r) => r.atualizado_em === data[0]?.atualizado_em);
+}
 async function copiar(t) {
   let ls;
+  if (RUAS[t] && await ruasIguais(t)) return;
   if (t === 'agendamentos') { const d = new Date(Date.now() - 180 * 86400000).toISOString().slice(0, 10); ls = await tudoDe(t, '*', (x) => x.gte('dia', d)); }
-  else ls = await tudoDe(t, '*', (x) => x, CHAVES[t] || 'id');
+  else ls = await tudoDe(t, RUAS[t] || '*', (x) => x, CHAVES[t] || 'id');
   await bd('tabelas', 'put', ls, t);
 }
 /* Normas e arquivos: baixa de novo só o texto do que é novo ou mudou. */
