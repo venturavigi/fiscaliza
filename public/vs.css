@@ -872,3 +872,11 @@ button.vs-backup-permitir{background:#facc15;color:#3b2f00;border-color:#eab308;
 /* Arquivos, Documento inteiro: linha com CNAE abre o site do IBGE */
 .vs-arq-doc .cnae{cursor:pointer}
 .vs-arq-doc .cnae:hover,.vs-arq-doc .cnae:focus-visible{background:color-mix(in srgb,var(--accent) 14%,transparent);text-decoration:underline;outline:none}
+
+/* Retornos: X para apagar a linha, só ao passar o mouse (ou ao chegar nele pelo teclado) */
+.vs .vs-ret .acoes .vs-ret-x{width:24px;height:24px;min-height:0;padding:0;margin-left:4px;border:0;border-radius:6px;background:transparent;box-shadow:none;color:#dc2626;font-size:13px;line-height:1;opacity:0;transition:opacity .12s}
+.vs-ret tr:hover .vs-ret-x,.vs .vs-ret .acoes .vs-ret-x:focus-visible{opacity:1!important}
+.vs .vs-ret .acoes .vs-ret-x:hover{background:#dc2626;color:#fff}
+@media (hover:none){.vs .vs-ret .acoes .vs-ret-x{opacity:.75}}
+.vs table.vs-ret td.acoes{white-space:nowrap}
+.vs-ret td.end{min-width:110px}

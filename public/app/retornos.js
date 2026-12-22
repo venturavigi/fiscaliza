@@ -13,6 +13,9 @@ async function apagarRetorno(r) {
 /* Conteúdo de uma célula em até 2 linhas, para todas as linhas da tabela terem a mesma altura; parar o mouse mostra o texto inteiro. */
 const Cel = ({ t, children }) => html`<div class="vs-ret-cel" title=${t || null}>${children ?? t}</div>`;
 
+/* X pequeno para apagar a linha: aparece ao passar o mouse nela; no celular, que não tem mouse, fica sempre visível. */
+const BotaoX = ({ rotulo, onClick }) => html`<button type="button" class="vs-ret-x" title=${rotulo} aria-label=${rotulo} onClick=${onClick}>✕</button>`;
+
 function Fiscais({ equipeId, valor, onTroca }) {
   const lista = pessoasVisiveis().filter((p) => p.ativo && p.nivel !== 'pendente' && (!equipeId || p.equipe_id === equipeId || p.nivel !== 'fiscal'));
   return html`<select value=${valor || ''} onChange=${(e) => onTroca(e.target.value || null)}>
@@ -152,7 +155,7 @@ function Historico({ eq, busca, onAbrir }) {
           <td class="c">${dataBR(r.data_vistoria)}</td><td class="c">${dataBR(r.data_retorno)}</td><td class="c">${dataBR(r.concluido_em)}</td>
           <td class="eq"><${Etiqueta} equipeId=${r.equipe_id} />${r.fiscal_id ? html`<br /><small>${nomePessoa(r.fiscal_id)}</small>` : ''}</td>
           <td class="obs"><${Cel} t=${r.observacao} /></td>
-          <td class="acoes"><button onClick=${() => reabrir(r)}>Reabrir</button> <button class="danger-btn" onClick=${() => apagar([r.id])}>Excluir</button></td>
+          <td class="acoes"><button onClick=${() => reabrir(r)}>Reabrir</button> <${BotaoX} rotulo=${'Excluir do histórico ' + r.estabelecimento} onClick=${() => apagar([r.id])} /></td>
         </tr>`)}
       </tbody></table></div>
     ${lista.length > limite ? html`<p><button type="button" onClick=${() => setLimite(limite + 300)}>Mostrar mais (${lista.length - limite} restantes)</button></p>` : ''}
@@ -203,7 +206,7 @@ export function Retornos() {
               <option value="atrasado">${'Atrasado há ' + s.dias + (s.dias === 1 ? ' dia' : ' dias')}</option><option value="contato">Em contato</option></select>` : s.texto}</td>
             <td class="eq"><${Etiqueta} equipeId=${r.equipe_id} />${r.fiscal_id ? html`<br /><small>${nomePessoa(r.fiscal_id)}</small>` : ''}</td>
             <td class="obs"><${Cel} t=${r.observacao} /></td>
-            <td class="acoes">${s.feito ? html`<button onClick=${() => reabrir(r)}>Reabrir</button>` : html`<button onClick=${() => setConcluir(r)}>Concluir</button>`} <button class="danger-btn" title="Apagar este retorno (pede confirmação)" onClick=${() => apagarRetorno(r).catch(() => {})}>Apagar</button></td>
+            <td class="acoes">${s.feito ? html`<button onClick=${() => reabrir(r)}>Reabrir</button>` : html`<button onClick=${() => setConcluir(r)}>Concluir</button>`} <${BotaoX} rotulo=${'Apagar o retorno de ' + r.estabelecimento} onClick=${() => apagarRetorno(r).catch(() => {})} /></td>
           </tr>`; })}
         </tbody></table></div>
       <${DiasExtra} />
