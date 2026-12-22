@@ -45,4 +45,3 @@ export function Calendario() {
     ${podeModerar() ? html`<form class="vs-cal-add" onSubmit=${salvar}><h3>Adicionar feriado ou data especial</h3><label>Nome<input required maxlength="120" value=${nome} placeholder="Ex.: Feriado municipal" onInput=${(e) => setNome(e.target.value)} /></label><label>Data<input required type="date" value=${dia} onInput=${(e) => setDia(e.target.value)} /></label><button class="primary" disabled=${salvando}>${salvando ? 'Salvando…' : 'Adicionar ao calendário'}</button></form>` : ''}
   </section>`;
 }
-

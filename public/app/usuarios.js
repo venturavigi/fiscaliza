@@ -278,4 +278,3 @@ function Historico() {
 export function Usuarios() {
   return html`<div><${Pessoas} /><${Equipes} />${S.perfil?.nivel === 'administrador' ? html`<${Historico} />` : ''}</div>`;
 }
-

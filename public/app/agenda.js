@@ -152,4 +152,3 @@ export function Agenda() {
     ${form ? html`<${FormAgendamento} ag=${form} onFechar=${() => setForm(null)} />` : ''}
   </div>`;
 }
-

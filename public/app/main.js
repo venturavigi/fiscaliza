@@ -268,4 +268,3 @@ async function entrar(u) {
 document.addEventListener('app-user', (e) => entrar(e.detail));
 if (window.APP_USER) entrar(window.APP_USER); // login terminou antes deste arquivo carregar
 document.addEventListener('app-leave', () => { S.user = null; S.perfil = null; S.equipes = []; S.pessoas = []; avisar(); });
-

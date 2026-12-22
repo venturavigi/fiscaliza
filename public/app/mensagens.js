@@ -161,4 +161,3 @@ function NovaMensagem({ inicial, onFechar, onEnviada }) {
     </form>
   </${Janela}>`;
 }
-

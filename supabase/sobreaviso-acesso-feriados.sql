@@ -49,4 +49,3 @@ create policy "feriados_excecoes: mudar" on public.feriados_excecoes for update 
 drop trigger if exists feriados_excecoes_carimbo on public.feriados_excecoes;
 create trigger feriados_excecoes_carimbo before insert or update on public.feriados_excecoes
   for each row execute function public.carimbo();
-

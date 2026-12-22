@@ -313,4 +313,3 @@ function MensagensNovas() {
 export function VisaoGeral() {
   return html`<div class="vs-grade vs-visao"><${Informes} /><${ResumoDia} /></div><${Postits} />`;
 }
-
