@@ -37,6 +37,10 @@ function condicao(coluna, expr) {
   const p = expr.indexOf('.'), op = expr.slice(0, p), v = expr.slice(p + 1);
   if (op === 'is') return (r) => (v === 'null' ? r[coluna] == null : String(r[coluna]) === v);
   if (op === 'in') { const vs = new Set(separar(v.slice(1, -1)).map(semAspas)); return (r) => r[coluna] != null && vs.has(String(r[coluna])); }
+  if (op === 'like' || op === 'ilike') { // % ou * no lugar de qualquer texto, _ de uma letra
+    const re = new RegExp('^' + v.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/[%*]/g, '[^]*').replace(/_/g, '[^]') + '$', op === 'ilike' ? 'i' : '');
+    return (r) => r[coluna] != null && re.test(String(r[coluna]));
+  }
   const testes = { eq: (c) => c === 0, neq: (c) => c !== 0, gt: (c) => c > 0, gte: (c) => c >= 0, lt: (c) => c < 0, lte: (c) => c <= 0 };
   if (!testes[op]) throw new Error('Filtro sem suporte fora da internet: ' + op);
   return (r) => r[coluna] != null && testes[op](comparar(r[coluna], v));

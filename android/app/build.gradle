@@ -4,8 +4,8 @@ def chave = System.getenv('FISCALIZA_CHAVE')
 android {
   namespace 'dev.pages.fiscaliza_app'
   compileSdk 36
-  defaultConfig { applicationId 'dev.pages.fiscaliza_app'; minSdk 23; targetSdk 36; versionCode 1; versionName '1.0' }
+  defaultConfig { applicationId 'dev.pages.fiscaliza_app'; minSdk 24; targetSdk 36; versionCode 1; versionName '1.0' }
   signingConfigs { if (chave) app { storeFile file(chave); storePassword System.getenv('FISCALIZA_SENHA'); keyAlias 'fiscaliza'; keyPassword System.getenv('FISCALIZA_SENHA') } }
   buildTypes { release { minifyEnabled true; shrinkResources true; proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'); if (chave) signingConfig signingConfigs.app } }
 }
-dependencies { implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.6.2' }
+dependencies { implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.8.0' }

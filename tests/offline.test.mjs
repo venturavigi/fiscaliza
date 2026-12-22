@@ -11,6 +11,7 @@ const rs = [
 const ids = (s) => consultar(rs, p(s)).linhas.map((r) => r.id).join('');
 
 test('consulta no aparelho responde como o banco', () => {
+  assert.equal(ids('select=*&dia=like.2026-12-2%25&hora=like.08:%25'), 'bc'); assert.equal(ids('select=*&dia=like.2026-12-2_&n=eq.2'), 'a'); assert.equal(ids('select=*&dia=like.12'), '');
   assert.equal(ids('select=*&dia=gte.2026-12-21&dia=lte.2026-12-27&order=hora.asc'), 'ba');
   assert.equal(ids('fim=is.null'), 'ac');
   assert.equal(ids('fim=not.is.null'), 'b');

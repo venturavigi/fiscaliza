@@ -6,8 +6,8 @@
    O que não mudou desde o último backup é copiado da pasta anterior, sem baixar de novo. No fim, um aviso no canto da tela. */
 import { html, useState, useEffect, S, q, useDados, quandoBR, toast, msgErro, comProgresso, hojeISO, veTudo } from './base.js?v=9';
 import { camposExtras } from './ajustes.js?v=2';
-import { planilhasDoBackup } from './backup-planilhas.js?v=2';
-import { gerarColinhaPDF } from './colinha-pdf.js?v=1';
+import { planilhasDoBackup } from './backup-planilhas.js?v=3';
+import { gerarColinhaPDF } from './colinha-pdf.js?v=2';
 
 export const temPastaNoNavegador = () => typeof window !== 'undefined' && typeof window.showDirectoryPicker === 'function';
 

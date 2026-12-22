@@ -1,6 +1,6 @@
 /* Peças comuns das abas: componentes (Preact + htm), acesso ao Supabase, datas e nomes. */
 import { html, render, useState, useEffect, useRef, useMemo, useCallback } from '../vendor/preact-htm.mjs?v=1';
-import { linkMapa, comCidade } from './regras.js?v=4';
+import { linkMapa, comCidade } from './regras.js?v=5';
 export { html, render, useState, useEffect, useRef, useMemo, useCallback };
 /* Barra de progresso do canto inferior (progresso.js): await comProgresso(trabalho, 'Gerando o PDF…'). */
 export const comProgresso = (p, texto) => (window.VS_PROGRESSO ? window.VS_PROGRESSO.comProgresso(p, texto) : (typeof p === 'function' ? p() : p));

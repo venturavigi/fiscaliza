@@ -1,7 +1,7 @@
 /* Aba Visão Geral: previsão do tempo (tempo.js), informes gerais (com curtidas), o resumo do dia e os post-its (meus e da equipe). */
 import { html, useState, useEffect, S, q, tentar, confirmar, useDados, Autor, Janela, Campo, Etiqueta, equipesGravaveis, souAutor, podeModerar,
   hojeISO, dataBR, deISO, DIAS_SEMANA, nomePessoa, nomeEquipe, funcao, quandoBR } from './base.js?v=9';
-import { Mensagens } from './mensagens.js?v=10';
+import { Mensagens } from './mensagens.js?v=11';
 import { URL_TEMPO, organizarPrevisao, horasDoGrafico, tempoDe, nomeDia, diaCurto } from './tempo.js?v=1';
 
 const CORES = { amarelo: '#fde68a', verde: '#bbf7d0', azul: '#bfdbfe', rosa: '#fbcfe8', laranja: '#fed7aa', vermelho: '#fca5a5' };
@@ -66,7 +66,7 @@ async function alertasInmet() {
 }
 /* Um alerta vira um informe vermelho: título, quando vale e os riscos e instruções no texto. */
 const alertaComoInforme = (a) => ({
-  id: 'alerta-' + a.id, alerta: true,
+  id: 'alerta-' + a.id, chave: 'inmet:' + a.id, alerta: true,
   titulo: `Alerta da Defesa Civil: ${a.descricao}${a.severidade ? ' (' + a.severidade + ')' : ''}`,
   quando: `${a.quando === 'hoje' ? 'Agora' : 'Próximos dias'} · ${quandoAviso(a.inicio)} até ${quandoAviso(a.fim)}`,
   texto: [...(a.riscos || []), ...(a.instrucoes || []).map((i) => '• ' + i)].join('\n'),
@@ -86,16 +86,20 @@ function Informes() {
     // Os informes escritos por pessoas e o aviso de aniversário (o único automático); os avisos antigos da coleta não aparecem.
     const lista = await q(S.sb.from('informes').select('*').or('criado_por.not.is.null,automatico.eq.aniversario').order('criado_em', { ascending: false }).limit(200));
     const reacoes = lista.length ? await q(S.sb.from('informe_reacoes').select('*').in('informe_id', lista.map((i) => i.id))) : [];
-    return { lista, reacoes };
-  }, ['informes', 'informe_reacoes']);
+    const ocultos = await q(S.sb.from('informes_ocultos').select('chave').like('chave', 'inmet:%').order('ocultado_em', { ascending: false }).limit(500));
+    return { lista, reacoes, ocultos: new Set(ocultos.map((o) => o.chave)) };
+  }, ['informes', 'informe_reacoes', 'informes_ocultos']);
   const apagar = async (i) => { if (await confirmar('Apagar este informe?', { ok: 'Apagar', danger: true })) await tentar(() => q(S.sb.from('informes').delete().eq('id', i.id)), 'Informe apagado.'); };
+  // O alerta do INMET não é uma linha nossa: guarda o número dele para não mostrar mais a ninguém.
+  const apagarAlerta = async (i) => { if (await confirmar('Apagar este alerta da Defesa Civil para todos? Se sair um alerta novo, ele aparece normalmente.', { ok: 'Apagar', danger: true })) await tentar(() => q(S.sb.from('informes_ocultos').insert({ chave: i.chave })), 'Alerta apagado.'); };
   const reagir = async (i, tipo, minha) => {
     if (minha?.tipo === tipo) await tentar(() => q(S.sb.from('informe_reacoes').delete().eq('informe_id', i.id).eq('usuario_id', S.user.id)));
     else await tentar(() => q(S.sb.from('informe_reacoes').upsert({ informe_id: i.id, usuario_id: S.user.id, tipo }, { onConflict: 'informe_id,usuario_id' })));
   };
-  const todos = dados ? [...alertas, ...dados.lista] : [];
+  const todos = dados ? [...alertas.filter((a) => !dados.ocultos.has(a.chave)), ...dados.lista] : [];
   const rodape = (i) => {
-    if (i.alerta) return html`<span class="vs-autor">${i.quando} · <a href="https://alertas2.inmet.gov.br/" target="_blank" rel="noopener noreferrer" onClick=${(e) => e.stopPropagation()}>ver no INMET ↗</a></span>`;
+    if (i.alerta) return html`<span class="vs-autor">${i.quando} · <a href="https://alertas2.inmet.gov.br/" target="_blank" rel="noopener noreferrer" onClick=${(e) => e.stopPropagation()}>ver no INMET ↗</a></span>
+      ${podeModerar() ? html`<span onClick=${(e) => e.stopPropagation()}><button class="link-btn danger-btn" onClick=${() => { setAberto(null); apagarAlerta(i); }}>Apagar</button></span>` : ''}`;
     const rs = dados.reacoes.filter((r) => r.informe_id === i.id), minha = rs.find((r) => r.usuario_id === S.user.id);
     return html`${i.automatico ? html`<span class="vs-autor">Aviso automático, ${quandoBR(i.criado_em)}</span>` : html`<${Autor} r=${i} />`}
       <span class="vs-reacoes" onClick=${(e) => e.stopPropagation()}>

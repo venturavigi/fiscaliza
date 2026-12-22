@@ -47,6 +47,13 @@ test('lê as linhas copiadas da planilha de retornos', () => {
   assert.equal(lerPlanilha('Bar;Rua;01/12/2026;30').itens[0].dias_retorno, 30, 'CSV com ponto e vírgula, sem título');
 });
 
+test('planilha: data que não existe e prazo fora do limite ficam de fora, com o motivo, e o resto entra', () => {
+  const r = lerPlanilha('Bom;Rua A;10/12/2026;15\nData ruim;Rua B;31/02/2026;5\nSem data;Rua C;;5\nPrazo;Rua D;10/12/2026;9999\nBissexto;Rua E;29/02/2028;5');
+  assert.deepEqual(r.itens.map((i) => i.estabelecimento), ['Bom', 'Bissexto']);
+  assert.equal(r.ignoradas, 3);
+  assert.match(r.motivos.join('|'), /Data ruim: a data "31\/02\/2026" não existe\|Sem data: sem a data da vistoria\|Prazo: os dias/);
+});
+
 test('trecho da busca vira HTML seguro', () => {
   assert.equal(trechoHTML('a \x01pia\x02 <script>'), 'a <mark>pia</mark> &lt;script&gt;');
 });
@@ -176,6 +183,8 @@ test('regras de acesso e busca no banco', { skip: !process.env.PGTESTE && 'defin
   psql(['-c', 'drop database if exists fiscaliza_teste', '-c', 'create database fiscaliza_teste']);
   for (const f of ['tests/sql/supabase-simulado.sql', 'supabase/setup.sql', 'supabase/vigilancia.sql', 'supabase/vigilancia.sql', 'supabase/diario-oficial.sql', 'supabase/diario-oficial.sql', 'supabase/contas-agenda-retornos.sql', 'supabase/contas-agenda-retornos.sql', 'supabase/configuracoes-arquivos-informes.sql', 'supabase/configuracoes-arquivos-informes.sql', 'supabase/rh-arquivos-areas.sql', 'supabase/rh-arquivos-areas.sql', 'supabase/mensagens.sql', 'supabase/mensagens.sql', 'supabase/ruas-postits.sql', 'supabase/ruas-postits.sql', 'supabase/contas-liberadas.sql', 'supabase/contas-liberadas.sql', 'supabase/arquivos-legislacao.sql', 'supabase/arquivos-legislacao.sql', 'supabase/permissoes-servidor.sql', 'supabase/busca-arquivos.sql', 'supabase/busca-arquivos.sql', 'supabase/agenda-so-equipe.sql', 'supabase/agenda-so-equipe.sql', 'supabase/mensagens-cor-alertas.sql', 'supabase/mensagens-cor-alertas.sql', 'supabase/arquivos-descricao-vermelho.sql', 'supabase/arquivos-descricao-vermelho.sql', 'supabase/areas-arquivos-iguais.sql', 'supabase/areas-arquivos-iguais.sql', 'supabase/diario-municipal.sql', 'supabase/diario-municipal.sql', 'supabase/colinhas.sql', 'supabase/colinhas.sql', 'supabase/aniversarios.sql', 'supabase/aniversarios.sql', 'supabase/manutencao.sql', 'supabase/manutencao.sql']) psql(['-d', 'fiscaliza_teste', '-f', f]);
   assert.match(psql(['-d', 'fiscaliza_teste', '-f', 'tests/sql/regras.sql']), /regras ok/);
+  for (const f of ['supabase/arquivo-pastas.sql', 'supabase/usuarios-backup-exclusoes.sql', 'supabase/bot-administrador.sql', 'supabase/mensagens-conversa-informes.sql', 'supabase/mensagens-conversa-informes.sql']) psql(['-d', 'fiscaliza_teste', '-f', f]);
+  assert.match(psql(['-d', 'fiscaliza_teste', '-f', 'tests/sql/regras-mensagens.sql']), /regras das mensagens ok/);
 });
 
 test('Diário dos Municípios: RSS da pesquisa vira publicações de Indaial', () => {

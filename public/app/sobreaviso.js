@@ -1,9 +1,9 @@
 /* Aba Sobreaviso: escala do mês numa grade, uma linha por fiscal e uma coluna por dia. A Coordenação e o Administrador montam
    (clicar ou arrastar marca os dias); quem tem acesso consulta o mês atual e os outros. No celular, cada fiscal vira um cartão
    com o mês em forma de calendário. As contas ficam em sobreaviso-regras.js. */
-import { html, useState, useEffect, useRef, S, q, tentar, confirmar, podeModerar, toast, msgErro, Etiqueta, pessoa, quandoBR, nomePessoa } from './base.js?v=9';
+import { html, useState, useEffect, useRef, S, q, tentar, confirmar, podeModerar, toast, msgErro, Etiqueta, pessoa, quandoBR, nomePessoa, hojeISO } from './base.js?v=9';
 import { feriadosDoPeriodo } from './feriados.js?v=4';
-import { inicioMes, moverMes, diasNoMes, diaSemana, fimDeSemana, horasDia, horasDe, limparDias, diasEmTexto, escalados, pintar, sobreavisoAgora } from './sobreaviso-regras.js?v=2';
+import { inicioMes, moverMes, diasNoMes, diaSemana, fimDeSemana, horasDia, horasDe, limparDias, diasEmTexto, escalados, pintar, sobreavisoAgora } from './sobreaviso-regras.js?v=3';
 
 const LETRAS = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
 const NOMES = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
@@ -159,10 +159,10 @@ export function AvisoSobreaviso() {
     if (!ver) { set(null); return; }
     let vivo = true;
     const conferir = async () => {
-      const agora = new Date(), mes = inicioMes(agora);
-      const { data, error } = await S.sb.from('sobreaviso').select('mes,itens,feriados').in('mes', [mes, moverMes(mes, -1)]);
+      const agora = new Date(), mes = inicioMes(agora), prox = moverMes(mes, 1);
+      const { data, error } = await S.sb.from('sobreaviso').select('mes,itens,feriados').in('mes', [moverMes(mes, -1), mes, moverMes(mes, 1)]);
       if (error || !vivo) return; // sem conexão: fica o que já estava na tela
-      const cal = await feriadosDoPeriodo(moverMes(mes, -1), mes.slice(0, 8) + dois(diasNoMes(mes))).catch(() => []);
+      const cal = await feriadosDoPeriodo(moverMes(mes, -1), prox.slice(0, 8) + dois(diasNoMes(prox))).catch(() => []);
       if (vivo) set(sobreavisoAgora(data, id, agora, (m) => cal.filter((f) => f.ativo && f.dia.startsWith(m.slice(0, 7))).map((f) => Number(f.dia.slice(8, 10)))));
     };
     const volta = () => { if (document.visibilityState === 'visible') conferir(); };
@@ -171,6 +171,6 @@ export function AvisoSobreaviso() {
     return () => { vivo = false; clearInterval(t); removeEventListener('vs-mudou', conferir); document.removeEventListener('visibilitychange', volta); };
   }, [id, ver]);
   if (!st) return null;
-  const quando = st.ate6 ? 'até as 6h' : st.horas === 24 ? 'hoje, 24 horas' : 'hoje, das 18h às 6h';
-  return html`<a class="vs-sob-chip" href="#/sobreaviso" title=${'Você está de sobreaviso ' + quando + '. Clique para ver a escala.'}><b><i>Você está </i>de sobreaviso</b><span>${quando}</span></a>`;
+  const [, m, d] = st.dia.split('-'), quando = `termina ${st.dia === hojeISO() ? 'hoje' : `${NOMES[diaSemana(st.dia, Number(d))]}, ${d}/${m}`}, às ${st.hora}h`;
+  return html`<a class="vs-sob-chip" href="#/sobreaviso" title=${'Você está de sobreaviso: ' + quando + '. Clique para ver a escala.'}><b><i>Você está </i>de sobreaviso</b><span>${quando}</span></a>`;
 }

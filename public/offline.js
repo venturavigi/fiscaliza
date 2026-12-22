@@ -19,7 +19,7 @@ REGRAS.catch(() => {});
 const ESPERA_REDE = 9000, CADA = 5 * 60000;
 /* Tabelas guardadas inteiras (as grandes, com texto, têm cuidado próprio em copiarTudo). */
 const TABELAS = ['perfis', 'equipes', 'configuracoes', 'retornos', 'sinonimos', 'areas', 'arquivo_pastas', 'colinhas', 'feriados_excecoes', 'enderecos',
-  'informes', 'informe_reacoes', 'postits', 'mensagens', 'mensagem_leituras', 'sobreaviso'];
+  'informes', 'informe_reacoes', 'postits', 'mensagens', 'mensagem_leituras', 'informes_ocultos', 'sobreaviso'];
 const GUARDADAS = new Set([...TABELAS, 'agendamentos', 'normas', 'norma_dispositivos', 'arquivos']);
 const GRAVAVEIS = new Set(['agendamentos', 'retornos']);
 const direto = window.fetch.bind(window); // já com a barra de progresso
@@ -289,7 +289,7 @@ async function tudoDe(t, cols = '*', monta = (x) => x, ordem = 'id') {
     out.push(...data); if (data.length < pag) return out;
   }
 }
-const CHAVES = { configuracoes: 'chave', arquivo_pastas: 'nome', areas: 'nome', feriados_excecoes: 'dia', informe_reacoes: 'informe_id', mensagem_leituras: 'mensagem_id', sobreaviso: 'mes' };
+const CHAVES = { configuracoes: 'chave', arquivo_pastas: 'nome', areas: 'nome', feriados_excecoes: 'dia', informes_ocultos: 'chave', informe_reacoes: 'informe_id', mensagem_leituras: 'mensagem_id', sobreaviso: 'mes' };
 const COL_NORMA = 'id,tipo,numero,ano,data,esfera,orgao,ementa,situacao,url,assuntos,fonte,texto_hash,criado_por,criado_em,atualizado_por,atualizado_em,area';
 const COL_ARQ = 'id,nome,pasta,caminho,tamanho,tipo,criado_por,criado_em,atualizado_por,atualizado_em,area,tipo_doc,titulo,norma_id,aba,descricao';
 async function copiar(t) {

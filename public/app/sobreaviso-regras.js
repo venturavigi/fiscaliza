@@ -25,16 +25,18 @@ export function pintar(dias, de, ate, marcar) {
   for (let d = a; d <= b; d++) if (marcar) s.add(d); else s.delete(d);
   return [...s].sort((x, y) => x - y);
 }
-/* A pessoa está de sobreaviso agora? escalas = [{ mes, itens, feriados }] deste mês e do anterior. Vale o dia inteiro em que está
-   escalada; antes das 6h, vale também o plantão de 12 horas (18h às 6h) que começou ontem. Devolve { horas } ou { ate6: true }, ou null. */
+/* A pessoa está de sobreaviso agora? Diz quando termina: { dia: "2026-12-23", hora: 6 | 24 }, ou null.
+   escalas = [{ mes, itens, feriados }] do mês anterior, deste e do próximo. Dias seguidos contam como um sobreaviso só, até o último.
+   Dia útil termina às 6h do dia seguinte; sábado, domingo e feriado, às 24h. Antes das 6h vale também o que começou ontem. */
 export function sobreavisoAgora(escalas, id, agora = new Date(), feriadosDe = () => []) {
+  const mais = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
   const no = (d) => {
     const mes = inicioMes(d), e = (escalas || []).find((x) => x.mes === mes), dia = d.getDate();
     if (!escalados(e?.itens, dia).some((i) => i.servidor_id === id)) return 0;
     return horasDia(mes, dia, [...(e.feriados || []), ...feriadosDe(mes)]);
   };
-  const horas = no(agora);
-  if (horas) return { horas };
-  const ontem = new Date(agora.getFullYear(), agora.getMonth(), agora.getDate() - 1);
-  return agora.getHours() < 6 && no(ontem) === 12 ? { ate6: true } : null;
+  const fim = (d, hora) => ({ dia: inicioMes(d).slice(0, 8) + String(d.getDate()).padStart(2, '0'), hora });
+  if (!no(agora)) return agora.getHours() < 6 && no(mais(agora, -1)) === 12 ? fim(agora, 6) : null;
+  let d = agora; while (no(mais(d, 1))) d = mais(d, 1);
+  return no(d) === 24 ? fim(d, 24) : fim(mais(d, 1), 6);
 }
