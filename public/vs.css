@@ -966,3 +966,15 @@ a.vs-btn.vs-btn-forte{background:var(--btn-accent);border-color:var(--btn-accent
 .vs-ag-end{-webkit-line-clamp:2;line-clamp:2}.vs-ag-item.junto .vs-ag-end{-webkit-line-clamp:1;line-clamp:1}
 .vs-ag-cab small{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;line-clamp:3;overflow:hidden}
 .vs-imp-fora{margin:0;padding-left:18px;max-height:120px;overflow:auto}
+
+/* Empresas (base aberta do CNPJ) */
+.vs-emp-quadro{border:1px solid var(--line);border-radius:10px;background:var(--surface-2);padding:14px 16px;margin:12px 0;display:grid;gap:8px}
+.vs-emp-quadro p{margin:0}.vs-emp-quadro progress{width:100%;height:12px;accent-color:var(--btn-accent)}
+.vs-emp .vs-ruas-busca select{width:auto;flex:none}
+.vs-emp-op{display:flex;gap:8px;align-items:center;cursor:pointer}
+.vs-emp-tab tbody tr{cursor:pointer}.vs-emp-tab td{vertical-align:top;white-space:normal;overflow-wrap:anywhere}.vs-emp-tab td.nb{white-space:nowrap}
+.vs-emp-ficha h4{margin:16px 0 4px}.vs-emp-ficha dl{margin:0}
+.vs-emp-ficha dl>div{display:grid;grid-template-columns:210px minmax(0,1fr);gap:12px;padding:6px 0;border-top:1px solid var(--line)}
+.vs-emp-ficha dt{color:var(--muted)}.vs-emp-ficha dd{margin:0;white-space:pre-line;overflow-wrap:anywhere}
+@media (max-width:700px){.vs-emp-buscar{display:none}.vs-emp-tab th:nth-child(n+2):nth-child(-n+3),.vs-emp-tab td:nth-child(n+2):nth-child(-n+3){display:none}
+  .vs-emp-ficha dl>div{grid-template-columns:1fr;gap:0}}
