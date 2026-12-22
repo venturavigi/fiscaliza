@@ -121,7 +121,7 @@ export function UsoSemInternet() {
       <h2>${s.rede ? 'Com internet' : 'Sem internet'}</h2>
       <p>${s.baixando ? 'Guardando a cópia no aparelho…' : s.quando ? `Última cópia: ${quandoBR(s.quando)}.` : 'O aparelho ainda não tem a cópia. Fique com internet por um instante.'}
         ${s.faltou ? ' Alguns itens não foram baixados; o app tenta de novo sozinho.' : ''}</p>
-      <ul class="vs-lista-simples"><li>${s.normas} norma(s) com o texto inteiro</li><li>${s.baixados} de ${s.arquivos} arquivo(s), com a lista de atividades</li><li>Agenda, Retornos, Colinhas, informes, post-its e mensagens</li></ul>
+      <ul class="vs-lista-simples"><li>${s.normas} norma(s) com o texto inteiro</li><li>${s.baixados} de ${s.arquivos} arquivo(s), com a lista de atividades</li><li>Agenda, Retornos, Colinhas, informes, post-its e mensagens</li><li>Ruas, bairros e CEPs de Indaial</li></ul>
       <button type="button" class="primary" disabled=${ocupado || s.baixando} onClick=${agora}>${ocupado || s.baixando ? 'Atualizando…' : 'Atualizar agora'}</button>
       <p class="note" style="margin-top:12px">Sem internet dá para ler tudo isso e incluir, mudar e apagar na Agenda e nos Retornos. O resto pode ser lido, mas só muda com internet.</p>
     </div>
