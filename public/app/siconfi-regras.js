@@ -40,3 +40,25 @@ export function resumir(ano, bimestre, a1, a2) {
 /* Quanto mudou, em %, de `antes` para `agora`; null quando não há com o que comparar. */
 export const mudou = (agora, antes) => (antes > 0 ? Math.round((agora / antes - 1) * 1000) / 10 : null);
 export const mudouTexto = (p) => (p == null ? '' : (p > 0 ? '+' : p < 0 ? '−' : '') + Math.abs(p).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + '%');
+
+/* ---------- limites da lei, dívida e arrecadação mês a mês ---------- */
+export const enderecoGestao = (ano, quadrimestre, anexo) => `${BASE.replace(/rreo$/, 'rgf')}?an_exercicio=${ano}&in_periodicidade=Q&nr_periodo=${quadrimestre}&co_tipo_demonstrativo=RGF&no_anexo=${encodeURIComponent('RGF-Anexo ' + anexo)}&co_esfera=M&co_poder=E&id_ente=${INDAIAL}`;
+export const ultimoQuadrimestre = (iso) => { const ano = Number(iso.slice(0, 4)), q = Math.floor((Number(iso.slice(5, 7)) - 1) / 4); return q ? { ano, quadrimestre: q } : { ano: ano - 1, quadrimestre: 3 }; };
+const conta = (l, cod, coluna) => { const x = l.find((i) => i.cod_conta === cod && coluna.test(i.coluna)); return x ? Number(x.valor) : null; };
+/* Anexo 14 do RREO (mínimos de Saúde e Educação) e anexos 01 e 02 do RGF (pessoal e dívida). `minimo`: precisa ficar acima; senão, abaixo. */
+export function limites(a14, g1, g2) {
+  const l = [], minimo = (cod, nome) => { const pc = conta(a14, cod, /^% Aplicado/), lim = conta(a14, cod, /^% Mínimo/); if (pc != null && lim) l.push({ nome, pc, limite: lim, minimo: true, valor: conta(a14, cod, /^Valor Apurado/) }); };
+  minimo('AplicacaoTotalDasDespesasComAcoesEServicosPublicosDeSaude', 'Saúde'); minimo('MinimoAnualDasReceitasDeImpostosNaManutencaoEDesenvolvimentoDoEnsinoDemonstrativoSimplificado', 'Educação');
+  const pessoal = conta(g1, 'DespesaComPessoalTotal', /^% sobre/), teto = conta(g1, 'PercentualLimiteMaximo', /./); if (pessoal != null && teto) l.push({ nome: 'Pessoal', pc: pessoal, limite: teto, valor: conta(g1, 'DespesaComPessoalTotal', /^Valor/) });
+  const ultima = [...g2].filter((x) => x.cod_conta === 'PercentualDaDCLSobreARCL' && /^Até o/.test(x.coluna)).map((x) => x.coluna).sort().at(-1), c = ultima && new RegExp('^' + ultima + '$');
+  if (c) l.push({ nome: 'Dívida', pc: conta(g2, 'PercentualDaDCLSobreARCL', c), limite: 120, valor: conta(g2, 'DividaConsolidadaLiquida', c) });
+  return l;
+}
+const IMPOSTOS = [['RREO3CotaParteDoICMS', 'ICMS (Estado)'], ['ISSLiquidoExcetoTransferenciasEFUNDEB', 'ISS'], ['RREO3CotaParteDoFPM', 'FPM (União)'], ['RREO3TransferenciasDoFUNDEB', 'FUNDEB'], ['IPTULiquidoExcetoTransferenciasEFUNDEB', 'IPTU'], ['RREO3CotaParteDoIPVA', 'IPVA (Estado)'], ['ITBILiquidoExcetoTransferenciasEFUNDEB', 'ITBI'], ['IRRFLiquidoExcetoTransferenciasEFUNDEB', 'Imposto de Renda retido'],
+  ['OutrasReceitasTributarias', 'Taxas e outros tributos'], ['RREO3OutrasTransferenciasCorrentes', 'Outros repasses (SUS e outros)']];
+/* Anexo 03: as receitas correntes dos 12 meses que terminam no fim do bimestre. */
+export function mesAMes(a3, ano, bimestre) {
+  const valor = (cod, k) => Number(a3.find((x) => x.cod_conta === cod && x.coluna === (k ? `<MR-${k}>` : '<MR>'))?.valor || 0), nome = (k) => { const d = new Date(Date.UTC(ano, bimestre * 2 - 1 - k, 1)); return d.toISOString().slice(0, 7); };
+  const meses = []; for (let k = 11; k >= 0; k--) meses.push({ mes: nome(k), v: valor('ReceitasCorrentesLiquidasExcetoTransferenciasEFUNDEB', k) });
+  return meses.some((m) => m.v) ? { meses, impostos: IMPOSTOS.map(([c, t]) => ({ nome: t, v: centavos(meses.reduce((s, _, k) => s + valor(c, k), 0)) })).filter((x) => x.v).sort((a, b) => b.v - a.v) } : null;
+}

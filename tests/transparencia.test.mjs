@@ -2,6 +2,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { lerPublicacoes, porEmpresa, pedidosContratos, pedidosLicitacoes, lerContrato, lerLicitacao, vencendo } from '../public/app/contratos-regras.js';
+import { limites, mesAMes, ultimoQuadrimestre } from '../public/app/siconfi-regras.js';
+import { GUIA, lerConsulta, sugerirGrafico, agrupar } from '../public/app/consultas-regras.js';
 import { tabelaDoPdf, nomeIgual, lerCsv, linhasHtml, linhasOds, lerTabela, interpretar, acharColunas, tipoDasColunas, dinheiro, dia, soCnpj, semaforo, vencimentos, mesesDoAno } from '../public/app/transparencia-regras.js';
 import { ultimoBimestre, endereco, resumir, mudou, mudouTexto } from '../public/app/siconfi-regras.js';
 import { montarXLSX } from '../public/app/planilha.js';
@@ -86,8 +89,8 @@ test('banco: quem grava, o que vale quando há duas telas, troca de envio e limi
   const psql = (args) => execFileSync('psql', ['-h', host, '-p', port, '-U', 'postgres', '-v', 'ON_ERROR_STOP=1', '-q', ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
   const banco = ['-d', 'fiscaliza_transp'], sql = (t) => psql([...banco, '-At', '-c', t]).trim();
   psql(['-c', 'drop database if exists fiscaliza_transp', '-c', 'create database fiscaliza_transp']);
-  for (const f of ['tests/sql/supabase-simulado', 'supabase/setup', 'supabase/vigilancia', 'supabase/transparencia', 'supabase/transparencia']) psql([...banco, '-f', f + '.sql']);
-  sql(`insert into auth.users (id, email) values ('00000000-0000-4000-8000-000000000001', 'adm@fiscaliza.local'), ('00000000-0000-4000-8000-000000000002', 'fis@fiscaliza.local'), ('00000000-0000-4000-8000-000000000003', 'novo@fiscaliza.local');
+  for (const f of ['tests/sql/supabase-simulado', 'supabase/setup', 'supabase/vigilancia', 'supabase/diario-oficial', 'supabase/contas-agenda-retornos', 'supabase/configuracoes-arquivos-informes', 'supabase/rh-arquivos-areas', 'supabase/diario-municipal', 'supabase/diario-municipal-dias', 'supabase/transparencia', 'supabase/transparencia', 'supabase/transparencia-consultas', 'supabase/transparencia-consultas']) psql([...banco, '-f', f + '.sql']);
+  sql(`insert into auth.users (id, email, raw_app_meta_data) values ('00000000-0000-4000-8000-000000000001', 'adm@fiscaliza.local', '{"criado_pelo_app": "sim"}'), ('00000000-0000-4000-8000-000000000002', 'fis@fiscaliza.local', '{"criado_pelo_app": "sim"}'), ('00000000-0000-4000-8000-000000000003', 'novo@fiscaliza.local', '{"criado_pelo_app": "sim"}');
     update public.perfis set nivel = 'fiscal' where id = '00000000-0000-4000-8000-000000000002'; update public.perfis set nivel = 'pendente' where id = '00000000-0000-4000-8000-000000000003';`);
   const como = (u, t) => sql(`set role authenticated; set request.jwt.claim.sub = '00000000-0000-4000-8000-00000000000${u}'; ${t}`);
   const enviar = (tipo, itens, ano = 2026) => { const id = como(1, `select public.transp_comecar('${tipo}', 'MUNICIPIO', ${ano}, '', 'a.csv')`); como(1, `select public.transp_gravar('${id}', '${JSON.stringify(itens.map((x, i) => ({ n: i + 1, ...x })))}')`); como(1, `select public.transp_publicar('${id}', ${itens.length})`); return id; };
@@ -110,6 +113,65 @@ test('banco: quem grava, o que vale quando há duas telas, troca de envio e limi
   const meio = como(1, "select public.transp_comecar('ordem', 'MUNICIPIO', 2026, '', '')");
   for (const t of ['Açaí & Cia. Ltda - MATRIZ', 'MAR S/A', 'Pão ME EPP', 'ÉÏ-ñ 3']) assert.equal(sql(`select public.transp_nome('${t}')`), nomeIgual(t));
   assert.throws(() => como(1, `select public.transp_publicar('${meio}', 3)`), /incompleto/); assert.equal(painel().aberto.v, 5);
+  // as outras consultas do portal e os contratos do Diário Oficial
+  const tab = (linhas) => { const id = como(1, `select public.transp_tabela_comecar('obras', 'MUNICIPIO', 2026, 'o.xlsx', '[{"t":"Obra","tipo":"texto"}]')`); como(1, `select public.transp_tabela_gravar('${id}', 0, '${JSON.stringify(linhas)}')`); return id; };
+  assert.throws(() => como(2, "select public.transp_tabela_comecar('obras', 'M', 2026, '', '[{}]')"), /Administrador/); assert.throws(() => como(2, "delete from public.transp_tabelas"), /permission denied/);
+  const t1 = tab([['Ponte']]); assert.throws(() => como(1, `select public.transp_tabela_publicar('${t1}', 2)`), /incompleto/); como(1, `select public.transp_tabela_publicar('${t1}', 1)`);
+  const t2 = tab([['Ponte'], ['Escola']]); como(1, `select public.transp_tabela_publicar('${t2}', 2)`); assert.equal(como(2, 'select linhas from public.transp_tabelas'), '2', 'a nova entra no lugar da anterior'); assert.equal(como(3, 'select count(*) from public.transp_tabela_partes'), '0');
+  sql("insert into public.dom_publicacoes (id, titulo, categoria, data, entidade, texto) values (1, 'CONTRATO 1/2026', 'Contratos', current_date, 'Prefeitura Municipal de Indaial', 'OBJETO: x'), (2, 'DECRETO', 'Decretos', current_date, 'Prefeitura Municipal de Indaial', 'y')");
+  assert.deepEqual(JSON.parse(como(2, 'select public.transp_contratos()')).map((x) => [x.titulo, x.inicio]), [['CONTRATO 1/2026', 'OBJETO: x']]); assert.equal(como(3, 'select public.transp_contratos()'), '[]');
   sql("create or replace function public.transp_limite() returns bigint language sql immutable as $$ select 1000::bigint $$");
   assert.throws(() => enviar('ordem', [{ credor: 'LOJA', a_pagar: 9 }], 2025), /limite/); assert.equal(painel().aberto.v, 5);
+});
+
+test('contratos: lê os extratos do Diário Oficial', () => {
+  const p = (id, categoria, titulo, inicio) => ({ id, data: '2026-12-1' + id, categoria, titulo, inicio });
+  const l = lerPublicacoes([
+    p(1, 'Contratos', 'EXTRATO DE PUBLICAÇÃO DO CONTRATO N° 0261/2026', 'CONTRATANTE: MUNICÍPIO DE INDAIAL – SECRETARIA DE DESENVOLVIMENTO SOCIAL\nCONTRATADA: ALFA LTDA\nCNPJ: 12.345.678.0001-90\nOBJETO:. REFORMA DA ESCOLA: TELHADO\nDATA DE ASSINATURA: 15/12/2026\n' + 'A1'.repeat(20)),
+    p(2, 'Ata de registro de preços', 'EXTRATO - TERMO ADITIVO Nº 01 À ATA DE REGISTRO DE PREÇOS Nº 202/2025', 'CONTRATANTE: MUNICÍPIO DE INDAIAL - SECRETARIA DE GOVERNO - SECRETARIA DE EDUCAÇÃO.\nCONTRATADA: ALFA LTDA\nCNPJ: 12.345.678/0001-90\nOBJETO DO ADITIVO: prorrogação'),
+    p(3, 'Ata de registro de preços', 'EXTRATO - ATA DE REGISTRO DE PREÇOS Nº 165/2026', 'CONTRATANTE: MUNICÍPIO DE INDAIAL – FUNDO MUNICIPAL DE SAÚDE\nFORNECEDOR REGISTRADO: BETA SA\nCNPJ:\nOBJETO DA ATA DE REGISTRO DE PREÇOS: sondas\nVALOR TOTAL: R$ 1.234,50'),
+    p(4, 'Convênios', 'TERMO ADITIVO Nº 043 AO CONVÊNIO Nº 012/2023', 'CONVENENTE: FUNDO MUNICIPAL DE SAÚDE DE INDAIAL - 11.111.111/0001-11\nCONVENIADA: HOSPITAL\nCNPJ: 22.222.222/0001-22\nOBJETO DO TERMO ADITIVO DO CONVÊNIO: repasse'),
+    p(5, 'Licitações', 'HOMOLOGAÇÃO PROCESSO ADMINISTRATIVO Nº 041/2026 - SAÚDE', 'TERMO DE HOMOLOGAÇÃO'), p(6, 'Licitações', 'PROCESSO ADMINISTRATIVO Nº 041/2026 - SAÚDE', 'PUBLICAÇÃO DE EDITAL\nObjeto: compra de luvas'), p(7, 'Licitações', 'PROCESSO ADMINISTRATIVO Nº 041/2026', 'Objeto: asfalto'),
+    p(8, 'Contratos', 'EXTRATO DE PUBLICAÇÃO DO CONTRATO N° 0100/2026', ''),
+  ]);
+  assert.deepEqual([l[0].tipo, l[0].numero, l[0].secretaria, l[0].empresa, l[0].cnpj, l[0].objeto, l[0].assinado], ['Contrato', '0261/2026', 'Desenvolvimento Social', 'ALFA LTDA', '12345678000190', 'REFORMA DA ESCOLA: TELHADO', '2026-12-15']);
+  assert.deepEqual([l[1].tipo, l[1].numero, l[1].secretaria], ['Aditivo', '202/2025', 'Várias secretarias']);
+  assert.deepEqual([l[2].tipo, l[2].empresa, l[2].cnpj, l[2].valor, l[2].saude, l[2].secretaria], ['Registro de preços', 'BETA SA', null, 1234.5, true, 'Saúde']);
+  assert.deepEqual([l[3].empresa, l[3].cnpj, l[3].secretaria], ['HOSPITAL', '22222222000122', 'Saúde']);
+  assert.equal(l[4].objeto, 'compra de luvas', 'o objeto vem do edital do mesmo processo, sem misturar com o número igual da Prefeitura'); assert.equal(l[6].objeto, 'asfalto');
+  assert.equal(l[7].empresa, ''); assert.deepEqual(porEmpresa(l).map((x) => [x.nome, x.n]), [['ALFA LTDA', 2], ['BETA SA', 1], ['HOSPITAL', 1]]);
+});
+test('PNCP: pedidos de até 365 dias, contratos que vão vencer e links', () => {
+  assert.match(pedidosContratos('2026-12-22')[0], /dataInicial=20260101&dataFinal=20261222&cnpjOrgao=83102798000100/); assert.match(pedidosContratos('2026-12-22')[3], /20230101&dataFinal=20231231/); assert.match(pedidosLicitacoes('2026-12-22')[0], /dataFinal=20270620/);
+  const c = (seq, fim, valorGlobal) => lerContrato({ numeroControlePNCP: `83102798000100-2-0000${seq}/2026`, niFornecedor: '12345678000190', tipoPessoa: 'PJ', nomeRazaoSocialFornecedor: 'ALFA', objetoContrato: 'x', valorGlobal, dataVigenciaFim: fim });
+  const l = [c(12, '2027-01-10', 100), c(13, '2026-12-21', 5), c(14, '2028-01-01', 50), c(15, '2026-12-22', 7)], v = vencendo(l, '2026-12-22');
+  assert.equal(l[0].link, 'https://pncp.gov.br/app/contratos/83102798000100/2026/12'); assert.deepEqual(v.faixas.map((f) => [f.n, f.v]), [[2, 107], [0, 0], [0, 0], [1, 50]]); assert.equal(v.vigentes[0].falta, 0);
+  assert.equal(lerContrato({ niFornecedor: '12345678901', tipoPessoa: 'PF' }).cnpj, null, 'CPF não fica');
+  assert.equal(lerLicitacao({ numeroControlePNCP: '83102798000100-1-000200/2026' }).link, 'https://pncp.gov.br/app/editais/83102798000100/2026/200');
+});
+test('Siconfi: limites da lei e arrecadação mês a mês', () => {
+  const x = (cod_conta, coluna, valor) => ({ cod_conta, coluna, valor }), s = 'AplicacaoTotalDasDespesasComAcoesEServicosPublicosDeSaude';
+  assert.deepEqual(limites([x(s, '% Mínimo a Aplicar no Exercício', 15), x(s, '% Aplicado Até o Bimestre', 28.5), x(s, 'Valor Apurado Até o Bimestre', 9)], [x('DespesaComPessoalTotal', '% sobre a RCL Ajustada', 45), x('DespesaComPessoalTotal', 'Valor', 8), x('PercentualLimiteMaximo', '% sobre a RCL Ajustada', 54)], [x('PercentualDaDCLSobreARCL', 'Até o 1º Quadrimestre', 20), x('PercentualDaDCLSobreARCL', 'Até o 2º Quadrimestre', 25)]).map((l) => [l.nome, l.pc, l.limite, !!l.minimo]), [['Saúde', 28.5, 15, true], ['Pessoal', 45, 54, false], ['Dívida', 25, 120, false]]);
+  const r = 'ReceitasCorrentesLiquidasExcetoTransferenciasEFUNDEB', m = mesAMes([x(r, '<MR>', 3), x(r, '<MR-11>', 1), x('RREO3CotaParteDoICMS', '<MR-1>', 2)], 2026, 5);
+  assert.deepEqual([m.meses[0], m.meses[11], m.impostos], [{ mes: '2025-11', v: 1 }, { mes: '2026-10', v: 3 }, [{ nome: 'ICMS (Estado)', v: 2 }]]); assert.equal(mesAMes([], 2026, 5), null);
+  assert.deepEqual([ultimoQuadrimestre('2026-12-22'), ultimoQuadrimestre('2027-02-01')], [{ ano: 2026, quadrimestre: 2 }, { ano: 2026, quadrimestre: 3 }]);
+});
+test('consultas do portal: lê qualquer planilha, sem CPF, e soma quando há pessoas', () => {
+  const r = lerConsulta([['MUNICIPIO DE INDAIAL'], ['Período: 2026'], ['Obra', 'CPF do fiscal', 'Empresa', 'Início', 'Valor Total'], ['Ponte', '123.456.789-00', 'ALFA - 123.456.789-00', '02/01/2026', 'R$ 1.000,50'], ['Escola', '1', 'BETA', '03/02/2026', '2.000,00'], ['Total', '', '', '', '3.000,50']]);
+  assert.deepEqual(r.colunas, [{ t: 'Obra', tipo: 'texto' }, { t: 'Empresa', tipo: 'texto' }, { t: 'Início', tipo: 'data' }, { t: 'Valor Total', tipo: 'dinheiro' }]); assert.deepEqual(r.linhas, [['Ponte', 'ALFA', '2026-01-02', 1000.5], ['Escola', 'BETA', '2026-02-03', 2000]]);
+  assert.deepEqual(sugerirGrafico(r), { por: 0, soma: 3 }); assert.deepEqual(agrupar(r.linhas, 1, 3).map((x) => [x.nome, x.v]), [['BETA', 2000], ['ALFA', 1000.5]]);
+  const s = lerConsulta([['Matrícula', 'Nome', 'Cargo', 'Salário'], ['1', 'ANA', 'Fiscal', '10,00'], ['2', 'BIA', 'Fiscal', '20,00'], ['3', 'CAIO', 'Motorista', '5,00']], { totais: true });
+  assert.deepEqual(s, { colunas: [{ t: 'Cargo', tipo: 'texto' }, { t: 'Linhas', tipo: 'numero' }, { t: 'Salário', tipo: 'dinheiro' }], linhas: [['Fiscal', 2, 30], ['Motorista', 1, 5]] }); assert.ok(!/ANA|BIA|CAIO/.test(JSON.stringify(s)));
+  assert.throws(() => lerConsulta([['Nome', 'Valor'], ['ANA', '1,00'], ['BIA', '2,00']], { totais: true }), /só tem dados de pessoas/); assert.throws(() => lerConsulta([['nada']]), /Não achei/);
+  const itens = GUIA.flatMap((g) => g.itens); assert.equal(new Set(itens.map((x) => x.slug)).size, itens.length); assert.ok(itens.every((x) => /^[a-z0-9-]{2,90}$/.test(x.slug) && x.para));
+});
+test('PNCP: o repasse só aceita consultas de Indaial', async () => {
+  const { onRequestGet } = await import('../functions/pncp/[[caminho]].js'), pedir = (u, site = 'same-origin') => onRequestGet({ request: new Request('https://x/pncp/' + u, { headers: { 'sec-fetch-site': site } }), params: { caminho: u.split('?')[0].split('/') } }), antes = globalThis.fetch; let alvo = '';
+  globalThis.fetch = async (u) => { alvo = u; return new Response(null, { status: 204 }); };
+  try {
+    assert.deepEqual(await (await pedir('contratos?cnpjOrgao=83102798000100&dataInicial=20260101&dataFinal=20261222&x=1')).json(), { data: [], totalPaginas: 0 }); assert.ok(alvo.startsWith('https://pncp.gov.br/api/consulta/v1/contratos?') && !/x=1/.test(alvo));
+    assert.equal((await pedir('contratos?cnpjOrgao=83102798000100', 'cross-site')).status, 403); assert.equal((await pedir('orgaos?a=1')).status, 404); assert.equal((await pedir('contratos?dataInicial=1')).status, 400); assert.equal((await pedir('contratacoes/proposta?codigoMunicipioIbge=1')).status, 400);
+    assert.equal((await pedir('contratos?cnpjOrgao=11111111000111')).status, 400);
+    globalThis.fetch = async () => { throw new Error('caiu'); }; assert.equal((await pedir('contratos?cnpjOrgao=83102798000100')).status, 502);
+  } finally { globalThis.fetch = antes; }
 });

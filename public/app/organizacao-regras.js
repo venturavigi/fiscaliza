@@ -40,7 +40,7 @@ const REGRAS = {
   legislacao: { fiscal: ['parte', 'Pesquisa tudo e inclui arquivos. Apaga só os arquivos que incluiu.'], administrativo: ['parte', 'Também corrige qualquer norma.'], coordenacao: ['tudo', 'Também apaga qualquer norma ou arquivo.'] },
   diario: { fiscal: ['parte', 'Pesquisa os dois Diários e cria os próprios alertas.'], administrativo: ['tudo', 'Também busca o Diário do Estado na hora.'] },
   empresas: { fiscal: ['parte', 'Só a busca e a ficha da empresa.'], administrador: ['tudo', 'Lista, filtros, curiosidades e a busca na Receita.'] },
-  transparencia: { fiscal: ['parte', 'Consulta os pagamentos e as contas.'], administrador: ['tudo', 'Também envia os arquivos do portal.'] },
+  transparencia: { fiscal: ['parte', 'Consulta os pagamentos, as contas, a Saúde e os contratos.'], administrador: ['tudo', 'Também envia os arquivos do portal.'] },
   ruas: { fiscal: ['parte', 'Consulta as ruas e os CEPs.'], administrador: ['tudo', 'Também busca as ruas e os CEPs de novo.'] },
   folha: { fiscal: ['proprio', 'Só os próprios recibos. Ninguém vê os de outra pessoa, nem o Administrador.'] },
   usuarios: { administrativo: ['parte', 'Cria pessoas e equipes, muda o nível e volta a senha para a padrão, menos de Administrador.'], coordenacao: ['parte', 'Também marca quem entra no Sobreaviso e quem faz o backup.'], administrador: ['tudo', 'Também exclui contas e vê o histórico.'] },
@@ -93,9 +93,10 @@ export const PECAS = [
   { id: 'inmet', grupo: 'servidor', nome: 'INMET', curto: 'Alertas do tempo', oque: 'Os avisos de tempo severo para Indaial, no alto dos informes.', para: 'Só os alertas deixam de aparecer.' },
   { id: 'tempo', grupo: 'direto', nome: 'Open-Meteo', curto: 'Previsão do tempo', oque: 'A previsão do quadro "Hoje", na Visão Geral.', para: 'Só o quadro do tempo some.', manual: 'tempo' },
   { id: 'siconfi', grupo: 'direto', nome: 'Siconfi (Tesouro)', curto: 'Contas do município', oque: 'A receita e a despesa de Indaial, na aba Transparência.', para: 'Só as contas do município deixam de atualizar.' },
+  { id: 'pncp', grupo: 'direto', nome: 'PNCP', curto: 'Contratos e licitações', oque: 'O valor e o vencimento dos contratos da Prefeitura e as licitações abertas, na aba Transparência.', para: 'Os contratos do Diário Oficial continuam aparecendo.' },
   { id: 'osm', grupo: 'direto', nome: 'OpenStreetMap', curto: 'Ruas e bairros', oque: 'As ruas, os números e os bairros de Indaial. Só o Administrador busca, na aba Ruas.', para: 'As ruas já guardadas continuam valendo.' },
   { id: 'viacep', grupo: 'direto', nome: 'ViaCEP', curto: 'CEPs das ruas', oque: 'O CEP de cada rua. Só o Administrador busca, na aba Ruas.', para: 'Os CEPs já guardados continuam valendo.' },
-  { id: 'prefeitura', grupo: 'pessoa', nome: 'Portal da Prefeitura', curto: 'Pagamentos e holerites', oque: 'O portal pede verificação ou login, então o app não entra sozinho: o Administrador envia os PDFs dos pagamentos, e cada pessoa envia os próprios holerites.', para: 'O que já foi enviado continua no app.' },
+  { id: 'prefeitura', grupo: 'pessoa', nome: 'Portal da Prefeitura', curto: 'Pagamentos e holerites', oque: 'O portal pede verificação ou login, então o app não entra sozinho: o Administrador envia os arquivos dos pagamentos e das outras consultas, e cada pessoa envia os próprios holerites.', para: 'O que já foi enviado continua no app.' },
 ];
 /* de → para, com o que passa por ali. */
 export const LIGACOES = [
@@ -103,7 +104,7 @@ export const LIGACOES = [
   ['app', 'login', 'usuário e senha'], ['app', 'banco', 'lê e grava os dados'], ['app', 'arquivos', 'envia e abre arquivos'], ['app', 'funcao', 'pede contas, buscas e backup'],
   ['relogio', 'funcao', 'manda buscar os Diários'], ['relogio', 'banco', 'posta avisos e faz a limpeza'], ['funcao', 'banco', 'guarda o que buscou'],
   ['dom', 'funcao', 'publicações de Indaial'], ['doe', 'funcao', 'publicações do Estado'], ['inmet', 'funcao', 'alertas do tempo'],
-  ['tempo', 'app', 'previsão do tempo'], ['siconfi', 'app', 'receita e despesa'], ['osm', 'app', 'ruas e bairros'], ['viacep', 'app', 'CEPs'],
+  ['tempo', 'app', 'previsão do tempo'], ['siconfi', 'app', 'receita e despesa'], ['pncp', 'app', 'contratos e licitações'], ['osm', 'app', 'ruas e bairros'], ['viacep', 'app', 'CEPs'],
   ['prefeitura', 'app', 'PDFs enviados à mão'], ['app', 'backup', 'grava a cópia'],
 ];
 export function vizinhas(id) {
