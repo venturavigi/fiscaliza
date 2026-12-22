@@ -3,7 +3,7 @@
 import { html, useState, useEffect, useMemo, useRef, S, q, veTudo, nomeEquipe } from './base.js?v=9';
 import { fatos, data, mesBR, bonito, NOME_RISCO, NIVEIS_RISCO } from './empresas-regras.js?v=6';
 import { fiscalizacao, cidade, curiosidades, frases, doDia, nomeLimpo, MARCOS } from './empresas-fatos-regras.js?v=2';
-import { empresas } from './empresas-dados.js?v=3';
+import { empresas } from './empresas-dados.js?v=4';
 
 const n = (x) => Number(x).toLocaleString('pt-BR'), dec = (x) => Number(x).toLocaleString('pt-BR', { maximumFractionDigits: 1 });
 const abertura = (r) => data(r.item[0][10]), I = (d) => html`<svg class="vs-fato-icone" viewBox="0 0 24 24" aria-hidden="true"><path d=${d} /></svg>`;

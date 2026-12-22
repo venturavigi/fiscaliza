@@ -1,6 +1,7 @@
 /* Dados da aba Empresas para todo o app: a lista guardada (uma cópia por aparelho), o grau de risco das atividades (a tabela da aba Arquivos),
    a ficha da empresa e o campo que sugere empresas na Agenda e nos Retornos. A busca na Receita fica em empresas.js. */
 import { html, useState, useEffect, useRef, S, q, tentar, msgErro, Janela, LinkMapa } from './base.js?v=9';
+import { DaPrefeitura } from './transparencia-dados.js?v=1';
 import { preparar, procurar, ficha, enderecoDe, atividadesDe, bonito, lerRisco, sugerir, candidatas, mesBR, NOME_RISCO } from './empresas-regras.js?v=6';
 
 /* ---------- compactar e guardar ---------- */
@@ -78,6 +79,7 @@ export function Ficha({ r, codigos, risco = {}, onFechar, children }) {
   return html`<${Janela} titulo=${r.nome} larga onFechar=${onFechar}>${children}
     ${temTabela ? html`<p class="vs-emp-risco">Grau de risco: <span class=${'vs-risco ' + (r.risco || 'nada')}>${NOME_RISCO[r.risco]}</span> <small class="muted">${r.risco ? 'O mais importante entre as atividades da empresa.' : 'Nenhuma atividade está na tabela de grau de risco.'}</small></p>` : ''}
     ${ficha(r.item, codigos).map(([g, l]) => html`<section class="vs-emp-ficha"><h4>${g}</h4><dl>${grupo(g, l)}</dl></section>`)}
+    <${DaPrefeitura} r=${r} />
   <//>`;
 }
 

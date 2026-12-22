@@ -4,8 +4,8 @@
 import { html, useState, useEffect, useRef, S, q, useDados, equipe, podeModerar, confirmar, CampoData, Janela, dataBR, toast, msgErro, comProgresso, hojeISO, iso, deISO, difDias } from './base.js?v=9';
 import { feriadosDoPeriodo, adicionarFeriados, alternarFeriado, tirarFeriados } from './feriados.js?v=4';
 import { conferirFeriados, lerFeriados } from './feriados-regras.js?v=1';
-import { FormAgendamento } from './agenda.js?v=21';
-import { lerArquivo } from './ler-arquivo.js?v=3';
+import { FormAgendamento } from './agenda.js?v=22';
+import { lerArquivo } from './ler-arquivo.js?v=4';
 
 const TIPOS = { nacional: 'Feriados nacionais', feriado: 'Feriados municipais e outros', facultativo: 'Pontos facultativos' };
 const MAX_NO_DIA = 3; // agendamentos mostrados em cada dia; os outros ficam em "+N"

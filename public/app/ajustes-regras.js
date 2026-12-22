@@ -14,6 +14,7 @@ export const ABAS = [
   { id: 'legislacao', nome: 'Legislação' },
   { id: 'diario', nome: 'Diário Oficial' },
   { id: 'empresas', nome: 'Empresas' },
+  { id: 'transparencia', nome: 'Transparência', quem: 'administrador' },
   { id: 'ruas', nome: 'Ruas', quem: 'administrador' },
   { id: 'folha', nome: 'Folha de Pagamento', quem: 'administrador' },
 ];

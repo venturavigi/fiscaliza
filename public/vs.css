@@ -1036,3 +1036,21 @@ a.vs-btn.vs-btn-forte{background:var(--btn-accent);border-color:var(--btn-accent
   .vs-emp-tab,.vs-emp-tab tbody{display:block}.vs-emp-tab thead tr{display:flex;flex-wrap:wrap;gap:6px;padding:8px}.vs .vs-emp-tab.vs-tab th{position:static;padding:0;border:1px solid var(--line-strong);border-radius:999px;overflow:hidden}.vs .vs-emp-tab .vs-col{padding:8px 12px}
   .vs-emp-tab tbody tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 10px;padding:10px 8px;border-top:1px solid var(--line)}.vs .vs-emp-tab.vs-tab tbody tr td{padding:0;border:0;background:none}.vs .vs-emp-tab.vs-tab td.risco{grid-column:2;grid-row:1;text-align:right!important}.vs-emp-tab td.endereco{grid-column:1;grid-row:2}.vs-emp-tab td.inicio{grid-column:2;grid-row:2;text-align:right!important;color:var(--muted);font-size:12.5px}
   .vs-emp-ficha dl>div{grid-template-columns:1fr;gap:0}}
+
+/* Aba Transparência */
+.vs-tr .vs-ruas-busca select{width:auto;flex:none}.vs-tr .vs-ruas-busca input{flex:0 1 330px;min-width:180px}.vs .junto,.vs-dlg .junto{white-space:nowrap;word-break:normal;overflow-wrap:normal}
+.vs-tr-cartoes{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))}.vs-fato.linha{grid-column:1/-1}
+.vs-tr-cartoes b{font-size:19px;font-variant-numeric:tabular-nums}.vs-tr .num,.vs-dlg .num{font-variant-numeric:tabular-nums}
+.vs table.vs-tab .num,.vs-dlg table.vs-tab .num{text-align:right!important;white-space:nowrap}
+.vs-tr-trilho{display:flex;gap:1px}.vs-barras .vs-tr-trilho i{border-radius:0}.vs-barras .vs-tr-trilho i:last-child{border-radius:0 4px 4px 0}
+.vs-tr-colunas{display:flex;gap:4px;align-items:flex-end;padding-top:6px}
+.vs-tr-colunas>div{flex:1;min-width:0;display:grid;justify-items:center;gap:3px;padding:4px 1px;border-radius:7px;font-size:12px}.vs-tr-colunas>div:hover{background:var(--row-hover)}
+.vs-tr-colunas span{display:flex;gap:2px;align-items:flex-end;justify-content:center;width:100%}.vs-tr-colunas i{display:block;flex:0 1 26px;border-radius:4px 4px 0 0}
+.vs-tr-colunas small{font-size:10.5px;color:var(--muted);text-align:center;line-height:1.15}.vs-tr-colunas b{font-weight:500;white-space:nowrap;color:var(--muted);text-align:center;line-height:1.15}
+.vs-tr-tab tbody tr{cursor:pointer}.vs-tr-passos{margin:0 0 12px;padding-left:20px;display:grid;gap:6px}
+.vs-tr-lido{display:grid;gap:6px;border:1px solid var(--line);border-radius:10px;padding:12px 14px}.vs-tr-lido .green{color:var(--green);font-weight:650}
+.vs-tr-solta{border:2px dashed var(--line-strong);border-radius:12px;padding:18px;text-align:center}.vs-tr-solta.sobre{border-color:var(--accent);background:var(--accent-soft)}
+@media (max-width:700px){.vs-tr-cartoes{grid-template-columns:repeat(2,minmax(0,1fr))}.vs-tr-cartoes b{font-size:16px}.vs-tr-colunas small{display:none}.vs-tr-colunas b{font-size:10.5px}
+  .vs-tr-tab thead,.vs-tr-tab td:is(.cnpj,.venc,.contas,.vencido){display:none}.vs-tr-tab,.vs-tr-tab tbody{display:block}
+  .vs-tr-tab tbody tr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;padding:10px 6px;border-top:1px solid var(--line)}.vs .vs-tr-tab.vs-tab tbody tr td{padding:0;border:0;background:none}
+  .vs-tr-tab td:first-child{grid-column:1/-1}}
