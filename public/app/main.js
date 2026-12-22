@@ -1,17 +1,17 @@
 /* Estrutura do app: barra lateral com as abas, barra do topo e a aba aberta.
    O login fica no shell.js, que avisa com o evento "app-user" quando alguém entra. */
 import { html, render, useState, useEffect, S, avisar, useSessao, carregarBase, carregarRuas, NIVEIS, veTudo, podeModerar, q, hojeISO, Janela, Campo, tentar, toast, msgErro, funcao } from './base.js?v=9';
-import { VisaoGeral } from './visao.js?v=25';
-import { Agenda } from './agenda.js?v=18';
-import { Retornos } from './retornos.js?v=17';
+import { VisaoGeral } from './visao.js?v=26';
+import { Agenda } from './agenda.js?v=19';
+import { Retornos } from './retornos.js?v=18';
 import { Legislacao } from './legislacao.js?v=21';
 import { DiarioOficial } from './diario.js?v=15';
 import { IconeEquipe } from './icones-equipe.js?v=1';
 import { Usuarios, SENHA_PADRAO } from './usuarios.js?v=19';
 import { Arquivos } from './arquivos.js?v=14';
 import { Ruas, ehAdministrador } from './ruas.js?v=7';
-import { Empresas } from './empresas.js?v=4';
-import { AvisoEmpresas } from './empresas-dados.js?v=1';
+import { Empresas } from './empresas.js?v=5';
+import { AvisoEmpresas } from './empresas-dados.js?v=2';
 import { DocumentosRH } from './rh.js?v=16';
 import { MensagensNumero } from './mensagens.js?v=11';
 import { Colinha } from './colinha.js?v=5';
