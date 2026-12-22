@@ -185,7 +185,7 @@ export function textoRtf(s) {
 /* ---------------------------------------------------------------- PDF (pdf.js do jsDelivr, carregado só quando precisa) */
 const PDFJS = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/';
 let pdfjs = null;
-export async function textoDoPDF(arquivo) {
+export async function abrirPDF(arquivo) {
   pdfjs ??= import(PDFJS + 'pdf.min.mjs').then((lib) => {
     try {
       const src = URL.createObjectURL(new Blob([`import "${PDFJS}pdf.worker.min.mjs";`], { type: 'text/javascript' }));
@@ -194,7 +194,10 @@ export async function textoDoPDF(arquivo) {
     return lib;
   });
   const lib = await pdfjs;
-  const doc = await lib.getDocument({ data: new Uint8Array(await arquivo.arrayBuffer()) }).promise;
+  return lib.getDocument({ data: new Uint8Array(await arquivo.arrayBuffer()) }).promise;
+}
+export async function textoDoPDF(arquivo) {
+  const doc = await abrirPDF(arquivo);
   const linhas = [];
   for (let p = 1; p <= doc.numPages; p++) {
     const tc = await (await doc.getPage(p)).getTextContent();
