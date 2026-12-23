@@ -1268,6 +1268,13 @@ a.vs-btn.vs-btn-forte{background:var(--btn-accent);border-color:var(--btn-accent
 .vs-tr-procura { display: flex; gap: 10px; margin-bottom: 12px; }
 .vs-tr-procura input { flex: 1; min-width: 0; font-size: 16px; padding: 11px 14px; }
 .vs-tr-procura select { width: auto; }
+/* "Procurar em tudo": onde foi achado, e um quadro por arquivo. */
+.vs-tr-achados h3 { margin: 12px 0 2px; font-size: 19px; }
+.vs-tr-onde { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 14px; }
+.vs-tr-onde button { padding: 5px 10px; font-size: 13px; font-weight: 500; }
+.vs-tr-achados > .vs-fato { margin-bottom: 12px; scroll-margin-top: 80px; }
+.vs-tr-achados .vs-tr-fonte { margin: 0; padding: 0; border: 0; }
+.vs-tr-limite { margin: 0; padding-left: 20px; display: grid; gap: 7px; max-width: 95ch; }
 .vs-tr-sembusca .vs-ruas-busca input[type=search] { display: none; }
 .vs-tr-empresa h3 { margin: 10px 0 2px; font-size: 21px; }
 .vs-tr-empresa > .note { margin: 0 0 12px; }

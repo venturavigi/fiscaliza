@@ -16,11 +16,12 @@ import { IconeBaixar } from './icone-baixar.js?v=1';
 import { veioDoPortal } from './transparencia-favorito.js?v=7';
 import { useBusca, CompararAnos, RecebidoPorEmpresa, PrecosQueMudaram } from './transparencia-anos.js?v=4';
 import { Parcerias, DocumentosPublicos } from './transparencia-listas.js?v=5';
-import { Impostos, Receitas, Programas, Restos, Compras, EmendasDoPortal, Obras } from './transparencia-novas.js?v=3';
-import { Resumo, Conferencia, Caminho } from './transparencia-conferencia.js?v=3';
-import { dadosTratados, VisaoGeral, Entradas, Saidas, Dividas, Empresas, EmpresaPagina } from './transparencia-visao.js?v=2';
+import { Impostos, Receitas, Programas, Restos, Compras, EmendasDoPortal, Obras } from './transparencia-novas.js?v=4';
+import { Resumo, Conferencia, Caminho } from './transparencia-conferencia.js?v=4';
+import { dadosTratados, VisaoGeral, Entradas, Saidas, Dividas, Empresas, EmpresaPagina } from './transparencia-visao.js?v=3';
 import { resumir, orgaoBonito } from './visao-regras.js?v=1';
-import { Origem } from './transparencia-origem.js?v=3';
+import { VigilanciaSanitaria } from './transparencia-visa.js?v=2';
+import { Origem } from './transparencia-origem.js?v=4';
 
 /* ---------- A receber ---------- */
 const ORDENS = [['valor', 'Maior valor'], ['atrasado', 'Maior valor vencido'], ['atraso', 'Mais tempo de atraso'], ['notas', 'Mais contas'], ['nome', 'Nome, de A a Z']];
@@ -93,7 +94,7 @@ const GRUPOS = [
   ['O que entra', [['impostos', 'Impostos', 200, 'Impostos e taxas', PORTAL], ['receitas', 'Receitas', 300, 'Receitas do município', PORTAL], ['repasses', 'Repasses', 400, 'Repasses da União e do Estado', 'Fontes do governo federal, buscadas sozinhas.'], ['emendas', 'Emendas e convênios', 500, 'Emendas e convênios de receita', PORTAL]]],
   ['O que sai', [['contas', 'Contas do município', 600, 'Contas do município', 'Tesouro Nacional, Siconfi.'], ['pagos', 'Pagamentos', 700, 'Pagamentos da Prefeitura', PORTAL], ['receber', 'A receber', 800, 'Quem tem a receber da Prefeitura', PORTAL], ['restos', 'Restos a pagar', 900, 'Restos a pagar', PORTAL], ['programas', 'Programas e ações', 1000, 'Programas e ações', PORTAL], ['orcamento', 'Orçamento', 1100, 'Mudanças no orçamento', `Decretos do ${DOM}.`]]],
   ['Contratos e compras', [['contratos', 'Contratos', 1600, 'Contratos', `${DOM}, PNCP e Portal da Transparência.`], ['licitacoes', 'Licitações', 1700, 'Licitações', `${DOM} e PNCP.`], ['obras', 'Obras', 1800, 'Obras', PORTAL], ['compras', 'Compras', 1200, 'Compras', PORTAL], ['precos', 'Preços', 1900, 'Preços', `O que a Prefeitura paga por item, no ${DOM}.`], ['parcerias', 'Parcerias', 2000, 'Parcerias e convênios', PORTAL]]],
-  ['Saúde, pessoal e documentos', [['saude', 'Saúde', 2200, 'Saúde', `Tesouro Nacional e ${DOM}.`], ['pessoal', 'Pessoal', 2100, 'Pessoal', `Portal da Transparência e ${DOM}.`], ['documentos', 'Documentos', 2300, 'Orçamento e auditorias', 'Documentos do Portal da Transparência de Indaial.']]],
+  ['Saúde, pessoal e documentos', [['visa', 'Vigilância Sanitária', 2500, 'Vigilância Sanitária', 'De onde vem o dinheiro, em que é gasto e o que falta pagar.'], ['saude', 'Saúde', 2200, 'Saúde', `Tesouro Nacional e ${DOM}.`], ['pessoal', 'Pessoal', 2100, 'Pessoal', `Portal da Transparência e ${DOM}.`], ['documentos', 'Documentos', 2300, 'Orçamento e auditorias', 'Documentos do Portal da Transparência de Indaial.']]],
 ];
 const BUSCAR = ['arquivos', 'Buscar no portal', 2400, 'Buscar no portal', 'O favorito faz o caminho e você só marca a verificação contra robôs.'];
 const PARTES = [...ABAS.map(([id, nome]) => [id, nome, 0, nome, '']), ...GRUPOS.flatMap(([, l]) => l), BUSCAR];
@@ -143,7 +144,7 @@ export function Transparencia() {
     contas: () => html`<${Contas} />`, restos: () => html`<${Restos} />`, programas: () => html`<${Programas} />`, orcamento: () => html`<${Orcamento} />`, compras: () => html`<${Compras} />`, anos: () => html`<${CompararAnos} onAbrir=${abrir} />`,
     pagos: () => (vazio ? nada : html`<${Pagos} p=${st.p} ano=${st.ano} entidade=${entidade} onAno=${setAno} onAbrir=${abrir} /><${RecebidoPorEmpresa} onAbrir=${abrir} />`), receber: () => (vazio ? nada : html`<${AReceber} p=${st.p} entidade=${entidade} onAbrir=${abrir} />`),
     contratos: () => html`<${Contratos} onAbrir=${abrir} />`, licitacoes: () => html`<${Licitacoes} onAbrir=${abrir} />`, obras: () => html`<${Obras} />`, precos: () => html`<${Precos} onAbrir=${abrir} /><${PrecosQueMudaram} onAbrir=${abrir} />`, parcerias: () => html`<${Parcerias} onAbrir=${abrir} />`,
-    pessoal: () => html`<${ServidoresDoPortal} /><${Pessoal} />`, saude: () => html`<${Saude} onAbrir=${abrir} />`, documentos: () => html`<${DocumentosPublicos} />`, arquivos: () => html`<${Arquivos} envios=${st.envios} uso=${st.uso} />`,
+    pessoal: () => html`<${ServidoresDoPortal} /><${Pessoal} />`, visa: () => html`<${VigilanciaSanitaria} onAbrir=${abrir} />`, saude: () => html`<${Saude} onAbrir=${abrir} />`, documentos: () => html`<${DocumentosPublicos} />`, arquivos: () => html`<${Arquivos} envios=${st.envios} uso=${st.uso} />`,
   };
   const mostra = empresa ? 'empresas' : atual, filtros = r && ((aba && !(empresa && entidade)) || empresa), buscado = m?.buscado;
   return html`<div class="panel vs-tr" onClick=${linhaClicada}>

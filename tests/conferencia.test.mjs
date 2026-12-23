@@ -60,7 +60,7 @@ test('números provisórios: todo quadro e todo grupo de cartões da aba tem o s
 });
 test('origens: cada parte da Transparência tem a sua fonte', () => {
   const nome = (parte, titulo = '') => regraDe('transparencia', parte, [{ e: (s) => s.split(',').includes('.vs-fato'), titulo: () => titulo, coluna: () => '', texto: () => '' }, { e: (s) => s.split(',').includes('.vs-tr'), titulo: () => '', coluna: () => '', texto: () => '' }]).regra.n;
-  const s = fontes.find(([f]) => f === 'transparencia.js')[1], bloco = s.slice(s.indexOf('const GRUPOS'), s.indexOf('const PARTES')), partes = [...bloco.matchAll(/\['[a-z]+', '([^']+)', (\d+)/g)].map((m) => m[1]); assert.equal(partes.length, 24);
+  const s = fontes.find(([f]) => f === 'transparencia.js')[1], bloco = s.slice(s.indexOf('const GRUPOS'), s.indexOf('const PARTES')), partes = [...bloco.matchAll(/\['[a-z]+', '([^']+)', (\d+)/g)].map((m) => m[1]); assert.equal(partes.length, 25);
   for (const p of partes) if (!/^(A receber|Pagamentos)$/.test(p)) assert.notEqual(nome(p), REGRAS.transparencia.at(-1).n, p);
   assert.equal(nome('Emendas e convênios'), 'Emendas e convênios no portal'); assert.equal(nome('Repasses', 'Emendas de deputados'), 'Emendas e convênios');
 });

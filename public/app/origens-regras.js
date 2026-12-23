@@ -101,6 +101,8 @@ export const REGRAS = {
     { n: 'Emendas e convênios', s: Q, p: /^Repasses/, t: /^Emendas/, o: ['transferegov'], d: 'Autor, valor e o que já foi pago. Estes valores já estão dentro dos totais do Tesouro.' },
     { n: 'Repasses da União e do Estado', s: TR, p: /^Repasses/, o: ['siconfi'], d: 'Somas da matriz contábil e do relatório de receita (RREO) que a Prefeitura entrega ao Tesouro.' },
     { n: 'Contas do município', s: TR, p: /^Contas/, o: ['siconfi'], d: 'Relatórios de receita e despesa (RREO) e de gestão fiscal (RGF) entregues pela Prefeitura.' },
+    { n: 'Com que dinheiro a Vigilância Sanitária gastou', s: Q, p: /^Vigilância Sanitária/, t: /^(Com que dinheiro|Gasto por ano)/, o: ['siconfi'], d: 'Balancete mensal e relatório de despesas que a Prefeitura entrega ao Tesouro.' },
+    { n: 'Vigilância Sanitária', s: TR, p: /^Vigilância Sanitária/, o: ['portal', 'conta'], d: 'Receitas, tributos, programas e ações e empenhos do portal. As compras são achadas pelo texto do empenho ou pelo nome do dinheiro na fila de pagamentos.' },
     { n: 'Novidades da Saúde', s: Q, p: /^Saúde/, t: /^Novidades/, o: ['dom'], d: 'Publicações novas da Saúde.' },
     { n: 'Contratos da Saúde', s: Q, p: /^Saúde/, t: /contrato/i, o: ['dom', 'portal'], d: 'Extratos publicados no Diário, juntos com a planilha de contratos do portal.' },
     { n: 'Gastos da Saúde', s: TR, p: /^Saúde/, o: ['siconfi'], d: 'Relatórios que a Prefeitura entrega ao Tesouro.' },
