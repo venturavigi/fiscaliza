@@ -16,8 +16,11 @@
     ...outras('Contratos, compras e obras', [['contratos-e-seus-aditivos', 'Contratos e aditivos'], ['compras', 'Compras'], ['obras', 'Obras'], ['obras-paralisadas', 'Obras paralisadas']]),
     ...outras('Receitas', [['receitas-orcamentarias', 'Receitas or\u00e7ament\u00e1rias'], ['tributos-arrecadados', 'Tributos arrecadados'], ['emenda-parlamentar', 'Emendas parlamentares'], ['convenios-de-receita-estadouniao-e-emendas', 'Conv\u00eanios de receita']]),
     ...outras('Despesas e metas', [['empenho-emitido', 'Empenhos emitidos'], ['restos-a-pagar', 'Restos a pagar'], ['transf-terceiros-convenios-com-repasse', 'Repasses a entidades'], ['programas-e-acoes', 'Programas e a\u00e7\u00f5es', [['mes', String(MES).padStart(2, '0')]]]]),
-    ...outras('Servidores (s\u00f3 totais, sem nomes)', [['despesas-com-pessoal', 'Despesas com pessoal'], ['despesas-com-diarias', 'Di\u00e1rias'], ['resumo-funcionario-por-regime', 'Servidores por regime', [['clicodigo', CIDADE]], CIDADE], ['relacao-de-funcionarios', 'Rela\u00e7\u00e3o de servidores', [['clicodigo', CIDADE]], CIDADE]]),
+    ...outras('Servidores', [['despesas-com-pessoal', 'Despesas com pessoal'], ['despesas-com-diarias', 'Di\u00e1rias'], ['resumo-funcionario-por-regime', 'Servidores por regime', [['clicodigo', CIDADE]], CIDADE], ['relacao-de-funcionarios', 'Rela\u00e7\u00e3o de servidores', [['clicodigo', CIDADE]], CIDADE]]),
   ];
+
+  // Os servidores passaram a vir com os nomes: o nome novo faz a entrega antiga, s\u00f3 com somas, n\u00e3o contar como feita.
+  for (const x of LISTA) if (x.grupo === 'Servidores') x.id += '|nomes';
 
   // ---------- o que j\u00e1 foi entregue neste navegador, para continuar de onde parou ----------
   const GUARDA = 'fiscaliza_transparencia';

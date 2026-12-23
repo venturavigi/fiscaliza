@@ -1,7 +1,7 @@
 /* Manutenção > Organização: o que os três desenhos mostram (contas sem tela, testadas em tests/organizacao.test.mjs).
    As pessoas, as equipes, os nomes das abas e quem vê cada uma vêm do que está valendo no app.
    ESCRITO À MÃO, para mudar junto com o app: REGRAS (o que cada nível faz em cada aba, igual às regras RLS do banco), MAPA (as peças) e TAREFAS. */
-import { ABAS, abasAjustadas, podeVer } from './ajustes-regras.js?v=3';
+import { ABAS, abasAjustadas, podeVer } from './ajustes-regras.js?v=4';
 
 /* Do maior para o menor: cada nível faz tudo o que o de baixo faz. */
 export const NIVEIS_ORG = [
@@ -40,7 +40,7 @@ const REGRAS = {
   legislacao: { fiscal: ['parte', 'Pesquisa tudo e inclui arquivos. Apaga só os arquivos que incluiu.'], administrativo: ['parte', 'Também corrige qualquer norma.'], coordenacao: ['tudo', 'Também apaga qualquer norma ou arquivo.'] },
   diario: { fiscal: ['parte', 'Pesquisa os dois Diários e cria os próprios alertas.'], administrativo: ['tudo', 'Também busca o Diário do Estado na hora.'] },
   empresas: { fiscal: ['parte', 'Só a busca e a ficha da empresa.'], administrador: ['tudo', 'Lista, filtros, curiosidades e a busca na Receita.'] },
-  transparencia: { fiscal: ['parte', 'Consulta os pagamentos, as contas, o orçamento, a Saúde, os contratos e as licitações.'], administrador: ['tudo', 'Também envia os arquivos do portal.'] },
+  transparencia: { administrador: ['tudo', 'Pagamentos, contas, orçamento, servidores, contratos e licitações. O banco não entrega estes dados a mais ninguém.'] },
   ruas: { fiscal: ['parte', 'Consulta as ruas e os CEPs.'], administrador: ['tudo', 'Também busca as ruas e os CEPs de novo.'] },
   folha: { fiscal: ['proprio', 'Só os próprios recibos. Ninguém vê os de outra pessoa, nem o Administrador.'] },
   usuarios: { administrativo: ['parte', 'Cria pessoas e equipes, muda o nível e volta a senha para a padrão, menos de Administrador.'], coordenacao: ['parte', 'Também marca quem entra no Sobreaviso e quem faz o backup.'], administrador: ['tudo', 'Também exclui contas e vê o histórico.'] },

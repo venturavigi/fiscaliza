@@ -2,9 +2,9 @@
    Quem lê as publicações é a função diario-dados; as contas ficam em diario-transp-regras.js; o banco, em supabase/diario-dados.sql. */
 import { html, useState, useEffect, S, q, dataBR, hojeISO, msgErro, toast, comProgresso } from './base.js?v=9';
 import { reais, curto, mesCurto, nomeIgual } from './transparencia-regras.js?v=1';
-import { orcamento, pessoal, licitacoes, novidadesSaude, orgaoCurto, ORIGENS, FASES } from './diario-transp-regras.js?v=2';
+import { orcamento, pessoal, licitacoes, novidadesSaude, orgaoCurto, ORIGENS, FASES } from './diario-transp-regras.js?v=3';
 import { n, cnpjBR, Quadro, Cartoes, Barras, Legenda, Colunas, baixarExcel } from './transparencia-pecas.js?v=3';
-import { contratosDoDiario, DoPncp } from './transparencia-contratos.js?v=4';
+import { contratosDoDiario, DoPncp } from './transparencia-contratos.js?v=5';
 import { IconeBaixar } from './icone-baixar.js?v=1';
 
 let guardado = null;
@@ -60,7 +60,7 @@ export function Pessoal() {
   const excel = () => baixarExcel('movimento-de-pessoal.xlsx', [{ nome: 'Por cargo', colunas: [{ t: 'Cargo', l: 44 }, { t: 'Área', l: 26 }, { t: 'Entradas', l: 12 }, { t: 'Saídas', l: 12 }], linhas: r.cargos.map((x) => [x.nome, x.area, x.entradas, x.saidas]) }, { nome: 'Por mês', colunas: [{ t: 'Mês', l: 12 }, { t: 'Entradas', l: 12 }, { t: 'Saídas', l: 12 }], linhas: tudo.meses.map((x) => [mesCurto(x.mes), x.entradas, x.saidas]) }]).catch((e) => toast(msgErro(e)));
   const duplo = (l) => html`<${Legenda} itens=${[['Entradas', cores[0]], ['Saídas', cores[1]]]} /><${Colunas} aria="Entradas e saídas" cores=${cores} rotulo=${n} itens=${l} />`;
   return html`<${Periodo} st=${st} tipos=${['Portarias', 'Decretos']} />
-    <p class="note">Conta nomeações, contratações, exonerações e dispensas publicadas. Só totais: nenhum nome é guardado. Comissões, conselhos e correções de portarias não entram.</p>
+    <p class="note">Do Diário Oficial, só totais: conta nomeações, contratações, exonerações e dispensas publicadas. Comissões, conselhos e correções de portarias não entram.</p>
     <div class="vs-ruas-busca"><label class="vs-linha">Período <select value=${mes} onChange=${(e) => setMes(e.target.value)}><option value="">Tudo</option>${[...tudo.meses].reverse().map((m) => html`<option value=${m.mes}>${mesCurto(m.mes)}</option>`)}</select></label><button type="button" onClick=${excel}><${IconeBaixar} />Excel</button></div>
     <${Cartoes} itens=${[['Entradas', n(r.entradas), 'nomeações e contratações'], ['Saídas', n(r.saidas), 'exonerações, dispensas e aposentadorias'], ['Diferença', (saldo > 0 ? '+' : '') + n(saldo), saldo >= 0 ? 'mais entradas que saídas' : 'mais saídas que entradas', saldo < 0 ? 'red' : ''], ...r.vinculos.slice(0, 3).map((x) => [{ Efetivo: 'Concursados', Temporário: 'Temporários', Comissão: 'Cargos em comissão', Outro: 'Vínculo não informado' }[x.nome], n(x.entradas), 'entradas'])]} />
     ${tudo.meses.length > 1 ? html`<${Quadro} largo titulo="Mês a mês">${duplo(tudo.meses.slice(-13).map((m) => ({ nome: mesCurto(m.mes), v: [m.entradas, m.saidas], dica: `${mesCurto(m.mes)}\nEntradas: ${n(m.entradas)}\nSaídas: ${n(m.saidas)}` })))}<//>` : ''}

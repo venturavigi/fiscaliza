@@ -4,10 +4,10 @@ import { reais, curto, mesCurto } from './transparencia-regras.js?v=1';
 import { ultimoBimestre, endereco, ateMes, resumir, mudou, mudouTexto, enderecoGestao, ultimoQuadrimestre, limites, mesAMes } from './siconfi-regras.js?v=2';
 import { Quadro, Cartoes, Barras, Legenda, Colunas, baixarExcel } from './transparencia-pecas.js?v=3';
 import { porEmpresa } from './contratos-regras.js?v=2';
-import { contratosDoDiario } from './transparencia-contratos.js?v=4';
-import { NovidadesSaude } from './transparencia-diario.js?v=3';
-import { RepassesDaSaude } from './transparencia-repasses.js?v=2';
-import { GUIA } from './consultas-regras.js?v=3';
+import { contratosDoDiario } from './transparencia-contratos.js?v=5';
+import { NovidadesSaude } from './transparencia-diario.js?v=4';
+import { RepassesDaSaude } from './transparencia-repasses.js?v=3';
+import { GUIA } from './consultas-regras.js?v=4';
 import { IconeBaixar } from './icone-baixar.js?v=1';
 
 const GUARDA = 'vs_siconfi_1', ANOS = 6;

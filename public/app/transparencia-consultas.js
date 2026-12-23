@@ -2,25 +2,25 @@
    de cada uma. Leitura e guia em consultas-regras.js; banco em supabase/transparencia-consultas.sql. */
 import { html, useState, useEffect, useMemo, S, q, tentar, confirmar, toast, msgErro, quandoBR, dataBR, hojeISO, Janela, Campo, comProgresso } from './base.js?v=9';
 import { reais, curto, nomeIgual } from './transparencia-regras.js?v=1';
-import { PORTAL, GUIA, consulta, lerConsulta, sugerirGrafico, agrupar, reconhecer, temPessoas, filtroDoArquivo } from './consultas-regras.js?v=3';
-import { conferirDocumentos, envioRepetido } from './diario-transp-regras.js?v=2';
-import { doDiario } from './transparencia-diario.js?v=3';
-import { contasDoMunicipio } from './transparencia-contas.js?v=4';
-import { linhasDaTabela } from './transparencia-contratos.js?v=4';
+import { PORTAL, GUIA, consulta, lerConsulta, sugerirGrafico, agrupar, reconhecer, filtroDoArquivo } from './consultas-regras.js?v=4';
+import { conferirDocumentos, envioRepetido, repetidas } from './diario-transp-regras.js?v=3';
+import { doDiario } from './transparencia-diario.js?v=4';
+import { contasDoMunicipio } from './transparencia-contas.js?v=5';
+import { linhasDaTabela } from './transparencia-contratos.js?v=5';
 import { n, administrador, marcaDe, Quadro, Cartoes, Barras, baixarExcel } from './transparencia-pecas.js?v=3';
 import { IconeBaixar } from './icone-baixar.js?v=1';
 import { gravarTabela, chaveTabela } from './transparencia-gravar.js?v=1';
 
-const ENTIDADES = ['MUNICIPIO DE INDAIAL', 'FUNDO MUNICIPAL DE SAUDE'];
+const TODAS = 'TODAS AS ENTIDADES', ENTIDADES = ['MUNICIPIO DE INDAIAL', 'FUNDO MUNICIPAL DE SAUDE'];
 const mostrar = (v, tipo) => (v == null ? '-' : tipo === 'dinheiro' ? reais(v) : tipo === 'data' ? dataBR(v) : tipo === 'numero' ? n(v) : v);
 
 const nomeTabela = (t) => `${consulta(t.consulta)?.nome || t.consulta}, ${t.entidade}, ${t.ano}`;
 /* A planilha lida, antes de salvar. O app reconhece de qual consulta ela é; se não for a que a pessoa clicou, ou na dúvida, pergunta. brutas: as linhas do arquivo; clicado: a consulta do botão, ou nada. */
 export function ConferirConsulta({ arquivo, brutas, clicado, vez, tabelas, onFechar }) {
-  const [{ rec, pessoas, filtro }] = useState(() => ({ rec: reconhecer(brutas, arquivo.name), pessoas: temPessoas(brutas), filtro: filtroDoArquivo(brutas) })), errado = !!(clicado && rec.slug && rec.slug !== clicado), duvida = !rec.slug && (!clicado || (rec.opcoes.length > 0 && !rec.opcoes.includes(clicado)));
+  const [{ rec, filtro }] = useState(() => ({ rec: reconhecer(brutas, arquivo.name), filtro: filtroDoArquivo(brutas) })), errado = !!(clicado && rec.slug && rec.slug !== clicado), duvida = !rec.slug && (!clicado || (rec.opcoes.length > 0 && !rec.opcoes.includes(clicado)));
   const [slug, setSlug] = useState(errado || duvida ? '' : rec.slug || clicado), item = consulta(slug), [ano, setAno] = useState(String(filtro.ano || new Date().getFullYear())), [ent, setEnt] = useState(filtro.entidade), [ocupado, setOcupado] = useState(false), [marca, setMarca] = useState(null);
-  const grupo = GUIA.find((g) => g.itens.includes(item))?.grupo, entidade = ent ?? '', sugerida = entidade || (item ? ENTIDADES[grupo === 'Saúde' ? 1 : 0] : ''), totais = pessoas || item?.so === 'totais';
-  const { r, erro } = useMemo(() => { try { return { r: lerConsulta(brutas, { totais }) }; } catch (e) { return { erro: msgErro(e) }; } }, [totais]);
+  const entidade = ent ?? '', sugerida = entidade || (item ? (/^(relacao-de|resumo)-funcionario/.test(slug) ? ENTIDADES[0] : TODAS) : ''); // o portal já abre em todas as entidades; só estas duas pedem uma
+  const { r, erro } = useMemo(() => { try { return { r: lerConsulta(brutas) }; } catch (e) { return { erro: msgErro(e) }; } }, []);
   useEffect(() => { let vivo = true; setMarca(null); if (r) marcaDe([r.colunas, r.linhas]).then((m) => vivo && setMarca(m), () => vivo && setMarca('')); return () => { vivo = false; }; }, [r]);
   const guardadas = tabelas.map((t) => ({ ...t, chave: chaveTabela(t) })), { igual, outro, antes } = slug && marca ? envioRepetido({ chave: chaveTabela({ consulta: slug, entidade: sugerida, ano }), marca }, guardadas) : {}, serve = r && marca != null && slug && sugerida.trim() && Number(ano) >= 2000 && Number(ano) <= 2100 && !igual && !outro;
   const salvar = async () => {
@@ -39,10 +39,10 @@ export function ConferirConsulta({ arquivo, brutas, clicado, vez, tabelas, onFec
         ${errado ? opcao(rec.slug, rec.certeza === 'certa' ? 'é o que está escrito no arquivo' : 'as colunas são desta consulta') : rec.opcoes.filter((s) => s !== clicado).slice(0, 3).map((s) => opcao(s, 'tem colunas parecidas'))}${clicado ? opcao(clicado, 'onde você clicou') : ''}
         <label class="outra">Outra: <select value=${slug} onChange=${(e) => setSlug(e.target.value)}><option value="">Escolha…</option>${GUIA.map((g) => { const l = g.itens.filter((x) => x.so !== 'link'); return l.length ? html`<optgroup label=${g.grupo}>${l.map((x) => html`<option value=${x.slug} selected=${x.slug === slug}>${x.nome}</option>`)}</optgroup>` : ''; })}</select></label></div>`
       : html`<p class="note">${rec.slug ? `✓ O app reconheceu este arquivo: ${item.nome}.` : `O app não reconheceu de qual consulta é este arquivo. Confira se é mesmo ${item.nome}.`}</p>`}
-    ${erro ? html`<p class="red">${erro}</p>` : html`<p class="note">${arquivo.name}: ${n(r.linhas.length)} linha(s) e ${n(r.colunas.length)} coluna(s). ${totais ? 'Este arquivo tem dados de pessoas: os nomes saíram e ficaram só as somas.' : 'CPF não é guardado.'} Veja se as primeiras linhas estão certas.</p>
+    ${erro ? html`<p class="red">${erro}</p>` : html`<p class="note">${arquivo.name}: ${n(r.linhas.length)} linha(s) e ${n(r.colunas.length)} coluna(s). CPF não é guardado. Veja se as primeiras linhas estão certas.</p>
     ${brutas.pdf ? html`<p class=${brutas.pdf.conferido ? 'green' : 'vs-emp-novo'}>${brutas.pdf.conferido ? '✓ O número de linhas é o mesmo que o portal escreveu no PDF.' : 'Este PDF não diz quantas linhas tem, então o app não consegue conferir se leu todas. Veja se as linhas abaixo estão certas; se não estiverem, envie em XLSX ou CSV.'}</p>` : ''}
     <div class="scroll"><table class="vs-tab vs-tr-dados"><thead><tr>${r.colunas.map((c) => html`<th class=${c.tipo === 'dinheiro' || c.tipo === 'numero' ? 'num' : ''}>${c.t}</th>`)}</tr></thead><tbody>${r.linhas.slice(0, 5).map((l) => html`<tr>${l.map((v, i) => html`<td class=${r.colunas[i].tipo === 'texto' ? '' : 'junto'}>${mostrar(v, r.colunas[i].tipo)}</td>`)}</tr>`)}</tbody></table></div>
-    <div class="vs-linha"><${Campo} rotulo="Entidade escolhida no portal"><input list="vs-tr-entidades" value=${sugerida} maxlength="160" onInput=${(e) => setEnt(e.target.value)} /><datalist id="vs-tr-entidades">${[...new Set([...ENTIDADES, ...tabelas.map((t) => t.entidade)])].map((e) => html`<option value=${e} />`)}</datalist><//><${Campo} rotulo="Ano"><input inputmode="numeric" maxlength="4" value=${ano} onInput=${(e) => setAno(e.target.value.replace(/\D/g, ''))} /><//></div>
+    <div class="vs-linha"><${Campo} rotulo="Entidade escolhida no portal"><input list="vs-tr-entidades" value=${sugerida} maxlength="160" onInput=${(e) => setEnt(e.target.value)} /><datalist id="vs-tr-entidades">${[...new Set([TODAS, ...ENTIDADES, ...tabelas.map((t) => t.entidade)])].map((e) => html`<option value=${e} />`)}</datalist><//><${Campo} rotulo="Ano"><input inputmode="numeric" maxlength="4" value=${ano} onInput=${(e) => setAno(e.target.value.replace(/\D/g, ''))} /><//></div>
     ${igual ? html`<p class="vs-emp-novo"><b>Este arquivo já está guardado</b>, igual, desde ${quandoBR(igual.criado_em)}. Não precisa enviar de novo.</p>` : outro ? html`<p class="vs-emp-novo"><b>O mesmo conteúdo já está guardado</b> como "${nomeTabela(outro)}". Confira a consulta, a entidade e o ano. Se o guardado é que está errado, apague ele antes.</p>` : antes ? html`<p class="note">Entra no lugar do que foi enviado ${quandoBR(antes.criado_em)} (${n(antes.linhas)} linhas).</p>` : ''}`}
     <p class="vs-acoes"><button type="button" onClick=${onFechar}>${igual ? 'Fechar' : 'Cancelar'}</button>${igual || erro ? '' : html`<button type="button" class="primary" disabled=${ocupado || !serve} onClick=${salvar}>Salvar no banco</button>`}</p><//>`;
 }
@@ -91,15 +91,29 @@ function Tabela({ t, onFechar }) {
     ${vistas.length > limite ? html`<p class="vs-acoes"><button type="button" onClick=${() => setLimite(limite + 100)}>Mostrar mais (${n(vistas.length - limite)})</button></p>` : ''}<//>`;
 }
 
+/* Os servidores, com nome, dentro da parte "Pessoal". A tabela que foi guardada antes só com somas (coluna "Linhas") avisa que precisa ser buscada de novo. */
+const DE_PESSOAL = ['relacao-de-funcionarios', 'despesas-com-diarias', 'agentes-publicos-terceirizados', 'despesas-com-pessoal', 'resumo-funcionario-por-regime'], COM_NOMES = DE_PESSOAL.slice(0, 3);
+export const soSomas = (t) => COM_NOMES.includes(t.consulta) && t.colunas.some((c) => c.t === 'Linhas');
+export function ServidoresDoPortal() {
+  const [l, setL] = useState(null), [erro, setErro] = useState(''), [aberta, setAberta] = useState(null);
+  useEffect(() => { let vivo = true; const f = () => q(S.sb.from('transp_tabelas').select('*').eq('publicado', true).in('consulta', DE_PESSOAL).order('ano', { ascending: false }).order('entidade')).then((x) => vivo && setL(x), (e) => vivo && setErro(msgErro(e))); f(); addEventListener('vs-mudou', f); return () => { vivo = false; removeEventListener('vs-mudou', f); }; }, []);
+  if (!l) return erro ? html`<p class="red">${erro}</p>` : '';
+  const fora = repetidas(l), vale = l.filter((t) => !fora.has(t.id)).sort((a, b) => DE_PESSOAL.indexOf(a.consulta) - DE_PESSOAL.indexOf(b.consulta) || b.ano - a.ano), refazer = vale.some(soSomas);
+  return html`<${Quadro} largo titulo="Servidores no portal" nota="Com os nomes, como o Portal da Transparência publica. CPF não é guardado. Só o Administrador vê.">
+    ${refazer || !vale.length ? html`<p class="vs-emp-novo">${refazer ? 'Há listas guardadas do jeito antigo, só com somas e sem nomes.' : 'Nenhuma lista de servidores guardada.'} Em <b>Buscar no portal</b>, use o favorito e marque o grupo <b>Servidores</b>.</p>` : ''}
+    <ul class="vs-tr-guia">${vale.map((t) => html`<li key=${t.id}><b>${consulta(t.consulta).nome}, ${t.ano}</b><p class="note">${soSomas(t) ? 'Só somas, sem nomes.' : consulta(t.consulta).para}</p><div class="enviada"><button type="button" onClick=${() => setAberta(t)}>Ver e procurar</button><small class="muted">${n(t.linhas)} linha(s), ${quandoBR(t.criado_em)}</small></div></li>`)}</ul><//>
+    ${aberta ? html`<${Tabela} t=${aberta} onFechar=${() => setAberta(null)} />` : ''}`;
+}
+
 /* tabelas: as já enviadas. onEnviar(consulta) abre a escolha do arquivo. */
 export function Guia({ tabelas, erro, onEnviar }) {
-  const [aberta, setAberta] = useState(null), adm = administrador();
+  const [aberta, setAberta] = useState(null), adm = administrador(), fora = repetidas(tabelas || []);
   const apagar = async (t) => { if (await confirmar(`Apagar do banco "${consulta(t.consulta)?.nome || t.consulta}, ${t.ano}, ${t.entidade}"?`, { ok: 'Apagar', danger: true })) tentar(() => q(S.sb.rpc('transp_tabela_apagar', { p_tabela: t.id })), 'Tabela apagada.').catch(() => {}); };
   return html`<details class="vs-tr-opcionais"><summary>Opcionais: outras consultas do portal</summary><${Quadro} largo titulo="Só quando você precisar" nota="Nada daqui é cobrado. O portal pede a verificação contra robôs, então uma pessoa precisa salvar o arquivo.">
       <ol class="vs-tr-passos"><li>Clique em <b>Abrir no portal</b>, na consulta que você quer.</li><li>Escolha a entidade e o ano e clique em <b>Consultar</b>. Se aparecer a verificação, marque a caixa.</li><li>Clique no desenho da <b>impressora</b>, embaixo da tabela, e escolha o formato. <b>XLSX</b> ou <b>CSV</b> são os melhores; PDF, XLS, ODS e Word também servem.</li>${adm ? html`<li>Volte aqui e clique em <b>Enviar planilha</b>, na mesma consulta. O app confere de qual consulta é o arquivo e mostra as primeiras linhas antes de salvar.</li>` : html`<li>Entregue o arquivo ao Administrador, que é quem envia.</li>`}</ol>
       ${erro ? html`<p class="red">${erro}</p>` : ''}<//>
     <div class="vs-fatos-grade">${GUIA.map((g) => html`<${Quadro} titulo=${g.grupo}><ul class="vs-tr-guia">${g.itens.map((x) => { const l = (tabelas || []).filter((t) => t.consulta === x.slug); return html`<li><b>${x.nome}</b><p class="note">${x.para}</p>
         <div class="acoes"><a href=${x.link} target="_blank" rel="noopener noreferrer">Abrir no portal</a>${adm && x.so !== 'link' && tabelas ? html`<button type="button" class="link-btn" onClick=${() => onEnviar(x.slug)}>Enviar planilha</button>` : ''}</div>
-        ${l.map((t) => html`<div class="enviada"><button type="button" onClick=${() => setAberta(t)}>Ver ${t.ano}${l.some((y) => y.entidade !== t.entidade) ? ', ' + t.entidade : ''}</button><small class="muted">${n(t.linhas)} linha(s), ${quandoBR(t.criado_em)}</small>${adm ? html`<button type="button" class="link-btn" onClick=${() => apagar(t)}>Apagar</button>` : ''}</div>`)}</li>`; })}</ul><//>`)}</div>
+        ${l.map((t) => html`<div class="enviada"><button type="button" onClick=${() => setAberta(t)}>Ver ${t.ano}${l.some((y) => y.entidade !== t.entidade) ? ', ' + t.entidade : ''}</button><small class="muted">${n(t.linhas)} linha(s), ${quandoBR(t.criado_em)}${fora.has(t.id) ? '. Repetida: já está dentro de TODAS AS ENTIDADES e não entra nas contas. Pode apagar.' : soSomas(t) ? '. Só somas: busque de novo para ter os nomes.' : ''}</small>${adm ? html`<button type="button" class="link-btn" onClick=${() => apagar(t)}>Apagar</button>` : ''}</div>`)}</li>`; })}</ul><//>`)}</div>
     </details>${aberta ? html`<${Tabela} t=${aberta} onFechar=${() => setAberta(null)} />` : ''}`;
 }

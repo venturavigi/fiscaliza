@@ -1,6 +1,6 @@
 /* O que a função diario-dados tirou do Diário Oficial (supabase/diario-dados.sql), pronto para as telas da aba Transparência: orçamento, pessoal e licitações.
    Aqui também fica o que evita contar duas vezes: decreto republicado ou revogado, publicação corrigida e o contrato que está no Diário e na planilha do portal. Sem tela, testado. */
-import { nomeIgual, chaveTitulo } from './transparencia-regras.js?v=1';
+import { nomeIgual, chaveTitulo, dia } from './transparencia-regras.js?v=1';
 const cent = (v) => Math.round(v * 100) / 100, numeroDecreto = (t) => { const m = String(t).match(/(\d{1,5})\s*\/\s*(\d{2,4})/); return m ? `${Number(m[1])}/${m[2].slice(-2)}` : ''; };
 export const ORIGENS = { excesso: 'Arrecadou mais que o previsto', superavit: 'Sobra do ano anterior', emprestimo: 'Empréstimo', anulacao: 'Tirado de outra área', outra: 'Outra origem' };
 /* "Secretaria Municipal de Educação" e "Secretaria de Educação" são a mesma. */
@@ -48,13 +48,18 @@ export function licitacoes(l, hoje) {
 
 /* ---------- contratos: Diário Oficial + planilha do portal ---------- */
 const numeroContrato = (t) => { const m = String(t ?? '').match(/(\d{1,6})\s*\/\s*(\d{4}|\d{2})(?!\d)/); return m ? `${Number(m[1])}/${m[2].slice(-2)}` : ''; };
-const COLUNAS = { numero: /^(n |no |numero |num )?(do |de )?contrato( no| n| numero)?$|^contrato ano|^(numero|n|no)$/, ano: /^ano( do contrato)?$/, cnpj: /cnpj/, empresa: /contratad|fornecedor|credor|razao social|^empresa/, objeto: /objeto|descricao/, tipo: /^tipo|aditivo|especie/, valor: /^valor (total|global|atual|do contrato|contratado)|^valor$|^total/, inicio: /inicio|^data (da )?assinatura/, fim: /^fim|termino|final|vencimento|validade/, secretaria: /secretaria|unidade|orgao/ };
+const COLUNAS = { numero: /^(n |no |numero |num )?(do |de )?contrato( no| n| numero)?$|^contrato ano|^(numero|n|no)$/, ano: /^ano( do contrato)?$/, cnpj: /cnpj/, empresa: /contratad|fornecedor|credor|razao social|^empresa/, objeto: /objeto|descricao/, tipo: /^tipo|aditivo|especie/, valor: /^valor (total|global|atual|do contrato|contratado)|^valor$|^total/, inicio: /inicio|^data (da )?assinatura/, fim: /^fim|termino|final|vencimento|validade|vigencia fim/, secretaria: /secretaria|unidade|orgao/ };
+/* A mesma consulta e o mesmo ano guardados para uma entidade e para todas: vale a de todas, que já traz a outra dentro. → Set com os ids das que não contam. */
+export const repetidas = (tabelas) => { const de = (t) => t.consulta + '|' + t.ano, todas = (t) => /^TODAS AS ENTIDADES/.test(nomeIgual(t.entidade)), k = new Set(tabelas.filter(todas).map(de)); return new Set(tabelas.filter((t) => !todas(t) && k.has(de(t))).map((t) => t.id)); };
 /* A planilha "Contratos e aditivos" do portal → a mesma forma das publicações. */
 export function contratosDaPlanilha(t) {
-  const nomes = t.colunas.map((c) => chaveTitulo(c.t)), c = {}, usadas = new Set(); for (const [k, r] of Object.entries(COLUNAS)) { const i = nomes.findIndex((n, j) => !usadas.has(j) && r.test(n)); if (i >= 0) { c[k] = i; usadas.add(i); } }
+  const nomes = t.colunas.map((c) => chaveTitulo(c.t)), c = {}, usadas = new Set(), separado = [['ano', 'contrato ano'], ['numero', 'contrato numero'], ['adit', 'aditivo numero'], ['aditAno', 'aditivo ano']].map(([k, x]) => [k, nomes.indexOf(x)]);
+  if (separado[0][1] >= 0 && separado[1][1] >= 0) for (const [k, i] of separado) if (i >= 0) { c[k] = i; usadas.add(i); } // o portal separa "Contrato - Ano" e "Contrato - Número"
+  for (const [k, r] of Object.entries(COLUNAS)) if (c[k] == null) { const i = nomes.findIndex((n, j) => !usadas.has(j) && r.test(n)); if (i >= 0) { c[k] = i; usadas.add(i); } }
   if (c.numero == null || c.empresa == null) return [];
   return t.linhas.map((l, i) => { const v = (k) => (c[k] == null ? null : l[c[k]]), bruto = String(v('numero') ?? ''), numero = numeroContrato(bruto) || (/^\d+$/.test(bruto) ? `${Number(bruto)}/${String(v('ano') || t.ano).slice(-2)}` : ''), cnpj = String(v('cnpj') || '').replace(/\D/g, ''), tipo = String(v('tipo') || '');
-    return { id: `p-${t.ano}-${i}`, portal: true, licitacao: false, categoria: 'Contratos', titulo: `Contrato ${bruto}`, numero, tipo: /aditi|apostil/i.test(tipo + bruto) ? 'Aditivo' : /ata|registro de pre/i.test(tipo) ? 'Registro de preços' : /rescis/i.test(tipo) ? 'Rescisão' : 'Contrato', empresa: String(v('empresa') || '').replace(/^\d+ - /, ''), cnpj: cnpj.length === 14 ? cnpj : null, objeto: v('objeto') || '', valor: typeof v('valor') === 'number' ? v('valor') : null, data: v('inicio') || `${t.ano}-01-01`, semData: !v('inicio'), fim: v('fim') || null, secretaria: String(v('secretaria') || ''), saude: /sa[úu]de/i.test(`${v('secretaria') || ''} ${t.entidade || ''}`), original: '' }; }).filter((x) => x.numero && x.empresa);
+    const data = (k) => { const x = v(k); return typeof x === 'number' ? dia(x) : x; }; // o Excel do portal traz a data como número
+    return { id: `p-${t.ano}-${i}`, portal: true, adit: v('adit') ? `${v('adit')}/${v('aditAno') || ''}` : '', licitacao: false, categoria: 'Contratos', titulo: `Contrato ${c.adit != null || c.ano != null ? numero || bruto : bruto}`, numero, tipo: v('adit') || /aditi|apostil/i.test(tipo + bruto) ? 'Aditivo' : /ata|registro de pre/i.test(tipo) ? 'Registro de preços' : /rescis/i.test(tipo) ? 'Rescisão' : 'Contrato', empresa: String(v('empresa') || '').replace(/^\d+ - /, ''), cnpj: cnpj.length === 14 ? cnpj : null, objeto: v('objeto') || '', valor: typeof v('valor') === 'number' ? v('valor') : null, data: data('inicio') || `${t.ano}-01-01`, semData: !data('inicio'), fim: data('fim') || null, secretaria: String(v('secretaria') || ''), saude: /sa[úu]de/i.test(`${v('secretaria') || ''} ${t.entidade || ''}`), original: '' }; }).filter((x) => x.numero && x.empresa);
 }
 const mesmaEmpresa = (a, b) => (a.cnpj && b.cnpj ? a.cnpj === b.cnpj : !a.empresa || !b.empresa || nomeIgual(a.empresa) === nomeIgual(b.empresa));
 /* A publicação corrigida (errata) e o contrato que está nas duas fontes viram um só, com o que cada uma tem. → { lista, juntos, soPortal }.
@@ -63,9 +68,9 @@ export function juntarContratos(diario, portal) {
   const porChave = new Map(), lista = [], soma = (velho, novo) => { for (const k of ['empresa', 'cnpj', 'objeto', 'valor', 'fim', 'secretaria', 'assinado']) if ((velho[k] == null || velho[k] === '') && novo[k] != null && novo[k] !== '') velho[k] = novo[k]; };
   let juntos = 0, soPortal = 0, repetidos = 0;
   for (const x of [...diario, ...portal]) {
-    const k = x.licitacao || !x.numero ? '' : `${x.tipo}|${numeroContrato(x.numero) || x.numero}`, iguais = (k && porChave.get(k)) || [], y = iguais.find((z) => mesmaEmpresa(z, x));
+    const k = x.licitacao || !x.numero ? '' : `${x.tipo}|${numeroContrato(x.numero) || x.numero}`, iguais = (k && porChave.get(k)) || [], y = iguais.find((z) => mesmaEmpresa(z, x) && !(x.portal && z.adit != null && z.adit !== x.adit)); // dois aditivos do mesmo contrato são duas linhas do portal
     // Dois aditivos com o mesmo número são de contratos diferentes quando nada mais confirma que são o mesmo.
-    if (y && !(x.tipo === 'Aditivo' && !x.portal && y.data !== x.data)) { soma(y, x); if (x.portal) { if (!y.noPortal && !y.portal) juntos++; y.noPortal = true; } else repetidos++; continue; }
+    if (y && !(x.tipo === 'Aditivo' && !x.portal && y.data !== x.data)) { soma(y, x); if (x.portal) { if (!y.noPortal && !y.portal) juntos++; y.noPortal = true; y.adit = x.adit; } else repetidos++; continue; }
     const novo = { ...x }; lista.push(novo); if (x.portal) soPortal++; if (k) porChave.set(k, [...iguais, novo]);
   }
   return { lista: lista.sort((a, b) => (a.data < b.data ? 1 : a.data > b.data ? -1 : 0)), juntos, soPortal, repetidos };
@@ -80,7 +85,7 @@ export function conferirDocumentos({ envios, tabelas, hoje }) {
   const ano = Number(hoje.slice(0, 4)), ver = (x, dias) => ({ em: x?.criado_em || null, situacao: !x ? 'falta' : x.ano < ano || Math.round((Date.parse(hoje) - Date.parse(String(x.criado_em).slice(0, 10))) / 864e5) > dias ? 'velho' : 'tem' });
   const arquivos = ENTIDADES.flatMap(([entidade, r, noPortal]) => TODO_MES.map(([categoria, nome]) => ({ slug: 'ordem-cronologica-para-pagamento', nome: `Pagamentos de ${nome}, ${entidade}`, para: 'Todo mês.', entidade, categoria, escolher: [['Entidade', noPortal], ['Categoria', categoria], ['Ano', ano]], formato: 'PDF', ...ver(envios.find((e) => e.tipo === 'ordem' && e.ano === ano && e.categoria === categoria && r.test(nomeIgual(e.entidade))), 31) })));
   const contratos = tabelas.filter((t) => t.consulta === 'contratos-e-seus-aditivos').sort((a, b) => b.ano - a.ano || (a.criado_em < b.criado_em ? 1 : -1))[0];
-  arquivos.push({ slug: 'contratos-e-seus-aditivos', nome: 'Contratos e aditivos', para: 'A cada 3 meses. Traz o valor e o fim de cada contrato, que o Diário Oficial quase nunca publica.', escolher: [['Entidade', ENTIDADES[0][2]], ['Ano', ano]], formato: 'XLSX ou CSV', ...ver(contratos, 92) });
+  arquivos.push({ slug: 'contratos-e-seus-aditivos', nome: 'Contratos e aditivos', para: 'A cada 3 meses. Traz o valor e o fim de cada contrato, que o Diário Oficial quase nunca publica.', escolher: [['Entidade', 'Todas as entidades'], ['Ano', ano]], formato: 'XLSX ou CSV', ...ver(contratos, 92) });
   const conta = (s) => arquivos.filter((x) => x.situacao === s).length;
   return { arquivos, tem: conta('tem'), velhos: conta('velho'), faltam: conta('falta'), total: arquivos.length };
 }

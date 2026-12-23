@@ -95,12 +95,12 @@ test('banco: quem grava, o que vale quando há duas telas, troca de envio e limi
   const psql = (args) => execFileSync('psql', ['-h', host, '-p', port, '-U', 'postgres', '-v', 'ON_ERROR_STOP=1', '-q', ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
   const banco = ['-d', 'fiscaliza_transp'], sql = (t) => psql([...banco, '-At', '-c', t]).trim();
   psql(['-c', 'drop database if exists fiscaliza_transp', '-c', 'create database fiscaliza_transp']);
-  for (const f of ['tests/sql/supabase-simulado', 'supabase/setup', 'supabase/vigilancia', 'supabase/diario-oficial', 'supabase/contas-agenda-retornos', 'supabase/configuracoes-arquivos-informes', 'supabase/rh-arquivos-areas', 'supabase/diario-municipal', 'supabase/diario-municipal-dias', 'supabase/transparencia', 'supabase/transparencia', 'supabase/transparencia-consultas', 'supabase/transparencia-consultas', 'supabase/diario-dados', 'supabase/diario-dados']) psql([...banco, '-f', f + '.sql']);
+  for (const f of ['tests/sql/supabase-simulado', 'supabase/setup', 'supabase/vigilancia', 'supabase/diario-oficial', 'supabase/contas-agenda-retornos', 'supabase/configuracoes-arquivos-informes', 'supabase/rh-arquivos-areas', 'supabase/diario-municipal', 'supabase/diario-municipal-dias', 'supabase/transparencia', 'supabase/transparencia', 'supabase/transparencia-consultas', 'supabase/transparencia-consultas', 'supabase/diario-dados', 'supabase/diario-dados', 'supabase/transparencia-so-administrador', 'supabase/transparencia-so-administrador']) psql([...banco, '-f', f + '.sql']);
   sql(`insert into auth.users (id, email, raw_app_meta_data) values ('00000000-0000-4000-8000-000000000001', 'adm@fiscaliza.local', '{"criado_pelo_app": "sim"}'), ('00000000-0000-4000-8000-000000000002', 'fis@fiscaliza.local', '{"criado_pelo_app": "sim"}'), ('00000000-0000-4000-8000-000000000003', 'novo@fiscaliza.local', '{"criado_pelo_app": "sim"}');
     update public.perfis set nivel = 'fiscal' where id = '00000000-0000-4000-8000-000000000002'; update public.perfis set nivel = 'pendente' where id = '00000000-0000-4000-8000-000000000003';`);
   const como = (u, t) => sql(`set role authenticated; set request.jwt.claim.sub = '00000000-0000-4000-8000-00000000000${u}'; ${t}`);
   const enviar = (tipo, itens, ano = 2026) => { const id = como(1, `select public.transp_comecar('${tipo}', 'MUNICIPIO', ${ano}, '', 'a.csv')`); como(1, `select public.transp_gravar('${id}', '${JSON.stringify(itens.map((x, i) => ({ n: i + 1, ...x })))}')`); como(1, `select public.transp_publicar('${id}', ${itens.length})`); return id; };
-  const painel = () => JSON.parse(como(2, "select public.transp_painel(null, 2026)"));
+  const painel = () => JSON.parse(como(1, "select public.transp_painel(null, 2026)"));
   assert.throws(() => como(2, "select public.transp_comecar('ordem', 'X', 2026, '', '')"), /Administrador/);
   assert.throws(() => como(2, "insert into public.transp_envios (tipo, entidade, ano) values ('ordem', 'X', 2026)"), /permission denied/);
   enviar('a_pagar', [{ credor: 'Loja', cnpj: '12345678000190', vence_em: '2020-01-01', a_pagar: 100 }, { credor: 'Outra', a_pagar: 7 }]);
@@ -111,10 +111,10 @@ test('banco: quem grava, o que vale quando há duas telas, troca de envio e limi
   p = painel(); assert.equal(p.pago.v, 31, 'o pagamento não conta duas vezes'); assert.deepEqual(p.anos, [2026]);
   enviar('ordem', [{ credor: 'LOJA', vence_em: '2090-01-01', a_pagar: 5 }]);
   p = painel(); assert.equal(p.aberto.v, 5, 'o envio novo troca o antigo'); assert.equal(p.atrasado.n, 0);
-  assert.equal(como(2, "select credor || '|' || a_pagar || '|' || total from public.transp_credores(null, '12.345', '', 'valor', 10, 0)"), 'LOJA|5.00|1');
-  assert.equal(como(2, "select count(*) from public.transp_credores(null, '', 'atrasado', 'valor', 10, 0)"), '0');
-  assert.equal(JSON.parse(como(2, "select public.transp_credor('99999999000199', array['loja'])")).a_pagar, 0, 'com CNPJ guardado, o nome não liga a outra empresa');
-  assert.equal(JSON.parse(como(2, "select public.transp_credor('12345678000190')")).pago, 30);
+  assert.equal(como(1, "select credor || '|' || a_pagar || '|' || total from public.transp_credores(null, '12.345', '', 'valor', 10, 0)"), 'LOJA|5.00|1');
+  assert.equal(como(1, "select count(*) from public.transp_credores(null, '', 'atrasado', 'valor', 10, 0)"), '0');
+  assert.equal(JSON.parse(como(1, "select public.transp_credor('99999999000199', array['loja'])")).a_pagar, 0, 'com CNPJ guardado, o nome não liga a outra empresa');
+  assert.equal(JSON.parse(como(1, "select public.transp_credor('12345678000190')")).pago, 30);
   assert.equal(JSON.parse(como(3, "select public.transp_painel(null, 2026)")).aberto.v, 0, 'conta não liberada não vê nada');
   const meio = como(1, "select public.transp_comecar('ordem', 'MUNICIPIO', 2026, '', '')");
   for (const t of ['Açaí & Cia. Ltda - MATRIZ', 'MAR S/A', 'Pão ME EPP', 'ÉÏ-ñ 3']) assert.equal(sql(`select public.transp_nome('${t}')`), nomeIgual(t));
@@ -123,20 +123,25 @@ test('banco: quem grava, o que vale quando há duas telas, troca de envio e limi
   const tab = (linhas) => { const id = como(1, `select public.transp_tabela_comecar('obras', 'MUNICIPIO', 2026, 'o.xlsx', '[{"t":"Obra","tipo":"texto"}]')`); como(1, `select public.transp_tabela_gravar('${id}', 0, '${JSON.stringify(linhas)}')`); return id; };
   assert.throws(() => como(2, "select public.transp_tabela_comecar('obras', 'M', 2026, '', '[{}]')"), /Administrador/); assert.throws(() => como(2, "delete from public.transp_tabelas"), /permission denied/);
   const t1 = tab([['Ponte']]); assert.throws(() => como(1, `select public.transp_tabela_publicar('${t1}', 2)`), /incompleto/); como(1, `select public.transp_tabela_publicar('${t1}', 1)`);
-  const t2 = tab([['Ponte'], ['Escola']]); como(1, `select public.transp_tabela_publicar('${t2}', 2)`); assert.equal(como(2, 'select linhas from public.transp_tabelas'), '2', 'a nova entra no lugar da anterior'); assert.equal(como(3, 'select count(*) from public.transp_tabela_partes'), '0');
+  const t2 = tab([['Ponte'], ['Escola']]); como(1, `select public.transp_tabela_publicar('${t2}', 2)`); assert.equal(como(1, 'select linhas from public.transp_tabelas'), '2', 'a nova entra no lugar da anterior'); assert.equal(como(3, 'select count(*) from public.transp_tabela_partes'), '0');
   sql("insert into public.dom_publicacoes (id, titulo, categoria, data, entidade, texto) values (1, 'CONTRATO 1/2026', 'Contratos', current_date, 'Prefeitura Municipal de Indaial', 'OBJETO: x'), (2, 'DECRETO', 'Decretos', current_date, 'Prefeitura Municipal de Indaial', 'y')");
-  assert.deepEqual(JSON.parse(como(2, 'select public.transp_contratos()')).map((x) => [x.titulo, x.inicio]), [['CONTRATO 1/2026', 'OBJETO: x']]); assert.equal(como(3, 'select public.transp_contratos()'), '[]');
+  assert.deepEqual(JSON.parse(como(1, 'select public.transp_contratos()')).map((x) => [x.titulo, x.inicio]), [['CONTRATO 1/2026', 'OBJETO: x']]); assert.equal(como(3, 'select public.transp_contratos()'), '[]');
   // o que a função diario-dados grava
   sql(`insert into public.dom_publicacoes (id, titulo, categoria, data, entidade, texto) values (3, 'PORTARIA RH 1/2026', 'Portarias', current_date, 'Prefeitura Municipal de Indaial', 'x'), (4, 'PORTARIA RH 1/2026', 'Portarias', current_date, 'Prefeitura Municipal de Indaial', 'x'), (5, 'HOMOLOGAÇÃO', 'Licitações', current_date, 'Prefeitura Municipal de Indaial', 'x'), (6, 'DECRETO 2', 'Decretos', current_date, 'Prefeitura Municipal de Indaial', null), (7, 'DECRETO', 'Decretos', current_date, 'Câmara', 'x')`);
   assert.equal(sql('select string_agg(id::text, \',\' order by id) from public.diario_dados_fila(1, 100)'), '1,2,3,4,5', 'sem texto ainda é da coleta, e só entra a Prefeitura');
   sql(`insert into public.dom_dados (id, v, dados, saude, falhou, tentativas) values (2, 1, '{"t":"orcamento","v":10,"origem":"excesso","partes":[],"ok":false}', true, false, 0), (3, 1, '{"t":"pessoal","ato":"entrada","cargo":"Médico","area":"Saúde","vinculo":"Efetivo"}', false, false, 0), (4, 1, '{"t":"pessoal","ato":"entrada","cargo":"Médico","area":"Saúde","vinculo":"Efetivo"}', false, false, 0),
     (5, 1, '{"t":"licitacao","org":"m","mod":"Pregão","num":"1/2026","venc":[{"n":"LOJA LTDA","v":3}],"itens":[{"d":"Caneta Azul","u":"un","q":2,"p":1.5,"v":3,"e":0}]}', false, false, 0), (1, 1, null, false, true, 1)`);
   assert.equal(sql('select count(*) from public.diario_dados_fila(1, 100)'), '0', 'a que falhou só volta no outro dia'); assert.equal(sql('select count(*) from public.diario_dados_fila(2, 100)'), '5', 'leitura nova relê tudo');
-  const di = JSON.parse(como(2, 'select public.transp_diario()')); assert.equal(di.pessoal[0].n, 1, 'a portaria repetida conta uma'); assert.equal(di.licitacoes[0].itens, undefined); assert.equal(di.licitacoes[0].ni, 1); assert.equal(di.orcamento.length, 1);
-  assert.equal(JSON.parse(como(2, "select public.transp_precos('AZUL loja', 10)")).itens[0].empresa, 'LOJA LTDA'); assert.equal(JSON.parse(como(2, "select public.transp_precos('verde', 10)")).total, 0); assert.equal(JSON.parse(como(2, 'select public.transp_saude_novidades()')).length, 1);
+  const di = JSON.parse(como(1, 'select public.transp_diario()')); assert.equal(di.pessoal[0].n, 1, 'a portaria repetida conta uma'); assert.equal(di.licitacoes[0].itens, undefined); assert.equal(di.licitacoes[0].ni, 1); assert.equal(di.orcamento.length, 1);
+  assert.equal(JSON.parse(como(1, "select public.transp_precos('AZUL loja', 10)")).itens[0].empresa, 'LOJA LTDA'); assert.equal(JSON.parse(como(1, "select public.transp_precos('verde', 10)")).total, 0); assert.equal(JSON.parse(como(1, 'select public.transp_saude_novidades()')).length, 1);
   assert.equal(como(3, 'select public.transp_diario()'), ''); assert.equal(como(3, 'select public.transp_saude_novidades()'), ''); assert.equal(JSON.parse(como(3, "select public.transp_precos('', 10)")).total, 0, 'conta não liberada não vê');
   assert.throws(() => como(2, 'select * from public.dom_dados'), /permission denied/); assert.throws(() => como(2, 'select public.diario_dados_chamar()'), /permission denied/); assert.throws(() => como(2, `select public.transp_marcar('${t2}', 'x')`), /Administrador/);
-  const t3 = tab([['Ponte']]); como(1, `select public.transp_marcar('${t3}', 'abc')`); como(1, `select public.transp_tabela_publicar('${t3}', 1)`); assert.equal(como(2, 'select marca from public.transp_tabelas'), 'abc');
+  const t3 = tab([['Ponte']]); como(1, `select public.transp_marcar('${t3}', 'abc')`); como(1, `select public.transp_tabela_publicar('${t3}', 1)`); assert.equal(como(1, 'select marca from public.transp_tabelas'), 'abc');
+  // a aba inteira é só do Administrador: um Fiscal liberado não lê nada, nem pelas funções
+  sql('grant select on public.transp_envios, public.transp_itens to authenticated');
+  for (const x of ['envios', 'itens', 'tabelas', 'tabela_partes']) { assert.equal(como(2, `select count(*) from public.transp_${x}`), '0', x); assert.notEqual(como(1, `select count(*) from public.transp_${x}`), '0', x); }
+  for (const f of ['transp_diario()', 'transp_saude_novidades()', 'transp_uso()']) { assert.equal(como(2, `select public.${f}`), '', f); assert.notEqual(como(1, `select public.${f}`), '', f); }
+  assert.equal(como(2, 'select public.transp_contratos()'), '[]'); assert.equal(JSON.parse(como(2, "select public.transp_precos('', 10)")).total, 0); assert.equal(JSON.parse(como(2, 'select public.transp_painel(null, 2026)')).aberto.v, 0);
   sql("create or replace function public.transp_limite() returns bigint language sql immutable as $$ select 1000::bigint $$");
   assert.throws(() => enviar('ordem', [{ credor: 'LOJA', a_pagar: 9 }], 2025), /limite/); assert.equal(painel().aberto.v, 5);
 });
@@ -173,13 +178,13 @@ test('Siconfi: limites da lei e arrecadação mês a mês', () => {
   assert.deepEqual([m.meses[0], m.meses[11], m.impostos], [{ mes: '2025-11', v: 1 }, { mes: '2026-10', v: 3 }, [{ nome: 'ICMS (Estado)', v: 2 }]]); assert.equal(mesAMes([], 2026, 5), null);
   assert.deepEqual([ultimoQuadrimestre('2026-12-22'), ultimoQuadrimestre('2027-02-01')], [{ ano: 2026, quadrimestre: 2 }, { ano: 2026, quadrimestre: 3 }]);
 });
-test('consultas do portal: lê qualquer planilha, sem CPF, e soma quando há pessoas', () => {
+test('consultas do portal: lê qualquer planilha, sem CPF, e guarda os nomes como o portal publica', () => {
   const r = lerConsulta([['MUNICIPIO DE INDAIAL'], ['Período: 2026'], ['Obra', 'CPF do fiscal', 'Empresa', 'Início', 'Valor Total'], ['Ponte', '123.456.789-00', 'ALFA - 123.456.789-00', '02/01/2026', 'R$ 1.000,50'], ['Escola', '1', 'BETA', '03/02/2026', '2.000,00'], ['Total', '', '', '', '3.000,50']]);
   assert.deepEqual(r.colunas, [{ t: 'Obra', tipo: 'texto' }, { t: 'Empresa', tipo: 'texto' }, { t: 'Início', tipo: 'data' }, { t: 'Valor Total', tipo: 'dinheiro' }]); assert.deepEqual(r.linhas, [['Ponte', 'ALFA', '2026-01-02', 1000.5], ['Escola', 'BETA', '2026-02-03', 2000]]);
   assert.deepEqual(sugerirGrafico(r), { por: 0, soma: 3 }); assert.deepEqual(agrupar(r.linhas, 1, 3).map((x) => [x.nome, x.v]), [['BETA', 2000], ['ALFA', 1000.5]]);
-  const s = lerConsulta([['Matrícula', 'Nome', 'Cargo', 'Salário'], ['1', 'ANA', 'Fiscal', '10,00'], ['2', 'BIA', 'Fiscal', '20,00'], ['3', 'CAIO', 'Motorista', '5,00']], { totais: true });
-  assert.deepEqual(s, { colunas: [{ t: 'Cargo', tipo: 'texto' }, { t: 'Linhas', tipo: 'numero' }, { t: 'Salário', tipo: 'dinheiro' }], linhas: [['Fiscal', 2, 30], ['Motorista', 1, 5]] }); assert.ok(!/ANA|BIA|CAIO/.test(JSON.stringify(s)));
-  assert.throws(() => lerConsulta([['Nome', 'Valor'], ['ANA', '1,00'], ['BIA', '2,00']], { totais: true }), /só tem dados de pessoas/); assert.throws(() => lerConsulta([['nada']]), /Não achei/);
+  const s = lerConsulta([['Matrícula', 'Nome', 'CPF', 'Cargo', 'Salário', 'Observação'], ['1', 'ANA INVENTADA', '529.982.247-25', 'Fiscal', '10,00', 'pago a 52998224725'], ['2', 'BIA INVENTADA', '1', 'Fiscal', '20,00', 'processo 12345678901']]);
+  assert.deepEqual(s.colunas.map((c) => c.t), ['Matrícula', 'Nome', 'Cargo', 'Salário', 'Observação']); assert.deepEqual(s.linhas.map((l) => [l[1], l[4]]), [['ANA INVENTADA', 'pago a'], ['BIA INVENTADA', 'processo 12345678901']], 'o nome fica; o CPF sai, também escrito sem pontos');
+  assert.throws(() => lerConsulta([['nada']]), /Não achei/);
   const itens = GUIA.flatMap((g) => g.itens); assert.equal(new Set(itens.map((x) => x.slug)).size, itens.length); assert.ok(itens.every((x) => /^[a-z0-9-]{2,90}$/.test(x.slug) && x.para));
 });
 test('PNCP: o repasse só aceita consultas de Indaial', async () => {

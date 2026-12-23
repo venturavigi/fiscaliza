@@ -91,6 +91,7 @@ export const REGRAS = {
     { n: 'Contratos da Saúde', s: Q, p: /^Saúde/, t: /contrato/i, o: ['dom', 'portal'], d: 'Extratos publicados no Diário, juntos com a planilha de contratos do portal.' },
     { n: 'Gastos da Saúde', s: TR, p: /^Saúde/, o: ['siconfi'], d: 'Relatórios que a Prefeitura entrega ao Tesouro.' },
     { n: 'Orçamento', s: TR, p: /^Orçamento/, o: ['dom'], d: 'Decretos de crédito. O app lê os valores de cada decreto e soma.' },
+    { n: 'Servidores no portal', s: Q, p: /^Pessoal/, t: /^Servidores/, o: ['portal'], d: 'Listas do Portal da Transparência, com os nomes que ele publica. Sem CPF.' },
     { n: 'Pessoal', s: TR, p: /^Pessoal/, o: ['dom'], d: 'Portarias e atos de pessoal. Só totais, sem nomes.' },
     { n: 'Preços', s: TR, p: /^Preços/, o: ['dom'], d: 'Itens lidos das licitações e dos registros de preços publicados.' },
     { n: 'Licitações abertas', s: Q, p: /^Licitações/, t: /PNCP/, o: ['pncp'], d: 'Compras de Indaial publicadas no PNCP.' },

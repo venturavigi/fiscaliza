@@ -2,8 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { extrair, ehSaude, valorDe, lerItens, linhasPdf, fornecedor, precisaOriginal } from '../supabase/functions/diario-dados/diario-dados.js';
-import { orcamento, pessoal, licitacoes, juntarContratos, contratosDaPlanilha, conferirDocumentos, linhaDoEnvio, envioRepetido, foraDosTotais, novidadesSaude } from '../public/app/diario-transp-regras.js';
-import { GUIA, consulta, lerConsulta, reconhecer, temPessoas, filtroDoArquivo } from '../public/app/consultas-regras.js';
+import { orcamento, pessoal, licitacoes, juntarContratos, contratosDaPlanilha, conferirDocumentos, linhaDoEnvio, envioRepetido, repetidas, foraDosTotais, novidadesSaude } from '../public/app/diario-transp-regras.js';
+import { GUIA, consulta, lerConsulta, reconhecer, filtroDoArquivo } from '../public/app/consultas-regras.js';
 import { lerPublicacao } from '../public/app/contratos-regras.js';
 
 const decreto = (n, ementa, corpo) => ({ categoria: 'Decretos', titulo: `DECRETO ${n}/26`, texto: `DECRETO Nº ${n}/26\nde 10 de dezembro de 2026\n${ementa}\nO PREFEITO MUNICIPAL, no uso das atribuições,\nDECRETA:\n${corpo}` });
@@ -109,8 +109,13 @@ test('arquivo enviado no link errado: o app reconhece pelo conteúdo, e na dúvi
   assert.deepEqual(filtroDoArquivo(csv('Entidade: FUNDO MUNICIPAL DE SAÚDE;Exercício: 2025', 'A;B', 'x;1', 'y;2')), { entidade: 'FUNDO MUNICIPAL DE SAUDE', ano: 2025 });
 });
 
-test('nomes de pessoas saem pelo que está no arquivo, em qualquer consulta escolhida', () => {
-  const nomes = ['Ana Inventada', 'Bia Inventada', 'Caio Inventado', 'Davi Inventado'], arq = (t) => [[t, 'Cargo', 'Salário'], ...nomes.map((n, i) => [n, i % 2 ? 'Motorista' : 'Médico', '1.000,00'])];
-  for (const t of ['Nome', 'Servidor', 'Nome do Servidor', 'Beneficiário', 'Agente']) { const b = arq(t); assert.equal(temPessoas(b), true, t); const r = lerConsulta(b, { totais: true }); assert.ok(!/Inventad/.test(JSON.stringify(r)), t); assert.equal(r.linhas.length, 2); }
-  assert.equal(temPessoas([['Fornecedor', 'Valor'], ['ALFA LTDA', '1,00'], ['BETA LTDA', '2,00']]), false); assert.equal(temPessoas([['Nome', 'Valor'], ['ALFA COMERCIO LTDA', '1,00'], ['BETA SERVICOS LTDA', '2,00']]), false);
+test('contratos do portal: ano e número em colunas separadas, aditivos à parte, e a cópia de uma entidade não conta junto com a de todas', () => {
+  const colunas = ['Contrato - Ano', 'Contrato - Número', 'Contrato - Status', 'Contrato - Situação', 'Aditivo - Tipo', 'Aditivo - Ano', 'Aditivo - Número', 'Objeto', 'Fornecedor - Nome Razão', 'Vigência - Início', 'Vigência - Fim', 'Vencimento', 'Valor'];
+  const l = (n, ad, v, ini = '01/12/2026') => ['2026', n, 'Vigente', 'Ativo', ad && 'Prazo', ad && '2026', ad, 'Mesas', 'ALFA LTDA', ini, '01/12/2027', '01/12/2027', v];
+  const t = { ano: 2026, ...lerConsulta([colunas, l('0244', '', '10,00'), l('0245', '', '20,00', 46357), l('0245', '1', '5,00'), l('0245', '2', '6,00')]) };
+  const c = contratosDaPlanilha(t, t.linhas); assert.deepEqual(c.map((x) => [x.numero, x.tipo, x.valor, x.data, x.fim]), [['244/26', 'Contrato', 10, '2026-12-01', '2027-12-01'], ['245/26', 'Contrato', 20, '2026-12-01', '2027-12-01'], ['245/26', 'Aditivo', 5, '2026-12-01', '2027-12-01'], ['245/26', 'Aditivo', 6, '2026-12-01', '2027-12-01']]);
+  assert.equal(juntarContratos([], c).lista.length, 4);
+  const x = (id, entidade, ano = 2026, consulta = 'c') => ({ id, entidade, ano, consulta });
+  assert.deepEqual([...repetidas([x(1, 'MUNICIPIO DE INDAIAL'), x(2, 'TODAS AS ENTIDADES'), x(3, 'MUNICIPIO DE INDAIAL', 2025), x(4, 'MUNICIPIO DE INDAIAL', 2026, 'd')])], [1]);
+  assert.equal(filtroDoArquivo([['Entidade', 'Valor', 'Item'], ['MUNICIPIO DE INDAIAL', '1,00', 'a'], ['FUNDO MUNICIPAL DE SAUDE', '2,00', 'b']]).entidade, 'TODAS AS ENTIDADES');
 });
