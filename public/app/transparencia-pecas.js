@@ -19,7 +19,7 @@ export const Legenda = ({ itens }) => html`<p class="vs-fato-legenda">${itens.ma
 /* Colunas em pé, uma ou duas séries: [{ nome, dica, v: [n, n] }]. */
 export function Colunas({ itens, cores, rotulo = curto, aria }) {
   const max = Math.max(1, ...itens.flatMap((x) => x.v));
-  return html`<div class="vs-tr-colunas" role="img" aria-label=${aria}>${itens.map((x) => html`<div title=${x.dica}><small>${x.v[0] ? rotulo(x.v[0]) : ''}</small>
+  return html`<div class=${'vs-tr-colunas' + (itens.length > 8 ? ' muitas' : '')} role="img" aria-label=${aria}>${itens.map((x) => html`<div title=${x.dica}><small>${x.v[0] ? rotulo(x.v[0]) : ''}</small>
     <span>${x.v.map((v, i) => html`<i style=${`height:${v > 0 ? Math.max(2, (v / max) * 150) : 0}px;background:${x.cor || cores[i]}`}></i>`)}</span><b>${x.nome}</b></div>`)}</div>`;
 }
 export const Sinal = ({ r }) => { const [c, t] = semaforo(r); return html`<span class=${'vs-risco ' + c}>${t}</span>`; };

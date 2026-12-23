@@ -2,17 +2,18 @@
 import { html, useState, useEffect, toast, msgErro, hojeISO, comProgresso } from './base.js?v=9';
 import { reais, curto, mesCurto } from './transparencia-regras.js?v=1';
 import { ultimoBimestre, endereco, ateMes, resumir, mudou, mudouTexto, enderecoGestao, ultimoQuadrimestre, limites, mesAMes } from './siconfi-regras.js?v=2';
-import { Quadro, Cartoes, Barras, Legenda, Colunas, baixarExcel } from './transparencia-pecas.js?v=2';
+import { Quadro, Cartoes, Barras, Legenda, Colunas, baixarExcel } from './transparencia-pecas.js?v=3';
 import { porEmpresa } from './contratos-regras.js?v=2';
-import { contratosDoDiario } from './transparencia-contratos.js?v=2';
-import { NovidadesSaude } from './transparencia-diario.js?v=1';
-import { GUIA } from './consultas-regras.js?v=2';
+import { contratosDoDiario } from './transparencia-contratos.js?v=3';
+import { NovidadesSaude } from './transparencia-diario.js?v=2';
+import { RepassesDaSaude } from './transparencia-repasses.js?v=1';
+import { GUIA } from './consultas-regras.js?v=3';
 import { IconeBaixar } from './icone-baixar.js?v=1';
 
 const GUARDA = 'vs_siconfi_1', ANOS = 6;
 /* Os anos fechados quase não mudam: o resumo fica no aparelho por 30 dias, e o do ano corrente por 1 dia. */
 /* Um pedido ao Siconfi, com o resumo guardado no aparelho; sem resposta, vale o que estava guardado. */
-async function pedir(chave, dias, enderecos, resumo) {
+export async function pedir(chave, dias, enderecos, resumo) {
   let guarda = {}; try { guarda = JSON.parse(localStorage.getItem(GUARDA)) || {}; } catch { /* sem armazenamento: busca de novo */ }
   const g = guarda[chave]; if (g && Date.now() - g.em < dias * 864e5) return g.r;
   const baixar = async (u) => { const r = await fetch(u); if (!r.ok) throw new Error('O site do Tesouro Nacional (Siconfi) não respondeu. Tente de novo mais tarde.'); return (await r.json()).items || []; };
@@ -40,7 +41,7 @@ async function extrasDoMunicipio(hoje) {
   return { meses, limites: limites(a14, g1, g2) };
 }
 /* Carrega ao abrir, com a mesma mensagem e o mesmo "Tentar de novo" nas duas telas. */
-function useSiconfi(carregar) {
+export function useSiconfi(carregar) {
   const [st, setSt] = useState(null), [erro, setErro] = useState(''), [vez, setVez] = useState(0);
   useEffect(() => { let vivo = true; setErro(''); comProgresso(carregar(hojeISO()), 'Lendo as contas no Siconfi…').then((x) => vivo && setSt(x), (e) => vivo && setErro(msgErro(e))); return () => { vivo = false; }; }, [vez]);
   return [st, st ? '' : erro ? html`<p class="red">${erro}</p><p><button type="button" onClick=${() => setVez(vez + 1)}>Tentar de novo</button></p>` : html`<p class="vs-vazio">Lendo as contas do município no Tesouro Nacional…</p>`];
@@ -92,6 +93,7 @@ export function Saude({ onAbrir }) {
       <${Quadro} titulo="Gasto com Saúde por ano"><${Colunas} aria="Gasto com Saúde por ano" cores=${['var(--s1)']} itens=${velhos.map((x) => ({ nome: nomeAno(x), v: [area(x)], dica: `${nomeAno(x)}: ${reais(area(x))}` }))} /><//>
       <${Quadro} titulo="Vigilância Sanitária por ano"><${Colunas} aria="Gasto com Vigilância Sanitária por ano" cores=${['var(--s3)']} itens=${velhos.map((x) => ({ nome: nomeAno(x), v: [x.vigilancia || 0], dica: `${nomeAno(x)}: ${reais(x.vigilancia)}` }))} /><//>
       ${r.saude.length ? html`<${Quadro} titulo="Onde o dinheiro da Saúde foi gasto"><${Barras} itens=${r.saude.map((x) => { const y = antes?.saude.find((z) => z.nome === x.nome)?.v; return { nome: x.nome, v: x.v, rotulo: curto(x.v) + (y ? ` (${mudouTexto(mudou(x.v, y))})` : ''), dica: reais(x.v), cor: x.nome === 'Vigilância Sanitária' ? 'var(--s3)' : null }; })} /><//>` : ''}
+      <${RepassesDaSaude} />
       <${Quadro} titulo="Empresas com contrato na Saúde" nota="Contratos e registros de preços publicados no Diário Oficial."><${Barras} itens=${empresas.map((x) => ({ nome: x.nome, v: x.n, rotulo: `${x.n} ${x.n > 1 ? 'publicações' : 'publicação'}`, ir: () => onAbrir(x) }))} /><//>
     </div>
     <${Quadro} largo titulo="Consultar no portal"><ul class="vs-tr-links">${GUIA.find((g) => g.grupo === 'Saúde').itens.map((x) => html`<li><a href=${x.link} target="_blank" rel="noopener noreferrer">${x.nome}</a> <span class="muted">${x.para}</span></li>`)}</ul><//>`;

@@ -3,8 +3,8 @@
 import { html, useState, useEffect, S, q, dataBR, hojeISO, msgErro, toast, comProgresso } from './base.js?v=9';
 import { reais, curto, mesCurto, nomeIgual } from './transparencia-regras.js?v=1';
 import { orcamento, pessoal, licitacoes, novidadesSaude, orgaoCurto, ORIGENS, FASES } from './diario-transp-regras.js?v=1';
-import { n, cnpjBR, Quadro, Cartoes, Barras, Legenda, Colunas, baixarExcel } from './transparencia-pecas.js?v=2';
-import { contratosDoDiario, DoPncp } from './transparencia-contratos.js?v=2';
+import { n, cnpjBR, Quadro, Cartoes, Barras, Legenda, Colunas, baixarExcel } from './transparencia-pecas.js?v=3';
+import { contratosDoDiario, DoPncp } from './transparencia-contratos.js?v=3';
 import { IconeBaixar } from './icone-baixar.js?v=1';
 
 let guardado = null;
