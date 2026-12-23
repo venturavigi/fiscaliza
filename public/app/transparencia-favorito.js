@@ -1,11 +1,11 @@
 /* O favorito "Enviar ao Fiscaliza" na aba Transparência: como instalar e usar, e a conferência do que ele entrega. O favorito roda no portal (public/ipm/transparencia.js),
    a pessoa marca a verificação contra robôs e os arquivos chegam aqui por postMessage. Nada é salvo sem o clique em "Salvar". */
 import { html, useState, useEffect, useRef, toast, msgErro, quandoBR, Janela, comProgresso } from './base.js?v=9';
-import { TIPOS, CATEGORIAS, lerTabela, interpretar, reais } from './transparencia-regras.js?v=2';
-import { PORTAL, consulta, lerConsulta, reconhecer } from './consultas-regras.js?v=4';
-import { envioRepetido } from './diario-transp-regras.js?v=3';
-import { gravarEnvio, gravarTabela, chaveEnvio, chaveTabela } from './transparencia-gravar.js?v=1';
-import { n, mb, marcaDe, Quadro } from './transparencia-pecas.js?v=3';
+import { TIPOS, CATEGORIAS, lerTabela, interpretar, reais } from './transparencia-regras.js?v=3';
+import { PORTAL, consulta, lerConsulta, reconhecer } from './consultas-regras.js?v=5';
+import { envioRepetido } from './diario-transp-regras.js?v=4';
+import { gravarEnvio, gravarTabela, chaveEnvio, chaveTabela } from './transparencia-gravar.js?v=2';
+import { n, mb, marcaDe, Quadro } from './transparencia-pecas.js?v=4';
 
 const DO_PORTAL = /^https:\/\/([a-z0-9-]+\.)*atende\.net$/;
 export const veioDoPortal = () => !!window.opener && window.name === 'fiscaliza_transparencia';

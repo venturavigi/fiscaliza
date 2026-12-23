@@ -1,7 +1,7 @@
 /* Contratos e licitações, sem tela. Duas fontes públicas, nenhuma precisa de arquivo:
    - Diário Oficial dos Municípios, que a coleta do app já guarda (extratos de contratos, atas de registro de preços e avisos de licitação);
    - PNCP, o portal nacional de contratações (contratos com valor e vigência, licitações com prazo). */
-import { nomeIgual } from './transparencia-regras.js?v=1';
+import { nomeIgual } from './transparencia-regras.js?v=3';
 const limpo = (s) => String(s ?? '').replace(/\s+/g, ' ').trim();
 const iso = (s) => { const m = String(s ?? '').match(/(\d{2})\/(\d{2})\/(\d{4})/); return m ? `${m[3]}-${m[2]}-${m[1]}` : null; };
 /* O texto do extrato é sempre "RÓTULO: valor"; o valor vai até o próximo rótulo. */

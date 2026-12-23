@@ -18,13 +18,15 @@ export const nomeIgual = (t) => String(t || '').normalize('NFD').replace(/[\u030
 
 /* ---------- arquivo → linhas de células ---------- */
 export function lerCsv(t) {
-  const linhas = []; let l = [], c = '', aspas = false;
+  const linhas = []; let l = [], c = '', aspas = false, dobra = false; // dobra: esta célula já teve aspas dobradas, então o arquivo segue a regra
   const s = t.replace(/^\ufeff/, '').replace(/^sep=.\r?\n/i, ''), conta = (x) => s.slice(0, 20000).split(x).length;
   const d = conta(';') > 3 ? ';' : conta('\t') > 3 ? '\t' : ','; // a vírgula também separa os centavos: só vale quando não há outro separador
+  const acaba = (i) => i >= s.length || s[i] === d || s[i] === '\n' || s[i] === '\r';
   for (let i = 0; i < s.length; i++) {
     const x = s[i];
-    if (aspas) { if (x !== '"') c += x; else if (s[i + 1] === '"') { c += '"'; i++; } else aspas = false; }
-    else if (x === '"' && !c.trim()) { aspas = true; c = ''; }
+    // O portal não dobra as aspas que estão dentro do texto (cano de 1/2" pol.): elas só fecham a célula quando a célula acaba ali.
+    if (aspas) { if (x !== '"') c += x; else if (s[i + 1] === '"') { c += '"'; i++; if (acaba(i + 1) && !dobra) aspas = false; dobra = true; } else if (acaba(i + 1)) aspas = false; else c += '"'; }
+    else if (x === '"' && !c.trim()) { aspas = true; dobra = false; c = ''; }
     else if (x === d) { l.push(limpo(c)); c = ''; }
     else if (x === '\n') { l.push(limpo(c)); linhas.push(l); l = []; c = ''; }
     else c += x;

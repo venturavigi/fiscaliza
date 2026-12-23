@@ -1,6 +1,6 @@
 /* Consultas do Portal da Transparência que o app não consegue buscar sozinho (o portal pede uma verificação contra robôs): o guia, com o link de cada uma,
    e a leitura da planilha que a pessoa salva lá. Serve para qualquer consulta: as colunas são reconhecidas pelo conteúdo. Sem tela, testado. */
-import { dinheiro, dia } from './transparencia-regras.js?v=1';
+import { dinheiro, dia } from './transparencia-regras.js?v=3';
 export const PORTAL = 'https://indaial.atende.net/transparencia/item/';
 /* `so`: 'link' só abre o portal. Os nomes de servidores ficam como o portal publica (a aba é só do Administrador); CPF nunca. */
 export const GUIA = [
