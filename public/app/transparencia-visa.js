@@ -3,15 +3,15 @@
 import { html, useState, S, q, dataBR, hojeISO } from './base.js?v=9';
 import { reais, curto, mesCurto, nomeIgual } from './transparencia-regras.js?v=4';
 import { colunaDe } from './anos-regras.js?v=2';
-import { ateMes } from './siconfi-regras.js?v=2';
-import { enderecoMSC } from './repasses-regras.js?v=1';
-import { entradas, orcamento, compras, resumirVisa, ehTaxa, FONTES } from './visa-regras.js?v=2';
+import { ateMes } from './siconfi-regras.js?v=3';
+import { enderecoMSC } from './repasses-regras.js?v=2';
+import { entradas, orcamento, compras, resumirVisa, ehTaxa, FONTES } from './visa-regras.js?v=3';
 import { juntar } from './conferencia-regras.js?v=2';
 import { n, Quadro, Cartoes, Barras, Colunas, Legenda, fonteLista } from './transparencia-pecas.js?v=7';
 import { tabelasDe, useBusca } from './transparencia-anos.js?v=6';
 import { comLinhas, Falta } from './transparencia-listas.js?v=7';
-import { pedir, useSiconfi, contasDoMunicipio } from './transparencia-contas.js?v=12';
-import { Lista, Ano, Espera, fonteLinhas, empresaDe, porMes } from './transparencia-novas.js?v=6';
+import { pedir, useSiconfi, contasDoMunicipio } from './transparencia-contas.js?v=13';
+import { Lista, Ano, Espera, fonteLinhas, empresaDe, porMes } from './transparencia-novas.js?v=7';
 
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'], pc = (a, b) => (b > 0 ? Math.round((a / b) * 100) + '%' : '-');
 async function dados() {

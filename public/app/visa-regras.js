@@ -2,7 +2,7 @@
    Só a Sanitária: a Epidemiológica e o valor único que a União manda para toda a Vigilância em Saúde ficam de fora. */
 import { chaveTitulo } from './transparencia-regras.js?v=4';
 import { lerLinhas, somar } from './conferencia-regras.js?v=2';
-import { grupoDoGasto } from './visao-regras.js?v=2';
+import { grupoDoGasto } from './visao-regras.js?v=3';
 
 const cent = (v) => Math.round(v * 100) / 100;
 /* ---------- o que entrou ---------- */

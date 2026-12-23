@@ -4,17 +4,17 @@ import { html, useState, useEffect, S, q, dataBR, difDias, hojeISO } from './bas
 import { reais, curto, nomeIgual, mesesDoAno, mesCurto, FAIXAS } from './transparencia-regras.js?v=4';
 import { colunaDe } from './anos-regras.js?v=2';
 import { lerLinhas, mesmoNome, chaveNome } from './conferencia-regras.js?v=2';
-import { juntarTudo, resumir, maisRapidas, esperando, orgaoBonito, MINIMO } from './visao-regras.js?v=2';
+import { juntarTudo, resumir, maisRapidas, esperando, orgaoBonito, MINIMO } from './visao-regras.js?v=3';
 import { licitacoes } from './diario-transp-regras.js?v=5';
 import { n, cnpjBR, Quadro, Cartoes, Barras, Colunas, Legenda, fonteLista } from './transparencia-pecas.js?v=7';
 import { tabelasDe, useBusca } from './transparencia-anos.js?v=6';
 import { comLinhas } from './transparencia-listas.js?v=7';
 import { contratosDoDiario, ListaPublicacoes } from './transparencia-contratos.js?v=11';
 import { doDiario } from './transparencia-diario.js?v=10';
-import { useSiconfi, extrasDoMunicipio } from './transparencia-contas.js?v=12';
-import { Lista } from './transparencia-novas.js?v=6';
+import { useSiconfi, extrasDoMunicipio, dividasDoMunicipio, siconfi } from './transparencia-contas.js?v=13';
+import { Lista } from './transparencia-novas.js?v=7';
 import { empresas, Ficha } from './empresas-dados.js?v=7';
-import { Procurar } from './transparencia-procurar.js?v=4';
+import { Procurar } from './transparencia-procurar.js?v=5';
 import { useBuscaAba } from './transparencia-filtro.js?v=1';
 
 /* ---------- os dados, buscados uma vez para as cinco telas ---------- */
@@ -118,6 +118,22 @@ export function Saidas({ r, p, irPara, onEmpresa }) {
 }
 
 /* ---------- Dívidas ---------- */
+/* O que o município deve além das contas a pagar. São medidas e datas diferentes: nunca somar entre si nem com "Falta pagar". */
+const FIM = ['abril', 'agosto', 'dezembro'];
+function OutrasDividas({ r }) {
+  const [st, espera] = useSiconfi(dividasDoMunicipio), reservado = r.reservas.reduce((s, x) => s + x.v, 0), a = st?.atual, quando = (x) => `${FIM[x.quadrimestre - 1]} de ${x.ano}`, caixa = st?.caixas.at(-1);
+  const verCaixa = (x) => ({ titulo: `Dinheiro de impostos no fim de ${x.ano}`, valor: reais(x.saldo), nota: 'O que havia em caixa menos o que já estava comprometido. É o dinheiro livre: o que só pode ir para a Saúde, a Educação e outros fins fica de fora.', fontes: [siconfi([...x.partes.map(([nome, v]) => [`Fim de ${x.ano}`, nome, v]), [`Fim de ${x.ano}`, x.saldo < 0 ? 'Faltou' : 'Sobrou', x.saldo]])] });
+  const verLonga = (campo, nome) => ({ fontes: [siconfi([...(st.dividas.some((x) => x.ano === a.ano) ? [] : [a]), ...[...st.dividas].reverse()].filter((x) => x[campo] != null).map((x) => [quando(x), nome, x[campo]]))] });
+  const verReservas = () => ({ valor: reais(reservado), nota: 'Reservado (empenhado) menos o que já foi entregue. Ainda não é conta a pagar: pode ser entregue ou cancelado.', fontes: [fonteLista('Empenhos, por tipo de despesa', [{ t: 'Despesa', tipo: 'texto' }, { t: 'Órgão', tipo: 'texto' }, { t: 'Reservado', tipo: 'dinheiro' }, { t: 'Já entregue', tipo: 'dinheiro' }, { t: 'Falta entregar', tipo: 'dinheiro' }], r.reservas.map((x) => [x.d, orgaoBonito(x.entidade), x.empenhado, x.entregue, x.v]), { ano: r.anoAberto, soma: reservado, nota: 'Portal da Transparência de Indaial.' }), empenhos(r, /empenhado/, [], r.anoAberto)] });
+  return html`<${Quadro} largo titulo="Além das contas a pagar" nota='Não some estes valores entre si nem com "Falta pagar": cada um mede uma coisa, em uma data.'>
+      <${Cartoes} itens=${[!r.entidade && a?.divida != null ? ['Empréstimos', curto(a.divida), `ainda a pagar aos bancos, em ${quando(a)}`, '', () => verLonga('divida', 'Empréstimos e financiamentos')] : null,
+        !r.entidade && caixa ? [caixa.saldo < 0 ? 'Faltou em caixa' : 'Sobrou em caixa', curto(Math.abs(caixa.saldo)), `dinheiro de impostos, no fim de ${caixa.ano}`, caixa.saldo < 0 ? 'red' : '', () => verCaixa(caixa)] : null,
+        ['Reservado, não entregue', curto(reservado), `compras e serviços de ${r.anoAberto}`, '', verReservas],
+        !r.entidade && a?.previdencia != null ? ['Aposentadorias futuras', curto(a.previdencia), 'o que falta ao INDAPREV para garantir todas', '', () => verLonga('previdencia', 'Aposentadorias futuras sem dinheiro garantido')] : null]} />
+      ${r.entidade ? html`<p class="note">Empréstimos, dinheiro em caixa e aposentadorias existem só para o município inteiro: escolha todos os órgãos para ver.</p>` : espera}<//>
+    ${!r.entidade && st ? html`<div class="vs-fatos-grade">${st.caixas.length ? html`<${Quadro} titulo="Falta de dinheiro em caixa" nota="No fim de cada ano: quanto as contas passavam do dinheiro de impostos. O relatório só sai uma vez por ano."><${Colunas} aria="Falta de dinheiro em caixa" cores=${['#dc2626']} itens=${st.caixas.map((x) => ({ nome: x.ano, v: [Math.max(0, -x.saldo)], dica: `Fim de ${x.ano}: ${x.saldo < 0 ? 'faltaram' : 'sobraram'} ${reais(Math.abs(x.saldo))}`, ver: () => verCaixa(x) }))} /><//>` : ''}
+      ${st.dividas.length ? html`<${Quadro} titulo="Empréstimos a pagar" nota="No fim de cada ano; o último é o do relatório mais novo."><${Colunas} aria="Empréstimos a pagar" cores=${['var(--s1)']} itens=${[...st.dividas, ...(a && !st.dividas.some((x) => x.ano === a.ano) ? [a] : [])].map((x) => ({ nome: x.quadrimestre < 3 ? `${FIM[x.quadrimestre - 1].slice(0, 3)}/${x.ano}` : x.ano, v: [x.divida], dica: `Em ${quando(x)}: ${reais(x.divida)}`, ver: () => ({ fontes: [siconfi([[quando(x), 'Empréstimos e financiamentos', x.divida]])] }) }))} /><//>` : ''}</div>` : ''}`;
+}
 const ORDENS = { atraso: ['Mais antigas primeiro', (a, b) => b.atraso - a.atraso || b.falta - a.falta], falta: ['Maior valor primeiro', (a, b) => b.falta - a.falta], vencido: ['Maior valor vencido primeiro', (a, b) => b.vencido - a.vencido] };
 export function Dividas({ r, p, irPara, onEmpresa }) {
   const [ord, setOrd] = useState('atraso'), [so, setSo] = useState(false), faixa = (id) => p?.p.faixas.find((f) => f.id === id), lista = r.empresas.filter((x) => (so ? x.vencido > 0 : x.falta > 0.005)).sort(ORDENS[ord][1]), velho = esperando(r.empresas)[0], semana = p?.p.semana;
@@ -126,8 +142,9 @@ export function Dividas({ r, p, irPara, onEmpresa }) {
     <div class="vs-fatos-grade">${p?.p.faixas.length ? html`<${Quadro} titulo="Há quanto tempo venceu" nota="Só a fila de fornecedores, que traz o vencimento."><${Barras} itens=${FAIXAS.filter(([id]) => faixa(id)).map(([id, nome, cor]) => ({ nome, cor, v: Number(faixa(id).v), rotulo: curto(faixa(id).v), dica: `${reais(faixa(id).v)} em ${n(faixa(id).n)} contas`, ver: { fontes: [ordem(r, { de: 'abertos', faixa: id })] } }))} /><//>` : ''}
       <${Quadro} titulo="A quem deve mais" nota="Em vermelho, o que já venceu."><${Barras} itens=${[...r.empresas].sort((a, b) => b.falta - a.falta).filter((x) => x.falta > 0).slice(0, 8).map((x) => ({ nome: x.nome, v: x.falta, parte: Math.min(x.vencido, x.falta), rotulo: curto(x.falta), dica: `${reais(x.falta)}, ${reais(x.vencido)} já vencido`, ir: () => onEmpresa(x) }))} /><//></div>
     <${Quadro} largo titulo="A quem a Prefeitura deve" nota="Clique na linha para ver cada conta."><${Tabela} key=${ord + so} limite=${15} arquivo="dividas-da-prefeitura" itens=${lista} onEmpresa=${onEmpresa} filtros=${html`<select aria-label="Ordem" value=${ord} onChange=${(e) => setOrd(e.target.value)}>${Object.entries(ORDENS).map(([k, [t]]) => html`<option value=${k} selected=${k === ord}>${t}</option>`)}</select><label class="vs-linha"><input type="checkbox" checked=${so} onChange=${(e) => setSo(e.target.checked)} /> Só vencidas</label>`} colunas=${[COL.nome, COL.falta, COL.vencido, { t: 'Vencimento mais antigo', de: (x) => x.antigo, tipo: 'data' }, COL.atraso]} /><//>
+    <${OutrasDividas} r=${r} />
     <${Conferido} r=${r} />
-    <p class="vs-tr-ir">Mais detalhes em <button type="button" class="link-btn" onClick=${() => irPara('receber')}>A receber</button>, <button type="button" class="link-btn" onClick=${() => irPara('restos')}>Restos a pagar</button> e <button type="button" class="link-btn" onClick=${() => irPara('contas')}>Contas do município</button> (empréstimos e limites da lei).</p>`;
+    <p class="vs-tr-ir">Mais detalhes em <button type="button" class="link-btn" onClick=${() => irPara('receber')}>A receber</button>, <button type="button" class="link-btn" onClick=${() => irPara('restos')}>Restos a pagar</button> e <button type="button" class="link-btn" onClick=${() => irPara('contas')}>Contas do município</button> (limites da lei).</p>`;
 }
 
 /* ---------- Empresas ---------- */

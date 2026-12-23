@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { juntarTudo, resumir, maisRapidas, esperando, grupoDoGasto, gastoInterno, credorInterno, origemDaReceita, orgaoBonito } from '../public/app/visao-regras.js';
+import { dividaLonga, caixaDosImpostos } from '../public/app/siconfi-regras.js';
 import { regraDe, REGRAS } from '../public/app/origens-regras.js';
 
 const M = 'MUNICIPIO DE INDAIAL', S = 'FUNDO MUNICIPAL DE SAÚDE', PREV = 'INDAPREV - INST.APOS.PENS.SERV.PUBL.INDL.';
@@ -38,6 +39,15 @@ test('visão geral: grupos de gasto, origem da receita e nomes dos órgãos', ()
   assert.ok(gastoInterno('Aporte para cobertura do déficit atuarial do RPPS')); assert.ok(!gastoInterno('FGTS')); assert.ok(credorInterno('FUNDO MUNICIPAL DE SAÚDE')); assert.ok(!credorInterno('FUNDIÇÃO ALFA LTDA'));
   assert.deepEqual(['4111250', '4171151', '4172150', '9172150', '4175150', '4721501', '4211100'].map(origemDaReceita), ['Impostos e taxas', 'União', 'Estado', 'Estado', 'Fundeb', 'Entre órgãos do município', 'Empréstimos']);
   assert.equal(orgaoBonito(M), 'Prefeitura'); assert.equal(orgaoBonito('OUTRO'), 'OUTRO');
+});
+test('dívidas: o reservado e não entregue fica fora do que falta pagar', () => {
+  const r = resumir(dados(), { ano: 2025 }); assert.deepEqual(r.reservas, [{ d: 'Material de expediente', entidade: M, empenhado: 80, entregue: 70, v: 10 }]); assert.equal(r.falta, 40);
+});
+test('dívidas: empréstimos, aposentadorias e dinheiro de impostos dos relatórios do Tesouro', () => {
+  const x = (cod_conta, coluna, valor, conta = '') => ({ cod_conta, coluna, valor, conta }), AT = 'RGF2DividaConsolidadaPrevidenciariaPassivoAtuarial';
+  assert.deepEqual(dividaLonga(2026, [x('DividaConsolidada', 'SALDO DO EXERCÍCIO ANTERIOR', 9), x('DividaConsolidada', 'Até o 1º Quadrimestre', 8), x('DividaConsolidada', 'Até o 2º Quadrimestre', 7), x(AT, 'Até o 2º Quadrimestre', 50)]), { ano: 2026, quadrimestre: 2, divida: 7, previdencia: 50 }); assert.equal(dividaLonga(2026, []), null);
+  const i = 'Recursos Não Vinculados de Impostos ', c = caixaDosImpostos(2025, [x('DisponibilidadeDeCaixaBruta', 'a', 10, i), x('RestosAPagarLiquidadosENaoPagosDoExercicio', 'c', 30, i), x('DisponibilidadeDeCaixaLiquidaAposRP', 'i', -20, i), x('DisponibilidadeDeCaixaLiquidaAposRP', 'i', 99, 'TOTAL DOS RECURSOS NÃO VINCULADOS (I)')]);
+  assert.equal(c.saldo, -20); assert.equal(c.partes.reduce((s, y) => s + y[1], 0), c.saldo); assert.equal(caixaDosImpostos(2021, [x('DisponibilidadeDeCaixaLiquidaAposRP', 'i', 5, 'TOTAL DOS RECURSOS NÃO VINCULADOS (I)')]), null);
 });
 test('as cinco abas têm a sua origem no balão, e nenhuma parte sumiu do "Mais"', () => {
   const s = readFileSync(new URL('../public/app/transparencia.js', import.meta.url), 'utf8'), abas = [...s.slice(s.indexOf('const ABAS'), s.indexOf('/* O resto')).matchAll(/\['[a-z]+', '([^']+)'\]/g)].map((x) => x[1]);

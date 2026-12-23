@@ -3,10 +3,10 @@
 import { html, useState, useEffect, toast, msgErro, dataBR, hojeISO, comProgresso } from './base.js?v=9';
 import { Ordem } from './ordenar.js?v=1';
 import { reais, curto, mesCurto } from './transparencia-regras.js?v=4';
-import { ultimoBimestre, endereco, mudou, mudouTexto } from './siconfi-regras.js?v=2';
-import { PRIMEIRO_ANO, enderecoMSC, resumirMSC, soma, doSUS, MENSAIS, mesesDosRepasses, tresMeses, QUEDA, FONTES_GASTO, VIGILANCIAS, TIPOS_EMENDA, ESTADOS, arrumarEmendas, aChegar, porAutor, autorIgual } from './repasses-regras.js?v=1';
+import { ultimoBimestre, endereco, mudou, mudouTexto } from './siconfi-regras.js?v=3';
+import { PRIMEIRO_ANO, enderecoMSC, resumirMSC, soma, doSUS, MENSAIS, mesesDosRepasses, tresMeses, QUEDA, FONTES_GASTO, VIGILANCIAS, TIPOS_EMENDA, ESTADOS, arrumarEmendas, aChegar, porAutor, autorIgual } from './repasses-regras.js?v=2';
 import { n, Quadro, Cartoes, Barras, Legenda, Colunas, linhaAbre, fonteLista, baixarExcel } from './transparencia-pecas.js?v=7';
-import { pedir, useSiconfi } from './transparencia-contas.js?v=12';
+import { pedir, useSiconfi } from './transparencia-contas.js?v=13';
 import { IconeBaixar } from './icone-baixar.js?v=1';
 import { useBuscaAba } from './transparencia-filtro.js?v=1';
 
