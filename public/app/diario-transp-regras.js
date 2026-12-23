@@ -1,6 +1,7 @@
 /* O que a função diario-dados tirou do Diário Oficial (supabase/diario-dados.sql), pronto para as telas da aba Transparência: orçamento, pessoal e licitações.
    Aqui também fica o que evita contar duas vezes: decreto republicado ou revogado, publicação corrigida e o contrato que está no Diário e na planilha do portal. Sem tela, testado. */
-import { nomeIgual, chaveTitulo, dia } from './transparencia-regras.js?v=3';
+import { nomeIgual, chaveTitulo, dia } from './transparencia-regras.js?v=4';
+import { mesmoNome } from './conferencia-regras.js?v=2';
 const cent = (v) => Math.round(v * 100) / 100, numeroDecreto = (t) => { const m = String(t).match(/(\d{1,5})\s*\/\s*(\d{2,4})/); return m ? `${Number(m[1])}/${m[2].slice(-2)}` : ''; };
 export const ORIGENS = { excesso: 'Arrecadou mais que o previsto', superavit: 'Sobra do ano anterior', emprestimo: 'Empréstimo', anulacao: 'Tirado de outra área', outra: 'Outra origem' };
 /* "Secretaria Municipal de Educação" e "Secretaria de Educação" são a mesma. */
@@ -61,7 +62,7 @@ export function contratosDaPlanilha(t) {
     const data = (k) => { const x = v(k); return typeof x === 'number' ? dia(x) : x; }; // o Excel do portal traz a data como número
     return { id: `p-${t.ano}-${i}`, portal: true, mudou: v('adit') ? tipo : '', adit: v('adit') ? `${v('adit')}/${v('aditAno') || ''}` : '', licitacao: false, categoria: 'Contratos', titulo: `Contrato ${c.adit != null || c.ano != null ? numero || bruto : bruto}`, numero, tipo: v('adit') || /aditi|apostil/i.test(tipo + bruto) ? 'Aditivo' : /ata|registro de pre/i.test(tipo) ? 'Registro de preços' : /rescis/i.test(tipo) ? 'Rescisão' : 'Contrato', empresa: String(v('empresa') || '').replace(/^\d+ - /, ''), cnpj: cnpj.length === 14 ? cnpj : null, objeto: v('objeto') || '', valor: typeof v('valor') === 'number' ? v('valor') : null, data: data('inicio') || `${t.ano}-01-01`, semData: !data('inicio'), fim: data('fim') || null, secretaria: String(v('secretaria') || ''), saude: /sa[úu]de/i.test(`${v('secretaria') || ''} ${t.entidade || ''}`), original: '' }; }).filter((x) => x.numero && x.empresa);
 }
-const mesmaEmpresa = (a, b) => (a.cnpj && b.cnpj ? a.cnpj === b.cnpj : !a.empresa || !b.empresa || nomeIgual(a.empresa) === nomeIgual(b.empresa));
+const mesmaEmpresa = (a, b) => (a.cnpj && b.cnpj ? a.cnpj === b.cnpj : !a.empresa || !b.empresa || mesmoNome(a.empresa, b.empresa));
 /* A publicação corrigida (errata) e o contrato que está nas duas fontes viram um só, com o que cada uma tem. → { lista, juntos, soPortal }.
    Número igual com empresa diferente não é o mesmo contrato: ficam os dois. */
 export function juntarContratos(diario, portal) {

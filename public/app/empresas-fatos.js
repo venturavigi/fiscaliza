@@ -2,9 +2,10 @@
    e o "Você sabia?" do dia, que também aparece na Visão Geral. As contas ficam em empresas-fatos-regras.js. Gráficos em HTML e SVG, sem biblioteca. */
 import { html, useState, useEffect, useMemo, useRef, S, q, veTudo, nomeEquipe } from './base.js?v=9';
 import { Ordem } from './ordenar.js?v=1';
+import { linhaQueAbre } from './ficha.js?v=1';
 import { fatos, data, mesBR, bonito, NOME_RISCO, NIVEIS_RISCO } from './empresas-regras.js?v=6';
 import { fiscalizacao, cidade, curiosidades, frases, doDia, nomeLimpo, MARCOS } from './empresas-fatos-regras.js?v=2';
-import { empresas } from './empresas-dados.js?v=6';
+import { empresas } from './empresas-dados.js?v=7';
 
 const n = (x) => Number(x).toLocaleString('pt-BR'), dec = (x) => Number(x).toLocaleString('pt-BR', { maximumFractionDigits: 1 });
 const abertura = (r) => data(r.item[0][10]), I = (d) => html`<svg class="vs-fato-icone" viewBox="0 0 24 24" aria-hidden="true"><path d=${d} /></svg>`;
@@ -37,11 +38,11 @@ function useLargura() {
   useEffect(() => { const o = new ResizeObserver(([e]) => setL(Math.max(260, Math.round(e.contentRect.width)))); o.observe(ref.current); return () => o.disconnect(); }, []);
   return [ref, l];
 }
-const Tabela = ({ anos }) => html`<details class="vs-fato-tabela"><summary>Ver em tabela</summary><div class="scroll"><${Ordem} itens=${[...anos].reverse()} por=${[(a) => a.ano, (a) => a.abertas, (a) => a.fechadas]}>${(ord, clicar) => html`<table class="vs-tab"><thead onClick=${clicar}><tr><th>Ano</th><th>Abertas</th><th>Fechadas</th></tr></thead>
-  <tbody>${ord.map((a) => html`<tr><td>${a.ano}</td><td>${n(a.abertas)}</td><td>${n(a.fechadas)}</td></tr>`)}</tbody></table>`}<//></div></details>`;
+const Tabela = ({ anos, onAno }) => html`<details class="vs-fato-tabela"><summary>Ver em tabela</summary><div class="scroll"><${Ordem} itens=${[...anos].reverse()} por=${[(a) => a.ano, (a) => a.abertas, (a) => a.fechadas]}>${(ord, clicar) => html`<table class="vs-tab"><thead onClick=${clicar}><tr><th>Ano</th><th>Abertas</th><th>Fechadas</th></tr></thead>
+  <tbody>${ord.map((a) => html`<tr ...${linhaQueAbre(() => onAno(a.ano), `Ver as empresas abertas em ${a.ano}`)}><td>${a.ano}</td><td>${n(a.abertas)}</td><td>${n(a.fechadas)}</td></tr>`)}</tbody></table>`}<//></div></details>`;
 
 /* Linha do tempo: abertas e fechadas por ano; passar o mouse, o dedo ou as setas mostra o ano. */
-function LinhaDoTempo({ anos, parcial, mes }) {
+function LinhaDoTempo({ anos, parcial, mes, onAno }) {
   const [ref, L] = useLargura(), [sel, setSel] = useState(null), A = 250, e = 44, d = 12, t = 12, b = 26;
   const marcas = escala(Math.max(1, ...anos.map((a) => Math.max(a.abertas, a.fechadas)))), max = marcas.at(-1);
   const x = (i) => e + (i * (L - e - d)) / Math.max(1, anos.length - 1), y = (v) => t + (1 - v / max) * (A - t - b);
@@ -57,7 +58,7 @@ function LinhaDoTempo({ anos, parcial, mes }) {
       ${a ? html`<line x1=${x(sel)} x2=${x(sel)} y1=${t} y2=${A - b} class="mira" />${[['abertas', '--s1'], ['fechadas', '--s2']].map(([k, c]) => html`<circle cx=${x(sel)} cy=${y(a[k])} r="5" style=${`fill:var(${c})`} class="ponto" />`)}` : ''}
     </svg>
     ${a ? html`<div class="vs-fato-dica" style=${`left:${Math.min(Math.max(x(sel), 75), L - 75)}px`}><b>${a.ano}${a.ano === parcial ? ' (até ' + mesBR(mes) + ')' : ''}</b><span>Abertas: ${n(a.abertas)}</span><span>Fechadas: ${n(a.fechadas)}</span></div>` : ''}
-  </div><${Tabela} anos=${anos} />`;
+  </div><${Tabela} anos=${anos} onAno=${onAno} />`;
 }
 /* Colunas de 2018 a 2023, com 2020 e 2021 marcados. */
 function Pandemia({ anos }) {
@@ -122,7 +123,7 @@ function Cidade({ st, onBuscar }) {
   const varia = (v) => (v == null ? '' : v === 0 ? ', o mesmo que em 2018 e 2019' : `, ${Math.abs(v)}% a ${v > 0 ? 'mais' : 'menos'} que em 2018 e 2019`);
   const numeros = [['Ativas', n(f.ativas), 'na Receita'], ['Abertas em 12 meses', n(f.abertas), 'e que seguem ativas'], cheia && ['Fechadas em 12 meses', n(f.fechadas), 'baixadas na Receita'], ['MEI', n(f.mei), pc(f.mei), () => onBuscar('mei', 'Sim')], ['Simples Nacional', n(f.simples), pc(f.simples), () => onBuscar('simples', 'Sim')]].filter(Boolean);
   return html`<${Cartoes} itens=${numeros} />
-    ${cheia ? html`<${Quadro} largo titulo="Linha do tempo: abertas e fechadas por ano" nota="Fechada é a empresa baixada na Receita, no ano da baixa. Às vezes a Receita baixa muitas de uma vez, o que faz um pico."><${LinhaDoTempo} anos=${c.anos} parcial=${c.parcial} mes=${st.meta.mes} /><//>`
+    ${cheia ? html`<${Quadro} largo titulo="Linha do tempo: abertas e fechadas por ano" nota="Fechada é a empresa baixada na Receita, no ano da baixa. Às vezes a Receita baixa muitas de uma vez, o que faz um pico."><${LinhaDoTempo} anos=${c.anos} parcial=${c.parcial} mes=${st.meta.mes} onAno=${(a) => onBuscar('abertura', String(a))} /><//>`
       : html`<p class="note">A lista salva só tem as ativas. Para ver a linha do tempo, quanto duram, em alta e em queda e a pandemia, salve a lista com todas as empresas.</p>`}
     <div class="vs-fatos-grade">
       <${Quadro} titulo="Atividades com mais empresas"><${Barras} itens=${f.atividades.map((x) => ({ nome: x.nome, v: x.n, ir: atividade(x) }))} /><//>

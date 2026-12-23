@@ -1,11 +1,11 @@
 /* Aba Transparência: comparação entre os anos. As somas vêm prontas do banco (transp_agrupar), sem baixar as planilhas inteiras; as contas estão em anos-regras.js. */
 import { html, useState, useEffect, S, q, dataBR, msgErro, toast } from './base.js?v=9';
 import { Ordem } from './ordenar.js?v=1';
-import { reais, curto, nomeIgual } from './transparencia-regras.js?v=3';
-import { repetidas } from './diario-transp-regras.js?v=4';
-import { colunaDe, pareceEmpresa, cortarEm, juntarAnos, compararAnos, variacao, pctBR, contratosMexidos } from './anos-regras.js?v=1';
-import { n, Quadro, Cartoes, Barras, Colunas, linhaAbre, fonteLista, baixarExcel } from './transparencia-pecas.js?v=6';
-import { contratosDoDiario } from './transparencia-contratos.js?v=9';
+import { reais, curto, nomeIgual } from './transparencia-regras.js?v=4';
+import { repetidas } from './diario-transp-regras.js?v=5';
+import { colunaDe, pareceEmpresa, cortarEm, juntarAnos, compararAnos, variacao, pctBR, contratosMexidos } from './anos-regras.js?v=2';
+import { n, Quadro, Cartoes, Barras, Colunas, linhaAbre, fonteLista, baixarExcel } from './transparencia-pecas.js?v=7';
+import { contratosDoDiario } from './transparencia-contratos.js?v=10';
 import { IconeBaixar } from './icone-baixar.js?v=1';
 
 /* As consultas guardadas, sem as cópias. → [{ id, consulta, entidade, ano, colunas, criado_em }] */

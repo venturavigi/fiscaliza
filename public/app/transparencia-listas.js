@@ -1,11 +1,11 @@
 /* Aba Transparência: parcerias, convênios e os documentos do orçamento e das auditorias, das consultas guardadas. */
 import { html, useState, dataBR } from './base.js?v=9';
-import { reais, curto, nomeIgual } from './transparencia-regras.js?v=3';
-import { consulta } from './consultas-regras.js?v=6';
-import { colunaDe, documentosDe } from './anos-regras.js?v=1';
-import { n, Quadro, Cartoes, Barras } from './transparencia-pecas.js?v=6';
-import { linhasDaTabela } from './transparencia-contratos.js?v=9';
-import { tabelasDe, useBusca } from './transparencia-anos.js?v=4';
+import { reais, curto, nomeIgual } from './transparencia-regras.js?v=4';
+import { consulta } from './consultas-regras.js?v=7';
+import { colunaDe, documentosDe } from './anos-regras.js?v=2';
+import { n, Quadro, Cartoes, Barras } from './transparencia-pecas.js?v=7';
+import { linhasDaTabela } from './transparencia-contratos.js?v=10';
+import { tabelasDe, useBusca } from './transparencia-anos.js?v=5';
 
 /* As tabelas com as linhas dentro. São pequenas: no máximo alguns milhares de linhas. */
 export const comLinhas = async (slugs) => Promise.all((await tabelasDe(slugs)).map(async (t) => ({ ...t, linhas: await linhasDaTabela(t.id) })));

@@ -1,6 +1,6 @@
 /* Peças que as partes da aba Transparência dividem: quadros, cartões, gráficos em HTML e o Excel. */
-import { html, S } from './base.js?v=9';
-import { semaforo, reais, curto } from './transparencia-regras.js?v=3';
+import { html, S, dataBR } from './base.js?v=9';
+import { semaforo, reais, curto } from './transparencia-regras.js?v=4';
 
 export const n = (x) => Number(x || 0).toLocaleString('pt-BR'), mb = (b) => (b / 1048576).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' MB';
 export const administrador = () => S.perfil?.nivel === 'administrador';
@@ -10,7 +10,9 @@ export const cnpjBR = (c) => (c ? c.replace(/^(.{2})(.{3})(.{3})(.{4})(.{2})$/, 
 export const NUMERADOS = true;
 export const Num = ({ n: x }) => (NUMERADOS && x ? html`<span class="vs-tr-n">${x}</span>` : '');
 /* Todo indicador abre a janela "De onde vem" (transparencia-origem.js) com os lançamentos que formam o valor. ver: o que abrir, ou uma função que devolve isso:
-   { titulo, valor, nota, empresa: { nome, cnpj, chave }, fontes: [{ consulta, ano, filtros, somar } | { ordem: {…} } | { atos: {…} } | { nome, colunas, linhas, links, link }] }. */
+   { titulo, valor, nota, campos: [[nome, valor, endereço]], publicacao: endereço no Diário, empresa: { nome, cnpj, chave }, fontes: [{ consulta, ano, filtros, somar } | { ordem: {…} } | { atos: {…} } | { nome, colunas, linhas, links, link, cada }] },
+   ou só { contrato }, { fila }, { receita } ou { linha }: a ficha é montada em transparencia-ficha.js. Toda linha da janela abre a ficha dela, e assim por diante; `cada(i)` diz o que a linha i abre.
+   Aberta de dentro da janela, a nova entra por cima, com "Voltar". */
 export const abrirOrigem = (o) => dispatchEvent(new CustomEvent('vs-tr-origem', { detail: o }));
 export function clicou(e, { ver, ir, titulo, valor, dica }, i = 0) {
   if (ir) { ir(e); return; }
@@ -35,8 +37,9 @@ export function Colunas({ itens, cores, rotulo = curto, aria }) {
     <span>${x.v.map((v, i) => html`<i data-i=${i} style=${`height:${v > 0 ? Math.max(2, (v / max) * 150) : 0}px;background:${x.cor || cores[i]}`}></i>`)}</span><b>${x.nome}</b></button>`)}</div>`;
 }
 /* Uma linha de tabela que abre a origem, também com o teclado. */
-export const linhaAbre = (ver, dica, ir) => ({ class: 'abre', tabindex: 0, title: dica || null, onClick: (e) => { if (!e.target.closest('a,button,input')) clicou(e, { ver, ir }); }, onKeyDown: (e) => { if (e.key === 'Enter' && e.target === e.currentTarget) clicou(e, { ver, ir }); } });
+export const linhaAbre = (ver, dica, ir) => ({ class: 'abre', tabindex: 0, title: dica || null, onClick: (e) => { if (!e.target.closest('a,button,input') && !String(getSelection())) clicou(e, { ver, ir }); }, onKeyDown: (e) => { if (e.key === 'Enter' && e.target === e.currentTarget) clicou(e, { ver, ir }); } });
 /* Fonte de uma lista que já está na tela: linhas do Diário, do PNCP ou do Tesouro. */
+export const mostrar = (v, tipo) => (v == null || v === '' ? '-' : tipo === 'dinheiro' && typeof v === 'number' ? reais(v) : tipo === 'data' ? dataBR(v) || v : typeof v === 'number' && Math.abs(v) < 1e9 ? n(v) : String(v));
 export const fonteLista = (nome, colunas, linhas, mais = {}) => ({ nome, colunas, linhas, ...mais });
 export const Sinal = ({ r }) => { const [c, t] = semaforo(r); return html`<span class=${'vs-risco ' + c}>${t}</span>`; };
 

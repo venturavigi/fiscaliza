@@ -55,7 +55,7 @@ const BotaoMais = ({ partes }) => partes.dados && partes.haMais ? html`<div clas
 
 /* Texto inteiro de uma publicação: o guardado no banco ou, se ainda não há, o que a função lê no site do Diário.
    Volta { texto, resumo }: sem texto, a tela mostra o resumo. */
-function useTexto(tabela, acao, id) {
+export function useTexto(tabela, acao, id) {
   const [st, set] = useState({ texto: '', resumo: '', erro: '', carregando: true });
   useEffect(() => {
     let vivo = true;

@@ -13,6 +13,21 @@ export const semaforo = (r) => (!r.vence_em ? ['nada', 'Sem vencimento'] : !(r.a
 const limpo = (t) => String(t ?? '').replace(/[\u0000-\u0008\u000b-\u001f\ufffe\uffff]/g, ' ').replace(/\s+/g, ' ').trim();
 export const chaveTitulo = (t) => limpo(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 
+/* O portal às vezes publica o nome com as letras trocadas ("CONSTRUÃ‡Ã•ES"). As mesmas trocas de transp_letras no banco (supabase/transparencia-ficha.sql); o teste compara as duas.
+   "Ã" seguido de aspas só é letra quebrada no meio de uma palavra, e o "Á", que perde o segundo pedaço no caminho, só é refeito quando o texto tem outra letra quebrada. */
+const PARES = 'Ã‡Ç Ã•Õ ÃƒÃ ÃšÚ Ã‰É ÃŠÊ Ã‚Â Ã€À ÃœÜ Ã§ç Ã£ã Ã¡á Ã©é Ã³ó Ãºú Ã¢â Ãªê Ã´ô Ãµõ Ã¼ü Ã\u00adí Ã\u0081Á Ã\u008dÍ Âºº Âªª Â°°'.split(' ').map((x) => [x.slice(0, 2), x[2]]);
+export function letras(t) {
+  let r = String(t ?? '');
+  if (/[ÃÂ]/.test(r)) {
+    const antes = r; for (const [a, b] of PARES) r = r.replaceAll(a, b);
+    r = r.replace(/Ã“(?=[A-Za-z])/g, 'Ó').replace(/Ã”(?=[A-Za-z])/g, 'Ô').replace(/DÃ\?(?=STRIA)/g, 'DÚ').replace(/Ã\? ?Ã\?O/g, 'ÇÃO').replace(/Ã\? ?(?=OES|ÕES|O )/g, 'Ç');
+    if (r !== antes) r = r.replace(/(MUNIC|POL|VE)Ã(?=[CP])/g, '$1Í').replace(/Ã(?=[B-DF-NP-Z])/g, 'Á');
+  }
+  return !/[a-z]/.test(r) && /[A-Z]/.test(r) && /[à-öø-ý]/.test(r) ? r.toUpperCase() : r; // "SEGURANçA"
+}
+/* O número do empenho sem a parcela: "1934 - 0 / 2026" (o empenho global) e "1934-3/2026" (um pagamento dele) viram 1934/2026. '' quando não é um empenho. */
+export const empenhoBase = (t) => { const m = String(t ?? '').match(/^\s*0*(\d+)\s*(?:-\s*\d+)?\s*\/\s*(\d{4})\s*$/); return m ? `${m[1]}/${m[2]}` : ''; };
+
 /* O nome para comparar o portal com a Receita: sem acento, pontuação, "- MATRIZ" e o tipo da empresa no fim. Igual a transp_nome no banco. */
 export const nomeIgual = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/ - (MATRIZ|FILIAL).*$/, '').replace(/[^A-Z0-9]+/g, ' ').trim().replace(/( (LTDA|ME|EPP|EIRELI|MEI|S A|SA))+$/, '');
 
@@ -186,10 +201,10 @@ export function interpretar(linhas) {
     if (!l.some((x) => x !== '' && x != null)) continue;
     const v = (k) => (c[k] == null ? '' : l[c[k]] ?? '');
     // "12.345.678/0001-90 - EMPRESA" na mesma coluna: separa o documento do nome.
-    let nome = limpo(v('credor')); const doc = nome.match(/(\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}|[\d*]{3}\.[\d*]{3}\.[\d*]{3}-[\d*]{2})/);
+    let nome = letras(limpo(v('credor'))); const doc = nome.match(/(\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2}|[\d*]{3}\.[\d*]{3}\.[\d*]{3}-[\d*]{2})/);
     if (doc) nome = nome.replace(doc[0], '').replace(/^[\s\-–:|()]+|[\s\-–:|()]+$/g, '');
     nome = nome.replace(/^\d{1,8} - /, '');
-    const x = { empenho: numeroEmpenho(v('empenho')), vinculo: limpo(v('vinculo')).slice(0, 120), liquidacao: limpo(v('liquidacao')), descricao: limpo(v('descricao')).replace(/\b\d{3}\.?\d{3}\.?\d{3}-\d{2}\b/g, '(CPF)').slice(0, 200), cnpj: soCnpj(v('cnpj')) || (doc && soCnpj(doc[0])) || null, credor: nome.slice(0, 160),
+    const x = { empenho: numeroEmpenho(v('empenho')), vinculo: limpo(v('vinculo')).slice(0, 120), liquidacao: limpo(v('liquidacao')), descricao: letras(limpo(v('descricao'))).replace(/\b\d{3}\.?\d{3}\.?\d{3}-\d{2}\b/g, '(CPF)').slice(0, 200), cnpj: soCnpj(v('cnpj')) || (doc && soCnpj(doc[0])) || null, credor: nome.slice(0, 160),
       liquidado_em: dia(v('liquidado_em')), vence_em: dia(v('novo_vencimento')) || dia(v('vence_em')), pago_em: dia(v('pago_em')), valor: dinheiro(v('valor')), pago: dinheiro(v('pago')), a_pagar: dinheiro(v('a_pagar')) };
     if (tipo === 'pagamento') { x.pago_em ||= dia(v('data')); x.valor ??= x.pago; }
     const certo = nome && !/^(sub)?tota(l|is)( (geral|do|da|de|dos|das|por)\b.*)?:?$|^credor$/i.test(nome) && (tipo === 'pagamento' ? x.pago != null && x.pago_em : x.a_pagar != null || x.pago != null);

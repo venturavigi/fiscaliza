@@ -3,8 +3,8 @@
    - o dinheiro que um órgão do município paga a outro (previdência e plano de saúde dos servidores) sai dos dois lados;
    - a fila de fornecedores é um pedaço dos empenhos: dela vêm os prazos e vencimentos, nunca uma segunda soma;
    - a mesma empresa escrita de jeitos diferentes vira uma só (chaveNome). */
-import { chaveTitulo } from './transparencia-regras.js?v=3';
-import { chaveNome, consertar } from './conferencia-regras.js?v=1';
+import { chaveTitulo } from './transparencia-regras.js?v=4';
+import { chaveNome, consertar } from './conferencia-regras.js?v=2';
 const cent = (v) => Math.round(v * 100) / 100, num = (v) => Number(v) || 0;
 
 /* ---------- em que foi gasto ---------- */
@@ -40,14 +40,15 @@ export const ORGAOS = [[/^municipio de indaial/, 'Prefeitura'], [/^fundo municip
 export const orgaoBonito = (e) => { const k = chaveTitulo(e); return ORGAOS.find(([r]) => r.test(k))?.[1] || e; };
 
 /* ---------- junta tudo ---------- */
-/* receitas: [{ ano, entidade, conta, desc, previsto, v }] · credores, despesas: [{ ano, l: [[[entidade, nome], n, [empenhado, liquidado, pago]]] }] · restos: [{ ano, l: [[[entidade, credor], n, [pago, falta]]] }]
+/* receitas: [{ ano, entidade, conta, desc, previsto, v }] · diasEmpenho: [{ ano, l: [[[entidade, credor], último dia]] }] · credores, despesas: [{ ano, l: [[[entidade, nome], n, [empenhado, liquidado, pago]]] }] · restos: [{ ano, l: [[[entidade, credor], n, [pago, falta]]] }]
    filas: resposta de transp_filas(). */
-export function juntarTudo({ receitas = [], credores = [], despesas = [], restos = [], filas = null }) {
+export function juntarTudo({ receitas = [], credores = [], despesas = [], restos = [], filas = null, diasEmpenho = [] }) {
   const emps = new Map(), acha = (nome, chave) => { const k = chaveNome(nome) || chave || 'SEM NOME'; let x = emps.get(k); if (!x) emps.set(k, (x = { chave: k, nome: consertar(nome), nomes: new Set(), filas: new Set(), interno: credorInterno(nome), linhas: [] })); x.nomes.add(nome); if (chave) x.filas.add(chave); return x; };
   for (const { ano, l } of credores) for (const [[entidade, nome], n, [empenhado, liquidado, pago]] of l) if (nome) acha(nome).linhas.push({ t: 'empenho', ano, entidade, n, empenhado: num(empenhado), falta: cent(num(liquidado) - num(pago)), pago: num(pago) });
   for (const { ano, l } of restos) for (const [[entidade, nome], n, [pago, falta]] of l) if (nome) acha(nome).linhas.push({ t: 'resto', ano, entidade, n, pago: num(pago), falta: num(falta) });
   for (const [chave, nome, entidade, n, v, nv, venc, antigo] of filas?.abertos || []) acha(nome, chave).linhas.push({ t: 'aberto', entidade, n, v: num(v), nv, venc: num(venc), antigo });
   for (const [chave, nome, entidade, ano, n, v, nd, dias, ultimo] of filas?.pagos || []) acha(nome, chave).linhas.push({ t: 'pagamento', ano, entidade, n, v: num(v), nd, dias: num(dias), ultimo });
+  for (const { ano, l } of diasEmpenho) for (const [[entidade, nome], d] of l) if (nome) acha(nome).linhas.push({ t: 'dia', ano, entidade, d });
   const gastos = despesas.flatMap(({ ano, l }) => l.filter(([[, d]]) => d).map(([[entidade, d], n, [empenhado, liquidado, pago]]) => ({ ano, entidade, d, n, empenhado: num(empenhado), falta: cent(num(liquidado) - num(pago)), pago: num(pago), interno: gastoInterno(d) })));
   const anos = [...new Set([...receitas.map((x) => x.ano), ...despesas.map((x) => x.ano)])].sort((a, b) => b - a);
   return { receitas, gastos, empresas: [...emps.values()].map((x) => ({ ...x, nomes: [...x.nomes], filas: [...x.filas] })), anos, anosEmpenho: despesas.map((x) => x.ano).sort((a, b) => b - a), anosRestos: restos.map((x) => x.ano).sort((a, b) => b - a), hoje: filas?.hoje || '', medias: filas?.anos || [],
@@ -70,7 +71,7 @@ export function resumir(m, { ano, entidade = '' }) {
     const porAno = new Map(); for (const x of l) if (x.t === 'empenho' || x.t === 'resto') porAno.set(x.ano, cent((porAno.get(x.ano) || 0) + x.pago)); for (const x of todosPagos) if (!porAno.has(x.ano) || !m.anosEmpenho.includes(x.ano)) porAno.set(x.ano, cent((porAno.get(x.ano) || 0) + x.v));
     return { chave: e.chave, nome: e.nome, nomes: e.nomes, filas: e.filas, porAno: [...porAno].sort((a, b) => a[0] - b[0]), recebeu: porAno.get(ano) || 0, total: cent([...porAno.values()].reduce((a, b) => a + b, 0)), empenhado: soma(t('empenho', ano), 'empenhado'), empenhos: soma(t('empenho', ano), 'n'),
       falta: Math.max(doEmpenho, naFila), naFila, contas: soma(abertos, 'n'), vencido: soma(abertos, 'venc'), nVencido: soma(abertos, 'nv'), antigo: antigo && m.hoje > antigo ? antigo : null, atraso: antigo && m.hoje ? Math.max(0, difDias(m.hoje, antigo)) : 0,
-      pagamentos: soma(pagos, 'n'), pagoNaFila: soma(pagos, 'v'), dias: nd ? soma(pagos, 'dias') / nd : null, nPrazo: nd, diasTodos: ndTodos ? soma(todosPagos, 'dias') / ndTodos : null, ultimo: todosPagos.map((x) => x.ultimo).sort().at(-1) || null };
+      pagamentos: soma(pagos, 'n'), pagoNaFila: soma(pagos, 'v'), dias: nd ? soma(pagos, 'dias') / nd : null, nPrazo: nd, diasTodos: ndTodos ? soma(todosPagos, 'dias') / ndTodos : null, ultimo: todosPagos.map((x) => x.ultimo).sort().at(-1) || null, ultimoNoAno: pagos.map((x) => x.ultimo).sort().at(-1) || null, ultimoEmpenho: t('dia', ano).map((x) => x.d).sort().at(-1) || null };
   }).filter((e) => e.recebeu || e.falta || e.total || e.empenhado || e.pagamentos);
   const prazo = empresas.reduce((s, e) => [s[0] + (e.dias || 0) * e.nPrazo, s[1] + e.nPrazo], [0, 0]), saiuDoAno = soma(saidas, 'pago'), saiuDeAntes = soma(restosPagos, 'pago');
   const entrou = soma(entradas, 'v'), falta = cent(soma(abertoNosEmpenhos, 'falta') + soma(restosHoje, 'falta'));
