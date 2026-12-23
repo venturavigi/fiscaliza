@@ -1,4 +1,4 @@
-/* Aba Arquivos: arquivos de uso comum compartilhados com todos do app (armazenamento privado "arquivos" do Supabase, até 25 MB cada),
+/* Aba Arquivos: arquivos de uso comum compartilhados com todos do app (armazenamento privado "arquivos" do Supabase, até 2 MB cada, 25 MB para o Administrador: arquivo-limite.js),
    em pastas. Ao enviar, o app lê o texto do arquivo no navegador (PDF, Word, Excel, LibreOffice, PowerPoint, texto) e guarda junto,
    para procurar dentro dele e para a busca de vários itens no visualizador (busca-itens.js). Nome e descrição: só quem não é Fiscal muda.
    Os arquivos de legislação ficam na aba Legislação (aba = 'legislacao'). */
@@ -7,8 +7,9 @@ import { lerArquivo, extensao } from './ler-arquivo.js?v=4';
 import { itensDaBusca, buscarItens, destacar, riscoDasLinhas, sugestoesDoItem, cnaeDaLinha, linkIBGE } from './busca-itens.js?v=4';
 import { Colinha } from './colinha.js?v=6';
 import { IconeBaixar } from './icone-baixar.js?v=1';
+import { separarPorTamanho, limiteTexto } from './arquivo-limite.js?v=1';
 
-const LIMITE = 25 * 1024 * 1024, MAX_TEXTO = 200000;
+const MAX_TEXTO = 200000;
 const tamanho = (b) => (b < 1024 ? b + ' B' : b < 1048576 ? Math.round(b / 1024) + ' KB' : (b / 1048576).toFixed(1).replace('.', ',') + ' MB');
 /* Tipo do arquivo: emoji, cor e nome curto. */
 const TIPOS = [
@@ -67,11 +68,11 @@ export function Arquivos() {
   const criadaPor = (p) => (criadas || []).find((x) => x.nome === p);
   const podeApagarPasta = (p) => !quantos(p) && (veTudo() || souAutor(criadaPor(p)));
 
-  const enviar = async (arquivos) => {
+  const enviar = async (escolhidos) => {
+    const { cabem: arquivos, aviso } = separarPorTamanho(escolhidos, S.perfil?.nivel);
     const destino = pasta.slice(0, 80);
     for (let i = 0; i < arquivos.length; i++) {
       const f = arquivos[i], passo = arquivos.length > 1 ? `${i + 1} de ${arquivos.length}: ` : '';
-      if (f.size > LIMITE) { toast(`"${f.name}" passa de 25 MB e não foi enviado.`); continue; }
       setEnviando(passo + 'lendo ' + f.name);
       const texto = await lerTexto(f);
       setEnviando(passo + 'enviando ' + f.name);
@@ -86,6 +87,7 @@ export function Arquivos() {
     }
     setEnviando(''); dispatchEvent(new Event('vs-mudou'));
     if (entrada.current) entrada.current.value = '';
+    if (aviso) confirmar(aviso, { ok: 'Entendi', cancel: false });
   };
   const baixar = (a) => abrirDoArmazenamento(a.caminho, a.nome, { baixar: true });
   const apagar = async (a) => {
@@ -103,7 +105,7 @@ export function Arquivos() {
   const chip = (p, rotulo) => html`<button type="button" class=${pasta === p && !t ? 'ativo' : ''} onClick=${() => { setBusca(''); abrirPasta(p); }}>${rotulo}</button>`;
 
   const cabeca = html`<div class="vs-cab"><div><h2>🗂️ Arquivos da equipe</h2>
-      <p class="note">Todos do app veem e baixam. Clique em um arquivo para abrir e procurar dentro dele. Até 25 MB por arquivo.</p></div>
+      <p class="note">Todos do app veem e baixam. Clique em um arquivo para abrir e procurar dentro dele. Até ${limiteTexto(S.perfil?.nivel)} por arquivo.</p></div>
       <div class="vs-arq-numeros"><span><b>${(dados || []).length}</b> arquivo(s)</span><span><b>${pastas.length + 1}</b> pasta(s)</span><span><b>${tamanho(total)}</b> de 1 GB</span>
         <button type="button" onClick=${() => setJanelaPasta({})}>📁 + Nova pasta</button></div></div>
     <div class="vs-linha vs-arq-filtros">

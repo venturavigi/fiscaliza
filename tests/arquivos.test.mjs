@@ -194,3 +194,20 @@ test('página .html antiga (Windows-1252) é lida sem perder os acentos', () => 
   assert.equal(textoHtml(latin.buffer), '<p>Ministério da Saúde</p>');
   assert.equal(textoHtml(new TextEncoder().encode('<p>Ministério</p>').buffer), '<p>Ministério</p>');
 });
+
+test('limite de tamanho: 2 MB para todos, 25 MB para o Administrador, igual no banco', async () => {
+  const { separarPorTamanho, limiteTexto, LIMITE_GERAL, LIMITE_ADMINISTRADOR } = await import('../public/app/arquivo-limite.js');
+  const f = (name, size) => ({ name, size }), lista = [f('certo.pdf', LIMITE_GERAL), f('foto.jpg', LIMITE_GERAL + 1), f('enorme.zip', LIMITE_ADMINISTRADOR + 1)];
+  for (const n of ['fiscal', 'administrativo', 'coordenacao', undefined]) {
+    const r = separarPorTamanho(lista, n);
+    assert.deepEqual(r.cabem.map((x) => x.name), ['certo.pdf']);
+    assert.match(r.aviso, /limite de 2 MB por arquivo: "foto\.jpg" \(2,1 MB\), "enorme\.zip" \(25,1 MB\)\..*Administrador/);
+  }
+  const adm = separarPorTamanho(lista, 'administrador');
+  assert.deepEqual(adm.cabem.map((x) => x.name), ['certo.pdf', 'foto.jpg']);
+  assert.doesNotMatch(adm.aviso, /Administrador/);
+  assert.equal(limiteTexto('administrador'), '25 MB');
+  assert.equal(separarPorTamanho(lista.slice(0, 1), 'fiscal').aviso, '');
+  const { readFileSync } = await import('node:fs');
+  assert.match(readFileSync(new URL('../supabase/arquivos-limite.sql', import.meta.url), 'utf8'), new RegExp(`bytes <= ${LIMITE_GERAL} `));
+});

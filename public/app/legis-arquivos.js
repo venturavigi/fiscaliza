@@ -1,5 +1,5 @@
 /* Arquivos de legislação (dentro da aba Legislação): leis, decretos, RDC, portarias etc. enviados pelos usuários.
-   Ficam na tabela "arquivos" com aba = 'legislacao' (armazenamento privado "arquivos", até 25 MB cada). Ao enviar, o app lê o texto do arquivo no navegador (PDF, Word, LibreOffice, texto) e sugere área, tipo e título.
+   Ficam na tabela "arquivos" com aba = 'legislacao' (armazenamento privado "arquivos", até 2 MB cada, 25 MB para o Administrador: arquivo-limite.js). Ao enviar, o app lê o texto do arquivo no navegador (PDF, Word, LibreOffice, texto) e sugere área, tipo e título.
    Antes de enviar, confere se já há um arquivo com o mesmo conteúdo (função arquivos_iguais no banco).
    A tabela é editável (área, tipo e título) e aceita apagar vários de uma vez. Clicar na linha abre a norma (ou o arquivo). As normas (leis, decretos, RDC…)
    viram também normas da Legislação, com a busca por artigo. A busca e o filtro por área ficam no alto da aba (legislacao.js). */
@@ -8,10 +8,10 @@ import { Ordem } from './ordenar.js?v=1';
 import { lerArquivo, classificar, ehNorma, AREAS, TIPOS_DOC } from './ler-arquivo.js?v=4';
 import { ajustes } from './ajustes.js?v=5';
 import { lerNorma, decodificar } from './legis-texto.js?v=3';
-import { gravarNorma } from './legislacao.js?v=26';
+import { gravarNorma } from './legislacao.js?v=27';
 import { IconeBaixar } from './icone-baixar.js?v=1';
+import { separarPorTamanho } from './arquivo-limite.js?v=1';
 
-const LIMITE = 25 * 1024 * 1024;
 const COLUNAS = 'id,nome,pasta,caminho,tamanho,tipo,criado_por,criado_em,area,tipo_doc,titulo,norma_id,norma:norma_id(id,tipo,numero,ano,data,ementa)';
 const tamanho = (b) => (b < 1024 ? b + ' B' : b < 1048576 ? Math.round(b / 1024) + ' KB' : (b / 1048576).toFixed(1).replace('.', ',') + ' MB');
 const extensao = (nome) => { const e = String(nome).includes('.') ? String(nome).split('.').pop().toUpperCase() : ''; return e.length <= 4 ? e : ''; };
@@ -201,13 +201,13 @@ export function ArquivosLegislacao({ busca = '', area = '', areas, onContar, esc
     return () => { vivo = false; clearTimeout(tm); };
   }, [busca]);
 
-  const enviar = async (arquivos) => {
+  const enviar = async (escolhidos) => {
+    const { cabem: arquivos, aviso } = separarPorTamanho(escolhidos, S.perfil?.nivel);
     let feitos = 0, normas = 0, iguais = 0;
     const conhecidos = [...(dados || [])];
     for (let i = 0; i < arquivos.length; i++) {
       const f = arquivos[i];
       const passo = `${i + 1} de ${arquivos.length}: `;
-      if (f.size > LIMITE) { toast(`"${f.name}" passa de 25 MB e não foi enviado.`); continue; }
       setEnviando(passo + 'lendo ' + f.name);
       let texto = '';
       try { texto = (await lerArquivo(f)).texto || ''; } catch (e) { /* arquivo sem texto legível: vai mesmo assim */ }
@@ -239,6 +239,7 @@ export function ArquivosLegislacao({ busca = '', area = '', areas, onContar, esc
     }
     setEnviando(''); dispatchEvent(new Event('vs-mudou'));
     if (entrada.current) entrada.current.value = '';
+    if (aviso) confirmar(aviso, { ok: 'Entendi', cancel: false });
     if (feitos) toast(`${feitos} arquivo(s) enviado(s)${normas ? `, ${normas} também na busca da legislação` : ''}${iguais ? `, ${iguais} repetido(s) não enviado(s)` : ''}. Confira a área e o tipo na tabela.`);
     else if (iguais) toast(`Nenhum arquivo enviado: ${iguais} já estava(m) guardado(s).`);
   };
