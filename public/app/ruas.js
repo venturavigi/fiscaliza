@@ -2,6 +2,7 @@
    São usados nas sugestões dos campos de endereço. A busca no OpenStreetMap e nos CEPs (ViaCEP) roda neste navegador, só no botão daqui. */
 import { html, useState, S, q, useDados, carregarRuas, semAcento, toast, quandoBR } from './base.js?v=9';
 import { Ordem } from './ordenar.js?v=1';
+import { Ficha, linhaQueAbre } from './ficha.js?v=1';
 import { buscarIndaial, gravarIndaial } from './osm.js?v=1';
 import { buscarCeps } from './ceps.js?v=1';
 
@@ -37,8 +38,16 @@ const Mapa = ({ href }) => (href ? html`<a href=${href} target="_blank" rel="noo
 
 const ABAS = [['ruas', 'Ruas'], ['numeros', 'Endereços'], ['bairros', 'Bairros'], ['rodovias', 'Rodovias']];
 
+/* A rua inteira: os CEPs por trecho, os bairros e todos os números que o mapa tem. */
+function FichaRua({ r, ceps, numeros, onFechar }) {
+  const caminho = r.osm_ids?.length ? 'https://www.openstreetmap.org/way/' + r.osm_ids[0] : null;
+  return html`<${Ficha} titulo=${r.logradouro} onFechar=${onFechar} campos=${[['Tipo', r.tipo], ['Rodovia', r.rodovia ? [r.ref, r.rodovia].filter(Boolean).join(', ') : r.ref], ['Bairro(s)', (r.bairros?.length ? r.bairros : r.bairro ? [r.bairro] : []).join(', ')], ['Extensão', r.extensao_m == null ? '' : km(r.extensao_m)],
+    ...ceps.map((c) => ['CEP', c.cep + (c.complemento ? ` (${c.complemento})` : '')]), ['Fonte', caminho ? 'Ver no OpenStreetMap' : '', caminho], ['Atualizada em', r.atualizado_em ? quandoBR(r.atualizado_em) : '']]}>
+    ${numeros.length ? html`<h4>${numeros.length} ${numeros.length === 1 ? 'número no mapa' : 'números no mapa'}</h4><div class="scroll" style="max-height:320px"><${Ordem} itens=${numeros} por=${[(n) => Number.parseInt(n.numero, 10) || n.numero, (n) => n.complemento || n.nome, (n) => n.cep, (n) => n.bairro]}>${(ord, clicar) => html`<table class="vs-tab"><thead onClick=${clicar}><tr><th>Número</th><th>Complemento</th><th>CEP</th><th>Bairro</th></tr></thead><tbody>${ord.map((n) => html`<tr><td>${n.numero}</td><td>${[n.complemento, n.nome].filter(Boolean).join(', ') || '—'}</td><td>${n.cep || '—'}</td><td>${n.bairro || '—'}</td></tr>`)}</tbody></table>`}<//></div>` : html`<p class="note">O mapa não tem números desta rua.</p>`}<//>`;
+}
+
 export function Ruas() {
-  const [aba, setAba] = useState('ruas'), [busca, setBusca] = useState(''), [limite, setLimite] = useState(200), [passo, setPasso] = useState(''), [parar, setParar] = useState(null);
+  const [aba, setAba] = useState('ruas'), [aberta, setAberta] = useState(null), [busca, setBusca] = useState(''), [limite, setLimite] = useState(200), [passo, setPasso] = useState(''), [parar, setParar] = useState(null);
   const { dados, erro } = useDados(async () => {
     const [ruas, numeros, bairros] = await Promise.all([
       tudo('enderecos', 'id,logradouro,bairro,bairros,tipo,ref,rodovia,extensao_m,osm_ids,atualizado_em', 'logradouro'),
@@ -84,26 +93,26 @@ export function Ruas() {
       linhas = dados.ruas.filter((r) => casa(r.logradouro, r.bairro, (r.bairros || []).join(' '), r.tipo, r.ref, cepsDa(r.logradouro).map((c) => c.cep + ' ' + c.cep.replace('-', '')).join(' ')));
       cab = ['Rua', 'Tipo', 'CEP', 'Bairro(s)', 'Extensão', 'Mapa'];
       por = [(r) => r.logradouro, (r) => r.tipo, (r) => cepsDa(r.logradouro)[0]?.cep, (r) => (r.bairros?.length ? r.bairros.join(', ') : r.bairro), (r) => num(r.extensao_m), null];
-      linha = (r) => html`<tr><td>${r.logradouro}${r.ref && r.ref !== r.logradouro ? html` <small class="muted">${r.ref}</small>` : ''}</td><td>${r.tipo || '—'}</td>
+      linha = (r) => html`<tr ...${linhaQueAbre(() => setAberta(r))}><td>${r.logradouro}${r.ref && r.ref !== r.logradouro ? html` <small class="muted">${r.ref}</small>` : ''}</td><td>${r.tipo || '—'}</td>
         <td>${cepsDa(r.logradouro).length ? cepsDa(r.logradouro).map((c) => html`<div>${c.cep}${c.complemento ? html` <small class="muted">${c.complemento}</small>` : ''}</div>`) : '—'}</td>
         <td>${(r.bairros?.length ? r.bairros : r.bairro ? [r.bairro] : []).join(', ') || '—'}</td><td class="num">${km(r.extensao_m)}</td><td><${Mapa} href=${r.osm_ids?.length ? 'https://www.openstreetmap.org/way/' + r.osm_ids[0] : null} /></td></tr>`;
     } else if (aba === 'numeros') {
       linhas = dados.numeros.filter((n) => casa(n.rua, n.numero, n.cep, n.bairro, n.complemento, n.nome));
       cab = ['Rua', 'Número', 'Complemento', 'CEP', 'Bairro', 'Mapa'];
       por = [(n) => n.rua, (n) => n.numero, (n) => n.complemento, (n) => n.cep, (n) => n.bairro, null];
-      linha = (n) => html`<tr><td>${n.rua}${n.nome ? html` <small class="muted">${n.nome}</small>` : ''}</td><td>${n.numero}</td><td>${n.complemento || '—'}</td><td>${n.cep || '—'}</td><td>${n.bairro || '—'}</td>
+      linha = (n) => html`<tr ...${linhaQueAbre(() => setAberta(dados.ruas.find((r) => r.logradouro === n.rua) || { logradouro: n.rua }), 'Ver a rua inteira')}><td>${n.rua}${n.nome ? html` <small class="muted">${n.nome}</small>` : ''}</td><td>${n.numero}</td><td>${n.complemento || '—'}</td><td>${n.cep || '—'}</td><td>${n.bairro || '—'}</td>
         <td><${Mapa} href=${n.lat != null ? ponto(n.lat, n.lon) : osm(n.osm_id)} /></td></tr>`;
     } else if (aba === 'bairros') {
       linhas = dados.bairros.filter((b) => casa(b.nome, b.tipo));
       cab = ['Bairro', 'Tipo', 'Limites no mapa', 'Área', 'Ruas', 'Mapa'];
       por = [(b) => b.nome, (b) => b.tipo, (b) => !!b.limites, (b) => num(b.area_km2), (b) => num(b.ruas), null];
-      linha = (b) => html`<tr><td>${b.nome}</td><td>${b.tipo}</td><td>${b.limites ? 'Sim' : 'Não (só o ponto)'}</td>
+      linha = (b) => html`<tr ...${linhaQueAbre(() => { setAba('ruas'); setBusca(b.nome); setLimite(200); }, 'Ver as ruas deste bairro')}><td>${b.nome}</td><td>${b.tipo}</td><td>${b.limites ? 'Sim' : 'Não (só o ponto)'}</td>
         <td class="num">${b.area_km2 != null ? Number(b.area_km2).toLocaleString('pt-BR') + ' km²' : '—'}</td><td class="num">${b.ruas}</td><td><${Mapa} href=${osm(b.osm_id)} /></td></tr>`;
     } else {
       linhas = dados.ruas.filter((r) => r.rodovia && casa(r.logradouro, r.ref, r.rodovia, r.bairros?.join(' ')));
       cab = ['Rodovia', 'Nome', 'Esfera', 'Tipo', 'Extensão em Indaial', 'Mapa'];
       por = [(r) => r.ref, (r) => r.logradouro, (r) => r.rodovia, (r) => r.tipo, (r) => num(r.extensao_m), null];
-      linha = (r) => html`<tr><td><b>${r.ref || '—'}</b></td><td>${r.logradouro}</td><td>${r.rodovia}</td><td>${r.tipo || '—'}</td><td class="num">${km(r.extensao_m)}</td>
+      linha = (r) => html`<tr ...${linhaQueAbre(() => setAberta(r))}><td><b>${r.ref || '—'}</b></td><td>${r.logradouro}</td><td>${r.rodovia}</td><td>${r.tipo || '—'}</td><td class="num">${km(r.extensao_m)}</td>
         <td><${Mapa} href=${r.osm_ids?.length ? 'https://www.openstreetmap.org/way/' + r.osm_ids[0] : null} /></td></tr>`;
     }
   }
@@ -125,6 +134,7 @@ export function Ruas() {
     ${linhas.length ? html`<div class="scroll" style="max-height:none"><${Ordem} key=${aba} itens=${linhas} por=${por}>${(ord, clicar) => html`<table class="vs-tab vs-ruas"><thead onClick=${clicar}><tr>${cab.map((c) => html`<th>${c}</th>`)}</tr></thead>
       <tbody>${ord.slice(0, limite).map(linha)}</tbody></table>`}<//></div>
       ${linhas.length > limite ? html`<p><button type="button" onClick=${() => setLimite(limite + 500)}>Mostrar mais (${linhas.length - limite} restantes)</button></p>` : ''}` : ''}
+    ${aberta ? html`<${FichaRua} r=${aberta} ceps=${cepsDa(aberta.logradouro)} numeros=${dados.numeros.filter((n) => n.rua === aberta.logradouro)} onFechar=${() => setAberta(null)} />` : ''}
     <p class="note">Dados © colaboradores do OpenStreetMap (licença ODbL). CEPs das ruas: ViaCEP (base pública dos Correios).</p>
   </div>`;
 }

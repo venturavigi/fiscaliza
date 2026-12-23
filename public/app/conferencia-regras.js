@@ -1,21 +1,12 @@
 /* Transparência: contas da "Conferência" (Diário Oficial × portal × PNCP), do "Caminho do dinheiro", dos impostos e das obras. Sem tela, testado em tests/conferencia.test.mjs.
    Uma diferença não quer dizer irregularidade: pode ser aditivo, errata ou erro de leitura. Por isso o app só pede para conferir. */
-import { nomeIgual, chaveTitulo } from './transparencia-regras.js?v=3';
-import { colunaDe } from './anos-regras.js?v=1';
+import { nomeIgual, chaveTitulo, letras } from './transparencia-regras.js?v=4';
+import { colunaDe } from './anos-regras.js?v=2';
 const cent = (v) => Math.round(v * 100) / 100, dias = (a, b) => Math.round((Date.parse(a) - Date.parse(b)) / 864e5);
 
 /* ---------- nomes ---------- */
-/* O portal às vezes publica o nome com as letras trocadas ("CONSTRUÃ‡Ã•ES") e com o CPF do dono no fim. */
-const CP = '€\u0081‚ƒ„…†‡ˆ‰Š‹Œ\u008dŽ\u008f\u0090‘’“”•–—˜™š›œ\u009džŸ', byte = (c) => { const n = c.charCodeAt(0), i = CP.indexOf(c); return i >= 0 ? 128 + i : n < 256 ? n : -1; };
-export function consertar(s) {
-  let t = String(s ?? ''), achou = false;
-  if (/[ÃÂ]/.test(t)) {
-    t = t.replace(/([ÃÂ])([^\x00-\x7f])/g, (m, a, b) => { const x = byte(b); if (x < 128 || x > 191) return m; achou = true; return String.fromCharCode(((a === 'Ã' ? 3 : 2) << 6) | (x & 63)); }).replace(/Ã\?/g, () => { achou = true; return 'Ç'; });
-    if (achou) t = t.replace(/Ã(?=[B-DF-NP-Z])/g, 'Á'); // a letra "Á" perde o segundo pedaço no caminho
-  }
-  if (!/[a-z]/.test(t)) t = t.toUpperCase(); // "INCORPORAçõES"
-  return t.replace(/\s+\d{11}$/, '').trim();
-}
+/* O nome como deve aparecer: sem as letras trocadas do portal e sem o CPF do dono no fim. */
+export const consertar = (s) => letras(s).replace(/\s+\d{11}$/, '').trim();
 export const chaveNome = (s) => nomeIgual(consertar(s).replace(/ - (MATRIZ|FILIAL).*$/i, ''));
 /* O mesmo nome, também quando uma fonte corta ou erra um pedaço dele. */
 export function mesmoNome(a, b) {
@@ -34,7 +25,7 @@ export const SITUACOES = {
   confirmado: ['Confirmado', 'baixo', 'O que deu para comparar é igual nas duas fontes.'],
 };
 export const ESPERA = 30, FOLGA_DATA = 15;
-const numero = (t) => { const m = String(t ?? '').match(/(\d{1,6})\s*\/\s*(\d{4}|\d{2})(?!\d)/); return m ? `${Number(m[1])}/${m[2].slice(-2)}` : ''; };
+export const numero = (t) => { const m = String(t ?? '').match(/(\d{1,6})\s*\/\s*(\d{4}|\d{2})(?!\d)/); return m ? `${Number(m[1])}/${m[2].slice(-2)}` : ''; };
 /* diario: publicações lidas (contratos-regras.js) · portal: linhas da planilha (contratosDaPlanilha) · pncp: contratos do PNCP ou [] · portalEm: o dia em que o portal foi buscado.
    → { itens: [{ situacao, numero, empresa, diario, portal, pncp, comparou: [campo], difere: [{ campo, diario, portal, dif }] }], contas, atas, antes, desde } */
 export function conferirContratos({ diario, portal, pncp = [], hoje, portalEm }) {
@@ -66,7 +57,7 @@ export function conferirContratos({ diario, portal, pncp = [], hoje, portalEm })
 /* ---------- caminho do dinheiro ---------- */
 const MODOS = [['Pregão', /PREGAO/], ['Concorrência', /CONCORRENCIA/], ['Tomada de Preços', /TOMADA/], ['Dispensa', /DISPENSA/], ['Inexigibilidade', /INEXIGIBILIDADE/], ['Chamamento', /CHAMAMENTO|CREDENCIAMENTO/], ['Leilão', /LEILAO/]];
 export const modoDe = (s) => MODOS.find(([, r]) => r.test(nomeIgual(s)))?.[0] || '';
-const orgaoDe = (entidade) => { const k = nomeIgual(entidade); return /SAUDE/.test(k) ? 'Saúde' : /CULTURA/.test(k) ? 'Fundação de Cultura' : /ASSISTENCIA SOCIAL/.test(k) ? 'Assistência Social' : ''; };
+export const orgaoDe = (entidade) => { const k = nomeIgual(entidade); return /SAUDE/.test(k) ? 'Saúde' : /CULTURA/.test(k) ? 'Fundação de Cultura' : /ASSISTENCIA SOCIAL/.test(k) ? 'Assistência Social' : ''; };
 /* As posições das colunas dos empenhos que o banco precisa (transp_caminho). null quando a planilha não tem a licitação. */
 export function colunasDoCaminho(colunas) {
   const c = Object.fromEntries(Object.entries({ entidade: /^entidade/, credor: /^credor/, historico: /^historico|objeto/, licitacao: /^licitacao n/, licitacao_ano: /^licitacao ano/, modalidade: /^licitacao modalidade/, data: /^emissao|^data/, empenhado: /empenhado/, liquidado: /liquidado/, pago: /valor pago|^pago/ }).map(([k, r]) => [k, colunaDe(colunas, r)]));

@@ -3,25 +3,26 @@
    As contas e a leitura do arquivo ficam em transparencia-regras.js; as somas vêm prontas do banco (supabase/transparencia.sql). */
 import { html, useState, useEffect, useRef, S, q, toast, msgErro, dataBR, difDias, hojeISO, comProgresso } from './base.js?v=9';
 import { Ordem, useOrdem } from './ordenar.js?v=1';
-import { TIPOS, FAIXAS, semaforo, reais, mesesDoAno, vencimentos, mesCurto } from './transparencia-regras.js?v=3';
-import { n, administrador, cnpjBR, linhaAbre, abrirOrigem, Quadro, Cartoes, Barras, Legenda, Colunas, Sinal, baixarExcel } from './transparencia-pecas.js?v=6';
-import { Contas, Saude } from './transparencia-contas.js?v=10';
-import { Repasses } from './transparencia-repasses.js?v=8';
-import { Contratos } from './transparencia-contratos.js?v=9';
-import { ServidoresDoPortal } from './transparencia-consultas.js?v=12';
-import { Arquivos } from './transparencia-buscar.js?v=4';
-import { Orcamento, Pessoal, Licitacoes, Precos, SaudeNumero } from './transparencia-diario.js?v=8';
-import { foraDosTotais } from './diario-transp-regras.js?v=4';
+import { TIPOS, FAIXAS, semaforo, reais, mesesDoAno, vencimentos, mesCurto } from './transparencia-regras.js?v=4';
+import { n, administrador, cnpjBR, linhaAbre, abrirOrigem, Quadro, Cartoes, Barras, Legenda, Colunas, Sinal, baixarExcel } from './transparencia-pecas.js?v=7';
+import { Contas, Saude } from './transparencia-contas.js?v=11';
+import { Repasses } from './transparencia-repasses.js?v=9';
+import { Contratos } from './transparencia-contratos.js?v=10';
+import { ServidoresDoPortal } from './transparencia-consultas.js?v=13';
+import { Arquivos } from './transparencia-buscar.js?v=5';
+import { Orcamento, Pessoal, Licitacoes, Precos, SaudeNumero } from './transparencia-diario.js?v=9';
+import { foraDosTotais } from './diario-transp-regras.js?v=5';
 import { IconeBaixar } from './icone-baixar.js?v=1';
-import { veioDoPortal } from './transparencia-favorito.js?v=7';
-import { useBusca, CompararAnos, RecebidoPorEmpresa, PrecosQueMudaram } from './transparencia-anos.js?v=4';
-import { Parcerias, DocumentosPublicos } from './transparencia-listas.js?v=5';
-import { Impostos, Receitas, Programas, Restos, Compras, EmendasDoPortal, Obras } from './transparencia-novas.js?v=4';
-import { Resumo, Conferencia, Caminho } from './transparencia-conferencia.js?v=4';
-import { dadosTratados, VisaoGeral, Entradas, Saidas, Dividas, Empresas, EmpresaPagina } from './transparencia-visao.js?v=3';
-import { resumir, orgaoBonito } from './visao-regras.js?v=1';
-import { VigilanciaSanitaria } from './transparencia-visa.js?v=2';
-import { Origem } from './transparencia-origem.js?v=4';
+import { veioDoPortal } from './transparencia-favorito.js?v=8';
+import { useBusca, CompararAnos, RecebidoPorEmpresa, PrecosQueMudaram } from './transparencia-anos.js?v=5';
+import { Parcerias, DocumentosPublicos } from './transparencia-listas.js?v=6';
+import { Impostos, Receitas, Programas, Restos, Compras, EmendasDoPortal, Obras } from './transparencia-novas.js?v=5';
+import { Resumo, Conferencia, Caminho } from './transparencia-conferencia.js?v=5';
+import { dadosTratados, VisaoGeral, Entradas, Saidas, Dividas, Empresas, EmpresaPagina } from './transparencia-visao.js?v=4';
+import { resumir, orgaoBonito } from './visao-regras.js?v=2';
+import { VigilanciaSanitaria } from './transparencia-visa.js?v=3';
+import { Origem } from './transparencia-origem.js?v=5';
+import { ehDom } from './transparencia-ficha.js?v=1';
 
 /* ---------- A receber ---------- */
 const ORDENS = [['valor', 'Maior valor'], ['atrasado', 'Maior valor vencido'], ['atraso', 'Mais tempo de atraso'], ['notas', 'Mais contas'], ['nome', 'Nome, de A a Z']];
@@ -107,12 +108,14 @@ function Mais({ atual, nome, onIr }) {
 }
 /* Clicar numa linha de tabela que não tem ação própria mostra a linha inteira e a fonte. */
 function linhaClicada(e) {
+  // O endereço de uma publicação do Diário abre o texto dela aqui dentro; o arquivo original fica num botão da janela.
+  const pub = e.target.closest('a[href]'); if (pub && !pub.hasAttribute('data-original') && ehDom(pub.href) && !e.ctrlKey && !e.metaKey && !e.shiftKey) { e.preventDefault(); abrirOrigem({ titulo: 'Diário Oficial dos Municípios', publicacao: pub.href }); return; }
   const td = e.target.closest('td'), tr = td?.parentElement, tab = tr?.closest('table'); if (!tr || !tab?.tHead || tr.hasAttribute('tabindex') || e.target.closest('a,button,input,select,label') || e.target.closest('dialog') !== e.currentTarget.closest('dialog') || String(getSelection())) return;
   const cols = [...tab.tHead.rows[0].cells].map((c) => c.innerText.trim()), vals = [...tr.cells].map((c) => c.title || c.innerText.trim()), a = tr.querySelector('a[href]');
-  abrirOrigem({ quadro: tab.closest('.vs-fato')?.querySelector('h4 .t')?.textContent || '', titulo: vals[0], fontes: [{ nome: 'Esta linha', colunas: [{ t: 'Informação', tipo: 'texto' }, { t: 'Valor', tipo: 'texto' }], linhas: cols.map((c, i) => [c, vals[i]]), links: a ? cols.map((c, i) => (tr.cells[i]?.contains(a) ? a.href : '')) : null }] });
+  abrirOrigem({ quadro: tab.closest('.vs-fato')?.querySelector('h4 .t')?.textContent || '', titulo: vals[0], campos: cols.map((c, i) => [c || 'Detalhe', vals[i], tr.cells[i]?.contains(a) && !ehDom(a.href) ? a.href : null]), publicacao: a && ehDom(a.href) ? a.href : null });
 }
 export function Transparencia() {
-  const [parte, setParte] = useState(veioDoPortal() && administrador() ? 'arquivos' : ''), [entidade, setEntidade] = useState(''), [ano, setAno] = useState(new Date().getFullYear()), [st, setSt] = useState(null), [erro, setErro] = useState(''), [empresa, setEmpresa] = useState(null), [origem, setOrigem] = useState(null), [veioDe, setVeioDe] = useState(''), [m, erroM] = useBusca(dadosTratados);
+  const [parte, setParte] = useState(veioDoPortal() && administrador() ? 'arquivos' : ''), [entidade, setEntidade] = useState(''), [ano, setAno] = useState(new Date().getFullYear()), [st, setSt] = useState(null), [erro, setErro] = useState(''), [empresa, setEmpresa] = useState(null), [pilha, setPilha] = useState([]), [veioDe, setVeioDe] = useState(''), [m, erroM] = useBusca(dadosTratados);
   useEffect(() => {
     let vivo = true;
     const f = async () => {
@@ -125,7 +128,7 @@ export function Transparencia() {
     };
     f(); addEventListener('vs-mudou', f); return () => { vivo = false; removeEventListener('vs-mudou', f); };
   }, [entidade, ano]);
-  useEffect(() => { const f = (e) => setOrigem({ ...e.detail, vez: Date.now() }); addEventListener('vs-tr-origem', f); return () => removeEventListener('vs-tr-origem', f); }, []);
+  useEffect(() => { const f = (e) => setPilha((l) => [...l, { ...e.detail, vez: Date.now() + '-' + l.length }]); addEventListener('vs-tr-origem', f); return () => removeEventListener('vs-tr-origem', f); }, []);
   if (!st) return html`<div class="panel vs-tr">${erro ? html`<p class="red">${erro}</p>` : html`<p class="vs-vazio">Carregando…</p>`}</div>`;
   const vazio = !st.envios.length, atual = parte || 'visao', aba = ABAS.some(([id]) => id === atual), [, nomeParte, , titulo, fonte] = PARTES.find(([id]) => id === atual);
   const aoTopo = () => { const el = document.querySelector('.vs-tr'); if (el && el.getBoundingClientRect().top < 0) el.scrollIntoView({ block: 'start' }); }, irPara = (id) => { setEmpresa(null); setParte(id); aoTopo(); };
@@ -160,6 +163,6 @@ export function Transparencia() {
       ${velho > 15 && (atual === 'receber' || atual === 'dividas') ? html`<p class="vs-emp-novo">A fila de fornecedores é de ${n(velho)} dias atrás. Uma conta que aparece vencida pode já ter sido paga.</p>` : ''}
       ${doPortal && faltam.length ? html`<p class="vs-emp-novo"><b>Total parcial.</b> Não entram na soma: ${faltam.join('; ')}.</p>` : ''}
       <div key=${atual}>${TELAS[atual]()}</div>`}
-    ${origem ? html`<${Origem} key=${origem.vez} o=${origem} parte=${empresa ? 'Empresas' : nomeParte} onFechar=${() => setOrigem(null)} onEmpresa=${(e) => { setOrigem(null); abrir({ ...e, chave: e.chave || e.credor }); }} />` : ''}
+    ${pilha.length ? html`<${Origem} key=${pilha.at(-1).vez} o=${pilha.at(-1)} parte=${empresa ? 'Empresas' : nomeParte} onFechar=${() => setPilha([])} onVoltar=${pilha.length > 1 ? () => setPilha(pilha.slice(0, -1)) : null} onEmpresa=${(e) => { setPilha([]); abrir({ ...e, chave: e.chave || e.credor }); }} />` : ''}
   </div>`;
 }

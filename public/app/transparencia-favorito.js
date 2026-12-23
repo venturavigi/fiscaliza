@@ -2,11 +2,11 @@
    a pessoa marca a verificação contra robôs e os arquivos chegam aqui por postMessage. Nada é salvo sem o clique em "Salvar". */
 import { html, useState, useEffect, useRef, toast, msgErro, quandoBR, Janela, comProgresso } from './base.js?v=9';
 import { Ordem } from './ordenar.js?v=1';
-import { TIPOS, CATEGORIAS, lerTabela, interpretar, reais } from './transparencia-regras.js?v=3';
-import { PORTAL, consulta, lerConsulta, reconhecer } from './consultas-regras.js?v=6';
-import { envioRepetido } from './diario-transp-regras.js?v=4';
-import { gravarEnvio, gravarTabela, chaveEnvio, chaveTabela } from './transparencia-gravar.js?v=2';
-import { n, mb, marcaDe } from './transparencia-pecas.js?v=6';
+import { TIPOS, CATEGORIAS, lerTabela, interpretar, reais } from './transparencia-regras.js?v=4';
+import { PORTAL, consulta, lerConsulta, reconhecer } from './consultas-regras.js?v=7';
+import { envioRepetido } from './diario-transp-regras.js?v=5';
+import { gravarEnvio, gravarTabela, chaveEnvio, chaveTabela } from './transparencia-gravar.js?v=3';
+import { n, mb, marcaDe } from './transparencia-pecas.js?v=7';
 
 const DO_PORTAL = /^https:\/\/([a-z0-9-]+\.)*atende\.net$/;
 export const veioDoPortal = () => !!window.opener && window.name === 'fiscaliza_transparencia';

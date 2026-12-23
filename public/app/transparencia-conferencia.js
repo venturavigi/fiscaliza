@@ -1,30 +1,31 @@
 /* Aba Transparência: "Resumo", "Conferência" (Diário Oficial × portal × PNCP) e "Caminho do dinheiro" (licitação → contrato → empenho → pagamento).
    As contas estão em conferencia-regras.js. Diferença não quer dizer irregularidade: a tela só pede para conferir. */
 import { html, useState, useEffect, S, q, dataBR, hojeISO, difDias } from './base.js?v=9';
-import { reais, curto, mesCurto, nomeIgual } from './transparencia-regras.js?v=3';
-import { colunaDe, variacao, pctBR } from './anos-regras.js?v=1';
-import { repetidas, contratosDaPlanilha, licitacoes, FASES } from './diario-transp-regras.js?v=4';
-import { conferirContratos, SITUACOES, caminhos, colunasDoCaminho, lerLinhas, somar } from './conferencia-regras.js?v=1';
-import { n, Quadro, Cartoes, Barras, Colunas, Legenda, linhaAbre, fonteLista, abrirOrigem } from './transparencia-pecas.js?v=6';
-import { tabelasDe, useBusca, agrupar } from './transparencia-anos.js?v=4';
-import { comLinhas } from './transparencia-listas.js?v=5';
-import { linhasDaTabela, publicacoesDoDiario, buscarPncp } from './transparencia-contratos.js?v=9';
-import { doDiario } from './transparencia-diario.js?v=8';
-import { impostos, porMes, lerObras, fonteLinhas, pelaMetade, Lista, Espera, empresaDe, CRP } from './transparencia-novas.js?v=4';
-import { consulta } from './consultas-regras.js?v=6';
+import { reais, curto, mesCurto, nomeIgual } from './transparencia-regras.js?v=4';
+import { colunaDe, variacao, pctBR } from './anos-regras.js?v=2';
+import { repetidas, contratosDaPlanilha, licitacoes, FASES } from './diario-transp-regras.js?v=5';
+import { conferirContratos, SITUACOES, caminhos, colunasDoCaminho, lerLinhas, somar } from './conferencia-regras.js?v=2';
+import { n, Quadro, Cartoes, Barras, Colunas, Legenda, linhaAbre, fonteLista, abrirOrigem } from './transparencia-pecas.js?v=7';
+import { tabelasDe, useBusca, agrupar } from './transparencia-anos.js?v=5';
+import { comLinhas } from './transparencia-listas.js?v=6';
+import { linhasDaTabela, publicacoesDoDiario, buscarPncp } from './transparencia-contratos.js?v=10';
+import { doDiario } from './transparencia-diario.js?v=9';
+import { impostos, porMes, lerObras, fonteLinhas, pelaMetade, Lista, Espera, empresaDe, CRP } from './transparencia-novas.js?v=5';
+import { consulta } from './consultas-regras.js?v=7';
 
-const VER = ['Nº', 'Data', 'Empresa', 'Objeto', 'Valor'], dom = (l) => fonteLista('Diário Oficial dos Municípios', [{ t: 'Data', tipo: 'data' }, { t: 'Publicação', tipo: 'texto' }, { t: 'Empresa', tipo: 'texto' }, { t: 'Objeto', tipo: 'texto' }, { t: 'Valor', tipo: 'dinheiro' }], l.map((x) => [x.data, x.titulo, x.empresa, x.objeto, x.valor]), { links: l.map((x) => x.original), nota: 'Extratos publicados, como o app leu. O extrato de contrato quase nunca traz o valor.' });
-const doPortal = (l) => fonteLista('Contratos e aditivos do portal', [{ t: VER[0], tipo: 'texto' }, { t: 'Aditivo', tipo: 'texto' }, { t: 'Início', tipo: 'data' }, { t: 'Fim', tipo: 'data' }, { t: VER[2], tipo: 'texto' }, { t: VER[3], tipo: 'texto' }, { t: VER[4], tipo: 'dinheiro' }], l.map((x) => [x.numero, x.mudou || (x.adit ? 'Aditivo' : ''), x.semData ? null : x.data, x.fim, x.empresa, x.objeto, x.valor]), { nota: 'Portal da Transparência de Indaial.', link: consulta('contratos-e-seus-aditivos').link });
+const VER = ['Nº', 'Data', 'Empresa', 'Objeto', 'Valor'];
+export const dom = (l) => fonteLista('Diário Oficial dos Municípios', [{ t: 'Data', tipo: 'data' }, { t: 'Publicação', tipo: 'texto' }, { t: 'Empresa', tipo: 'texto' }, { t: 'Objeto', tipo: 'texto' }, { t: 'Valor', tipo: 'dinheiro' }], l.map((x) => [x.data, x.titulo, x.empresa, x.objeto, x.valor]), { links: l.map((x) => x.original), cada: (i) => ({ contrato: l[i] }), nota: 'Extratos publicados, como o app leu. O extrato de contrato quase nunca traz o valor.' });
+export const doPortal = (l) => fonteLista('Contratos e aditivos do portal', [{ t: VER[0], tipo: 'texto' }, { t: 'Aditivo', tipo: 'texto' }, { t: 'Início', tipo: 'data' }, { t: 'Fim', tipo: 'data' }, { t: VER[2], tipo: 'texto' }, { t: VER[3], tipo: 'texto' }, { t: VER[4], tipo: 'dinheiro' }], l.map((x) => [x.numero, x.mudou || (x.adit ? 'Aditivo' : ''), x.semData ? null : x.data, x.fim, x.empresa, x.objeto, x.valor]), { cada: (i) => ({ contrato: l[i] }), nota: 'Portal da Transparência de Indaial.', link: consulta('contratos-e-seus-aditivos').link });
 const noPncp = (x) => fonteLista('PNCP', [{ t: 'Número', tipo: 'texto' }, { t: 'Empresa', tipo: 'texto' }, { t: 'Início', tipo: 'data' }, { t: 'Fim', tipo: 'data' }, { t: 'Objeto', tipo: 'texto' }, { t: 'Valor', tipo: 'dinheiro' }], [[x.numero, x.empresa, x.inicio, x.fim, x.objeto, x.valor]], { links: [x.link], nota: 'Portal Nacional de Contratações Públicas.' });
 
 /* ---------- a busca, dividida entre as três telas ---------- */
 let guardado = null, caminho = null; addEventListener('vs-mudou', () => { guardado = null; caminho = null; });
-const contratosDoPortal = async () => { const ts = await tabelasDe(['contratos-e-seus-aditivos']); return { ts, l: (await Promise.all(ts.map(async (t) => contratosDaPlanilha({ ...t, linhas: await linhasDaTabela(t.id) })))).flat() }; };
+export const contratosDoPortal = async () => { const ts = await tabelasDe(['contratos-e-seus-aditivos']); return { ts, l: (await Promise.all(ts.map(async (t) => contratosDaPlanilha({ ...t, linhas: await linhasDaTabela(t.id) })))).flat() }; };
 const conferencia = () => (guardado ||= (async () => {
   const [diario, { ts, l: portal }] = await Promise.all([publicacoesDoDiario(), contratosDoPortal()]), hoje = hojeISO(), portalEm = String(ts[0]?.criado_em || '').slice(0, 10), base = { diario, portal, ts, hoje, portalEm };
   return { ...base, r: conferirContratos(base) };
 })().catch((e) => { guardado = null; throw e; }));
-const todosCaminhos = () => (caminho ||= (async () => {
+export const todosCaminhos = () => (caminho ||= (async () => {
   const [d, { l: contratos }, ts] = await Promise.all([doDiario(), contratosDoPortal(), tabelasDe(['empenho-emitido'])]), grupos = [], sem = [];
   await Promise.all(ts.map(async (t) => { const c = colunasDoCaminho(t.colunas); if (!c) { sem.push(t.ano); return; } grupos.push(...((await q(S.sb.rpc('transp_caminho', { p_tabela: t.id, p_c: c }))) || [])); }));
   return { l: caminhos({ licitacoes: licitacoes(d.licitacoes, hojeISO()), grupos, contratos }), anos: ts.map((t) => t.ano), sem, situacao: d.situacao };
@@ -52,7 +53,7 @@ export function Conferencia() {
 
 /* ---------- Caminho do dinheiro ---------- */
 const verEmpenhos = (c, e, anos) => anos.map((a) => ({ consulta: 'empenho-emitido', ano: a, somar: /empenhado/, filtros: [...(e ? [{ r: /^credor/, nome: [...new Set(e.credores.map(nomeIgual))] }] : []), ...(c.num ? [{ r: /^licitacao n/, v: [String(c.num.split('/')[0])] }, { r: /^licitacao ano/, v: ['20' + c.num.split('/')[1]] }] : [])] }));
-const passosDa = (c) => c.licitacao && fonteLista('Licitação no Diário Oficial', [{ t: 'Data', tipo: 'data' }, { t: 'Etapa', tipo: 'texto' }, { t: 'Publicação', tipo: 'texto' }, { t: 'Valor', tipo: 'dinheiro' }], c.licitacao.passos.map((p) => [p.d, FASES[p.fase], p.titulo, p.v ?? null]), { links: c.licitacao.passos.map((p) => p.u) });
+export const passosDa = (c) => c.licitacao && fonteLista('Licitação no Diário Oficial', [{ t: 'Data', tipo: 'data' }, { t: 'Etapa', tipo: 'texto' }, { t: 'Publicação', tipo: 'texto' }, { t: 'Valor', tipo: 'dinheiro' }], c.licitacao.passos.map((p) => [p.d, FASES[p.fase], p.titulo, p.v ?? null]), { links: c.licitacao.passos.map((p) => p.u) });
 const verEmpresa = (c, e, anos) => ({ titulo: e.nome, valor: `Pago ${reais(e.pago)}`, dica: `${c.titulo}${e.limite ? `\nCombinado: ${reais(e.limite)}, pelo valor da ${e.dePara === 'contrato' ? 'planilha de contratos' : 'licitação'}` : ''}${e.passou ? `\nPago a mais: ${reais(e.passou)}` : ''}`, nota: e.aditivos.length ? `Este contrato tem ${n(e.aditivos.length)} aditivo(s) ou apostila(s) no portal: eles podem explicar a diferença.` : '', empresa: empresaDe(e.nome), fontes: [passosDa(c), (e.contratos.length || e.aditivos.length) && doPortal([...e.contratos, ...e.aditivos]), ...(e.credores.length ? verEmpenhos(c, e, anos) : [])] });
 const ETAPAS = [['homologado', 'Licitação'], ['contratado', 'Contratos'], ['empenhado', 'Empenhado'], ['liquidado', 'Entregue'], ['pago', 'Pago']];
 export function Caminho() {

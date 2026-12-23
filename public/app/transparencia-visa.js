@@ -1,17 +1,17 @@
 /* Aba Transparência: "Vigilância Sanitária". O que entrou, o orçamento, os salários, as compras, o que falta pagar e até onde dá para seguir o dinheiro.
    Contas em visa-regras.js; as compras vêm de transp_vigilancia (supabase/transparencia-busca-vigilancia.sql). */
 import { html, useState, S, q, dataBR, hojeISO } from './base.js?v=9';
-import { reais, curto, mesCurto, nomeIgual } from './transparencia-regras.js?v=3';
-import { colunaDe } from './anos-regras.js?v=1';
+import { reais, curto, mesCurto, nomeIgual } from './transparencia-regras.js?v=4';
+import { colunaDe } from './anos-regras.js?v=2';
 import { ateMes } from './siconfi-regras.js?v=2';
 import { enderecoMSC } from './repasses-regras.js?v=1';
-import { entradas, orcamento, compras, resumirVisa, ehTaxa, FONTES } from './visa-regras.js?v=1';
-import { juntar } from './conferencia-regras.js?v=1';
-import { n, Quadro, Cartoes, Barras, Colunas, Legenda, fonteLista } from './transparencia-pecas.js?v=6';
-import { tabelasDe, useBusca } from './transparencia-anos.js?v=4';
-import { comLinhas, Falta } from './transparencia-listas.js?v=5';
-import { pedir, useSiconfi, contasDoMunicipio } from './transparencia-contas.js?v=10';
-import { Lista, Ano, Espera, fonteLinhas, empresaDe, porMes } from './transparencia-novas.js?v=4';
+import { entradas, orcamento, compras, resumirVisa, ehTaxa, FONTES } from './visa-regras.js?v=2';
+import { juntar } from './conferencia-regras.js?v=2';
+import { n, Quadro, Cartoes, Barras, Colunas, Legenda, fonteLista } from './transparencia-pecas.js?v=7';
+import { tabelasDe, useBusca } from './transparencia-anos.js?v=5';
+import { comLinhas, Falta } from './transparencia-listas.js?v=6';
+import { pedir, useSiconfi, contasDoMunicipio } from './transparencia-contas.js?v=11';
+import { Lista, Ano, Espera, fonteLinhas, empresaDe, porMes } from './transparencia-novas.js?v=5';
 
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'], pc = (a, b) => (b > 0 ? Math.round((a / b) * 100) + '%' : '-');
 async function dados() {
