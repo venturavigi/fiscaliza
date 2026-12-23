@@ -92,7 +92,8 @@ export const PECAS = [
   { id: 'doe', grupo: 'servidor', nome: 'Diário do Estado', curto: 'Atos de Santa Catarina', oque: 'As publicações do Diário Oficial de SC.', para: 'O que já foi guardado continua na aba; faltam só as publicações novas.', manual: 'diario' },
   { id: 'inmet', grupo: 'servidor', nome: 'INMET', curto: 'Alertas do tempo', oque: 'Os avisos de tempo severo para Indaial, no alto dos informes.', para: 'Só os alertas deixam de aparecer.' },
   { id: 'tempo', grupo: 'direto', nome: 'Open-Meteo', curto: 'Previsão do tempo', oque: 'A previsão do quadro "Hoje", na Visão Geral.', para: 'Só o quadro do tempo some.', manual: 'tempo' },
-  { id: 'siconfi', grupo: 'direto', nome: 'Siconfi (Tesouro)', curto: 'Contas do município', oque: 'A receita e a despesa de Indaial, na aba Transparência.', para: 'Só as contas do município deixam de atualizar.' },
+  { id: 'siconfi', grupo: 'direto', nome: 'Siconfi (Tesouro)', curto: 'Contas e repasses', oque: 'A receita, a despesa e os repasses da União e do Estado para Indaial, na aba Transparência.', para: 'Só as contas do município e os repasses deixam de atualizar.' },
+  { id: 'transferegov', grupo: 'direto', nome: 'TransfereGov', curto: 'Emendas e convênios', oque: 'As emendas, os convênios e os programas federais para Indaial, na aba Transparência, em Repasses.', para: 'Só a lista de emendas deixa de atualizar.' },
   { id: 'pncp', grupo: 'direto', nome: 'PNCP', curto: 'Contratos e licitações', oque: 'O valor e o vencimento dos contratos da Prefeitura e as licitações abertas, na aba Transparência.', para: 'Os contratos do Diário Oficial continuam aparecendo.' },
   { id: 'osm', grupo: 'direto', nome: 'OpenStreetMap', curto: 'Ruas e bairros', oque: 'As ruas, os números e os bairros de Indaial. Só o Administrador busca, na aba Ruas.', para: 'As ruas já guardadas continuam valendo.' },
   { id: 'viacep', grupo: 'direto', nome: 'ViaCEP', curto: 'CEPs das ruas', oque: 'O CEP de cada rua. Só o Administrador busca, na aba Ruas.', para: 'Os CEPs já guardados continuam valendo.' },
@@ -104,7 +105,7 @@ export const LIGACOES = [
   ['app', 'login', 'usuário e senha'], ['app', 'banco', 'lê e grava os dados'], ['app', 'arquivos', 'envia e abre arquivos'], ['app', 'funcao', 'pede contas, buscas e backup'],
   ['relogio', 'funcao', 'manda buscar os Diários'], ['relogio', 'banco', 'posta avisos e faz a limpeza'], ['funcao', 'banco', 'guarda o que buscou'],
   ['dom', 'funcao', 'publicações de Indaial'], ['doe', 'funcao', 'publicações do Estado'], ['inmet', 'funcao', 'alertas do tempo'],
-  ['tempo', 'app', 'previsão do tempo'], ['siconfi', 'app', 'receita e despesa'], ['pncp', 'app', 'contratos e licitações'], ['osm', 'app', 'ruas e bairros'], ['viacep', 'app', 'CEPs'],
+  ['tempo', 'app', 'previsão do tempo'], ['siconfi', 'app', 'receita, despesa e repasses'], ['transferegov', 'app', 'emendas e convênios'], ['pncp', 'app', 'contratos e licitações'], ['osm', 'app', 'ruas e bairros'], ['viacep', 'app', 'CEPs'],
   ['prefeitura', 'app', 'PDFs enviados à mão'], ['app', 'backup', 'grava a cópia'],
 ];
 export function vizinhas(id) {
@@ -114,6 +115,8 @@ export function vizinhas(id) {
 }
 
 /* Horário de Brasília. "tarefa" é o nome no banco (cron.schedule nos arquivos de supabase/). */
+/* Para pôr as tarefas em ordem. As que rodam o dia todo ("A cada 5 min") não têm hora e ficam em primeiro. */
+export const minutos = (h) => { const m = h.match(/^(\d+)h(\d*)/); return m ? m[1] * 60 + Number(m[2]) : -1; };
 export const TAREFAS = [
   { hora: '0h05', texto: 'Informes de aniversário', tarefa: 'aniversarios-madrugada' },
   { hora: '0h10', texto: 'Aviso de feriado', tarefa: 'feriado-madrugada' },

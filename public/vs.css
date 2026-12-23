@@ -1180,3 +1180,9 @@ a.vs-btn.vs-btn-forte{background:var(--btn-accent);border-color:var(--btn-accent
 .vs-tr .vs-ruas-busca input[type=checkbox]{flex:none;width:auto;min-width:0}.vs-tr td .link-btn{text-align:left;padding-left:0}.vs-tr .vs-fato+.vs-tr-cartoes{margin-top:12px}.vs-tr .vs-ruas-busca select{max-width:100%}
 @media (max-width:700px){.vs-tr-precos td:first-child{min-width:150px}.vs-tr-larga{overflow-x:auto}.vs-tr-larga .vs-tr-colunas{min-width:640px}}
 .vs-tr-opcionais>summary{cursor:pointer;padding:12px 4px;font-weight:650}.vs-tr-opcionais>.vs-fato{margin-bottom:12px}
+/* Repasses: a lista de emendas; no celular cada linha vira um cartão. */
+.vs-tr-emendas td:nth-child(3){min-width:220px}.vs-tr-emendas td:last-child small{white-space:nowrap}
+@media (max-width:700px){.vs-tr-colunas.muitas{overflow-x:auto}.vs-tr-colunas.muitas>div{flex:0 0 46px}.vs-tr .vs-ruas-busca label select{max-width:100%;min-width:0}.vs-tr .vs-ruas-busca label{max-width:100%;flex-wrap:wrap}
+  .vs-tr-emendas thead{display:none}.vs-tr-emendas,.vs-tr-emendas tbody{display:block}
+  .vs-tr-emendas tbody tr{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:3px 10px;padding:10px 4px;border-top:1px solid var(--line)}.vs .vs-tr-emendas.vs-tab tbody tr td{padding:0;border:0;background:none}
+  .vs-tr-emendas td:nth-child(2){font-weight:600}.vs-tr-emendas td:nth-child(5){grid-column:3;grid-row:1}.vs-tr-emendas td:is(:nth-child(3),:nth-child(4),:last-child){grid-column:1/-1}.vs-tr-emendas td:nth-child(4){color:var(--muted);font-size:13px}.vs-tr-emendas td:nth-child(6){display:none}}

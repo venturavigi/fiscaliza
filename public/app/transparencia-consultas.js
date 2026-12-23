@@ -2,12 +2,12 @@
    de cada uma. Leitura e guia em consultas-regras.js; banco em supabase/transparencia-consultas.sql. */
 import { html, useState, useEffect, useMemo, S, q, tentar, confirmar, toast, msgErro, quandoBR, dataBR, hojeISO, Janela, Campo, comProgresso } from './base.js?v=9';
 import { reais, curto, nomeIgual } from './transparencia-regras.js?v=1';
-import { PORTAL, GUIA, consulta, lerConsulta, sugerirGrafico, agrupar, reconhecer, temPessoas, filtroDoArquivo } from './consultas-regras.js?v=2';
+import { PORTAL, GUIA, consulta, lerConsulta, sugerirGrafico, agrupar, reconhecer, temPessoas, filtroDoArquivo } from './consultas-regras.js?v=3';
 import { conferirDocumentos, envioRepetido } from './diario-transp-regras.js?v=1';
-import { doDiario } from './transparencia-diario.js?v=1';
-import { contasDoMunicipio } from './transparencia-contas.js?v=2';
-import { linhasDaTabela } from './transparencia-contratos.js?v=2';
-import { n, administrador, marcaDe, Quadro, Cartoes, Barras, baixarExcel } from './transparencia-pecas.js?v=2';
+import { doDiario } from './transparencia-diario.js?v=2';
+import { contasDoMunicipio } from './transparencia-contas.js?v=3';
+import { linhasDaTabela } from './transparencia-contratos.js?v=3';
+import { n, administrador, marcaDe, Quadro, Cartoes, Barras, baixarExcel } from './transparencia-pecas.js?v=3';
 import { IconeBaixar } from './icone-baixar.js?v=1';
 
 const ENTIDADES = ['MUNICIPIO DE INDAIAL', 'FUNDO MUNICIPAL DE SAUDE'];
@@ -61,7 +61,7 @@ export function Documentos({ envios, tabelas, onEnviar }) {
   return html`<${Quadro} largo titulo="Arquivos para enviar">
       <div class="vs-fato-medidor"><b>${n(d.tem)}</b> <span>de ${n(d.total)} em dia. ${pendentes ? `${pendentes === 1 ? 'Falta 1 arquivo' : `Faltam ${n(pendentes)} arquivos`}.` : 'Nada para enviar agora.'}</span><span class="trilho"><i style=${`width:${(d.tem / d.total) * 100}%`}></i></span></div>
       <ul class="vs-tr-docs">${d.arquivos.map((x) => html`<li><${Selo} s=${x.situacao} em=${x.em} /><div><b>${x.nome}</b>${x.em ? html` <small class="muted">enviado ${quandoBR(x.em)}</small>` : ''}<p class="note">${x.para}</p>${x.situacao === 'tem' ? '' : html`<span class="acoes"><a href=${PORTAL + x.slug} target="_blank" rel="noopener noreferrer">Abrir no portal</a>${adm ? html`<button type="button" class="link-btn" onClick=${() => onEnviar(x.categoria ? '' : x.slug)}>Enviar arquivo</button>` : ''}</span>`}</div></li>`)}</ul><//>
-    <${Quadro} largo titulo="O app busca sozinho" nota="Não precisa enviar nada: contas do município, Saúde, orçamento, pessoal, licitações, preços e a lista de contratos."><ul class="vs-tr-docs">
+    <${Quadro} largo titulo="O app busca sozinho" nota="Não precisa enviar nada: contas do município, repasses da União e do Estado, emendas federais, Saúde, orçamento, pessoal, licitações, preços e a lista de contratos."><ul class="vs-tr-docs">
         ${linha('Contas do município (Tesouro Nacional)', auto.contas === undefined ? null : !!auto.contas, r ? `Até o ${r.bimestre}º bimestre de ${r.ano}, o relatório mais novo. ${auto.contas.anos.length} anos.` : auto.contas === false ? 'O site do Tesouro não respondeu agora.' : '')}
         ${linha('Diário Oficial dos Municípios', auto.diario === undefined ? null : !!s && s.dias >= 360 && !espera && !semTexto, s ? `${s.desde ? `De ${dataBR(s.desde)} a ${dataBR(s.ate)}, ${n(s.dias)} de 365 dias.` : 'Nenhum dia guardado ainda.'} ${s.tipos.map((t) => `${t.nome}: ${n(t.n)}`).join(', ')}.${espera ? ` ${n(espera)} ainda não lida(s).` : ''}${semTexto ? ` ${n(semTexto)} sem texto: o arquivo não abriu.` : ''}` : auto.diario === false ? 'Não deu para ler agora.' : '')}</ul><//>`;
 }

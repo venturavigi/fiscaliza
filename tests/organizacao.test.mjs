@@ -53,3 +53,7 @@ test('tarefas automáticas: as mesmas que os arquivos de supabase/ agendam, no h
   assert.deepEqual(TAREFAS.map((t) => t.tarefa).sort(), Object.keys(cron).sort());
   for (const t of TAREFAS) { const [min, hora] = cron[t.tarefa]; if (/^\d+$/.test(hora)) assert.equal(t.hora, `${(Number(hora) + 21) % 24}h${min === '0' ? '' : min.padStart(2, '0')}`, t.tarefa); }
 });
+test('toda tarefa pode ser posta em ordem de horário, também a que roda o dia todo', async () => {
+  const { minutos, TAREFAS } = await import('../public/app/organizacao-regras.js');
+  assert.deepEqual(['0h05', '6h', '22h às 6h', 'A cada 5 min'].map(minutos), [5, 360, 1320, -1]); assert.ok(TAREFAS.every((t) => Number.isFinite(minutos(t.hora))));
+});

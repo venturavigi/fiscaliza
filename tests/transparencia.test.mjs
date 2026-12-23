@@ -186,3 +186,38 @@ test('PNCP: o repasse só aceita consultas de Indaial', async () => {
     globalThis.fetch = async () => { throw new Error('caiu'); }; assert.equal((await pedir('contratos?cnpjOrgao=83102798000100')).status, 502);
   } finally { globalThis.fetch = antes; }
 });
+
+/* ---------- Repasses (Siconfi e TransfereGov), com números inventados ---------- */
+const { resumirMSC, soma: somaR, mesesDosRepasses, tresMeses, arrumarEmendas, aChegar, porAutor } = await import('../public/app/repasses-regras.js');
+test('repasses: quem mandou, líquido do Fundeb, emendas e o gasto da Vigilância por fonte', () => {
+  const rec = (cod, v, conta = '621200000', extra = {}) => ({ conta_contabil: conta, natureza_receita: cod, valor: v, natureza_conta: conta === '621200000' ? 'C' : 'D', ...extra }), gasto = (sub, conta, fonte, v) => ({ conta_contabil: conta, natureza_receita: null, subfuncao: sub, fonte_recursos: fonte, valor: v, natureza_conta: 'C' });
+  const l = [rec('17115111', 1000), rec('17115111', 200, '621310100'), rec('17135031', 50), rec('17115401', 7), rec('17215001', 800), rec('17215001', 160, '621310100'), rec('17515001', 500), rec('24195101', 90, '621200000', { complemento_fonte: '3110' }), rec('11130311', 300), rec('21120101', 40), rec('79220101', 5), { conta_contabil: '621100000', natureza_receita: '17115111', valor: 9999, natureza_conta: 'D' },
+    gasto('304', '622130400', '1500', 60), gasto('304', '622130300', '2600', 20), gasto('304', '622110000', '1500', 999), gasto('301', '622130400', '1500', 999)];
+  const r = resumirMSC(2026, 11, l), v = (k, n) => r[k].find((x) => x.nome === n)?.v;
+  assert.equal(v('uniao', 'FPM'), 800); assert.equal(v('uniao', 'SUS: Vigilância em Saúde'), 50); assert.equal(v('estado', 'ICMS'), 640); assert.equal(v('estado', 'CIDE (combustíveis)'), 7); assert.equal(somaR(r.fundeb), 500); assert.equal(r.fundebRetido, 360);
+  assert.deepEqual([r.proprio, r.emprestimos, r.entreOrgaos], [300, 40, 5]); assert.deepEqual(r.emendas, [{ nome: 'Emendas de deputados federais e senadores', v: 90 }]); assert.deepEqual(r.gasto, { 304: { municipio: 60, uniao: 20 } });
+  assert.equal(resumirMSC(2024, 12, [rec('17115401', 7)]).uniao[0].v, 7); assert.equal(resumirMSC(2026, 12, []), null);
+});
+test('repasses: mês a mês e a queda dos 3 meses mais novos', () => {
+  const a = (ano, v) => ({ ano, bimestre: 5, linhas: Array.from({ length: 12 }, (_, k) => ({ cod_conta: 'RREO3CotaParteDoICMS', coluna: k ? `<MR-${k}>` : '<MR>', valor: v })) }), m = mesesDosRepasses([a(2026, 90), a(2025, 100)]);
+  assert.equal(Object.keys(m).length, 24); assert.equal(m['2026-10'].ICMS, 90); assert.equal(m['2025-11'].ICMS, 90); assert.equal(m['2025-10'].ICMS, 100);
+  assert.deepEqual(tresMeses(m), [{ nome: 'ICMS', quem: 'Estado', v: 270, antes: 300, pc: -10 }]); assert.deepEqual(tresMeses(mesesDosRepasses([a(2026, 90)])), []);
+});
+test('emendas: situação, o que ainda pode chegar e o mesmo autor escrito de dois jeitos', () => {
+  const b = { tipo: 'especial', quem: 'Município', situacao: 'CIENTE', ano: 2026, para: 'X' }, l = arrumarEmendas([{ ...b, id: 1, autor: 'Fulano de Tal', v: 100 }, { ...b, id: 2, autor: 'Beltrana', v: 50 }, { ...b, id: 3, autor: 'Beltrana', v: 70, situacao: 'Impedido por Rejeição' }, { ...b, tipo: 'saude', id: '9-1', autor: 'FULANO DE TAL', quem: 'Fundo Municipal de Saúde', v: 30, pagos: [{ em: '2026-05-02', v: 30 }] },
+    { ...b, tipo: 'convenio', id: 5, autor: 'COM. ESPORTE', ano: 2025, v: 200, recebido: 80, situacao: 'Em execução', fim: '2027-01-01' }, { ...b, tipo: 'convenio', id: 6, autor: '', ano: 2012, v: 250, recebido: 200, situacao: 'Prestação de Contas Aprovada', fim: '2016-01-01' }, { ...b, tipo: 'convenio', id: 7, autor: 'Beltrana', quem: 'ASSOCIACAO HOSPITAL', v: 10, recebido: 10, situacao: 'Em execução' }, { ...b, tipo: 'programa', id: 8, autor: '', orgao: 'Ministério da Cultura', v: 5, recebido: null, situacao: 'AUTORIZADO' }], { 1: [{ em: '2026-05-10', v: 60 }, { em: '2026-06-10', v: 40 }], 2: [] }, '2026-12-22');
+  const x = (id) => l.find((y) => y.id === id); assert.deepEqual(['especial1', 'especial2', 'especial3', 'saude9-1', 'convenio5', 'convenio6', 'convenio7', 'programa8'].map((i) => x(i).estado), ['recebido', 'espera', 'impedida', 'recebido', 'parte', 'encerrado', 'recebido', 'previsto']);
+  assert.deepEqual(l.map(aChegar).filter(Boolean).sort((p, q) => p - q), [50, 120]); assert.equal(x('especial1').quando, '2026-06-10'); assert.equal(x('convenio7').daqui, false); assert.equal(x('saude9-1').daqui, true); assert.equal(x('convenio5').autor, 'Comissão Esporte');
+  assert.deepEqual(porAutor(l.filter((y) => y.daqui)).map((y) => [y.chave, y.v, y.n]), [['fulano de tal', 130, 2], ['comissao esporte', 80, 1]]);
+});
+test('TransfereGov: só Indaial, só os campos da tela, e cada pagamento na emenda certa', async () => {
+  const { onRequestGet } = await import('../functions/transferegov/[[caminho]].js'), pedir = async (c, site = 'same-origin') => { const r = await onRequestGet({ request: new Request('https://x/t', { headers: { 'sec-fetch-site': site } }), params: { caminho: c } }); return { s: r.status, j: await r.json() }; }, antes = globalThis.fetch, urls = [];
+  const dados = { 'parcerias/proposta': [{ id_proposta: 1, cd_ibge_recebedor: 4207502, nm_ente_recebedor: 'FUNDO MUNICIPAL DE SAUDE DE INDAIAL', ds_objeto: 'EQUIPAMENTO', situacao_proposta: 'Aprovada', dt_proposta: '2026-04-14', ed_cep: '1' }, { id_proposta: 2, cd_ibge_recebedor: 1, dt_proposta: '2026-01-01' }], 'parcerias/distribuicao-recurso-proposta': [{ id_proposta: 1, nr_emenda_proposta: '2026.9055.0013', nm_parlamentar_proposta: 'A', valor_emenda: 100 }, { id_proposta: 1, nr_emenda_proposta: '2026.4209.0002', nm_parlamentar_proposta: 'B', valor_emenda: 90 }, { id_proposta: 77, nr_emenda_proposta: '2026.1.1', valor_emenda: 5 }],
+    'parcerias/parceria': [{ id_proposta: 1, id_parceria: 5 }], 'parcerias/documento-habil': [{ id_parceria: 5, id_documento_habil: 8, tx_observacao: 'EMENDA: (90550013) A' }, { id_parceria: 5, id_documento_habil: 9, tx_observacao: 'EMENDA: (42090002) B' }], 'parcerias/ordem-pagamento': [{ id_documento_habil: 8, in_situacao_op: 'Paga', vl_ordem_pagamento: 100, dt_emissao_ordem_bancaria: '2026-12-09T00:00:00' }, { id_documento_habil: 999, in_situacao_op: 'Paga', vl_ordem_pagamento: 7 }] };
+  globalThis.fetch = async (u) => { urls.push(u); return new Response(JSON.stringify({ data: dados[u.split('.br/')[1].split('?')[0]] || [], total_pages: 1 })); };
+  try {
+    const r = await pedir(['saude']); assert.equal(r.s, 200); assert.deepEqual(r.j.itens.map((x) => [x.autor, x.v, x.pagos]), [['A', 100, [{ em: '2026-12-09', v: 100 }]], ['B', 90, []]]); assert.ok(!('ed_cep' in r.j.itens[0]) && urls.every((u) => u.startsWith('https://api-publica.transferegov.gestao.gov.br/')));
+    for (const c of [[], ['outra'], ['saude', '1'], ['pagamento'], ['pagamento', 'x'], ['pagamento', '1', '2']]) assert.equal((await pedir(c)).s, 404); assert.equal((await pedir(['saude'], 'cross-site')).s, 403);
+    globalThis.fetch = async () => { throw new Error('caiu'); }; assert.equal((await pedir(['saude'])).s, 502);
+  } finally { globalThis.fetch = antes; }
+});

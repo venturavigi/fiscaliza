@@ -3,7 +3,7 @@
 import { html, useState, useEffect, useRef, S, q, NIVEIS, veTudo } from './base.js?v=9';
 import { ajustes } from './ajustes.js?v=4';
 import { IconeEquipe } from './icones-equipe.js?v=1';
-import { organograma, NIVEIS_ORG, ALCANCES, acessosDo, quadroDeAcessos, paradaDe, GRUPOS, PECAS, LIGACOES, vizinhas, TAREFAS } from './organizacao-regras.js?v=3';
+import { organograma, NIVEIS_ORG, ALCANCES, acessosDo, quadroDeAcessos, paradaDe, GRUPOS, PECAS, LIGACOES, vizinhas, TAREFAS, minutos } from './organizacao-regras.js?v=4';
 
 const DESENHOS = [['equipe', 'Organograma'], ['acessos', 'Quem acessa o quê'], ['mapa', 'Como o app funciona']];
 const nomeDe = (p) => p.nome || p.usuario || p.email;
@@ -93,7 +93,6 @@ function tracar(caixa) {
 }
 
 const COLUNAS_DO_MAPA = [['entrega', 'direto', 'pessoa'], ['uso'], ['nuvem'], ['servidor']];
-const minutos = (h) => { const [, a, b] = h.match(/^(\d+)h(\d*)/); return a * 60 + Number(b); };
 function Mapa() {
   const [sel, setSel] = useState('app'), [t, setT] = useState(null), [backup, setBackup] = useState(null), [estreita, setEstreita] = useState(false), caixa = useRef(null);
   useEffect(() => {
