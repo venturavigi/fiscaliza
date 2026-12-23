@@ -5,10 +5,10 @@ import { reais, curto, mesCurto, nomeIgual } from './transparencia-regras.js?v=3
 import { consulta } from './consultas-regras.js?v=6';
 import { colunaDe, cortarEm, variacao, pctBR } from './anos-regras.js?v=1';
 import { tributo, porTributo, ritmo, grupoDaReceita, lerLinhas, somar, juntar, consertar, situacaoDaObra, OBRAS } from './conferencia-regras.js?v=1';
-import { n, Quadro, Cartoes, Barras, Colunas, Legenda, linhaAbre, baixarExcel } from './transparencia-pecas.js?v=5';
-import { tabelasDe, useBusca, agrupar } from './transparencia-anos.js?v=2';
-import { comLinhas, Falta } from './transparencia-listas.js?v=3';
-import { empenhosDe } from './transparencia-origem.js?v=1';
+import { n, Quadro, Cartoes, Barras, Colunas, Legenda, linhaAbre, baixarExcel } from './transparencia-pecas.js?v=6';
+import { tabelasDe, useBusca, agrupar } from './transparencia-anos.js?v=3';
+import { comLinhas, Falta } from './transparencia-listas.js?v=4';
+import { empenhosDe } from './transparencia-origem.js?v=2';
 import { IconeBaixar } from './icone-baixar.js?v=1';
 
 const COR2 = ['var(--s1)', 'var(--s-other)'], pc = (v) => (v == null || !isFinite(v) ? '-' : v.toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + '%'), parte = (v, t) => (t > 0 ? (v / t) * 100 : null), diaMes = (ate) => (ate ? `${ate.slice(3)}/${ate.slice(0, 2)}` : '');
@@ -23,14 +23,14 @@ export function fonteLinhas(l, soma) {
 }
 export const Ano = ({ anos, ano, onAno, children }) => html`<div class="vs-ruas-busca">${anos.length > 1 ? html`<label class="vs-linha">Ano <select value=${ano} onChange=${(e) => onAno(Number(e.target.value))}>${anos.map((a) => html`<option value=${a} selected=${a === ano}>${a}</option>`)}</select></label>` : ''}${children}</div>`;
 const DeQuando = ({ ts }) => (ts.length ? html`<p class="note">Portal da Transparência de Indaial. ${ts.map((t) => `${consulta(t.consulta)?.nome || t.consulta}, ${t.ano}: buscado ${quandoBR(t.criado_em)}`).join('; ')}. Clique em qualquer número para ver os lançamentos.</p>` : '');
-/* Tabela com busca, "Mostrar mais" e Excel. colunas: [{ t, de: (x) => valor, tipo: 'dinheiro' | 'numero' | 'data' | 'pc' | 'texto', ver: (x) => conteúdo }]. */
+/* Tabela com busca, "Mostrar mais" e Excel. ver: abre a origem da linha; ir: leva a outro lugar. colunas: [{ t, de: (x) => valor, tipo: 'dinheiro' | 'numero' | 'data' | 'pc' | 'texto', ver: (x) => conteúdo }]. */
 const cel = (v, tipo) => (v == null || v === '' ? '-' : tipo === 'dinheiro' ? reais(v) : tipo === 'pc' ? pc(v) : tipo === 'data' ? dataBR(v) || v : tipo === 'numero' ? n(v) : v);
-export function Lista({ itens, colunas, arquivo, ver, limite: inicial = 15, rotulo = 'Procurar', filtros }) {
+export function Lista({ itens, colunas, arquivo, ver, ir, limite: inicial = 15, rotulo = 'Procurar', filtros }) {
   const [busca, setBusca] = useState(''), [limite, setLimite] = useState(inicial), termo = nomeIgual(busca).split(' ').filter(Boolean), vistos = !termo.length ? itens : itens.filter((x) => { const t = nomeIgual(colunas.map((c) => c.de(x) ?? '').join(' ') + ' .'); return termo.every((w) => t.includes(w)); }), num = (c) => /dinheiro|numero|pc/.test(c.tipo || '');
   const excel = () => baixarExcel(`${arquivo}.xlsx`, [{ nome: 'Dados', colunas: colunas.map((c) => ({ t: c.t, l: num(c) || c.tipo === 'data' ? 18 : 40 })), linhas: vistos.map((x) => colunas.map((c) => String(cel(c.de(x), c.tipo)))) }]).catch((e) => toast(msgErro(e)));
   return html`<div class="vs-ruas-busca">${itens.length > inicial ? html`<input type="search" placeholder=${rotulo} aria-label=${rotulo} value=${busca} onInput=${(e) => { setBusca(e.target.value); setLimite(inicial); }} />` : ''}${filtros || ''}<button type="button" disabled=${!vistos.length} onClick=${excel}><${IconeBaixar} />Excel</button><small class="muted">${n(vistos.length)} na lista</small></div>
     ${!vistos.length ? html`<p class="vs-vazio">Nada encontrado.</p>` : html`<div class="scroll" style="max-height:none"><table class="vs-tab vs-tr-dados"><thead><tr>${colunas.map((c) => html`<th class=${num(c) ? 'num' : ''}>${c.t}</th>`)}</tr></thead><tbody>
-      ${vistos.slice(0, limite).map((x) => html`<tr ...${ver ? linhaAbre(() => ver(x)) : {}}>${colunas.map((c) => html`<td class=${num(c) ? 'num' : c.tipo === 'data' ? 'junto' : ''}>${c.ver ? c.ver(x) : cel(c.de(x), c.tipo)}</td>`)}</tr>`)}</tbody></table></div>`}
+      ${vistos.slice(0, limite).map((x) => html`<tr ...${ir ? linhaAbre(null, null, () => ir(x)) : ver ? linhaAbre(() => ver(x)) : {}}>${colunas.map((c) => html`<td class=${num(c) ? 'num' : c.tipo === 'data' ? 'junto' : ''}>${c.ver ? c.ver(x) : cel(c.de(x), c.tipo)}</td>`)}</tr>`)}</tbody></table></div>`}
     ${vistos.length > limite ? html`<p class="vs-acoes"><button type="button" onClick=${() => setLimite(limite + 50)}>Mostrar mais (${n(vistos.length - limite)})</button></p>` : ''}`;
 }
 /* Uma barra com o previsto por trás e o que aconteceu por cima. itens: [{ nome, de, v, nota, dica, ver }] */

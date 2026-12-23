@@ -1,45 +1,25 @@
 /* Aba Transparência: quem tem dinheiro a receber da Prefeitura, o que está atrasado e o que já foi pago. Os dados vêm dos arquivos que o Administrador
    salva no Portal da Transparência e envia aqui: o portal pede uma verificação contra robôs a cada consulta, então o app não busca sozinho.
    As contas e a leitura do arquivo ficam em transparencia-regras.js; as somas vêm prontas do banco (supabase/transparencia.sql). */
-import { html, useState, useEffect, S, q, toast, msgErro, dataBR, difDias, hojeISO, Janela, comProgresso } from './base.js?v=9';
-import { TIPOS, FAIXAS, nomeIgual, semaforo, reais, curto, mesesDoAno, vencimentos, mesCurto } from './transparencia-regras.js?v=3';
-import { empresas, Ficha } from './empresas-dados.js?v=6';
-import { n, administrador, cnpjBR, NUMERADOS, Num, linhaAbre, abrirOrigem, Quadro, Cartoes, Barras, Legenda, Colunas, Sinal, baixarExcel } from './transparencia-pecas.js?v=5';
-import { Contas, Saude } from './transparencia-contas.js?v=8';
-import { Repasses } from './transparencia-repasses.js?v=6';
-import { Contratos, EmpresaContratada } from './transparencia-contratos.js?v=7';
-import { ServidoresDoPortal } from './transparencia-consultas.js?v=10';
-import { Arquivos } from './transparencia-buscar.js?v=2';
-import { Orcamento, Pessoal, Licitacoes, Precos, SaudeNumero } from './transparencia-diario.js?v=6';
+import { html, useState, useEffect, useRef, S, q, toast, msgErro, dataBR, difDias, hojeISO, comProgresso } from './base.js?v=9';
+import { TIPOS, FAIXAS, semaforo, reais, mesesDoAno, vencimentos, mesCurto } from './transparencia-regras.js?v=3';
+import { n, administrador, cnpjBR, linhaAbre, abrirOrigem, Quadro, Cartoes, Barras, Legenda, Colunas, Sinal, baixarExcel } from './transparencia-pecas.js?v=6';
+import { Contas, Saude } from './transparencia-contas.js?v=9';
+import { Repasses } from './transparencia-repasses.js?v=7';
+import { Contratos } from './transparencia-contratos.js?v=8';
+import { ServidoresDoPortal } from './transparencia-consultas.js?v=11';
+import { Arquivos } from './transparencia-buscar.js?v=3';
+import { Orcamento, Pessoal, Licitacoes, Precos, SaudeNumero } from './transparencia-diario.js?v=7';
 import { foraDosTotais } from './diario-transp-regras.js?v=4';
 import { IconeBaixar } from './icone-baixar.js?v=1';
-import { veioDoPortal } from './transparencia-favorito.js?v=5';
-import { CompararAnos, RecebidoPorEmpresa, PrecosQueMudaram } from './transparencia-anos.js?v=2';
-import { Parcerias, DocumentosPublicos } from './transparencia-listas.js?v=3';
-import { Impostos, Receitas, Programas, Restos, Compras, EmendasDoPortal, Obras } from './transparencia-novas.js?v=1';
-import { Resumo, Conferencia, Caminho } from './transparencia-conferencia.js?v=1';
-import { Origem } from './transparencia-origem.js?v=1';
-
-
-/* ---------- as contas de um credor ---------- */
-function Credor({ chave, onFechar }) {
-  const [d, setD] = useState(null), [erro, setErro] = useState(''), [emp, setEmp] = useState(null), [ficha, setFicha] = useState(false);
-  useEffect(() => { let vivo = true; q(S.sb.rpc('transp_credor', { p_chave: chave })).then((x) => { if (!vivo) return; setD(x);
-    empresas().then((e) => { const r = x.cnpj ? e.lista.find((y) => y.id === x.cnpj) : e.lista.filter((y) => nomeIgual(y.razao) === chave).sort((a, b) => b.ativa - a.ativa)[0]; if (vivo && r) setEmp({ r, e }); }, () => {}); }, (e) => vivo && setErro(msgErro(e))); return () => { vivo = false; }; }, [chave]);
-  if (ficha) return html`<${Ficha} r=${emp.r} codigos=${emp.e.base.codigos} risco=${emp.e.risco} onFechar=${() => setFicha(false)} />`;
-  if (!d) return html`<${Janela} titulo="Contas do credor" larga onFechar=${onFechar}>${erro ? html`<p class="red">${erro}</p>` : html`<p class="vs-vazio">Carregando…</p>`}<//>`;
-  const hoje = hojeISO(), varias = new Set([...d.abertos, ...d.pagos].map((x) => x.entidade)).size > 1;
-  return html`<${Janela} titulo=${d.credor || 'Credor'} larga onFechar=${onFechar}>
-    <p class="note">${d.cnpj ? 'CNPJ ' + cnpjBR(d.cnpj) : 'O portal não mostrou o CNPJ deste credor.'} ${emp ? html`<button type="button" class="link-btn" onClick=${() => setFicha(true)}>Abrir a ficha da empresa${d.cnpj ? '' : ' com o mesmo nome na Receita'}</button>` : ''}</p>
-    <${Cartoes} itens=${[['A receber', reais(d.a_pagar), n(d.n_abertos) + ' conta(s)'], ['Já vencido', reais(d.atrasado), Number(d.atrasado) > 0 ? 'passou do vencimento' : 'nada vencido', Number(d.atrasado) > 0 ? 'red' : ''], ['Já recebeu', reais(d.pago), n(d.n_pagos) + ' pagamento(s) guardado(s)']]} />
-    ${d.anos.length > 1 ? html`<${Quadro} largo titulo="Recebido por ano"><${Colunas} aria="Recebido por ano" cores=${['var(--s1)']} itens=${d.anos.map((a) => ({ nome: a.ano, v: [Number(a.v)], dica: `${a.ano}: ${reais(a.v)} em ${n(a.n)} pagamento(s)` }))} /><//>` : ''}
-    ${d.abertos.length ? html`<h4>Em aberto</h4><div class="scroll"><table class="vs-tab"><thead><tr><th>Situação</th><th>Vencimento</th><th>Liquidado em</th><th>Empenho</th><th>Vínculo</th>${varias ? html`<th>Entidade</th>` : ''}<th class="num">A receber</th></tr></thead><tbody>
-      ${d.abertos.map((x) => html`<tr title=${x.descricao || null}><td class="junto"><${Sinal} r=${{ vence_em: x.vence_em, atraso: x.vence_em ? difDias(hoje, x.vence_em) : 0 }} /></td><td class="junto">${dataBR(x.vence_em) || '-'}</td><td class="junto">${dataBR(x.liquidado_em) || '-'}</td><td class="junto">${x.empenho || '-'}</td><td>${x.vinculo || '-'}</td>${varias ? html`<td>${x.entidade}</td>` : ''}<td class="num">${reais(x.a_pagar)}</td></tr>`)}</tbody></table></div>
-      ${d.n_abertos > d.abertos.length ? html`<p class="note">Aqui estão as ${n(d.abertos.length)} mais antigas de ${n(d.n_abertos)}.</p>` : ''}` : ''}
-    ${d.pagos.length ? html`<h4>Últimos pagamentos</h4><div class="scroll"><table class="vs-tab"><thead><tr><th>Pago em</th><th>Prazo</th><th>Empenho</th>${varias ? html`<th>Entidade</th>` : ''}<th class="num">Valor</th></tr></thead><tbody>
-      ${d.pagos.map((x) => html`<tr title=${x.descricao || null}><td class="junto">${dataBR(x.pago_em)}</td><td>${x.liquidado_em && x.pago_em >= x.liquidado_em ? n(difDias(x.pago_em, x.liquidado_em)) + ' dia(s)' : '-'}</td><td>${x.empenho || '-'}</td>${varias ? html`<td>${x.entidade}</td>` : ''}<td class="num">${reais(x.pago)}</td></tr>`)}</tbody></table></div>` : ''}
-  <//>`;
-}
+import { veioDoPortal } from './transparencia-favorito.js?v=6';
+import { useBusca, CompararAnos, RecebidoPorEmpresa, PrecosQueMudaram } from './transparencia-anos.js?v=3';
+import { Parcerias, DocumentosPublicos } from './transparencia-listas.js?v=4';
+import { Impostos, Receitas, Programas, Restos, Compras, EmendasDoPortal, Obras } from './transparencia-novas.js?v=2';
+import { Resumo, Conferencia, Caminho } from './transparencia-conferencia.js?v=2';
+import { dadosTratados, VisaoGeral, Entradas, Saidas, Dividas, Empresas, EmpresaPagina } from './transparencia-visao.js?v=1';
+import { resumir, orgaoBonito } from './visao-regras.js?v=1';
+import { Origem } from './transparencia-origem.js?v=2';
 
 /* ---------- A receber ---------- */
 const ORDENS = [['valor', 'Maior valor'], ['atrasado', 'Maior valor vencido'], ['atraso', 'Mais tempo de atraso'], ['notas', 'Mais contas'], ['nome', 'Nome, de A a Z']];
@@ -59,7 +39,7 @@ function Credores({ entidade, onAbrir }) {
       <button type="button" disabled=${!total} onClick=${excel}><${IconeBaixar} />Excel</button><small class="muted">${n(total)} credor(es)</small></div>
     ${erro ? html`<p class="red">${erro}</p>` : !st ? html`<p class="vs-vazio">Carregando…</p>` : !st.length ? html`<p class="vs-vazio">Nenhum credor com essa busca.</p>` : html`
       <div class="scroll" style="max-height:none"><table class="vs-tab vs-tr-tab"><thead><tr><th>Situação</th><th>Credor</th>${comCnpj ? html`<th>CNPJ</th>` : ''}<th>Vencimento mais antigo</th><th class="num">Contas</th><th class="num">Já vencido</th><th class="num">A receber</th></tr></thead>
-        <tbody>${st.map((r) => html`<tr key=${r.chave} tabindex="0" onClick=${() => onAbrir(r.chave)} onKeyDown=${(e) => { if (e.key === 'Enter') onAbrir(r.chave); }}>
+        <tbody>${st.map((r) => html`<tr key=${r.chave} tabindex="0" onClick=${() => onAbrir({ nome: r.credor, chave: r.chave, cnpj: r.cnpj })} onKeyDown=${(e) => { if (e.key === 'Enter') onAbrir({ nome: r.credor, chave: r.chave, cnpj: r.cnpj }); }}>
           <td><${Sinal} r=${r} /></td><td><b>${r.credor}</b></td>${comCnpj ? html`<td class="cnpj">${cnpjBR(r.cnpj) || '-'}</td>` : ''}<td class="venc">${dataBR(r.vence_em) || '-'}</td><td class="num contas">${n(r.notas)}</td><td class=${'num vencido' + (Number(r.atrasado) > 0 ? ' red' : '')}>${reais(r.atrasado)}</td><td class="num"><b>${reais(r.a_pagar)}</b></td></tr>`)}</tbody></table></div>
       ${total > st.length ? html`<p class="vs-acoes"><button type="button" onClick=${() => setLimite(limite + 50)}>Mostrar mais (${n(total - st.length)})</button></p>` : ''}`}
   <//>`;
@@ -103,16 +83,26 @@ function Pagos({ p, ano, entidade, onAno, onAbrir }) {
 }
 
 /* ---------- a aba ---------- */
-/* As partes, em grupos: [id, nome no botão, número provisório, título, fonte]. */
+/* As cinco abas do alto, que respondem quase tudo. Os dados delas já vêm juntados e sem repetição (transparencia-visao.js). */
+const ABAS = [['visao', 'Visão geral'], ['entradas', 'Entradas'], ['saidas', 'Saídas'], ['dividas', 'Dívidas'], ['empresas', 'Empresas']];
+/* O resto fica no botão "Mais", em grupos: [id, nome no botão, número provisório, título, fonte]. "Buscar no portal" tem o botão dele no canto. */
 const PORTAL = 'Portal da Transparência de Indaial.', DOM = 'Diário Oficial dos Municípios';
 const GRUPOS = [
-  ['Visão geral', [['resumo', 'Resumo', 100, 'Resumo', 'Portal da Transparência e Diário Oficial dos Municípios.'], ['conferencia', 'Conferência', 1400, 'Conferência entre o Diário e o portal', `${DOM}, Portal da Transparência e PNCP.`], ['caminho', 'Caminho do dinheiro', 1500, 'Caminho do dinheiro', 'Da licitação ao pagamento, com o Diário Oficial e o Portal da Transparência.']]],
+  ['Conferir', [['resumo', 'Avisos', 100, 'Avisos', 'Portal da Transparência e Diário Oficial dos Municípios.'], ['conferencia', 'Conferência', 1400, 'Conferência entre o Diário e o portal', `${DOM}, Portal da Transparência e PNCP.`], ['caminho', 'Caminho do dinheiro', 1500, 'Caminho do dinheiro', 'Da licitação ao pagamento, com o Diário Oficial e o Portal da Transparência.'], ['anos', 'Comparar anos', 1300, 'Comparar anos', 'Planilhas do Portal da Transparência de Indaial.']]],
   ['O que entra', [['impostos', 'Impostos', 200, 'Impostos e taxas', PORTAL], ['receitas', 'Receitas', 300, 'Receitas do município', PORTAL], ['repasses', 'Repasses', 400, 'Repasses da União e do Estado', 'Fontes do governo federal, buscadas sozinhas.'], ['emendas', 'Emendas e convênios', 500, 'Emendas e convênios de receita', PORTAL]]],
-  ['O que sai', [['contas', 'Contas do município', 600, 'Contas do município', 'Tesouro Nacional, Siconfi.'], ['pagos', 'Pagamentos', 700, 'Pagamentos da Prefeitura', PORTAL], ['receber', 'A receber', 800, 'Quem tem a receber da Prefeitura', PORTAL], ['restos', 'Restos a pagar', 900, 'Restos a pagar', PORTAL], ['programas', 'Programas e ações', 1000, 'Programas e ações', PORTAL], ['orcamento', 'Orçamento', 1100, 'Mudanças no orçamento', `Decretos do ${DOM}.`], ['compras', 'Compras', 1200, 'Compras', PORTAL], ['anos', 'Comparar anos', 1300, 'Comparar anos', 'Planilhas do Portal da Transparência de Indaial.']]],
-  ['Contratos e obras', [['contratos', 'Contratos', 1600, 'Contratos', `${DOM}, PNCP e Portal da Transparência.`], ['licitacoes', 'Licitações', 1700, 'Licitações', `${DOM} e PNCP.`], ['obras', 'Obras', 1800, 'Obras', PORTAL], ['precos', 'Preços', 1900, 'Preços', `O que a Prefeitura paga por item, no ${DOM}.`], ['parcerias', 'Parcerias', 2000, 'Parcerias e convênios', PORTAL]]],
-  ['Mais', [['pessoal', 'Pessoal', 2100, 'Pessoal', `Portal da Transparência e ${DOM}.`], ['saude', 'Saúde', 2200, 'Saúde', `Tesouro Nacional e ${DOM}.`], ['documentos', 'Documentos', 2300, 'Orçamento e auditorias', 'Documentos do Portal da Transparência de Indaial.'], ['arquivos', 'Buscar no portal', 2400, 'Buscar no portal', 'O favorito faz o caminho e você só marca a verificação contra robôs.']]],
+  ['O que sai', [['contas', 'Contas do município', 600, 'Contas do município', 'Tesouro Nacional, Siconfi.'], ['pagos', 'Pagamentos', 700, 'Pagamentos da Prefeitura', PORTAL], ['receber', 'A receber', 800, 'Quem tem a receber da Prefeitura', PORTAL], ['restos', 'Restos a pagar', 900, 'Restos a pagar', PORTAL], ['programas', 'Programas e ações', 1000, 'Programas e ações', PORTAL], ['orcamento', 'Orçamento', 1100, 'Mudanças no orçamento', `Decretos do ${DOM}.`]]],
+  ['Contratos e compras', [['contratos', 'Contratos', 1600, 'Contratos', `${DOM}, PNCP e Portal da Transparência.`], ['licitacoes', 'Licitações', 1700, 'Licitações', `${DOM} e PNCP.`], ['obras', 'Obras', 1800, 'Obras', PORTAL], ['compras', 'Compras', 1200, 'Compras', PORTAL], ['precos', 'Preços', 1900, 'Preços', `O que a Prefeitura paga por item, no ${DOM}.`], ['parcerias', 'Parcerias', 2000, 'Parcerias e convênios', PORTAL]]],
+  ['Saúde, pessoal e documentos', [['saude', 'Saúde', 2200, 'Saúde', `Tesouro Nacional e ${DOM}.`], ['pessoal', 'Pessoal', 2100, 'Pessoal', `Portal da Transparência e ${DOM}.`], ['documentos', 'Documentos', 2300, 'Orçamento e auditorias', 'Documentos do Portal da Transparência de Indaial.']]],
 ];
-const PARTES = GRUPOS.flatMap(([, l]) => l);
+const BUSCAR = ['arquivos', 'Buscar no portal', 2400, 'Buscar no portal', 'O favorito faz o caminho e você só marca a verificação contra robôs.'];
+const PARTES = [...ABAS.map(([id, nome]) => [id, nome, 0, nome, '']), ...GRUPOS.flatMap(([, l]) => l), BUSCAR];
+/* O botão "Mais": abre um quadro com as outras partes, em grupos. */
+function Mais({ atual, nome, onIr }) {
+  const [aberto, setAberto] = useState(false), ref = useRef(null);
+  useEffect(() => { if (!aberto) return; const fora = (e) => { if (!ref.current?.contains(e.target)) setAberto(false); }, esc = (e) => { if (e.key === 'Escape') setAberto(false); }; addEventListener('pointerdown', fora); addEventListener('keydown', esc); return () => { removeEventListener('pointerdown', fora); removeEventListener('keydown', esc); }; }, [aberto]);
+  return html`<div class="vs-tr-mais" ref=${ref}><button type="button" class=${nome ? 'ativo' : ''} data-parte=${nome || null} aria-expanded=${aberto} onClick=${() => setAberto(!aberto)}>${nome ? `Mais: ${nome}` : 'Mais'} <span aria-hidden="true">▾</span>${!nome ? html` <${SaudeNumero} />` : ''}</button>
+    ${aberto ? html`<div class="quadro">${GRUPOS.map(([grupo, l]) => html`<section><small>${grupo}</small>${l.map(([id, t]) => html`<button type="button" class=${id === atual ? 'atual' : ''} onClick=${() => { setAberto(false); onIr(id); }}>${t}${id === 'saude' ? html` <${SaudeNumero} />` : ''}</button>`)}</section>`)}</div>` : ''}</div>`;
+}
 /* Clicar numa linha de tabela que não tem ação própria mostra a linha inteira e a fonte. */
 function linhaClicada(e) {
   const td = e.target.closest('td'), tr = td?.parentElement, tab = tr?.closest('table'); if (!tr || !tab?.tHead || tr.hasAttribute('tabindex') || e.target.closest('a,button,input,select,label') || e.target.closest('dialog') !== e.currentTarget.closest('dialog') || String(getSelection())) return;
@@ -120,45 +110,54 @@ function linhaClicada(e) {
   abrirOrigem({ quadro: tab.closest('.vs-fato')?.querySelector('h4 .t')?.textContent || '', titulo: vals[0], fontes: [{ nome: 'Esta linha', colunas: [{ t: 'Informação', tipo: 'texto' }, { t: 'Valor', tipo: 'texto' }], linhas: cols.map((c, i) => [c, vals[i]]), links: a ? cols.map((c, i) => (tr.cells[i]?.contains(a) ? a.href : '')) : null }] });
 }
 export function Transparencia() {
-  const [parte, setParte] = useState(veioDoPortal() && administrador() ? 'arquivos' : ''), [entidade, setEntidade] = useState(''), [ano, setAno] = useState(new Date().getFullYear()), [st, setSt] = useState(null), [erro, setErro] = useState(''), [credor, setCredor] = useState(''), [empresa, setEmpresa] = useState(null), [origem, setOrigem] = useState(null);
+  const [parte, setParte] = useState(veioDoPortal() && administrador() ? 'arquivos' : ''), [entidade, setEntidade] = useState(''), [ano, setAno] = useState(new Date().getFullYear()), [st, setSt] = useState(null), [erro, setErro] = useState(''), [empresa, setEmpresa] = useState(null), [origem, setOrigem] = useState(null), [veioDe, setVeioDe] = useState(''), [m, erroM] = useBusca(dadosTratados);
   useEffect(() => {
     let vivo = true;
     const f = async () => {
       try {
         const [envios, uso, p1] = await Promise.all([q(S.sb.from('transp_envios').select('*').eq('publicado', true).order('ano', { ascending: false }).order('entidade').order('categoria')), administrador() ? q(S.sb.rpc('transp_uso')) : null, q(S.sb.rpc('transp_painel', { p_entidade: entidade || null, p_ano: ano }))]);
         if (!vivo) return;
-        if (p1.anos.length && !p1.anos.includes(ano)) { setAno(p1.anos[0]); return; } // ano sem pagamentos: abre no mais novo que tem
-        setSt({ envios: envios || [], uso, p: p1, ano }); setErro('');
+        let p = p1, anoP = ano; if (p1.anos.length && !p1.anos.includes(ano)) { anoP = p1.anos[0]; p = await q(S.sb.rpc('transp_painel', { p_entidade: entidade || null, p_ano: anoP })); if (!vivo) return; } // ano sem pagamentos: "Pagamentos" abre no mais novo que tem
+        setSt({ envios: envios || [], uso, p, ano: anoP }); setErro('');
       } catch (e) { if (vivo) setErro(/transp_/.test(e.message) ? 'Falta preparar o banco para esta aba (arquivo supabase/transparencia.sql).' : msgErro(e)); }
     };
     f(); addEventListener('vs-mudou', f); return () => { vivo = false; removeEventListener('vs-mudou', f); };
   }, [entidade, ano]);
   useEffect(() => { const f = (e) => setOrigem({ ...e.detail, vez: Date.now() }); addEventListener('vs-tr-origem', f); return () => removeEventListener('vs-tr-origem', f); }, []);
   if (!st) return html`<div class="panel vs-tr">${erro ? html`<p class="red">${erro}</p>` : html`<p class="vs-vazio">Carregando…</p>`}</div>`;
-  const vazio = !st.envios.length, atual = parte || (vazio ? 'contas' : 'resumo'), [, nomeParte, , titulo, fonte] = PARTES.find(([id]) => id === atual);
-  const irPara = (id) => { setParte(id); document.querySelector('.vs-tr')?.scrollIntoView({ block: 'start' }); };
+  const vazio = !st.envios.length, atual = parte || 'visao', aba = ABAS.some(([id]) => id === atual), [, nomeParte, , titulo, fonte] = PARTES.find(([id]) => id === atual);
+  const aoTopo = () => { const el = document.querySelector('.vs-tr'); if (el && el.getBoundingClientRect().top < 0) el.scrollIntoView({ block: 'start' }); }, irPara = (id) => { setEmpresa(null); setParte(id); aoTopo(); };
+  // Clicar em qualquer empresa da aba abre a página dela; "Voltar" devolve a tela de onde a pessoa saiu.
+  const abrir = (e) => { if (!empresa) setVeioDe(atual); setEmpresa({ nome: e.nome, cnpj: e.cnpj, chave: e.chave }); aoTopo(); }, voltar = () => { setEmpresa(null); setParte(veioDe); };
+  const anoM = m && (m.anos.includes(ano) ? ano : m.anos[0]), r = m?.anos.length ? resumir(m, { ano: anoM, entidade }) : null;
   const doPortal = atual === 'receber' || atual === 'pagos', faltam = doPortal ? foraDosTotais(st.envios, { entidade, ano: atual === 'pagos' ? st.ano : null }) : [], entidades = [...new Set(st.envios.map((e) => e.entidade))].sort();
   const datas = st.envios.filter((e) => (atual === 'pagos' ? true : e.tipo !== 'pagamento') && (!entidade || e.entidade === entidade)).map((e) => e.criado_em).sort(), velho = datas.length ? difDias(hojeISO(), datas[0]) : 0;
-  const nada = html`<p class="vs-vazio">Ainda não há dados. ${administrador() ? 'Comece por "Buscar no portal".' : 'O Administrador precisa enviar os arquivos do portal.'}</p>`, abrir = setEmpresa;
+  const nada = html`<p class="vs-vazio">Ainda não há dados. ${administrador() ? 'Comece por "Buscar no portal".' : 'O Administrador precisa enviar os arquivos do portal.'}</p>`;
+  const painel = { p: st.p, ano: st.ano, anos: st.p.anos }, daAba = (f) => () => (r ? f() : erroM ? html`<p class="red">${erroM}</p>` : m ? html`<p class="vs-vazio">Ainda não há dados. Comece por "Buscar no portal".</p>` : html`<p class="vs-vazio">Juntando os dados…</p>`);
   const TELAS = {
+    visao: daAba(() => html`<${VisaoGeral} r=${r} irPara=${irPara} onEmpresa=${abrir} />`), entradas: daAba(() => html`<${Entradas} r=${r} m=${m} irPara=${irPara} />`), saidas: daAba(() => html`<${Saidas} r=${r} p=${painel} irPara=${irPara} onEmpresa=${abrir} />`),
+    dividas: daAba(() => html`<${Dividas} r=${r} p=${painel} irPara=${irPara} onEmpresa=${abrir} />`), empresas: daAba(() => html`<${Empresas} r=${r} onEmpresa=${abrir} />`),
     resumo: () => html`<${Resumo} p=${st.p} irPara=${irPara} />`, conferencia: () => html`<${Conferencia} />`, caminho: () => html`<${Caminho} />`,
     impostos: () => html`<${Impostos} />`, receitas: () => html`<${Receitas} />`, repasses: () => html`<${Repasses} />`, emendas: () => html`<${EmendasDoPortal} />`,
     contas: () => html`<${Contas} />`, restos: () => html`<${Restos} />`, programas: () => html`<${Programas} />`, orcamento: () => html`<${Orcamento} />`, compras: () => html`<${Compras} />`, anos: () => html`<${CompararAnos} onAbrir=${abrir} />`,
-    pagos: () => (vazio ? nada : html`<${Pagos} p=${st.p} ano=${st.ano} entidade=${entidade} onAno=${setAno} onAbrir=${setCredor} /><${RecebidoPorEmpresa} onAbrir=${abrir} />`), receber: () => (vazio ? nada : html`<${AReceber} p=${st.p} entidade=${entidade} onAbrir=${setCredor} />`),
+    pagos: () => (vazio ? nada : html`<${Pagos} p=${st.p} ano=${st.ano} entidade=${entidade} onAno=${setAno} onAbrir=${abrir} /><${RecebidoPorEmpresa} onAbrir=${abrir} />`), receber: () => (vazio ? nada : html`<${AReceber} p=${st.p} entidade=${entidade} onAbrir=${abrir} />`),
     contratos: () => html`<${Contratos} onAbrir=${abrir} />`, licitacoes: () => html`<${Licitacoes} onAbrir=${abrir} />`, obras: () => html`<${Obras} />`, precos: () => html`<${Precos} onAbrir=${abrir} /><${PrecosQueMudaram} onAbrir=${abrir} />`, parcerias: () => html`<${Parcerias} onAbrir=${abrir} />`,
     pessoal: () => html`<${ServidoresDoPortal} /><${Pessoal} />`, saude: () => html`<${Saude} onAbrir=${abrir} />`, documentos: () => html`<${DocumentosPublicos} />`, arquivos: () => html`<${Arquivos} envios=${st.envios} uso=${st.uso} />`,
   };
+  const mostra = empresa ? 'empresas' : atual, filtros = r && ((aba && !(empresa && entidade)) || empresa), buscado = m?.buscado;
   return html`<div class="panel vs-tr" onClick=${linhaClicada}>
-    <div class="vs-cab"><div><h2>${titulo}</h2><p class="note">${fonte}${datas.length && doPortal ? ` Dados enviados ao app em ${dataBR(datas[0])}${dataBR(datas.at(-1)) !== dataBR(datas[0]) ? ' a ' + dataBR(datas.at(-1)) : ''}.` : ''}</p></div>
-      ${entidades.length > 1 && doPortal ? html`<select aria-label="Entidade" value=${entidade} onChange=${(e) => setEntidade(e.target.value)}><option value="">Todas as entidades</option>${entidades.map((x) => html`<option value=${x}>${x}</option>`)}</select>` : ''}</div>
+    <div class="vs-tr-topo"><div class="vs-fatos-abas vs-tr-menu" role="group" aria-label="Partes">${ABAS.map(([id, nome]) => html`<button type="button" data-parte=${nome} class=${id === mostra ? 'ativo' : ''} aria-pressed=${id === mostra} onClick=${() => irPara(id)}>${nome}</button>`)}
+        <${Mais} atual=${atual} nome=${!empresa && !aba && atual !== 'arquivos' ? nomeParte : ''} onIr=${irPara} /></div>
+      <button type="button" class=${'vs-tr-buscar' + (mostra === 'arquivos' ? ' ativo' : '')} onClick=${() => irPara('arquivos')}><${IconeBaixar} />Buscar no portal</button></div>
+    ${filtros ? html`<div class="vs-tr-filtros"><label>Ano <select value=${anoM} onChange=${(e) => setAno(Number(e.target.value))}>${m.anos.map((a) => html`<option value=${a} selected=${a === anoM}>${a}</option>`)}</select></label>
+        ${empresa ? '' : html`<label>Órgão <select value=${entidade} onChange=${(e) => setEntidade(e.target.value)}><option value="">Todos</option>${m.entidades.map((x) => html`<option value=${x} selected=${x === entidade}>${orgaoBonito(x)}</option>`)}</select></label>`}${buscado ? html`<small class="muted">Dados do portal buscados em ${dataBR(String(buscado).slice(0, 10))}</small>` : ''}</div>`
+      : !aba ? html`<div class="vs-cab"><div><h2>${titulo}</h2><p class="note">${fonte}${datas.length && doPortal ? ` Dados enviados ao app em ${dataBR(datas[0])}${dataBR(datas.at(-1)) !== dataBR(datas[0]) ? ' a ' + dataBR(datas.at(-1)) : ''}.` : ''}</p></div>
+      ${entidades.length > 1 && doPortal ? html`<select aria-label="Entidade" value=${entidade} onChange=${(e) => setEntidade(e.target.value)}><option value="">Todas as entidades</option>${entidades.map((x) => html`<option value=${x}>${x}</option>`)}</select>` : ''}</div>` : ''}
     ${erro ? html`<p class="red">${erro}</p>` : ''}
-    <div class="vs-fatos-abas vs-tr-menu" role="group" aria-label="Partes">${GRUPOS.map(([grupo, l]) => html`<div><small>${grupo}</small><span>${l.map(([id, nome, num]) => html`<button type="button" data-parte=${nome} class=${id === atual ? 'ativo' : ''} aria-pressed=${id === atual} onClick=${() => setParte(id)}><${Num} n=${num} />${nome}${id === 'saude' ? html` <${SaudeNumero} />` : ''}</button>`)}</span></div>`)}</div>
-    <select class="vs-tr-menu-cel" aria-label="Parte da aba" value=${atual} onChange=${(e) => setParte(e.target.value)}>${GRUPOS.map(([grupo, l]) => html`<optgroup label=${grupo}>${l.map(([id, nome, num]) => html`<option value=${id} selected=${id === atual}>${NUMERADOS ? num + ' ' : ''}${nome}</option>`)}</optgroup>`)}</select>
-      ${velho > 15 && atual === 'receber' ? html`<p class="vs-emp-novo">Estes dados são de ${n(velho)} dias atrás. Uma conta que aparece vencida pode já ter sido paga.</p>` : ''}
+    ${empresa ? (r ? html`<${EmpresaPagina} key=${empresa.chave + empresa.nome} m=${m} e=${empresa} ano=${anoM} onVoltar=${voltar} voltarPara=${PARTES.find(([id]) => id === veioDe)?.[1]} />` : TELAS.visao()) : html`
+      ${velho > 15 && (atual === 'receber' || atual === 'dividas') ? html`<p class="vs-emp-novo">A fila de fornecedores é de ${n(velho)} dias atrás. Uma conta que aparece vencida pode já ter sido paga.</p>` : ''}
       ${doPortal && faltam.length ? html`<p class="vs-emp-novo"><b>Total parcial.</b> Não entram na soma: ${faltam.join('; ')}.</p>` : ''}
-      <div key=${atual}>${TELAS[atual]()}</div>
-    ${origem ? html`<${Origem} key=${origem.vez} o=${origem} parte=${nomeParte} onFechar=${() => setOrigem(null)} onEmpresa=${(e) => { setOrigem(null); if (e.credor) setCredor(e.credor); else setEmpresa(e); }} />` : ''}
-    ${empresa ? html`<${EmpresaContratada} key=${empresa.chave} e=${empresa} onFechar=${() => setEmpresa(null)} />` : ''}
-    ${credor ? html`<${Credor} chave=${credor} onFechar=${() => setCredor('')} />` : ''}
+      <div key=${atual}>${TELAS[atual]()}</div>`}
+    ${origem ? html`<${Origem} key=${origem.vez} o=${origem} parte=${empresa ? 'Empresas' : nomeParte} onFechar=${() => setOrigem(null)} onEmpresa=${(e) => { setOrigem(null); abrir({ ...e, chave: e.chave || e.credor }); }} />` : ''}
   </div>`;
 }

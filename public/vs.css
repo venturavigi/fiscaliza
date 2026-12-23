@@ -1229,13 +1229,49 @@ a.vs-btn.vs-btn-forte{background:var(--btn-accent);border-color:var(--btn-accent
 .vs-tr-anos .falta { color: var(--muted); }
 .vs-tr-opcionais > :not(summary) { margin-bottom: 12px; }
 /* Transparência: números provisórios, menu em grupos, janela "De onde vem" e as telas novas. */
-.vs-tr-n { display: inline-block; margin-right: 6px; padding: 0 5px; border-radius: 5px; background: #fde047; color: #3f2d00; font-size: 11px; font-weight: 700; line-height: 16px; font-variant-numeric: tabular-nums; vertical-align: middle; }
-.vs-tr-menu { display: grid; gap: 8px; }
-.vs-tr-menu > div { display: flex; gap: 5px; align-items: baseline; }
-.vs-tr-menu > div > span { display: flex; flex-wrap: wrap; gap: 5px; }
-.vs-tr-menu > div > small { flex: 0 0 120px; color: var(--muted); font-size: 12.5px; }
-.vs-fatos-abas.vs-tr-menu button { padding: 6px 12px; font-size: 13.5px; }
-.vs-tr-menu-cel { display: none; }
+.vs-tr-n { display: inline-block; margin-right: 6px; color: var(--text-3); font-size: 10.5px; font-weight: 500; font-variant-numeric: tabular-nums; vertical-align: middle; }
+/* O cabeçalho: cinco abas e "Mais" em uma linha, "Buscar no portal" no canto. */
+.vs-tr { scroll-margin-top: 84px; }
+.vs-tr-topo { display: flex; justify-content: space-between; align-items: center; gap: 10px 16px; margin-bottom: 14px; }
+.vs-fatos-abas.vs-tr-menu { margin: 0; }
+.vs-tr-buscar { flex: none; }
+.vs-tr-buscar.ativo { border-color: var(--accent); color: var(--accent); }
+.vs-tr-mais { position: relative; }
+.vs-tr-mais .quadro { position: absolute; z-index: 30; top: calc(100% + 6px); right: 0; width: min(760px, 88vw); display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 14px 18px; padding: 16px; border: 1px solid var(--line-strong); border-radius: 12px; background: var(--surface); box-shadow: var(--shadow); }
+.vs-tr-mais .quadro section { display: grid; align-content: start; gap: 1px; }
+.vs-tr-mais .quadro small { color: var(--muted); font-size: 12px; font-weight: 650; padding: 0 8px 4px; }
+.vs-fatos-abas .vs-tr-mais .quadro button { padding: 6px 8px; border: 0; border-radius: 7px; background: none; box-shadow: none; text-align: left; font-weight: 500; color: var(--text); }
+.vs-fatos-abas .vs-tr-mais .quadro button:hover { background: var(--row-hover); }
+.vs-fatos-abas .vs-tr-mais .quadro button.atual { color: var(--accent); font-weight: 700; }
+.vs-tr-filtros { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-bottom: 14px; font-size: 13.5px; }
+.vs-tr-filtros label { display: flex; min-width: 0; align-items: center; gap: 7px; margin: 0; }
+.vs-tr-filtros select { width: auto; max-width: 260px; }
+.vs-tr-filtros small { margin-left: auto; }
+/* Os quatro números grandes de cada aba. */
+.vs-tr-grandes .vs-tr-cartoes { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+.vs-tr-grandes .cartao { padding: 16px 18px; }
+.vs-tr-grandes .cartao b { font-size: 27px; line-height: 1.2; letter-spacing: -.01em; }
+.vs-tr-grandes .cartao small { font-size: 13px; }
+.vs-tr-rank { list-style: none; margin: 0; padding: 0; }
+.vs-tr-rank li + li { border-top: 1px solid var(--line); }
+.vs-tr-rank button { all: unset; box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1px 14px; width: 100%; padding: 8px 6px; border-radius: 7px; cursor: pointer; font-size: 13.5px; }
+.vs-tr-rank button:hover { background: var(--row-hover); }
+.vs-tr-rank button:focus-visible { outline: 2px solid var(--accent); }
+.vs-tr-rank .nome { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vs-tr-rank b { font-variant-numeric: tabular-nums; }
+.vs-tr-rank small { grid-column: 1 / -1; color: var(--muted); }
+.vs-tr-ir { margin: 10px 0 0; font-size: 13.5px; }
+.vs-tr-ir .link-btn { padding: 0; }
+.vs-tr-como { margin-top: 14px; font-size: 13.5px; }
+.vs-tr-como summary { cursor: pointer; color: var(--accent); font-weight: 600; }
+.vs-tr-como ul { margin: 8px 0 0; padding-left: 20px; display: grid; gap: 6px; max-width: 95ch; }
+.vs-tr-busca { display: flex; gap: 10px; margin-bottom: 12px; }
+.vs-tr-busca input { flex: 1; min-width: 0; font-size: 16px; padding: 11px 14px; }
+.vs-tr-busca select { width: auto; }
+.vs-tr-sembusca .vs-ruas-busca input[type=search] { display: none; }
+.vs-tr-empresa h3 { margin: 10px 0 2px; font-size: 21px; }
+.vs-tr-empresa > .note { margin: 0 0 12px; }
+.vs-tr-corta { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .vs-tr-cartoes > .cartao { cursor: pointer; font: inherit; color: inherit; box-shadow: none; }
 .vs-tr-cartoes > .cartao:hover { background: var(--row-hover); border-color: var(--line-strong); }
 .vs-tr-cartoes > .cartao:focus-visible, .vs-tr .abre:focus-visible, .vs-tr-caminho button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
@@ -1282,8 +1318,15 @@ a.vs-btn.vs-btn-forte{background:var(--btn-accent);border-color:var(--btn-accent
 .vs-tr-avisos li { padding: 7px 0; border-top: 1px solid var(--line); }
 .vs-tr-avisos li:first-child { border-top: 0; }
 @media (max-width: 700px) {
-  .vs-tr-menu { display: none; }
-  .vs-tr-menu-cel { display: block; width: 100%; margin-bottom: 14px; }
+  .vs-tr-topo { display: grid; justify-content: stretch; align-items: stretch; gap: 8px; }
+  .vs-fatos-abas.vs-tr-menu { position: relative; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .vs-fatos-abas.vs-tr-menu > button, .vs-tr-mais > button { width: 100%; padding: 8px 4px; font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .vs-tr-mais { position: static; min-width: 0; }
+  .vs-tr-mais .quadro { left: 0; right: 0; width: auto; grid-template-columns: repeat(2, minmax(0, 1fr)); max-height: 62vh; overflow-y: auto; }
+  .vs-tr-filtros label { flex: 1 1 auto; min-width: 0; max-width: 100%; } .vs-tr-filtros select { flex: 1; min-width: 0; max-width: none; } .vs-tr-filtros small { margin: 0; }
+  .vs-tr-grandes .vs-tr-cartoes { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .vs-tr-grandes .cartao { padding: 12px; } .vs-tr-grandes .cartao b { font-size: 20px; } .vs-tr-grandes .cartao small { font-size: 12.5px; }
+  .vs-tr-busca { flex-wrap: wrap; } .vs-tr-busca input { flex: 1 0 100%; } .vs-tr-busca select { width: 100%; }
   .vs-tr-caminho ol { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .vs-tr-valor { font-size: 20px; }
 }

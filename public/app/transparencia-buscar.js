@@ -2,13 +2,13 @@
    Só o Administrador. A leitura dos arquivos está em transparencia-regras.js e consultas-regras.js; o favorito, em public/ipm/transparencia.js. */
 import { html, useState, useEffect, useRef, S, q, tentar, confirmar, toast, msgErro, quandoBR, dataBR, hojeISO, nomePessoa, Janela, Campo, comProgresso } from './base.js?v=9';
 import { TIPOS, CATEGORIAS, nomeIgual, lerTabela, interpretar, reais } from './transparencia-regras.js?v=3';
-import { n, mb, administrador, marcaDe, Quadro } from './transparencia-pecas.js?v=5';
-import { Guia, Documentos, ConferirConsulta, Tabela } from './transparencia-consultas.js?v=10';
+import { n, mb, administrador, marcaDe, Quadro } from './transparencia-pecas.js?v=6';
+import { Guia, Documentos, ConferirConsulta, Tabela } from './transparencia-consultas.js?v=11';
 import { GUIA, reconhecer } from './consultas-regras.js?v=6';
 import { conferirDocumentos, linhaDoEnvio, envioRepetido } from './diario-transp-regras.js?v=4';
 import { guardadoPorAno } from './busca-regras.js?v=1';
 import { gravarEnvio, chaveEnvio } from './transparencia-gravar.js?v=2';
-import { ComoBuscar, DoFavorito } from './transparencia-favorito.js?v=5';
+import { ComoBuscar, DoFavorito } from './transparencia-favorito.js?v=6';
 
 const POR_LINHA = 300; // bytes por registro no banco: 281 medidos com um PDF real de 3.375 linhas, com folga
 

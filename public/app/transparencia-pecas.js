@@ -35,7 +35,7 @@ export function Colunas({ itens, cores, rotulo = curto, aria }) {
     <span>${x.v.map((v, i) => html`<i data-i=${i} style=${`height:${v > 0 ? Math.max(2, (v / max) * 150) : 0}px;background:${x.cor || cores[i]}`}></i>`)}</span><b>${x.nome}</b></button>`)}</div>`;
 }
 /* Uma linha de tabela que abre a origem, também com o teclado. */
-export const linhaAbre = (ver, dica) => ({ class: 'abre', tabindex: 0, title: dica || null, onClick: (e) => { if (!e.target.closest('a,button,input')) clicou(e, { ver }); }, onKeyDown: (e) => { if (e.key === 'Enter' && e.target === e.currentTarget) clicou(e, { ver }); } });
+export const linhaAbre = (ver, dica, ir) => ({ class: 'abre', tabindex: 0, title: dica || null, onClick: (e) => { if (!e.target.closest('a,button,input')) clicou(e, { ver, ir }); }, onKeyDown: (e) => { if (e.key === 'Enter' && e.target === e.currentTarget) clicou(e, { ver, ir }); } });
 /* Fonte de uma lista que já está na tela: linhas do Diário, do PNCP ou do Tesouro. */
 export const fonteLista = (nome, colunas, linhas, mais = {}) => ({ nome, colunas, linhas, ...mais });
 export const Sinal = ({ r }) => { const [c, t] = semaforo(r); return html`<span class=${'vs-risco ' + c}>${t}</span>`; };

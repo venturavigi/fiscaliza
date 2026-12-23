@@ -84,7 +84,11 @@ export const REGRAS = {
     { n: 'Lista e ficha das empresas', o: ['receita'], d: 'Cadastro do CNPJ, como está na Receita.' },
   ],
   transparencia: [
-    { n: 'Resumo', s: TR, p: /^Resumo/, o: ['portal', 'dom'], d: 'Totais das outras partes desta aba. Cada número leva à parte de onde saiu.' },
+    { n: 'Mês a mês das entradas', s: Q, p: /^Entradas/, t: /^Mês a mês/, o: ['siconfi'], d: 'Relatório de receita (RREO) que a Prefeitura entrega ao Tesouro a cada dois meses.' },
+    { n: 'Entradas', s: TR, p: /^Entradas/, o: ['portal', 'conta'], d: 'Planilha "Receitas orçamentárias", já com os descontos e sem o que um órgão do município paga a outro.' },
+    { n: 'Contratos e licitações da empresa', s: Q, p: /^Empresas/, t: /^(Contratos|Licitações)/, o: ['dom', 'portal'], d: 'Extratos e resultados publicados no Diário, juntos com a planilha de contratos do portal.' },
+    { n: 'Saídas, dívidas e empresas', s: TR, p: /^(Visão geral|Saídas|Dívidas|Empresas)/, o: ['portal', 'conta'], d: 'Empenhos, restos a pagar, receitas e a Ordem Cronológica, juntados pelo app. O que aparece em mais de uma lista conta uma vez só.' },
+    { n: 'Avisos', s: TR, p: /^Avisos/, o: ['portal', 'dom'], d: 'Totais das outras partes desta aba. Cada número leva à parte de onde saiu.' },
     { n: 'Impostos', s: TR, p: /^Impostos/, o: ['portal'], d: 'Soma da planilha "Tributos arrecadados", por imposto, dia e mês.' },
     { n: 'Receitas', s: TR, p: /^Receitas/, o: ['portal'], d: 'Planilha "Receitas orçamentárias": previsto no ano e recebido em cada conta.' },
     { n: 'Emendas e convênios no portal', s: TR, p: /^Emendas/, o: ['portal'], d: 'Planilhas de emendas parlamentares e de convênios de receita que a Prefeitura publica.' },

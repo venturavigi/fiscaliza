@@ -4,10 +4,10 @@ import { html, useState, useEffect, useMemo, S, q, tentar, confirmar, toast, msg
 import { reais, curto, nomeIgual } from './transparencia-regras.js?v=3';
 import { PORTAL, GUIA, consulta, lerConsulta, sugerirGrafico, agrupar, reconhecer, filtroDoArquivo } from './consultas-regras.js?v=6';
 import { conferirDocumentos, envioRepetido, repetidas } from './diario-transp-regras.js?v=4';
-import { doDiario } from './transparencia-diario.js?v=6';
-import { contasDoMunicipio } from './transparencia-contas.js?v=8';
-import { linhasDaTabela } from './transparencia-contratos.js?v=7';
-import { n, administrador, marcaDe, Quadro, Cartoes, Barras, baixarExcel } from './transparencia-pecas.js?v=5';
+import { doDiario } from './transparencia-diario.js?v=7';
+import { contasDoMunicipio } from './transparencia-contas.js?v=9';
+import { linhasDaTabela } from './transparencia-contratos.js?v=8';
+import { n, administrador, marcaDe, Quadro, Cartoes, Barras, baixarExcel } from './transparencia-pecas.js?v=6';
 import { IconeBaixar } from './icone-baixar.js?v=1';
 import { gravarTabela, chaveTabela } from './transparencia-gravar.js?v=2';
 
