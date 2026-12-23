@@ -1130,7 +1130,7 @@ a.vs-btn.vs-btn-forte{background:var(--btn-accent);border-color:var(--btn-accent
 .vs table.vs-tab .num,.vs-dlg table.vs-tab .num{text-align:right!important;white-space:nowrap}
 .vs-tr-trilho{display:flex;gap:1px}.vs-barras .vs-tr-trilho i{border-radius:0}.vs-barras .vs-tr-trilho i:last-child{border-radius:0 4px 4px 0}
 .vs-tr-colunas{display:flex;gap:4px;align-items:flex-end;padding-top:6px}
-.vs-tr-colunas>div{flex:1;min-width:0;display:grid;justify-items:center;gap:3px;padding:4px 1px;border-radius:7px;font-size:12px}.vs-tr-colunas>div:hover{background:var(--row-hover)}
+.vs-tr-colunas>button{all:unset;box-sizing:border-box;cursor:pointer;flex:1;min-width:0;display:grid;justify-items:center;gap:3px;padding:4px 1px;border-radius:7px;font-size:12px}.vs-tr-colunas>button:focus-visible{outline:2px solid var(--accent)}.vs-tr-colunas>button:hover{background:var(--row-hover)}
 .vs-tr-colunas span{display:flex;gap:2px;align-items:flex-end;justify-content:center;width:100%}.vs-tr-colunas i{display:block;flex:0 1 26px;border-radius:4px 4px 0 0}
 .vs-tr-colunas small{font-size:10.5px;color:var(--muted);text-align:center;line-height:1.15}.vs-tr-colunas b{font-weight:500;white-space:nowrap;color:var(--muted);text-align:center;line-height:1.15}
 .vs-tr-tab tbody tr{cursor:pointer}.vs-tr-passos{margin:0 0 12px;padding-left:20px;display:grid;gap:6px}
@@ -1196,7 +1196,7 @@ a.vs-btn.vs-btn-forte{background:var(--btn-accent);border-color:var(--btn-accent
 .vs-tr-opcionais>summary{cursor:pointer;padding:12px 4px;font-weight:650}.vs-tr-opcionais>.vs-fato{margin-bottom:12px}
 /* Repasses: a lista de emendas; no celular cada linha vira um cartão. */
 .vs-tr-emendas td:nth-child(3){min-width:220px}.vs-tr-emendas td:last-child small{white-space:nowrap}
-@media (max-width:700px){.vs-tr-colunas.muitas{overflow-x:auto}.vs-tr-colunas.muitas>div{flex:0 0 46px}.vs-tr .vs-ruas-busca label select{max-width:100%;min-width:0}.vs-tr .vs-ruas-busca label{max-width:100%;flex-wrap:wrap}
+@media (max-width:700px){.vs-tr-colunas.muitas{overflow-x:auto}.vs-tr-colunas.muitas>button{flex:0 0 46px}.vs-tr .vs-ruas-busca label select{max-width:100%;min-width:0}.vs-tr .vs-ruas-busca label{max-width:100%;flex-wrap:wrap}
   .vs-tr-emendas thead{display:none}.vs-tr-emendas,.vs-tr-emendas tbody{display:block}
   .vs-tr-emendas tbody tr{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:3px 10px;padding:10px 4px;border-top:1px solid var(--line)}.vs .vs-tr-emendas.vs-tab tbody tr td{padding:0;border:0;background:none}
   .vs-tr-emendas td:nth-child(2){font-weight:600}.vs-tr-emendas td:nth-child(5){grid-column:3;grid-row:1}.vs-tr-emendas td:is(:nth-child(3),:nth-child(4),:last-child){grid-column:1/-1}.vs-tr-emendas td:nth-child(4){color:var(--muted);font-size:13px}.vs-tr-emendas td:nth-child(6){display:none}}
@@ -1228,3 +1228,64 @@ a.vs-btn.vs-btn-forte{background:var(--btn-accent);border-color:var(--btn-accent
 .vs .vs-tr-anos .guardado.velho { background: color-mix(in srgb, #d9a400 28%, transparent); }
 .vs-tr-anos .falta { color: var(--muted); }
 .vs-tr-opcionais > :not(summary) { margin-bottom: 12px; }
+/* Transparência: números provisórios, menu em grupos, janela "De onde vem" e as telas novas. */
+.vs-tr-n { display: inline-block; margin-right: 6px; padding: 0 5px; border-radius: 5px; background: #fde047; color: #3f2d00; font-size: 11px; font-weight: 700; line-height: 16px; font-variant-numeric: tabular-nums; vertical-align: middle; }
+.vs-tr-menu { display: grid; gap: 8px; }
+.vs-tr-menu > div { display: flex; gap: 5px; align-items: baseline; }
+.vs-tr-menu > div > span { display: flex; flex-wrap: wrap; gap: 5px; }
+.vs-tr-menu > div > small { flex: 0 0 120px; color: var(--muted); font-size: 12.5px; }
+.vs-fatos-abas.vs-tr-menu button { padding: 6px 12px; font-size: 13.5px; }
+.vs-tr-menu-cel { display: none; }
+.vs-tr-cartoes > .cartao { cursor: pointer; font: inherit; color: inherit; box-shadow: none; }
+.vs-tr-cartoes > .cartao:hover { background: var(--row-hover); border-color: var(--line-strong); }
+.vs-tr-cartoes > .cartao:focus-visible, .vs-tr .abre:focus-visible, .vs-tr-caminho button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.vs-tr-colunas > button > * { pointer-events: none; }
+.vs-tr-colunas > button i { pointer-events: auto; }
+.vs-tr .abre { cursor: pointer; }
+.vs-tr li.abre:hover, .vs-tr tr.abre:hover { background: var(--row-hover); }
+.vs-tr-valor { margin: 0 0 4px; font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.vs-tr-fonte { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); min-width: 0; }
+.vs-tr-fonte h4 { margin: 0 0 2px; font-size: 15px; }
+.vs-tr-fonte .note, .vs-tr-fonte.de p { margin: 2px 0 8px; }
+.vs-tr-fonte .scroll { max-height: 420px; }
+.vs-tr-lanc .corta { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.vs-tr-metas, .vs-tr-obras, .vs-tr-conf, .vs-tr-caminho, .vs-tr-caminho :is(ol, ul), .vs-tr-avisos { list-style: none; margin: 0; padding: 0; }
+.vs-tr-metas li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 12px; padding: 5px 6px; border-radius: 7px; font-size: 13px; }
+.vs-tr-metas .valor { font-weight: 700; font-variant-numeric: tabular-nums; }
+.vs-tr-metas small { font-weight: 400; color: var(--muted); }
+.vs-tr-metas .trilho { grid-column: 1 / -1; position: relative; height: 9px; }
+.vs-tr-metas .trilho i { position: absolute; inset: 0 auto 0 0; border-radius: 0 4px 4px 0; }
+.vs-tr-metas .trilho i.de { background: color-mix(in srgb, var(--s1) 24%, transparent); }
+.vs table.vs-tr-meses :is(td, th):not(:first-child) { min-width: 0; padding-left: 4px; padding-right: 4px; font-size: 12px; }
+.vs .vs-tr-meses .link-btn { padding: 0; font-size: 12px; font-weight: 500; color: inherit; }
+.vs .vs-tr-meses .forte .link-btn { color: var(--s1); font-weight: 700; }
+.vs .vs-tr-meses .fraco .link-btn { color: #dc2626; font-weight: 700; }
+.vs-tr-obras > li, .vs-tr-conf > li, .vs-tr-caminho > li { padding: 12px 6px; border-top: 1px solid var(--line); }
+.vs-tr-obras > li:first-child, .vs-tr-conf > li:first-child, .vs-tr-caminho > li:first-child { border-top: 0; }
+:is(.vs-tr-obras, .vs-tr-conf, .vs-tr-caminho) .topo { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; }
+:is(.vs-tr-obras, .vs-tr-conf, .vs-tr-caminho) .topo .vs-risco { margin-left: auto; }
+.vs-tr-obras .trilho { display: block; position: relative; height: 9px; border-radius: 5px; background: var(--row-hover); overflow: hidden; }
+.vs-tr-obras .trilho i { display: block; height: 100%; }
+.vs-tr-conf .lados { display: flex; flex-wrap: wrap; gap: 4px 22px; margin-top: 6px; align-items: baseline; }
+.vs-tr-conf .lados span { display: grid; min-width: 0; overflow-wrap: anywhere; }
+.vs-tr-conf .lados small { color: var(--muted); }
+.vs-tr-conf .lados > b { flex: 0 0 90px; font-size: 13px; }
+.vs-tr-caminho .note { margin: 3px 0 8px; }
+.vs-tr-caminho ol { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; }
+.vs-tr-caminho ol button { display: grid; justify-items: start; gap: 2px; width: 100%; padding: 7px 10px; border-radius: 8px; box-shadow: none; text-align: left; font: inherit; border: 1px dashed var(--line); background: none; color: var(--muted); }
+.vs-tr-caminho ol .tem button { border-style: solid; border-top: 3px solid var(--s1); background: var(--surface-2); color: var(--text); cursor: pointer; }
+.vs-tr-caminho ol .tem button:hover { background: var(--row-hover); }
+.vs-tr-caminho ol small { color: var(--muted); }
+.vs-tr-caminho .emps { margin-top: 7px; }
+.vs-tr-caminho .emps li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 14px; padding: 4px 6px; border-radius: 7px; font-size: 13px; }
+.vs-tr-caminho .emps small { color: var(--muted); }
+.vs-tr-avisos li { padding: 7px 0; border-top: 1px solid var(--line); }
+.vs-tr-avisos li:first-child { border-top: 0; }
+@media (max-width: 700px) {
+  .vs-tr-menu { display: none; }
+  .vs-tr-menu-cel { display: block; width: 100%; margin-bottom: 14px; }
+  .vs-tr-caminho ol { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .vs-tr-valor { font-size: 20px; }
+}
+.vs-tr-obras .barra { display: grid; grid-template-columns: minmax(0, 1fr) 48px; gap: 10px; align-items: center; font-size: 13px; }
+.vs-tr-obras .note { margin: 2px 0 6px; }
