@@ -510,8 +510,8 @@
   #folha .fp-outros{display:flex;gap:2px 4px;align-items:center;flex-wrap:wrap;color:var(--muted);font-size:13px;border-top:1px solid var(--line);padding-top:8px}
   #folha .fp-rola{overflow-x:auto}
   #folha table.fp-tbl{width:100%;min-width:0!important;border-collapse:collapse;font-size:13.5px}
-  #folha table.fp-tbl th,#folha table.fp-tbl td{padding:9px 8px;border-bottom:1px solid var(--line);text-align:right!important;white-space:nowrap;font-variant-numeric:tabular-nums;background:none!important;position:static}
-  #folha table.fp-tbl th:first-child,#folha table.fp-tbl td:first-child{text-align:left!important;white-space:normal;padding-left:0}
+  #folha table.fp-tbl th,#folha table.fp-tbl td{padding:9px 8px;border-bottom:1px solid var(--line);text-align:center!important;white-space:nowrap;font-variant-numeric:tabular-nums;background:none!important;position:static}
+  #folha table.fp-tbl th:first-child,#folha table.fp-tbl td:first-child{white-space:normal}
   #folha table.fp-tbl tr.fp-tot td{font-weight:700;border-bottom:0}
   #folha .up{color:var(--green)}#folha .dn{color:var(--red)}#folha .miss{color:var(--muted)}
   #folha .fp-gs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px 36px}
