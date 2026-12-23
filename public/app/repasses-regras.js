@@ -2,7 +2,7 @@
    - Matriz de Saldos Contábeis (MSC), que o município entrega todo mês: cada repasse com o código da receita, o ente que mandou e a fonte do gasto;
    - Anexo 03 do RREO: os principais repasses mês a mês.
    Os valores da MSC são líquidos: já sem a parte de ICMS, IPVA, FPM, ITR e IPI que vai para o Fundeb. Assim nada é contado duas vezes, e as somas batem com o RREO. */
-import { INDAIAL } from './siconfi-regras.js?v=2';
+import { INDAIAL } from './siconfi-regras.js?v=3';
 const centavos = (v) => Math.round(v * 100) / 100;
 export const PRIMEIRO_ANO = 2022; // antes disso os códigos das receitas eram outros
 export const enderecoMSC = (ano, mes) => `https://apidatalake.tesouro.gov.br/ords/siconfi/tt/msc_orcamentaria?id_ente=${INDAIAL}&an_referencia=${ano}&me_referencia=${mes}&co_tipo_matriz=MSCC&classe_conta=6&id_tv=ending_balance`;

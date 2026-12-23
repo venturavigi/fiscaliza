@@ -5,24 +5,24 @@ import { html, useState, useEffect, useRef, S, q, toast, msgErro, dataBR, difDia
 import { Ordem, useOrdem } from './ordenar.js?v=1';
 import { TIPOS, FAIXAS, semaforo, reais, mesesDoAno, vencimentos, mesCurto } from './transparencia-regras.js?v=4';
 import { n, administrador, cnpjBR, linhaAbre, abrirOrigem, Quadro, Cartoes, Barras, Legenda, Colunas, Sinal, baixarExcel } from './transparencia-pecas.js?v=7';
-import { Contas, Saude } from './transparencia-contas.js?v=12';
-import { Repasses } from './transparencia-repasses.js?v=10';
+import { Contas, Saude } from './transparencia-contas.js?v=13';
+import { Repasses } from './transparencia-repasses.js?v=11';
 import { Contratos } from './transparencia-contratos.js?v=11';
-import { ServidoresDoPortal } from './transparencia-consultas.js?v=14';
-import { Arquivos } from './transparencia-buscar.js?v=6';
+import { ServidoresDoPortal } from './transparencia-consultas.js?v=15';
+import { Arquivos } from './transparencia-buscar.js?v=7';
 import { Orcamento, Pessoal, Licitacoes, Precos, SaudeNumero } from './transparencia-diario.js?v=10';
 import { foraDosTotais } from './diario-transp-regras.js?v=5';
 import { IconeBaixar } from './icone-baixar.js?v=1';
 import { veioDoPortal } from './transparencia-favorito.js?v=8';
 import { useBusca, CompararAnos, RecebidoPorEmpresa, PrecosQueMudaram } from './transparencia-anos.js?v=6';
 import { Parcerias, DocumentosPublicos } from './transparencia-listas.js?v=7';
-import { Impostos, Receitas, Programas, Restos, Compras, EmendasDoPortal, Obras } from './transparencia-novas.js?v=6';
-import { Resumo, Conferencia, Caminho } from './transparencia-conferencia.js?v=6';
-import { dadosTratados, VisaoGeral, Entradas, Saidas, Dividas, Empresas, EmpresaPagina } from './transparencia-visao.js?v=5';
-import { resumir, orgaoBonito } from './visao-regras.js?v=2';
-import { VigilanciaSanitaria } from './transparencia-visa.js?v=4';
-import { Origem } from './transparencia-origem.js?v=6';
-import { ehDom } from './transparencia-ficha.js?v=2';
+import { Impostos, Receitas, Programas, Restos, Compras, EmendasDoPortal, Obras } from './transparencia-novas.js?v=7';
+import { Resumo, Conferencia, Caminho } from './transparencia-conferencia.js?v=7';
+import { dadosTratados, VisaoGeral, Entradas, Saidas, Dividas, Empresas, EmpresaPagina } from './transparencia-visao.js?v=6';
+import { resumir, orgaoBonito } from './visao-regras.js?v=3';
+import { VigilanciaSanitaria } from './transparencia-visa.js?v=5';
+import { Origem } from './transparencia-origem.js?v=7';
+import { ehDom } from './transparencia-ficha.js?v=3';
 import { BuscaDaAba, useBuscaAba } from './transparencia-filtro.js?v=1';
 
 /* ---------- A receber ---------- */

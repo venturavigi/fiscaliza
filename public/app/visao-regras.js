@@ -57,6 +57,9 @@ export function juntarTudo({ receitas = [], credores = [], despesas = [], restos
 const agrupa = (l, de, v = 'v') => { const g = new Map(); for (const x of l) { const nome = de(x), y = g.get(nome) || { nome, v: 0, itens: [] }; y.v = cent(y.v + x[v]); y.itens.push(x); g.set(nome, y); } return [...g.values()].filter((x) => x.v).sort((a, b) => b.v - a.v); };
 const difDias = (a, b) => Math.round((Date.parse(a) - Date.parse(b)) / 864e5), soma = (l, k) => cent(l.reduce((s, x) => s + x[k], 0));
 
+/* O que já foi reservado (empenhado) e ainda não foi entregue, por tipo de despesa. Não é conta a pagar: pode ser entregue ou cancelado. */
+const reservas = (gastos) => gastos.map((x) => ({ d: x.d, entidade: x.entidade, empenhado: x.empenhado, entregue: cent(x.pago + x.falta), v: cent(x.empenhado - x.pago - x.falta) })).filter((x) => x.v).sort((a, b) => b.v - a.v);
+
 /* Os números de um ano e de um órgão ('' = todos). O que falta pagar é sempre o de hoje, seja qual for o ano escolhido. */
 export function resumir(m, { ano, entidade = '' }) {
   const da = (x) => !entidade || x.entidade === entidade, conta = (x) => entidade || !x.interno; // com um órgão só, o que ele paga a outro é gasto dele
@@ -75,7 +78,7 @@ export function resumir(m, { ano, entidade = '' }) {
   }).filter((e) => e.recebeu || e.falta || e.total || e.empenhado || e.pagamentos);
   const prazo = empresas.reduce((s, e) => [s[0] + (e.dias || 0) * e.nPrazo, s[1] + e.nPrazo], [0, 0]), saiuDoAno = soma(saidas, 'pago'), saiuDeAntes = soma(restosPagos, 'pago');
   const entrou = soma(entradas, 'v'), falta = cent(soma(abertoNosEmpenhos, 'falta') + soma(restosHoje, 'falta'));
-  return { ano, entidade, entrou, previsto: soma(entradas, 'previsto'), saiu: cent(saiuDoAno + saiuDeAntes), saiuDoAno, saiuDeAntes, semRestos: !m.anosRestos.includes(ano), falta, faltaDoAno: soma(abertoNosEmpenhos, 'falta'), faltaDeAntes: soma(restosHoje, 'falta'), anoAberto: atual, anoRestos: temResto ? ultimo : null,
+  return { ano, entidade, entrou, previsto: soma(entradas, 'previsto'), saiu: cent(saiuDoAno + saiuDeAntes), saiuDoAno, saiuDeAntes, semRestos: !m.anosRestos.includes(ano), falta, reservas: reservas(m.gastos.filter((x) => x.ano === atual && da(x) && conta(x))), faltaDoAno: soma(abertoNosEmpenhos, 'falta'), faltaDeAntes: soma(restosHoje, 'falta'), anoAberto: atual, anoRestos: temResto ? ultimo : null,
     vencido: soma(empresas, 'vencido'), nVencido: soma(empresas, 'nVencido'), credoresVencidos: empresas.filter((e) => e.vencido > 0).length, naFila: soma(empresas, 'naFila'), maisAntigo: Math.max(0, ...empresas.map((e) => e.atraso)),
     internoEntrou: soma(todas.filter((x) => receitaInterna(x.conta)), 'v'), internoSaiu: soma(gastos.filter((x) => x.interno), 'pago'), internoFalta: soma(m.gastos.filter((x) => da(x) && x.interno && (temResto ? x.ano === atual : true)), 'falta'),
     entradas: agrupa(entradas, (x) => origemDaReceita(x.conta)), saidas: agrupa(saidas, (x) => grupoDoGasto(x.d), 'pago'), empresas, fornecedores: soma(empresas, 'recebeu'),

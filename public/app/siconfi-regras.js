@@ -62,3 +62,17 @@ export function mesAMes(a3, ano, bimestre) {
   const meses = []; for (let k = 11; k >= 0; k--) meses.push({ mes: nome(k), v: valor('ReceitasCorrentesLiquidasExcetoTransferenciasEFUNDEB', k) });
   return meses.some((m) => m.v) ? { meses, impostos: IMPOSTOS.map(([c, t]) => ({ nome: t, v: centavos(meses.reduce((s, _, k) => s + valor(c, k), 0)) })).filter((x) => x.v).sort((a, b) => b.v - a.v) } : null;
 }
+
+/* ---------- a dívida além das contas a pagar (RGF, anexos 02 e 05) ---------- */
+const CAIXA = [['DisponibilidadeDeCaixaBruta', 'Dinheiro em caixa', 1], ['RestosAPagarLiquidadosENaoPagosDeExerciciosAnteriores', 'Contas de anos anteriores, já entregues', -1], ['RestosAPagarLiquidadosENaoPagosDoExercicio', 'Contas do ano, já entregues', -1], ['RestosAPagarEmpenhadosENaoLiquidadosDeExerciciosAnteriores', 'Reservado em anos anteriores, não entregue', -1], ['DemaisObrigacoesFinanceiras', 'Outras obrigações', -1], ['RestosAPagarEmpenhadosENaoLiquidadosDoExercicio', 'Reservado no ano, não entregue', -1]];
+/* Anexo 02: empréstimos e aposentadorias futuras sem dinheiro garantido, no fim do quadrimestre mais novo do relatório; null quando ainda não foi entregue. */
+export function dividaLonga(ano, g2) {
+  const ultima = g2.filter((x) => x.cod_conta === 'DividaConsolidada' && /^Até o/.test(x.coluna)).map((x) => x.coluna).sort().at(-1); if (!ultima) return null;
+  const v = (cod) => { const x = g2.find((l) => l.cod_conta === cod && l.coluna === ultima); return x ? Number(x.valor) : null; };
+  return { ano, quadrimestre: Number(ultima.match(/\d/)?.[0]) || 3, divida: v('DividaConsolidada'), previdencia: v('RGF2DividaConsolidadaPrevidenciariaPassivoAtuarial') };
+}
+/* Anexo 05 (só no fim do ano): o dinheiro de impostos em caixa menos o que já estava comprometido. Negativo: faltou. null sem relatório ou antes de 2022, quando ele não separava os impostos. */
+export function caixaDosImpostos(ano, g5) {
+  const l = g5.filter((x) => /^recursos não vinculados de impostos$/i.test(x.conta.trim())), v = (cod) => Number(l.find((x) => x.cod_conta === cod)?.valor || 0), fim = l.find((x) => x.cod_conta === 'DisponibilidadeDeCaixaLiquidaAposRP');
+  return fim ? { ano, saldo: Number(fim.valor), partes: CAIXA.map(([cod, nome, s]) => [nome, s * v(cod)]).filter((x) => x[1]) } : null;
+}
