@@ -44,7 +44,7 @@ grant execute on function public.diario_dados_fila(integer, integer) to service_
 -- ---------------------------------------------------------------- para a tela
 create or replace function public.transp_diario() returns jsonb language sql stable security definer set search_path = '' as $$
   with x as (select d.*, p.titulo, p.data, coalesce(p.original_url, p.pdf_url) as url from public.dom_dados d join public.dom_publicacoes p on p.id = d.id where d.dados is not null)
-  select case when public.liberado() then jsonb_build_object(
+  select case when public.meu_nivel() = 'administrador' then jsonb_build_object(
     'orcamento', (select coalesce(jsonb_agg(dados || jsonb_build_object('id', id, 'titulo', titulo, 'd', data, 'u', url) order by id desc), '[]') from x where dados ->> 't' in ('orcamento', 'revoga')),
     'licitacoes', (select coalesce(jsonb_agg((dados - 'itens') || jsonb_build_object('id', id, 'titulo', titulo, 'd', data, 'u', url, 'ni', jsonb_array_length(coalesce(dados -> 'itens', '[]')), 'saude', saude) order by id desc), '[]') from x where dados ->> 't' = 'licitacao'),
     -- Só a soma por mês e cargo. A mesma portaria publicada duas vezes conta uma.
@@ -60,13 +60,13 @@ create or replace function public.transp_precos(p_busca text default '', p_limit
   with i as (select distinct on (d.dados ->> 'org', d.dados ->> 'mod', d.dados ->> 'num', x ->> 'd', x ->> 'q', x ->> 'p') p.id, p.data, coalesce(p.original_url, p.pdf_url) as url, d.dados ->> 'mod' as modalidade, d.dados ->> 'num' as numero, d.dados ->> 'org' as org,
       x ->> 'd' as item, x ->> 'u' as unidade, (x ->> 'q')::numeric as qtd, (x ->> 'p')::numeric as preco, (x ->> 'v')::numeric as total, d.dados -> 'venc' -> (x ->> 'e')::int ->> 'n' as empresa
     from public.dom_dados d join public.dom_publicacoes p on p.id = d.id cross join lateral jsonb_array_elements(coalesce(d.dados -> 'itens', '[]')) x
-    where d.dados ->> 't' = 'licitacao' and public.liberado() order by d.dados ->> 'org', d.dados ->> 'mod', d.dados ->> 'num', x ->> 'd', x ->> 'q', x ->> 'p', p.id desc),
+    where d.dados ->> 't' = 'licitacao' and public.meu_nivel() = 'administrador' order by d.dados ->> 'org', d.dados ->> 'mod', d.dados ->> 'num', x ->> 'd', x ->> 'q', x ->> 'p', p.id desc),
   achados as (select * from i where not exists (select 1 from unnest(string_to_array(public.transp_nome(coalesce(p_busca, '')), ' ')) w where w <> '' and public.transp_nome(item || ' ' || coalesce(empresa, '') || ' .') not like '%' || w || '%'))
   select jsonb_build_object('total', (select count(*) from achados), 'itens', (select coalesce(jsonb_agg(to_jsonb(a)), '[]') from (select * from achados order by data desc, id desc, total desc limit least(greatest(p_limite, 1), 2000)) a))
 $$;
 -- Contratos, licitações e créditos da Saúde dos últimos 90 dias.
 create or replace function public.transp_saude_novidades() returns jsonb language sql stable security definer set search_path = '' as $$
-  select case when public.liberado() then (select coalesce(jsonb_agg(to_jsonb(x) order by x.id desc), '[]') from (
+  select case when public.meu_nivel() = 'administrador' then (select coalesce(jsonb_agg(to_jsonb(x) order by x.id desc), '[]') from (
     select p.id, p.data as d, p.titulo, p.categoria, coalesce(p.original_url, p.pdf_url) as u, d.dados - 'itens' - 'partes' as dados from public.dom_dados d join public.dom_publicacoes p on p.id = d.id
     where d.saude and p.data > current_date - 90 order by p.id desc limit 200) x) end
 $$;

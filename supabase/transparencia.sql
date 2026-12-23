@@ -1,6 +1,6 @@
 -- Aba Transparência: pagamentos da Prefeitura, vindos dos arquivos que o Administrador salva no Portal da Transparência e envia ao app.
 -- Cada envio é uma consulta do portal (tela, entidade, ano e categoria); enviar a mesma consulta de novo troca a anterior inteira, porque o que foi pago some do "a pagar".
--- Todos os liberados leem; só o Administrador grava, e só pelas funções daqui. As tabelas param em 150 MB. Rodar depois do empresas.sql. Pode rodar de novo.
+-- Só o Administrador lê e grava, e só pelas funções daqui. As tabelas param em 150 MB. Rodar depois do empresas.sql. Pode rodar de novo.
 
 create table if not exists public.transp_envios (
   id uuid primary key default gen_random_uuid(),
@@ -40,9 +40,9 @@ revoke all on public.transp_envios, public.transp_itens from anon, authenticated
 grant select on public.transp_envios, public.transp_itens to authenticated;
 grant all on public.transp_envios, public.transp_itens to service_role;
 drop policy if exists "transp_envios: ver" on public.transp_envios;
-create policy "transp_envios: ver" on public.transp_envios for select to authenticated using ((select public.liberado()));
+create policy "transp_envios: ver" on public.transp_envios for select to authenticated using ((select public.meu_nivel() = 'administrador'));
 drop policy if exists "transp_itens: ver" on public.transp_itens;
-create policy "transp_itens: ver" on public.transp_itens for select to authenticated using ((select public.liberado()));
+create policy "transp_itens: ver" on public.transp_itens for select to authenticated using ((select public.meu_nivel() = 'administrador'));
 
 -- A mesma dívida aparece em mais de uma tela do portal. Vale a Ordem Cronológica (só o que já foi liquidado); Empenhos a Pagar só entra onde ela não foi enviada.
 create or replace view public.transp_abertos with (security_invoker = true) as
@@ -60,7 +60,7 @@ grant select on public.transp_abertos, public.transp_pagos to authenticated, ser
 create or replace function public.transp_limite() returns bigint language sql immutable as $$ select 150 * 1048576::bigint $$;
 create or replace function public.transp_uso() returns jsonb
 language sql stable security definer set search_path = '' as $$
-  select case when public.liberado() then jsonb_build_object('limite', public.transp_limite(),
+  select case when public.meu_nivel() = 'administrador' then jsonb_build_object('limite', public.transp_limite(),
     'bytes', pg_total_relation_size('public.transp_itens') + pg_total_relation_size('public.transp_envios')) end
 $$;
 

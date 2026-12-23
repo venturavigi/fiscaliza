@@ -2,8 +2,8 @@
 import { html, useState, useEffect, S, q, dataBR, hojeISO, msgErro, toast, comProgresso, Janela } from './base.js?v=9';
 import { reais, curto, nomeIgual } from './transparencia-regras.js?v=1';
 import { lerPublicacoes, porEmpresa, contar, pedidosContratos, pedidosLicitacoes, lerContrato, lerLicitacao, vencendo } from './contratos-regras.js?v=2';
-import { empresas, Ficha } from './empresas-dados.js?v=4';
-import { juntarContratos, contratosDaPlanilha } from './diario-transp-regras.js?v=2';
+import { empresas, Ficha } from './empresas-dados.js?v=5';
+import { juntarContratos, contratosDaPlanilha, repetidas } from './diario-transp-regras.js?v=3';
 import { n, cnpjBR, Quadro, Cartoes, Barras, Colunas, baixarExcel } from './transparencia-pecas.js?v=3';
 import { IconeBaixar } from './icone-baixar.js?v=1';
 
@@ -14,7 +14,7 @@ export async function linhasDaTabela(id) { const tudo = []; for (let de = 0; ; d
    A lista leva também `juntos`, `soPortal` e `repetidos`. */
 export const contratosDoDiario = () => (guardado ||= (async () => {
   const pubs = lerPublicacoes(await q(S.sb.rpc('transp_contratos'))); let portal = [];
-  try { for (const t of await q(S.sb.from('transp_tabelas').select('*').eq('consulta', 'contratos-e-seus-aditivos').eq('publicado', true))) portal.push(...contratosDaPlanilha({ ...t, linhas: await linhasDaTabela(t.id) })); } catch { portal = []; }
+  try { const ts = await q(S.sb.from('transp_tabelas').select('*').eq('consulta', 'contratos-e-seus-aditivos').eq('publicado', true)), fora = repetidas(ts); for (const t of ts.filter((x) => !fora.has(x.id))) portal.push(...contratosDaPlanilha({ ...t, linhas: await linhasDaTabela(t.id) })); } catch { portal = []; }
   const { lista, ...contas } = juntarContratos(pubs, portal); return Object.assign(lista, contas);
 })().catch((e) => { guardado = null; throw e; }));
 

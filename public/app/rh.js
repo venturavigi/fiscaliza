@@ -4,7 +4,7 @@
    Cada PDF gerado fica em "Meus documentos" (tabela rh_documentos, só a pessoa vê): baixar de novo, editar ou excluir.
    Administrativo, Coordenação e Administrador incluem modelos novos a partir de um arquivo Word/LibreOffice (rh_modelos). */
 import { html, useState, useEffect, useMemo, useRef, S, q, tentar, confirmar, Campo, Janela, hojeISO, useDados, toast, msgErro, veTudo, quandoBR, CampoData } from './base.js?v=9';
-import { gravarParte } from './ajustes.js?v=4';
+import { gravarParte } from './ajustes.js?v=5';
 import { MODELOS, ajustarModelo, camposComPadrao, problemaNoTexto, CAMPOS_PERFIL, valoresIniciais, partes } from './rh-modelos.js?v=3';
 import { IMAGENS, baixarPDF } from './rh-pdf.js?v=4';
 import { baixarDOCX } from './rh-docx.js?v=3';

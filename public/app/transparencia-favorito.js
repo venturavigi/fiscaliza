@@ -2,8 +2,8 @@
    a pessoa marca a verificação contra robôs e os arquivos chegam aqui por postMessage. Nada é salvo sem o clique em "Salvar". */
 import { html, useState, useEffect, useRef, toast, msgErro, quandoBR, Janela, comProgresso } from './base.js?v=9';
 import { TIPOS, CATEGORIAS, lerTabela, interpretar, reais } from './transparencia-regras.js?v=2';
-import { PORTAL, consulta, lerConsulta, temPessoas, reconhecer } from './consultas-regras.js?v=3';
-import { envioRepetido } from './diario-transp-regras.js?v=2';
+import { PORTAL, consulta, lerConsulta, reconhecer } from './consultas-regras.js?v=4';
+import { envioRepetido } from './diario-transp-regras.js?v=3';
 import { gravarEnvio, gravarTabela, chaveEnvio, chaveTabela } from './transparencia-gravar.js?v=1';
 import { n, mb, marcaDe, Quadro } from './transparencia-pecas.js?v=3';
 
@@ -32,9 +32,9 @@ export async function lerEntregue({ arquivo, slug, entidade, ano, total }) {
     }
     const item = consulta(slug); if (!item || item.so === 'link') throw new Error('Esta consulta não é guardada no app.');
     const rec = reconhecer(brutas); if (rec.certeza === 'certa' && rec.slug !== slug) throw new Error(`O arquivo é de "${consulta(rec.slug).nome}".`);
-    const totais = item.so === 'totais' || temPessoas(brutas), r = lerConsulta(brutas, { totais }), faltam = !totais && total != null && r.linhas.length < total;
+    const r = lerConsulta(brutas), faltam = total != null && r.linhas.length < total;
     const x = { ...base, r, consulta: slug, entidade, ano, linhas: r.linhas.length, marca: await marcaDe([r.colunas, r.linhas]) };
-    return { ...x, chave: chaveTabela(x), alerta: faltam ? `O portal mostrou ${n(total)} linhas e o arquivo tem ${n(r.linhas.length)}.` : '', detalhe: totais ? 'Só as somas, sem nomes.' : total != null && !faltam ? 'Todas as linhas que o portal mostrou.' : '' };
+    return { ...x, chave: chaveTabela(x), alerta: faltam ? `O portal mostrou ${n(total)} linhas e o arquivo tem ${n(r.linhas.length)}.` : '', detalhe: total != null && !faltam ? 'Todas as linhas que o portal mostrou.' : '' };
   } catch (e) { return { ...base, erro: msgErro(e) }; }
 }
 
@@ -79,6 +79,6 @@ export function DoFavorito({ envios, tabelas, uso }) {
     <div class="scroll"><table class="vs-tab com-marcados vs-tr-veio"><thead><tr><th></th><th>Consulta</th><th>Entidade</th><th>Ano</th><th class="num">Linhas</th><th>Situação</th></tr></thead><tbody>${linhas.map((x) => html`<tr key=${x.entregue}>
       <td><input type="checkbox" aria-label=${'Salvar ' + x.nome} checked=${marcada(x)} disabled=${!x.pode || ocupado} onChange=${() => trocar(x)} /></td><td><b>${x.nome}</b></td><td>${x.entidade || '-'}</td><td>${x.ano || '-'}</td><td class="num">${x.r ? n(x.linhas) : '-'}</td>
       <td>${x.erro ? html`<span class="red">${x.erro}</span>` : x.igual ? html`<span class="green">Já está guardado, igual, desde ${quandoBR(x.igual.criado_em)}.</span>` : x.outro ? html`<span class="red">O mesmo conteúdo já está guardado em outra consulta, entidade ou ano.</span>` : html`${x.alerta ? html`<span class="red">${x.alerta} Marque para salvar assim mesmo. </span>` : ''}${x.detalhe} ${x.antes ? `Entra no lugar do enviado ${quandoBR(x.antes.criado_em)}.` : ''}`}</td></tr>`)}</tbody></table></div>
-    <p class="note">Vai ocupar até ${mb(bytes)} no banco. CPF e nomes de servidores não são guardados.</p>${cabe ? '' : html`<p class="red">Não cabe no limite de ${mb(uso.limite)}. Desmarque alguns.</p>`}
+    <p class="note">Vai ocupar até ${mb(bytes)} no banco. Os nomes de servidores ficam como o portal publica. CPF não é guardado.</p>${cabe ? '' : html`<p class="red">Não cabe no limite de ${mb(uso.limite)}. Desmarque alguns.</p>`}
     <p class="vs-acoes"><button type="button" disabled=${ocupado} onClick=${() => { contar(linhas.filter((x) => x.igual).map((x) => x.entregue)); fechar(); }}>Fechar</button>${linhas.some((x) => x.pode) ? html`<button type="button" class="primary" disabled=${ocupado || !salvar.length || !cabe} onClick=${gravar}>${salvar.length === 1 ? 'Salvar 1 arquivo' : `Salvar ${salvar.length} arquivos`}</button>` : ''}</p><//>`;
 }

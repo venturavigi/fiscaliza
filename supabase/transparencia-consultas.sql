@@ -27,15 +27,15 @@ revoke all on public.transp_tabelas, public.transp_tabela_partes from anon, auth
 grant select on public.transp_tabelas, public.transp_tabela_partes to authenticated;
 grant all on public.transp_tabelas, public.transp_tabela_partes to service_role;
 drop policy if exists "transp_tabelas: ver" on public.transp_tabelas;
-create policy "transp_tabelas: ver" on public.transp_tabelas for select to authenticated using ((select public.liberado()));
+create policy "transp_tabelas: ver" on public.transp_tabelas for select to authenticated using ((select public.meu_nivel() = 'administrador'));
 drop policy if exists "transp_tabela_partes: ver" on public.transp_tabela_partes;
-create policy "transp_tabela_partes: ver" on public.transp_tabela_partes for select to authenticated using ((select public.liberado()));
+create policy "transp_tabela_partes: ver" on public.transp_tabela_partes for select to authenticated using ((select public.meu_nivel() = 'administrador'));
 
 create or replace function public.transp_bytes() returns bigint language sql stable security definer set search_path = '' as $$
   select pg_total_relation_size('public.transp_itens') + pg_total_relation_size('public.transp_envios') + pg_total_relation_size('public.transp_tabelas') + pg_total_relation_size('public.transp_tabela_partes')
 $$;
 create or replace function public.transp_uso() returns jsonb language sql stable security definer set search_path = '' as $$
-  select case when public.liberado() then jsonb_build_object('limite', public.transp_limite(), 'bytes', public.transp_bytes()) end
+  select case when public.meu_nivel() = 'administrador' then jsonb_build_object('limite', public.transp_limite(), 'bytes', public.transp_bytes()) end
 $$;
 -- A trava do limite conta a aba inteira, também quando entram pagamentos.
 create or replace function public.transp_travar() returns trigger language plpgsql security definer set search_path = '' as $$
@@ -86,7 +86,7 @@ end $$;
 create or replace function public.transp_contratos() returns jsonb language sql stable set search_path = '' as $$
   select coalesce(jsonb_agg(to_jsonb(x) order by x.data desc, x.id desc), '[]') from (
     select p.id, p.titulo, p.categoria, p.data, left(coalesce(nullif(p.texto, ''), p.resumo), 1100) as inicio, p.original_url, p.pdf_url from public.dom_publicacoes p
-    where p.categoria in ('Contratos', 'Ata de registro de preços', 'Licitações', 'Convênios') and p.entidade ilike 'Prefeitura%' order by p.data desc, p.id desc limit 3000) x
+    where public.meu_nivel() = 'administrador' and p.categoria in ('Contratos', 'Ata de registro de preços', 'Licitações', 'Convênios') and p.entidade ilike 'Prefeitura%' order by p.data desc, p.id desc limit 3000) x
 $$;
 
 revoke all on function public.transp_bytes(), public.transp_travar(), public.transp_tabela_comecar(text, text, integer, text, jsonb), public.transp_tabela_gravar(uuid, integer, jsonb), public.transp_tabela_publicar(uuid, integer),
