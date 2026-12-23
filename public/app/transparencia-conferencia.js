@@ -10,7 +10,7 @@ import { tabelasDe, useBusca, agrupar } from './transparencia-anos.js?v=3';
 import { comLinhas } from './transparencia-listas.js?v=4';
 import { linhasDaTabela, publicacoesDoDiario, buscarPncp } from './transparencia-contratos.js?v=8';
 import { doDiario } from './transparencia-diario.js?v=7';
-import { impostos, porMes, lerObras, fonteLinhas, pelaMetade, Lista, Espera, empresaDe, CRP } from './transparencia-novas.js?v=2';
+import { impostos, porMes, lerObras, fonteLinhas, pelaMetade, Lista, Espera, empresaDe, CRP } from './transparencia-novas.js?v=3';
 import { consulta } from './consultas-regras.js?v=6';
 
 const VER = ['Nº', 'Data', 'Empresa', 'Objeto', 'Valor'], dom = (l) => fonteLista('Diário Oficial dos Municípios', [{ t: 'Data', tipo: 'data' }, { t: 'Publicação', tipo: 'texto' }, { t: 'Empresa', tipo: 'texto' }, { t: 'Objeto', tipo: 'texto' }, { t: 'Valor', tipo: 'dinheiro' }], l.map((x) => [x.data, x.titulo, x.empresa, x.objeto, x.valor]), { links: l.map((x) => x.original), nota: 'Extratos publicados, como o app leu. O extrato de contrato quase nunca traz o valor.' });

@@ -3,8 +3,8 @@
 import { html, useState, useEffect, useRef, S, q, NIVEIS, veTudo } from './base.js?v=9';
 import { ajustes } from './ajustes.js?v=5';
 import { abasAjustadas } from './ajustes-regras.js?v=4';
-import { CHEGADAS, ORIGENS, REGRAS, origem, origensDaAba, quadrosDaOrigem } from './origens-regras.js?v=5';
-import { origensLigadas, ligarOrigens } from './origens.js?v=5';
+import { CHEGADAS, ORIGENS, REGRAS, origem, origensDaAba, quadrosDaOrigem } from './origens-regras.js?v=6';
+import { origensLigadas, ligarOrigens } from './origens.js?v=6';
 import { IconeEquipe } from './icones-equipe.js?v=1';
 import { organograma, NIVEIS_ORG, ALCANCES, acessosDo, quadroDeAcessos, paradaDe, GRUPOS, PECAS, LIGACOES, vizinhas, TAREFAS, minutos } from './organizacao-regras.js?v=5';
 

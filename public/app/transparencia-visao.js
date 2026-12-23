@@ -12,8 +12,9 @@ import { comLinhas } from './transparencia-listas.js?v=4';
 import { contratosDoDiario, ListaPublicacoes } from './transparencia-contratos.js?v=8';
 import { doDiario } from './transparencia-diario.js?v=7';
 import { useSiconfi, extrasDoMunicipio } from './transparencia-contas.js?v=9';
-import { Lista } from './transparencia-novas.js?v=2';
+import { Lista } from './transparencia-novas.js?v=3';
 import { empresas, Ficha } from './empresas-dados.js?v=6';
+import { Procurar } from './transparencia-procurar.js?v=1';
 
 /* ---------- os dados, buscados uma vez para as cinco telas ---------- */
 const CR = { entidade: /^entidade/, conta: /^conta$/, desc: /^descricao da conta/, previsto: /^orcado/, v: /^valor no periodo/ };
@@ -65,7 +66,7 @@ function Conferido({ r }) {
 /* ---------- Visão geral ---------- */
 export function VisaoGeral({ r, irPara, onEmpresa }) {
   const rapidas = maisRapidas(r.empresas), espera = esperando(r.empresas), sobra = r.entrou - r.saiu;
-  return html`<div class="vs-tr-grandes"><${Cartoes} itens=${[['Entrou em ' + r.ano, curto(r.entrou), `${pc(r.entrou, r.previsto)} do previsto para o ano`, '', verEntrou(r)], ['Saiu em ' + r.ano, curto(r.saiu), r.semRestos ? 'sem as contas de anos anteriores' : sobra >= 0 ? `${curto(sobra)} a menos do que entrou` : `${curto(-sobra)} a mais do que entrou`, '', verSaiu(r)],
+  return html`<${Procurar}><div class="vs-tr-grandes"><${Cartoes} itens=${[['Entrou em ' + r.ano, curto(r.entrou), `${pc(r.entrou, r.previsto)} do previsto para o ano`, '', verEntrou(r)], ['Saiu em ' + r.ano, curto(r.saiu), r.semRestos ? 'sem as contas de anos anteriores' : sobra >= 0 ? `${curto(sobra)} a menos do que entrou` : `${curto(-sobra)} a mais do que entrou`, '', verSaiu(r)],
       ['Falta pagar hoje', curto(r.falta), 'já entregue ou de anos anteriores', '', verFalta(r)], ['Já venceu', curto(r.vencido), `${n(r.credoresVencidos)} fornecedores esperando`, r.vencido > 0 ? 'red' : '', verVencido(r)]]} /></div>
     <div class="vs-fatos-grade">
       <${Quadro} titulo="Receberam mais rápido" nota=${`Dias até receber, em média, em ${r.ano}. A partir de ${MINIMO.pagamentos} pagamentos.`}><${Curta} itens=${rapidas.slice(0, 6)} tempo=${(x) => dia(x.dias)} valor=${(x) => `${curto(x.pagoNaFila)} em ${n(x.pagamentos)} pagamentos`} onEmpresa=${onEmpresa} vazio="Sem pagamentos com data neste ano." /><//>
@@ -74,7 +75,7 @@ export function VisaoGeral({ r, irPara, onEmpresa }) {
       <${Quadro} titulo="Para onde foi"><${Barras} itens=${barras(r.saidas, r.saiuDoAno, (x) => verGasto(r, x), 6)} /><${Ir} onClick=${() => irPara('saidas')}>Ver todas as saídas<//><//>
     </div>
     <${Quadro} largo titulo="Empresas: quanto receberam e quanto esperam"><${Tabela} limite=${10} arquivo=${`empresas-${r.ano}`} itens=${[...r.empresas].sort((a, b) => b.recebeu - a.recebeu || b.falta - a.falta)} onEmpresa=${onEmpresa} colunas=${[COL.nome, COL.recebeu(r.ano), COL.falta, COL.vencido, COL.atraso, COL.dias]} /><//>
-    <${Conferido} r=${r} />`;
+    <${Conferido} r=${r} /><//>`;
 }
 
 /* ---------- Entradas ---------- */

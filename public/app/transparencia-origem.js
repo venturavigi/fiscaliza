@@ -4,7 +4,7 @@ import { html, useState, useEffect, S, q, dataBR, quandoBR, msgErro, toast, Jane
 import { reais, nomeIgual, TIPOS } from './transparencia-regras.js?v=3';
 import { consulta, PORTAL } from './consultas-regras.js?v=6';
 import { colunaDe } from './anos-regras.js?v=1';
-import { regraDe, origem, CHEGADAS } from './origens-regras.js?v=5';
+import { regraDe, origem, CHEGADAS } from './origens-regras.js?v=6';
 import { tabelasDe } from './transparencia-anos.js?v=3';
 import { n, baixarExcel } from './transparencia-pecas.js?v=6';
 import { IconeBaixar } from './icone-baixar.js?v=1';
@@ -34,8 +34,9 @@ async function preparar(f) {
 const mostrar = (v, tipo) => (v == null || v === '' ? '-' : tipo === 'dinheiro' && typeof v === 'number' ? reais(v) : tipo === 'data' ? dataBR(v) || v : typeof v === 'number' && Math.abs(v) < 1e9 ? n(v) : String(v));
 const eNumero = (t) => t === 'dinheiro' || t === 'numero';
 
-function Fonte({ f }) {
-  const [r, setR] = useState(null), [erro, setErro] = useState(''), [limite, setLimite] = useState(POR_VEZ);
+/* Uma fonte com as linhas em tabela, o Excel e "Mostrar mais". A busca da Visão geral usa a mesma (transparencia-procurar.js). */
+export function Fonte({ f }) {
+  const [r, setR] = useState(null), [erro, setErro] = useState(''), [limite, setLimite] = useState(f.porVez || POR_VEZ);
   useEffect(() => { let vivo = true; if (f.pedir && !f.erro) f.pedir(limite).then((x) => vivo && setR(x), (e) => vivo && setErro(/transp_/.test(e.message) ? 'Falta preparar o banco para esta parte (arquivo supabase/transparencia-lancamentos.sql).' : msgErro(e))); return () => { vivo = false; }; }, [f, limite]);
   if (f.vazia || f.erro) return html`<section class="vs-tr-fonte"><h4>${f.nome}</h4><p class="note">${f.vazia || 'Esta planilha não tem as colunas para separar os lançamentos deste valor.'}</p></section>`;
   if (!r) return html`<section class="vs-tr-fonte"><h4>${f.nome}</h4>${erro ? html`<p class="red">${erro}</p>` : html`<p class="vs-vazio">Buscando os lançamentos…</p>`}</section>`;
