@@ -26,7 +26,8 @@
     const d = document.createElement('dialog'); d.className = 'ca-confirm';
     d.innerHTML = '<p></p><div class="ca-confirm-actions"><button type="button" data-v="0"></button><button type="button" data-v="1"></button></div>';
     d.querySelector('p').textContent = message;
-    d.querySelector('[data-v="0"]').textContent = o.cancel || 'Cancelar';
+    if (o.cancel === false) d.querySelector('[data-v="0"]').remove(); // só um aviso, com um botão
+    else d.querySelector('[data-v="0"]').textContent = o.cancel || 'Cancelar';
     const ok = d.querySelector('[data-v="1"]'); ok.textContent = o.ok || 'Confirmar'; ok.className = o.danger ? 'danger-btn' : 'primary';
     let settled = false;
     const done = (v) => { if (settled) return; settled = true; if (d.open) d.close(); d.remove(); resolve(v); };
