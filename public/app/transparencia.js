@@ -16,13 +16,13 @@ import { IconeBaixar } from './icone-baixar.js?v=1';
 import { veioDoPortal } from './transparencia-favorito.js?v=8';
 import { useBusca, CompararAnos, RecebidoPorEmpresa, PrecosQueMudaram } from './transparencia-anos.js?v=6';
 import { Parcerias, DocumentosPublicos } from './transparencia-listas.js?v=7';
-import { Impostos, Receitas, Programas, Restos, Compras, EmendasDoPortal, Obras } from './transparencia-novas.js?v=7';
-import { Resumo, Conferencia, Caminho } from './transparencia-conferencia.js?v=7';
-import { dadosTratados, VisaoGeral, Entradas, Saidas, Dividas, Empresas, EmpresaPagina } from './transparencia-visao.js?v=6';
+import { Impostos, Receitas, Programas, Restos, Compras, EmendasDoPortal, Obras } from './transparencia-novas.js?v=8';
+import { Resumo, Conferencia, Caminho } from './transparencia-conferencia.js?v=8';
+import { dadosTratados, VisaoGeral, Entradas, Saidas, Dividas, Empresas, EmpresaPagina } from './transparencia-visao.js?v=7';
 import { resumir, orgaoBonito } from './visao-regras.js?v=3';
-import { VigilanciaSanitaria } from './transparencia-visa.js?v=5';
-import { Origem } from './transparencia-origem.js?v=7';
-import { ehDom } from './transparencia-ficha.js?v=3';
+import { VigilanciaSanitaria } from './transparencia-visa.js?v=6';
+import { Origem } from './transparencia-origem.js?v=8';
+import { ehDom } from './transparencia-ficha.js?v=4';
 import { BuscaDaAba, useBuscaAba } from './transparencia-filtro.js?v=1';
 
 /* ---------- A receber ---------- */

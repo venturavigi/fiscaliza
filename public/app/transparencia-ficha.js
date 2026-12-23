@@ -8,7 +8,7 @@ import { consertar, mesmoNome, numero, modoDe, orgaoDe } from './conferencia-reg
 import { orgaoBonito } from './visao-regras.js?v=3';
 import { fonteLista, mostrar, cnpjBR } from './transparencia-pecas.js?v=7';
 import { contratosDoDiario, publicacoesDoDiario } from './transparencia-contratos.js?v=11';
-import { contratosDoPortal, todosCaminhos, dom, doPortal, passosDa } from './transparencia-conferencia.js?v=7';
+import { contratosDoPortal, todosCaminhos, dom, doPortal, passosDa } from './transparencia-conferencia.js?v=8';
 import { useTexto } from './diario.js?v=18';
 
 /* ---------- a publicação do Diário, dentro do app ---------- */

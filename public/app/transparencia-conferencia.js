@@ -10,7 +10,7 @@ import { tabelasDe, useBusca, agrupar } from './transparencia-anos.js?v=6';
 import { comLinhas } from './transparencia-listas.js?v=7';
 import { linhasDaTabela, publicacoesDoDiario, buscarPncp } from './transparencia-contratos.js?v=11';
 import { doDiario } from './transparencia-diario.js?v=10';
-import { impostos, porMes, lerObras, fonteLinhas, pelaMetade, Lista, Espera, empresaDe, CRP } from './transparencia-novas.js?v=7';
+import { impostos, porMes, lerObras, fonteLinhas, pelaMetade, Lista, Espera, empresaDe, CRP } from './transparencia-novas.js?v=8';
 import { consulta } from './consultas-regras.js?v=7';
 import { useBuscaAba } from './transparencia-filtro.js?v=1';
 
