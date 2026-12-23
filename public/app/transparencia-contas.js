@@ -6,8 +6,8 @@ import { Quadro, Cartoes, Barras, Legenda, Colunas, baixarExcel } from './transp
 import { porEmpresa } from './contratos-regras.js?v=3';
 import { contratosDoDiario } from './transparencia-contratos.js?v=6';
 import { NovidadesSaude } from './transparencia-diario.js?v=5';
-import { RepassesDaSaude } from './transparencia-repasses.js?v=4';
-import { GUIA } from './consultas-regras.js?v=5';
+import { RepassesDaSaude } from './transparencia-repasses.js?v=5';
+import { GUIA } from './consultas-regras.js?v=6';
 import { IconeBaixar } from './icone-baixar.js?v=1';
 
 const GUARDA = 'vs_siconfi_1', ANOS = 6;

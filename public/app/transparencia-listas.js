@@ -1,7 +1,7 @@
 /* Aba Transparência: parcerias, convênios e os documentos do orçamento e das auditorias, das consultas guardadas. */
 import { html, useState, dataBR } from './base.js?v=9';
 import { reais, curto, nomeIgual } from './transparencia-regras.js?v=3';
-import { consulta } from './consultas-regras.js?v=5';
+import { consulta } from './consultas-regras.js?v=6';
 import { colunaDe, documentosDe } from './anos-regras.js?v=1';
 import { n, Quadro, Cartoes, Barras } from './transparencia-pecas.js?v=4';
 import { linhasDaTabela } from './transparencia-contratos.js?v=6';

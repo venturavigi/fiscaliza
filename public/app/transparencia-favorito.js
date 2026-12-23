@@ -2,22 +2,26 @@
    a pessoa marca a verificação contra robôs e os arquivos chegam aqui por postMessage. Nada é salvo sem o clique em "Salvar". */
 import { html, useState, useEffect, useRef, toast, msgErro, quandoBR, Janela, comProgresso } from './base.js?v=9';
 import { TIPOS, CATEGORIAS, lerTabela, interpretar, reais } from './transparencia-regras.js?v=3';
-import { PORTAL, consulta, lerConsulta, reconhecer } from './consultas-regras.js?v=5';
+import { PORTAL, consulta, lerConsulta, reconhecer } from './consultas-regras.js?v=6';
 import { envioRepetido } from './diario-transp-regras.js?v=4';
 import { gravarEnvio, gravarTabela, chaveEnvio, chaveTabela } from './transparencia-gravar.js?v=2';
-import { n, mb, marcaDe, Quadro } from './transparencia-pecas.js?v=4';
+import { n, mb, marcaDe } from './transparencia-pecas.js?v=4';
 
 const DO_PORTAL = /^https:\/\/([a-z0-9-]+\.)*atende\.net$/;
 export const veioDoPortal = () => !!window.opener && window.name === 'fiscaliza_transparencia';
 
-export function ComoBuscar() {
+/* O quadro principal de "Buscar no portal". jaUsou: já há algo guardado, então a instalação fica fechada. */
+export function ComoBuscar({ jaUsou, resumo }) {
   const endereco = window.APP_FAVORITO?.() || '';
   const copiar = async () => { try { await navigator.clipboard.writeText(endereco); toast('Endereço do botão copiado.'); } catch (e) { prompt('Copie o endereço do botão:', endereco); } };
-  return html`<${Quadro} largo titulo="Buscar com o favorito" nota="O favorito abre cada consulta, escolhe os filtros, pega o arquivo e traz para cá. Você só marca a verificação contra robôs. Funciona no computador.">
-    <ol class="vs-tr-passos"><li><b>Só na primeira vez:</b> arraste este botão para a barra de favoritos (Ctrl+Shift+B mostra a barra): <a class="vs-tr-favorito" href=${endereco} draggable="true" onClick=${(e) => { e.preventDefault(); toast('Arraste este botão para a barra de favoritos. Ele funciona no portal da Prefeitura.'); }}>Enviar ao Fiscaliza</a> <button type="button" class="link-btn" onClick=${copiar}>Copiar o endereço</button>. É o mesmo da Folha de Pagamento: se você já tem, não precisa de outro.</li>
-      <li><a href=${PORTAL + 'ordem-cronologica-para-pagamento'} target="_blank" rel="noopener noreferrer">Abra o Portal da Transparência</a> e clique no favorito.</li>
-      <li>Escolha o que buscar e clique em <b>Buscar</b>. Quando a faixa ficar <b>amarela</b>, marque a caixa "Confirme que é humano".</li>
-      <li>No fim, clique em <b>Enviar ao Fiscaliza</b>, confira a lista e salve.</li></ol><//>`;
+  const instalar = html`<p>Arraste este botão para a barra de favoritos (Ctrl+Shift+B mostra a barra): <a class="vs-tr-favorito" href=${endereco} draggable="true" onClick=${(e) => { e.preventDefault(); toast('Arraste este botão para a barra de favoritos. Ele funciona no portal da Prefeitura.'); }}>Enviar ao Fiscaliza</a> <button type="button" class="link-btn" onClick=${copiar}>Copiar o endereço</button></p><p class="note">É o mesmo da Folha de Pagamento: se você já tem, não precisa de outro. Só funciona no computador.</p>`;
+  return html`<section class="vs-tr-busca"><div class="topo"><div><h3>Busca automática</h3>${resumo}</div><a class="vs-tr-abrir" href=${PORTAL + 'ordem-cronologica-para-pagamento'} target="_blank" rel="noopener noreferrer">Abrir o portal</a></div>
+    ${jaUsou ? '' : html`<div class="instalar"><b>Primeiro, só uma vez</b>${instalar}</div>`}
+    <ol class="passos"><li><b>Abra o portal e clique no favorito</b><span>O favorito "Enviar ao Fiscaliza" fica na barra do navegador.</span></li>
+      <li><b>Escolha os anos e clique em Buscar</b><span>Ele abre cada consulta e pega o arquivo. O que você já enviou fica de fora.</span></li>
+      <li class="sua"><b>Faixa amarela: marque a caixa</b><span>A verificação "Confirme que é humano" é sempre sua. Pular passa para o próximo.</span></li>
+      <li><b>Envie ao Fiscaliza e salve</b><span>Dá para parar no meio e continuar outro dia.</span></li></ol>
+    ${jaUsou ? html`<details><summary>Não achei o favorito na barra</summary>${instalar}</details>` : ''}</section>`;
 }
 
 /* Um arquivo entregue → a linha da conferência. O favorito diz a consulta, a entidade e o ano; o PDF dos pagamentos diz ele mesmo e vale mais. */
@@ -47,7 +51,7 @@ export function DoFavorito({ envios, tabelas, uso }) {
     const ouvir = async (e) => {
       const d = e.data; if (!DO_PORTAL.test(e.origin) || e.source !== window.opener || d?.fiscaliza !== 'transparencia' || !Array.isArray(d.arquivos) || cheio.current) return;
       cheio.current = true; dono.current = { w: e.source, origem: e.origin }; const l = [];
-      const bons = d.arquivos.slice(0, 60).filter((a) => a && typeof a.nome === 'string' && typeof a.slug === 'string' && typeof a.entidade === 'string' && a.bytes instanceof ArrayBuffer && a.bytes.byteLength > 0 && a.bytes.byteLength < 60 * 1048576 && Number(a.ano) >= 2013 && Number(a.ano) <= 2100);
+      const bons = d.arquivos.slice(0, 400).filter((a) => a && typeof a.nome === 'string' && typeof a.slug === 'string' && typeof a.entidade === 'string' && a.bytes instanceof ArrayBuffer && a.bytes.byteLength > 0 && a.bytes.byteLength < 60 * 1048576 && Number(a.ano) >= 2013 && Number(a.ano) <= 2100);
       try {
         await comProgresso(async ({ signal, texto } = {}) => { for (const [i, a] of bons.entries()) { if (signal?.aborted) throw new Error('Cancelado.'); texto?.(`Lendo ${i + 1} de ${bons.length}: ${a.nome}…`);
           l.push({ ...(await lerEntregue({ arquivo: new File([a.bytes], a.nome.slice(0, 120)), slug: a.slug, entidade: a.entidade.slice(0, 160), ano: Number(a.ano), total: Number.isFinite(a.total) ? a.total : null })), entregue: a.nome }); } }, 'Lendo os arquivos do portal…');
