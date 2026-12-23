@@ -1365,3 +1365,11 @@ table.vs-tab:not(.vs-mn-abas, .vs-mn-faixas, .vs-emp-tab) thead th:not(:empty, :
   .vs .vs-emp-tab .vs-col:not(.filtrada):is(:hover, [aria-expanded=true]) { color: inherit; }
   .vs-emp-tab .vs-col svg:not(.cheio) { display: none; }
 }
+
+/* Sobreaviso: quanto a própria pessoa deve receber (só para quem usa a Folha) */
+.vs-sob-valor { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px 18px; margin-top: 14px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; }
+.vs-sob-valor > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+.vs-sob-valor .valor { font-size: 19px; }
+.vs-sob-valor small { color: var(--muted); }
+.vs-sob-valor div small { flex-basis: 100%; }
+.vs-sob-valor select { width: auto; max-width: 100%; padding: 5px 8px; }

@@ -79,7 +79,7 @@ test('o que mudou entre dois meses: efeito no líquido, verba que não veio e ve
   const c = F.liqChange(b, a);
   assert.equal(c.diff, 224);
   assert.equal(JSON.stringify(c.parts.map((p) => [p.name, p.antes, p.agora, p.d])),
-    '[["Sobreaviso",640,960,320],["Irrf",-200,-260,-60],["Esquecimento De Batida",null,-36,-36],["Salario",5000,5000,0]]'.replace('Irrf', 'IRRF'));
+    '[["Sobreaviso",640,960,320],["Irrf",-200,-260,-60],["Esquecimento de Batida",null,-36,-36],["Salario",5000,5000,0]]'.replace('Irrf', 'IRRF'));
   assert.equal(F.liqChange(b, null), null);
 });
 
@@ -106,4 +106,42 @@ test('série de uma verba: mês sem recibo e mês em que ela não veio', () => {
   assert.equal(JSON.stringify(s.comps), '["2026-01","2026-02","2026-03","2026-04"]');
   assert.equal(JSON.stringify(s.vals), '[100,null,0,300]');
   assert.equal(JSON.stringify([s.meses, s.vieram, s.total]), '[3,2,400]');
+});
+
+test('variáveis com impostos, para a pessoa escolher o dado do gráfico', () => {
+  const slips = [1, 2, 3, 4].map((k) => folha('2026-0' + k, { SALARIO: 5000, IRRF: -200 - k }));
+  assert.equal(F.variaveis(slips).length, 0);
+  assert.equal(JSON.stringify(F.variaveis(slips, Infinity, true)), '["irrf"]');
+});
+
+test('recibos faltando: do primeiro até o mês passado, sem contar o 13º', () => {
+  const slips = [folha('2026-08', {}), folha('2026-10', {}), { ...folha('2026-09', {}), tipo: '13º Salário' }];
+  assert.equal(JSON.stringify(F.faltando(slips, new Date(2026, 11, 23))), '["2026-09","2026-11"]');
+  assert.equal(F.faltando([], new Date(2026, 11, 23)).length, 0);
+});
+
+test('peso dos descontos: só as folhas mensais', () => {
+  const a = { ...folha('2026-01', {}), totV: 5000, totD: 1000 }, b = { ...folha('2026-01', {}), tipo: '13º', totV: 100, totD: 100 };
+  assert.equal(JSON.stringify(F.pesoDescontos([a, b])), '[{"comp":"2026-01","bruto":5000,"desc":1000,"pct":20}]');
+});
+
+test('resumo do ano: 13º separado, adiantamento uma vez só, isentos e saúde', () => {
+  const slips = [
+    folha('2026-01', { SALARIO: 5000, 'VALE ALIMENTACAO': 400, FALTAS: -100, INSS: -500, IRRF: -200, 'PLANO DE SAUDE': -180 }, 4420),
+    { ...folha('2026-07', { 'ADIANTAMENTO 13 SALARIO': 2500 }, 2500), tipo: 'Adiantamento 13º Salário' },
+    { ...folha('2026-12', { '13 SALARIO': 5000, 'DESC ADIANTAMENTO 13': -2500, INSS: -500, IRRF: -250 }, 1750), tipo: 'Parcela Final 13º Salário' },
+    folha('2025-12', { SALARIO: 9999 }),
+  ];
+  const r = F.resumoAno(slips, '2026');
+  assert.equal(JSON.stringify(r.normal), '{"bruto":4900,"prev":500,"ir":200}');
+  assert.equal(JSON.stringify(r.decimo), '{"bruto":5000,"prev":500,"ir":250,"liquido":4250}');
+  assert.equal(JSON.stringify([r.isento, r.saude, r.liquido, r.meses]), '[400,180,8670,1]');
+});
+
+test('desenho do recibo: texto escapado, claro sobre quadro escuro, e nada além de números nos caminhos', () => {
+  const c = { window: {} }; vm.createContext(c); vm.runInContext(readFileSync(new URL('../public/folha-recibo.js', import.meta.url), 'utf8'), c);
+  const svg = c.window.CA_RECIBO.paginaSVG({ w: 100, h: 50, t: [[5, 9, 8, 30, 'A <b>', 1], [5, 40, 8, 0, 'x', 0]], l: [['M0 0L50 0L50 12L0 12Z', '#222222', '', 0], ['M0 0"/><script>', '#000000', '', 0]], i: [[[1, 0, 0, 1, 0, 0], 'https://fora/x.png']] });
+  assert.match(svg, /font-weight="700"[^>]*fill="#ffffff"[^>]*>A &lt;b&gt;</);
+  assert.match(svg, /y="40"[^>]*sans-serif">x</);
+  assert.ok(!/script|https:\/\/fora/.test(svg));
 });
