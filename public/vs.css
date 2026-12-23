@@ -1284,7 +1284,8 @@ a.vs-btn.vs-btn-forte{background:var(--btn-accent);border-color:var(--btn-accent
 .vs-tr-cartoes > .cartao:focus-visible, .vs-tr .abre:focus-visible, .vs-tr-caminho button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .vs-tr-colunas > button > * { pointer-events: none; }
 .vs-tr-colunas > button i { pointer-events: auto; }
-.vs-tr .abre { cursor: pointer; }
+.vs .abre, .vs-tr .abre, .fp-tbl .abre { cursor: pointer; }
+.vs-tab tr.abre:hover, .fp-tbl tr.abre:hover { background: var(--row-hover); }
 .vs-tr li.abre:hover, .vs-tr tr.abre:hover { background: var(--row-hover); }
 .vs-tr-valor { margin: 0 0 4px; font-size: 24px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .vs-tr-fonte { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); min-width: 0; }
@@ -1339,3 +1340,11 @@ a.vs-btn.vs-btn-forte{background:var(--btn-accent);border-color:var(--btn-accent
 }
 .vs-tr-obras .barra { display: grid; grid-template-columns: minmax(0, 1fr) 48px; gap: 10px; align-items: center; font-size: 13px; }
 .vs-tr-obras .note { margin: 2px 0 6px; }
+.vs-campos { display: grid; gap: 0; margin: 10px 0; }
+.vs-campos > div { display: grid; grid-template-columns: minmax(110px, 190px) minmax(0, 1fr); gap: 2px 14px; padding: 6px 0; border-top: 1px solid var(--line); }
+.vs-campos > div:first-child { border-top: 0; }
+.vs-campos dt { color: var(--muted); font-size: 13.5px; }
+.vs-campos dd { margin: 0; overflow-wrap: anywhere; white-space: pre-line; }
+.vs-tr-volta { margin: 0 0 8px; }
+.vs-tr-texto { max-height: 420px; overflow: auto; }
+@media (max-width: 700px) { .vs-campos > div { grid-template-columns: minmax(0, 1fr); } }

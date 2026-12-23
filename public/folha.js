@@ -639,7 +639,7 @@
     return [...by.values()].sort((a, b) => a.y.localeCompare(b.y));
   }
   function anosHTML(list) {
-    const rows = list.map((a) => `<tr><td><b>${a.y}</b></td><td>${a.meses.size}</td><td>${money(a.bruto)}</td><td>${money(a.ir)}</td><td>${money(a.prev)}</td><td>${money(a.desc)}</td><td><b>${money(a.liq)}</b></td><td>${money(a.liq / a.meses.size)}</td></tr>`).reverse().join('');
+    const rows = list.map((a) => `<tr class="abre" data-fp-parte="recibos" data-fp-ano="${a.y}" title="Ver os recibos de ${a.y}"><td><b>${a.y}</b></td><td>${a.meses.size}</td><td>${money(a.bruto)}</td><td>${money(a.ir)}</td><td>${money(a.prev)}</td><td>${money(a.desc)}</td><td><b>${money(a.liq)}</b></td><td>${money(a.liq / a.meses.size)}</td></tr>`).reverse().join('');
     return `<div class="fp-ch"><canvas id="fpAnos" role="img" aria-label="Líquido, imposto de renda, previdência e outros descontos por ano"></canvas></div>
       <div class="fp-rola"><table class="fp-tbl no-arrange no-mcard"><thead><tr><th>Ano</th><th>Meses</th><th>Bruto</th><th>IR</th><th>Previdência</th><th>Todos os descontos</th><th>Líquido</th><th>Líquido por mês</th></tr></thead><tbody>${rows}</tbody></table></div>
       <p class="fp-note">Com 13º e férias. Ano com meses faltando fica menor na soma: compare pelo líquido por mês.</p>`;
@@ -706,7 +706,7 @@
     const anos = new Map(); for (const f of st.files) { const y = comp(f).slice(0, 4) || 'Sem mês'; if (!anos.has(y)) anos.set(y, []); anos.get(y).push(f); }
     const ultimo = [...anos.keys()].filter((y) => y !== 'Sem mês').sort().at(-1);
     const top = `<h2>Recibos enviados</h2><small class="muted">${st.files.length} ${st.files.length === 1 ? 'arquivo' : 'arquivos'}</small>`;
-    const html = envioHTML() + dupHTML() + [...anos.keys()].sort().reverse().map((y) => `<details class="fp-fy"${y === 'Sem mês' || y === ultimo ? ' open' : ''}><summary>${y} <small class="muted">· ${anos.get(y).length}</small></summary><div class="fp-files">${anos.get(y).sort((a, b) => comp(b).localeCompare(comp(a))).map(fileRow).join('')}</div></details>`).join('')
+    const html = envioHTML() + dupHTML() + [...anos.keys()].sort().reverse().map((y) => `<details class="fp-fy"${y === 'Sem mês' || y === (st.anoAberto || ultimo) ? ' open' : ''}><summary>${y} <small class="muted">· ${anos.get(y).length}</small></summary><div class="fp-files">${anos.get(y).sort((a, b) => comp(b).localeCompare(comp(a))).map(fileRow).join('')}</div></details>`).join('')
       + '<p class="fp-note">🔒 Só você vê os seus recibos. As conferências são automáticas e ajudam a achar erros; na dúvida, fale com o RH.</p>';
     return { top, html };
   }
@@ -820,7 +820,7 @@
   document.addEventListener('click', async (e) => {
     const nav = e.target.closest?.('#folha [data-fp-parte],#folha [data-fp-ir],#folha [data-fp-vistos],#folha [data-fp-iguais]');
     if (nav) {
-      if (nav.dataset.fpParte) st.parte = nav.dataset.fpParte;
+      if (nav.dataset.fpParte) { st.parte = nav.dataset.fpParte; st.anoAberto = nav.dataset.fpAno || ''; }
       else if (nav.dataset.fpIr) { st.uid = nav.dataset.fpIr; st.cmp = ''; }
       else if (nav.matches('[data-fp-vistos]')) st.showSeen = !st.showSeen;
       else st.iguais = !st.iguais;

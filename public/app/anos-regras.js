@@ -1,5 +1,5 @@
 /* Comparação entre os anos na aba Transparência: contas sobre as somas que o banco devolve. Sem tela, testado. */
-import { nomeIgual, chaveTitulo } from './transparencia-regras.js?v=3';
+import { nomeIgual, chaveTitulo } from './transparencia-regras.js?v=4';
 /* A posição da primeira coluna com o título procurado, ou -1. */
 export const colunaDe = (colunas, r) => colunas.findIndex((c) => r.test(chaveTitulo(c.t)));
 const EMPRESA = /\b(LTDA|EIRELI|EPP|MEI|ME|SA|S A|CIA|ASSOCIACAO|ASSOC|COOPERATIVA|COOP|FUNDACAO|INSTITUTO|COMERCIO|SERVICOS|INDUSTRIA|CONSTRUTORA|ENGENHARIA|DISTRIBUIDORA|TRANSPORTES|HOSPITAL|CLINICA|LABORATORIO|TECNOLOGIA|SOCIEDADE|CONSORCIO|TURISMO|MATERIAIS|PRODUTOS|SOLUCOES|EMPREENDIMENTOS)\b/;

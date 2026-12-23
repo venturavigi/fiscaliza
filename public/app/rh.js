@@ -5,6 +5,7 @@
    Administrativo, Coordenação e Administrador incluem modelos novos a partir de um arquivo Word/LibreOffice (rh_modelos). */
 import { html, useState, useEffect, useMemo, useRef, S, q, tentar, confirmar, Campo, Janela, hojeISO, useDados, toast, msgErro, veTudo, quandoBR, CampoData } from './base.js?v=9';
 import { Ordem } from './ordenar.js?v=1';
+import { linhaQueAbre } from './ficha.js?v=1';
 import { gravarParte } from './ajustes.js?v=5';
 import { MODELOS, ajustarModelo, camposComPadrao, problemaNoTexto, CAMPOS_PERFIL, valoresIniciais, partes } from './rh-modelos.js?v=3';
 import { IMAGENS, baixarPDF } from './rh-pdf.js?v=4';
@@ -254,7 +255,7 @@ function MeusDocumentos({ modelos, onEditar }) {
       ${usados.map((m) => html`<button type="button" class=${filtro === m ? 'ativo' : ''} onClick=${() => setFiltro(m)}>${dados.find((d) => d.modelo === m).modelo_nome}</button>`)}</div>` : ''}
     <${Ordem} itens=${lista} por=${[(d) => d.modelo_nome, resumo, (d) => d.criado_em, null]}>${(ord, clicar) => html`<table class="vs-tab vs-rh-hist"><thead onClick=${clicar}><tr><th>Documento</th><th>Detalhes</th><th>Gerado</th><th></th></tr></thead>
     <tbody>${ord.map((d) => { const m = modelos.find((x) => String(x.id) === d.modelo);
-      return html`<tr><td><b>${m?.icone || '📄'} ${d.modelo_nome}</b></td><td class="muted">${resumo(d) || '—'}</td>
+      return html`<tr ...${m ? linhaQueAbre(() => onEditar(m, d), 'Abrir o documento') : {}}><td><b>${m?.icone || '📄'} ${d.modelo_nome}</b></td><td class="muted">${resumo(d) || '—'}</td>
         <td>${quandoBR(d.criado_em)}${d.atualizado_em && d.atualizado_em.slice(0, 16) !== d.criado_em.slice(0, 16) ? html`<br /><small class="muted">mudado ${quandoBR(d.atualizado_em)}</small>` : ''}</td>
         <td class="acoes"><button onClick=${() => baixar(d)} title="Baixar o PDF"><${IconeBaixar} />PDF</button>
           <button onClick=${() => baixarWord(d)} title="Baixar em Word (.docx), para editar"><${IconeBaixar} />Word</button>

@@ -1,6 +1,7 @@
 /* Aba Configurações (só Administrativo, Coordenação e Administrador): pessoas, senhas, equipes e histórico (só Administrador). As ruas ficam na aba Ruas. */
 import { html, useState, useEffect, useRef, S, avisar, q, tentar, confirmar, useDados, carregarBase, Janela, Campo, NIVEIS, podeModerar, quandoBR, dataBR, toast, msgErro, funcao, pessoasVisiveis } from './base.js?v=9';
 import { Ordem } from './ordenar.js?v=1';
+import { Ficha, linhaQueAbre } from './ficha.js?v=1';
 import { GRUPOS_ICONES, ICONES_EQUIPE, IconeEquipe, sugerirIcone } from './icones-equipe.js?v=1';
 import { sugerirUsuario } from './regras.js?v=5';
 import { useRegistrosBackup, Situacao, PastaDoBackup } from './backup.js?v=9';
@@ -356,8 +357,10 @@ function FormEquipe({ e: eq, onFechar }) {
   <//>`;
 }
 
+/* Onde ver o que mudou. O que não tem tela própria (ou foi apagado) mostra só o registro. */
+const ONDE_VER = { rh_modelos: 'rh', arquivos: 'arquivos', informes: 'visao', avisos: 'visao', postits: 'visao', agendamentos: 'agenda', retornos: 'retornos', normas: 'legislacao', doe_alertas: 'diario', equipes: 'usuarios', perfis: 'usuarios', colinhas: 'arquivos/colinhas', sobreaviso: 'sobreaviso', feriados_excecoes: 'calendario' };
 function Historico() {
-  const [tabela, setTabela] = useState('');
+  const [tabela, setTabela] = useState(''), [aberta, setAberta] = useState(null);
   const { dados } = useDados(async () => {
     let c = S.sb.from('atividades').select('*').order('quando', { ascending: false }).limit(300);
     if (tabela) c = c.eq('tabela', tabela);
@@ -367,8 +370,10 @@ function Historico() {
     <div class="vs-cab"><div><h2>Histórico</h2><p class="note">Quem criou, mudou ou apagou o quê (últimas 300 ações).</p></div>
       <select value=${tabela} onChange=${(e) => setTabela(e.target.value)} style="width:auto"><option value="">Tudo</option>${Object.entries(TABELAS).map(([k, v]) => html`<option value=${k}>${v}</option>`)}</select></div>
     <div class="scroll" style="max-height:480px"><${Ordem} itens=${dados || []} por=${[(a) => a.quando, (a) => a.usuario_nome, (a) => TABELAS[a.tabela] || a.tabela, (a) => a.acao, (a) => a.resumo]}>${(ord, clicar) => html`<table class="vs-tab"><thead onClick=${clicar}><tr><th>Quando</th><th>Quem</th><th>O quê</th><th>Ação</th><th>Detalhe</th></tr></thead><tbody>
-      ${ord.map((a) => html`<tr><td>${quandoBR(a.quando)}</td><td><b>${a.usuario_nome || '—'}</b></td><td>${TABELAS[a.tabela] || a.tabela}</td><td>${a.acao}</td><td>${a.resumo}</td></tr>`)}
+      ${ord.map((a) => html`<tr ...${linhaQueAbre(() => setAberta(a))}><td>${quandoBR(a.quando)}</td><td><b>${a.usuario_nome || '—'}</b></td><td>${TABELAS[a.tabela] || a.tabela}</td><td>${a.acao}</td><td>${a.resumo}</td></tr>`)}
     </tbody></table>`}<//></div>
+    ${aberta ? html`<${Ficha} titulo=${`${TABELAS[aberta.tabela] || aberta.tabela}: ${aberta.acao}`} onFechar=${() => setAberta(null)} campos=${[['Quando', quandoBR(aberta.quando)], ['Quem', aberta.usuario_nome || 'O próprio app'], ['O quê', TABELAS[aberta.tabela] || aberta.tabela], ['Ação', aberta.acao], ['Detalhe', aberta.resumo]]}>
+      ${/^(apagou|excluiu)/.test(aberta.acao) ? html`<p class="note">O que foi apagado fica na lixeira, no alto da tela, até você confirmar ou restaurar.</p>` : ONDE_VER[aberta.tabela] ? html`<p><button type="button" onClick=${() => { setAberta(null); location.hash = '#/' + ONDE_VER[aberta.tabela]; }}>Ir para a aba</button></p>` : ''}<//>` : ''}
   </div>`;
 }
 

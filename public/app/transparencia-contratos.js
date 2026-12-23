@@ -1,18 +1,19 @@
 /* Aba Transparência: "Contratos". Do Diário Oficial dos Municípios, que a coleta do app já traz todo dia, e do PNCP. Nada é digitado nem enviado. */
 import { html, useState, useEffect, S, q, dataBR, hojeISO, msgErro, toast, comProgresso } from './base.js?v=9';
 import { Ordem } from './ordenar.js?v=1';
-import { reais, curto, mesCurto, nomeIgual } from './transparencia-regras.js?v=3';
-import { lerPublicacoes, porEmpresa, contar, pedidosContratos, pedidosLicitacoes, lerContrato, lerLicitacao, vencendo } from './contratos-regras.js?v=3';
-import { juntarContratos, contratosDaPlanilha, repetidas } from './diario-transp-regras.js?v=4';
-import { n, cnpjBR, Quadro, Cartoes, Barras, Colunas, linhaAbre, fonteLista, baixarExcel } from './transparencia-pecas.js?v=6';
+import { reais, curto, mesCurto, nomeIgual } from './transparencia-regras.js?v=4';
+import { lerPublicacoes, porEmpresa, contar, pedidosContratos, pedidosLicitacoes, lerContrato, lerLicitacao, vencendo } from './contratos-regras.js?v=4';
+import { juntarContratos, contratosDaPlanilha, repetidas } from './diario-transp-regras.js?v=5';
+import { n, cnpjBR, Quadro, Cartoes, Barras, Colunas, linhaAbre, fonteLista, baixarExcel } from './transparencia-pecas.js?v=7';
 import { IconeBaixar } from './icone-baixar.js?v=1';
 
 let guardado = null;
-addEventListener('vs-mudou', () => { guardado = null; });
+addEventListener('vs-mudou', () => { guardado = null; publicado = null; });
 export async function linhasDaTabela(id) { const tudo = []; for (let de = 0; ; de += 20) { const p = await q(S.sb.from('transp_tabela_partes').select('n,linhas').eq('tabela', id).order('n').range(de, de + 19)); for (const x of p) tudo.push(...x.linhas); if (p.length < 20) return tudo; } }
 /* As publicações já lidas, com a planilha "Contratos e aditivos" do portal junto, quando foi enviada: o contrato que está nas duas conta uma vez. Fica na memória até algo mudar.
    A lista leva também `juntos`, `soPortal` e `repetidos`. */
-export const publicacoesDoDiario = async () => lerPublicacoes(await q(S.sb.rpc('transp_contratos')));
+let publicado = null;
+export const publicacoesDoDiario = () => (publicado ||= q(S.sb.rpc('transp_contratos')).then(lerPublicacoes).catch((e) => { publicado = null; throw e; }));
 export const contratosDoDiario = () => (guardado ||= (async () => {
   const pubs = await publicacoesDoDiario(); let portal = [];
   try { const ts = await q(S.sb.from('transp_tabelas').select('*').eq('consulta', 'contratos-e-seus-aditivos').eq('publicado', true)), fora = repetidas(ts); for (const t of ts.filter((x) => !fora.has(x.id))) portal.push(...contratosDaPlanilha({ ...t, linhas: await linhasDaTabela(t.id) })); } catch { portal = []; }
@@ -20,7 +21,7 @@ export const contratosDoDiario = () => (guardado ||= (async () => {
 })().catch((e) => { guardado = null; throw e; }));
 
 /* As publicações na janela "De onde vem". */
-export const fontePublicacoes = (l) => fonteLista('Contratos do Diário Oficial e do portal', [{ t: 'Data', tipo: 'data' }, { t: 'Tipo', tipo: 'texto' }, { t: 'Número', tipo: 'texto' }, { t: 'Empresa', tipo: 'texto' }, { t: 'Secretaria', tipo: 'texto' }, { t: 'Objeto', tipo: 'texto' }, { t: 'Valor', tipo: 'dinheiro' }, { t: 'Está em', tipo: 'texto' }], l.map((x) => [x.semData ? null : x.data, x.tipo, x.numero, x.empresa, x.secretaria, x.objeto || x.titulo, x.valor, x.portal ? 'Só no portal' : x.noPortal ? 'Diário e portal' : 'Diário']), { links: l.map((x) => x.original), nota: 'Extratos do Diário Oficial dos Municípios, juntos com a planilha do portal.' });
+export const fontePublicacoes = (l) => fonteLista('Contratos do Diário Oficial e do portal', [{ t: 'Data', tipo: 'data' }, { t: 'Tipo', tipo: 'texto' }, { t: 'Número', tipo: 'texto' }, { t: 'Empresa', tipo: 'texto' }, { t: 'Secretaria', tipo: 'texto' }, { t: 'Objeto', tipo: 'texto' }, { t: 'Valor', tipo: 'dinheiro' }, { t: 'Está em', tipo: 'texto' }], l.map((x) => [x.semData ? null : x.data, x.tipo, x.numero, x.empresa, x.secretaria, x.objeto || x.titulo, x.valor, x.portal ? 'Só no portal' : x.noPortal ? 'Diário e portal' : 'Diário']), { links: l.map((x) => x.original), cada: (i) => ({ contrato: l[i] }), nota: 'Extratos do Diário Oficial dos Municípios, juntos com a planilha do portal.' });
 /* Pede ao PNCP direto e, se o navegador não puder, pelo repasse do próprio site (functions/pncp). */
 let direto = true;
 async function pncp(pedido) {
@@ -46,7 +47,7 @@ export const buscarPncp = () => (doPncp ||= (async () => {
 export function ListaPublicacoes({ itens, limite: inicial = 25, onAbrir }) {
   const [limite, setLimite] = useState(inicial); useEffect(() => setLimite(inicial), [itens]);
   if (!itens.length) return html`<p class="vs-vazio">Nada encontrado.</p>`;
-  return html`<ul class="vs-tr-pubs">${itens.slice(0, limite).map((x) => html`<li key=${x.id}><div class="topo"><span class="vs-tr-tipo">${x.tipo}${x.numero ? ' ' + x.numero : ''}</span><small class="muted">${x.semData ? x.data.slice(0, 4) : dataBR(x.data)}${x.secretaria ? ' · ' + x.secretaria : ''}${x.portal ? ' · só no portal' : x.noPortal ? ' · Diário e portal' : ''}</small></div>
+  return html`<ul class="vs-tr-pubs">${itens.slice(0, limite).map((x) => html`<li key=${x.id} ...${linhaAbre({ contrato: x })}><div class="topo"><span class="vs-tr-tipo">${x.tipo}${x.numero ? ' ' + x.numero : ''}</span><small class="muted">${x.semData ? x.data.slice(0, 4) : dataBR(x.data)}${x.secretaria ? ' · ' + x.secretaria : ''}${x.portal ? ' · só no portal' : x.noPortal ? ' · Diário e portal' : ''}</small></div>
       ${x.empresa && !onAbrir ? (x.valor ? html`<b>${reais(x.valor)}</b>` : '') : x.empresa ? html`<button type="button" class="link-btn" onClick=${() => onAbrir({ nome: x.empresa, cnpj: x.cnpj, chave: x.cnpj || nomeIgual(x.empresa) })}>${x.empresa}</button> ${x.cnpj ? html`<small class="muted">${cnpjBR(x.cnpj)}</small>` : ''}${x.valor ? html` <b>${reais(x.valor)}</b>` : ''}` : ''}
       <p>${x.objeto || x.titulo}</p>${x.fim ? html`<small class="muted">Até ${dataBR(x.fim)}. </small>` : ''}${x.original ? html`<a href=${x.original} target="_blank" rel="noopener noreferrer">Abrir a publicação</a>` : ''}</li>`)}</ul>
     ${itens.length > limite ? html`<p class="vs-acoes"><button type="button" onClick=${() => setLimite(limite + 50)}>Mostrar mais (${n(itens.length - limite)})</button></p>` : ''}`;
