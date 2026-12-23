@@ -8,11 +8,13 @@ import { n, mb, administrador, marcaDe, cnpjBR, Quadro, Cartoes, Barras, Legenda
 import { Contas, Saude } from './transparencia-contas.js?v=4';
 import { Repasses } from './transparencia-repasses.js?v=2';
 import { Contratos, EmpresaContratada } from './transparencia-contratos.js?v=4';
-import { Guia, Documentos, ConferirConsulta } from './transparencia-consultas.js?v=5';
+import { Guia, Documentos, ConferirConsulta } from './transparencia-consultas.js?v=6';
 import { Orcamento, Pessoal, Licitacoes, Precos, SaudeNumero } from './transparencia-diario.js?v=3';
 import { reconhecer } from './consultas-regras.js?v=3';
 import { conferirDocumentos, linhaDoEnvio, envioRepetido, foraDosTotais } from './diario-transp-regras.js?v=2';
 import { IconeBaixar } from './icone-baixar.js?v=1';
+import { gravarEnvio, chaveEnvio } from './transparencia-gravar.js?v=1';
+import { ComoBuscar, DoFavorito, veioDoPortal } from './transparencia-favorito.js?v=1';
 
 const POR_LINHA = 300; // bytes por registro no banco: 281 medidos com um PDF real de 3.375 linhas, com folga
 
@@ -96,7 +98,6 @@ function Pagos({ p, ano, entidade, onAno, onAbrir }) {
 }
 
 /* ---------- Arquivos do portal (só o Administrador) ---------- */
-const chaveEnvio = (e) => [e.tipo, nomeIgual(e.entidade), Number(e.ano), e.categoria || ''].join('|');
 const nomeEnvio = (e) => `${TIPOS[e.tipo]}, ${e.entidade}, ${e.ano}${e.categoria ? ', ' + e.categoria : ''}`;
 /* Os arquivos lidos, um por linha, antes de salvar. O PDF do portal já diz a entidade, o ano e a categoria; nos outros formatos a pessoa escolhe. */
 /* A planilha não diz a entidade nem a categoria: o nome do arquivo ajuda a preencher ("Fornecimento de Bens saude"), e a pessoa confere. */
@@ -123,10 +124,7 @@ function Conferir({ lidos, envios, tabelas, esperado, uso, onFechar }) {
     try {
       await comProgresso(async ({ signal, texto } = {}) => {
         for (const x of salvaveis) {
-          const id = await q(S.sb.rpc('transp_comecar', { p_tipo: x.tipo, p_entidade: guardados.find((e) => e.chave === chaveEnvio(x))?.entidade || x.entidade, p_ano: Number(x.ano), p_categoria: x.categoria, p_arquivo: x.arquivo.name }));
-          for (let i = 0; i < x.r.itens.length; i += 2000) { if (signal?.aborted) throw new Error('Cancelado.'); texto?.(`Salvando ${feitos + 1} de ${salvaveis.length}: ${Math.round((i / x.r.itens.length) * 100)}%`); await q(S.sb.rpc('transp_gravar', { p_envio: id, p_itens: x.r.itens.slice(i, i + 2000) })); }
-          if (x.marca) await q(S.sb.rpc('transp_marcar', { p_id: id, p_marca: x.marca }));
-          await q(S.sb.rpc('transp_publicar', { p_envio: id, p_linhas: x.r.itens.length })); feitos++;
+          await gravarEnvio({ ...x, entidade: guardados.find((e) => e.chave === chaveEnvio(x))?.entidade || x.entidade, arquivo: x.arquivo.name }, (p) => { if (signal?.aborted) throw new Error('Cancelado.'); texto?.(`Salvando ${feitos + 1} de ${salvaveis.length}: ${p}%`); }); feitos++;
         }
       }, 'Salvando os dados do portal…');
       toast(feitos === 1 ? 'Dados do portal salvos.' : feitos + ' arquivos do portal salvos.'); onFechar();
@@ -175,7 +173,7 @@ function Arquivos({ envios, uso }) {
   return html`${erro ? html`<p class="red">${erro}</p>` : ''}
     <input ref=${campo} type="file" multiple hidden accept=".pdf,.csv,.txt,.xlsx,.ods,.xls,.docx,.odt,.json,.html,.htm" onChange=${(e) => { const fs = [...e.target.files]; e.target.value = ''; abrir(fs, clicado.current); }} />
     ${adm ? html`<div class=${'vs-tr-solta' + (sobre ? ' sobre' : '')} onDragOver=${(e) => { e.preventDefault(); setSobre(true); }} onDragLeave=${() => setSobre(false)} onDrop=${(e) => { e.preventDefault(); setSobre(false); linha.current = null; abrir([...e.dataTransfer.files]); }}>
-      <button type="button" class="primary" onClick=${() => escolher('')}>Enviar arquivos do portal</button> <span class="muted">ou arraste para cá. Pode enviar vários de uma vez, em PDF, XLSX, XLS, CSV, ODS ou Word: o app reconhece cada um e põe no lugar certo.</span></div>` : ''}
+      <button type="button" class="primary" onClick=${() => escolher('')}>Enviar arquivos do portal</button> <span class="muted">ou arraste para cá. Pode enviar vários de uma vez, em PDF, XLSX, XLS, CSV, ODS ou Word: o app reconhece cada um e põe no lugar certo.</span></div><${ComoBuscar} /><${DoFavorito} envios=${envios} tabelas=${tabelas} uso=${uso} />` : ''}
     <${Documentos} envios=${envios} tabelas=${tabelas} onEnviar=${escolher} />
     ${adm ? html`${uso ? html`<${Quadro} largo titulo="Espaço usado"><div class="vs-fato-medidor"><b>${mb(uso.bytes)}</b> <span>de ${mb(uso.limite)}</span><span class="trilho"><i style=${`width:${pc}%${pc > 85 ? ';background:#dc2626' : ''}`}></i></span><small>${pc > 85 ? 'Está perto do limite. Ao chegar nele, o app não aceita mais arquivos até você apagar algum.' : 'Ao chegar no limite, o app avisa e não salva mais nada, sem apagar o que já está guardado.'}</small></div><//>` : ''}
     <${Quadro} largo titulo="Arquivos de pagamentos enviados">${!envios.length ? html`<p class="vs-vazio">Nenhum arquivo enviado.</p>` : html`<div class="scroll"><table class="vs-tab"><thead><tr><th>Tela do portal</th><th>Entidade</th><th>Ano</th><th>Categoria</th><th class="num">Linhas</th><th>Enviado</th><th></th></tr></thead><tbody>
@@ -187,7 +185,7 @@ function Arquivos({ envios, uso }) {
 
 /* ---------- a aba ---------- */
 export function Transparencia() {
-  const [parte, setParte] = useState(''), [entidade, setEntidade] = useState(''), [ano, setAno] = useState(new Date().getFullYear()), [st, setSt] = useState(null), [erro, setErro] = useState(''), [credor, setCredor] = useState(''), [empresa, setEmpresa] = useState(null);
+  const [parte, setParte] = useState(veioDoPortal() && administrador() ? 'arquivos' : ''), [entidade, setEntidade] = useState(''), [ano, setAno] = useState(new Date().getFullYear()), [st, setSt] = useState(null), [erro, setErro] = useState(''), [credor, setCredor] = useState(''), [empresa, setEmpresa] = useState(null);
   useEffect(() => {
     let vivo = true;
     const f = async () => {

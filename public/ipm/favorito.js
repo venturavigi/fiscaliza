@@ -5,6 +5,8 @@
 (function () {
   'use strict';
   const BASE = new URL(document.currentScript ? document.currentScript.src : 'https://fiscaliza-app.pages.dev/').origin;
+  // No Portal da Transparencia o mesmo favorito busca os arquivos da aba Transparencia (transparencia.js).
+  if (/^\/transparencia(\/|$)/.test(location.pathname)) { const s = document.createElement('script'); s.charset = 'utf-8'; s.src = BASE + '/ipm/transparencia.js?t=' + Date.now(); document.body.appendChild(s); return; }
   if (window.__fiscalizaFavorito) { window.__fiscalizaFavorito.mostrar(); return; }
 
   // ---------- Quadro na tela do portal ----------
