@@ -9,11 +9,12 @@ import { contasDoMunicipio } from './transparencia-contas.js?v=4';
 import { linhasDaTabela } from './transparencia-contratos.js?v=4';
 import { n, administrador, marcaDe, Quadro, Cartoes, Barras, baixarExcel } from './transparencia-pecas.js?v=3';
 import { IconeBaixar } from './icone-baixar.js?v=1';
+import { gravarTabela, chaveTabela } from './transparencia-gravar.js?v=1';
 
 const ENTIDADES = ['MUNICIPIO DE INDAIAL', 'FUNDO MUNICIPAL DE SAUDE'];
 const mostrar = (v, tipo) => (v == null ? '-' : tipo === 'dinheiro' ? reais(v) : tipo === 'data' ? dataBR(v) : tipo === 'numero' ? n(v) : v);
 
-const chaveTabela = (t) => [t.consulta, nomeIgual(t.entidade), Number(t.ano)].join('|'), nomeTabela = (t) => `${consulta(t.consulta)?.nome || t.consulta}, ${t.entidade}, ${t.ano}`;
+const nomeTabela = (t) => `${consulta(t.consulta)?.nome || t.consulta}, ${t.entidade}, ${t.ano}`;
 /* A planilha lida, antes de salvar. O app reconhece de qual consulta ela é; se não for a que a pessoa clicou, ou na dúvida, pergunta. brutas: as linhas do arquivo; clicado: a consulta do botão, ou nada. */
 export function ConferirConsulta({ arquivo, brutas, clicado, vez, tabelas, onFechar }) {
   const [{ rec, pessoas, filtro }] = useState(() => ({ rec: reconhecer(brutas, arquivo.name), pessoas: temPessoas(brutas), filtro: filtroDoArquivo(brutas) })), errado = !!(clicado && rec.slug && rec.slug !== clicado), duvida = !rec.slug && (!clicado || (rec.opcoes.length > 0 && !rec.opcoes.includes(clicado)));
@@ -27,10 +28,7 @@ export function ConferirConsulta({ arquivo, brutas, clicado, vez, tabelas, onFec
     setOcupado(true);
     try {
       await comProgresso(async () => {
-        const id = await q(S.sb.rpc('transp_tabela_comecar', { p_consulta: slug, p_entidade: antes?.entidade || sugerida.trim(), p_ano: Number(ano), p_arquivo: arquivo.name, p_colunas: r.colunas }));
-        for (let i = 0; i < r.linhas.length; i += 1000) await q(S.sb.rpc('transp_tabela_gravar', { p_tabela: id, p_n: i / 1000, p_linhas: r.linhas.slice(i, i + 1000) }));
-        if (marca) await q(S.sb.rpc('transp_marcar', { p_id: id, p_marca: marca }));
-        await q(S.sb.rpc('transp_tabela_publicar', { p_tabela: id, p_linhas: r.linhas.length }));
+        await gravarTabela({ consulta: slug, entidade: antes?.entidade || sugerida.trim(), ano, arquivo: arquivo.name, r, marca });
       }, 'Salvando a tabela…');
       toast(`Salva em "${item.nome}".`); dispatchEvent(new Event('vs-mudou')); onFechar();
     } catch (e) { toast(msgErro(e)); setOcupado(false); }
