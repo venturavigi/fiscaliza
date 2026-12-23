@@ -8,7 +8,7 @@ import { tributo, porTributo, ritmo, grupoDaReceita, lerLinhas, somar, juntar, c
 import { n, Quadro, Cartoes, Barras, Colunas, Legenda, linhaAbre, baixarExcel } from './transparencia-pecas.js?v=6';
 import { tabelasDe, useBusca, agrupar } from './transparencia-anos.js?v=3';
 import { comLinhas, Falta } from './transparencia-listas.js?v=4';
-import { empenhosDe } from './transparencia-origem.js?v=2';
+import { empenhosDe } from './transparencia-origem.js?v=3';
 import { IconeBaixar } from './icone-baixar.js?v=1';
 
 const COR2 = ['var(--s1)', 'var(--s-other)'], pc = (v) => (v == null || !isFinite(v) ? '-' : v.toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + '%'), parte = (v, t) => (t > 0 ? (v / t) * 100 : null), diaMes = (ate) => (ate ? `${ate.slice(3)}/${ate.slice(0, 2)}` : '');
