@@ -7,7 +7,7 @@ import { porEmpresa } from './contratos-regras.js?v=2';
 import { contratosDoDiario } from './transparencia-contratos.js?v=5';
 import { NovidadesSaude } from './transparencia-diario.js?v=4';
 import { RepassesDaSaude } from './transparencia-repasses.js?v=3';
-import { GUIA } from './consultas-regras.js?v=4';
+import { GUIA } from './consultas-regras.js?v=5';
 import { IconeBaixar } from './icone-baixar.js?v=1';
 
 const GUARDA = 'vs_siconfi_1', ANOS = 6;

@@ -2,10 +2,10 @@
    de cada uma. Leitura e guia em consultas-regras.js; banco em supabase/transparencia-consultas.sql. */
 import { html, useState, useEffect, useMemo, S, q, tentar, confirmar, toast, msgErro, quandoBR, dataBR, hojeISO, Janela, Campo, comProgresso } from './base.js?v=9';
 import { reais, curto, nomeIgual } from './transparencia-regras.js?v=1';
-import { PORTAL, GUIA, consulta, lerConsulta, sugerirGrafico, agrupar, reconhecer, filtroDoArquivo } from './consultas-regras.js?v=4';
+import { PORTAL, GUIA, consulta, lerConsulta, sugerirGrafico, agrupar, reconhecer, filtroDoArquivo } from './consultas-regras.js?v=5';
 import { conferirDocumentos, envioRepetido, repetidas } from './diario-transp-regras.js?v=3';
 import { doDiario } from './transparencia-diario.js?v=4';
-import { contasDoMunicipio } from './transparencia-contas.js?v=5';
+import { contasDoMunicipio } from './transparencia-contas.js?v=6';
 import { linhasDaTabela } from './transparencia-contratos.js?v=5';
 import { n, administrador, marcaDe, Quadro, Cartoes, Barras, baixarExcel } from './transparencia-pecas.js?v=3';
 import { IconeBaixar } from './icone-baixar.js?v=1';
@@ -70,8 +70,10 @@ export function Documentos({ envios, tabelas, onEnviar }) {
         ${linha('Diário Oficial dos Municípios', auto.diario === undefined ? null : !!s && s.dias >= 360 && !espera && !semTexto, s ? `${s.desde ? `De ${dataBR(s.desde)} a ${dataBR(s.ate)}, ${n(s.dias)} de 365 dias.` : 'Nenhum dia guardado ainda.'} ${s.tipos.map((t) => `${t.nome}: ${n(t.n)}`).join(', ')}.${espera ? ` ${n(espera)} ainda não lida(s).` : ''}${semTexto ? ` ${n(semTexto)} sem texto: o arquivo não abriu.` : ''}` : auto.diario === false ? 'Não deu para ler agora.' : '')}</ul><//>`;
 }
 
+/* Endereço de um documento do portal vira link. */
+const celula = (v, tipo) => (typeof v === 'string' && /^https:\/\/\S+$/.test(v) ? html`<a href=${v} target="_blank" rel="noopener noreferrer">Abrir</a>` : mostrar(v, tipo));
 /* Uma tabela guardada: somas, gráfico à escolha, busca, ordem e Excel. */
-function Tabela({ t, onFechar }) {
+export function Tabela({ t, onFechar }) {
   const [linhas, setLinhas] = useState(null), [erro, setErro] = useState(''), [busca, setBusca] = useState(''), [ordem, setOrdem] = useState([-1, 1]), [limite, setLimite] = useState(50), [g, setG] = useState(null), cols = t.colunas;
   useEffect(() => { let vivo = true; linhasDaTabela(t.id).then((l) => { if (vivo) { setLinhas(l); setG(sugerirGrafico({ colunas: cols, linhas: l })); } }, (e) => vivo && setErro(msgErro(e))); return () => { vivo = false; }; }, [t.id]);
   const item = consulta(t.consulta), titulo = `${item?.nome || t.consulta}, ${t.ano}`;
@@ -87,7 +89,7 @@ function Tabela({ t, onFechar }) {
       <${Barras} itens=${agrupar(vistas, g.por, g.soma).map((x) => ({ nome: x.nome, v: x.v, rotulo: g.soma < 0 ? n(x.v) : curto(x.v), dica: `${g.soma < 0 ? '' : reais(x.v) + ', '}${n(x.n)} linha(s)`, ir: () => setBusca(x.nome) }))} /><//>` : ''}
     <div class="vs-ruas-busca"><input type="search" placeholder="Procurar na tabela" aria-label="Procurar na tabela" value=${busca} onInput=${(e) => { setBusca(e.target.value); setLimite(50); }} /><button type="button" onClick=${excel}><${IconeBaixar} />Excel</button></div>
     <div class="scroll"><table class="vs-tab vs-tr-dados"><thead><tr>${cols.map((c, i) => html`<th class=${c.tipo === 'dinheiro' || c.tipo === 'numero' ? 'num' : ''} aria-sort=${i === k ? (sentido > 0 ? 'ascending' : 'descending') : null}><button type="button" onClick=${() => setOrdem([i, i === k ? -sentido : 1])}>${c.t}${i === k ? (sentido > 0 ? ' ↑' : ' ↓') : ''}</button></th>`)}</tr></thead>
-      <tbody>${vistas.slice(0, limite).map((l) => html`<tr>${l.map((v, i) => html`<td class=${cols[i].tipo === 'dinheiro' || cols[i].tipo === 'numero' ? 'num' : cols[i].tipo === 'data' ? 'junto' : ''}>${mostrar(v, cols[i].tipo)}</td>`)}</tr>`)}</tbody></table></div>
+      <tbody>${vistas.slice(0, limite).map((l) => html`<tr>${l.map((v, i) => html`<td class=${cols[i].tipo === 'dinheiro' || cols[i].tipo === 'numero' ? 'num' : cols[i].tipo === 'data' ? 'junto' : ''}>${celula(v, cols[i].tipo)}</td>`)}</tr>`)}</tbody></table></div>
     ${vistas.length > limite ? html`<p class="vs-acoes"><button type="button" onClick=${() => setLimite(limite + 100)}>Mostrar mais (${n(vistas.length - limite)})</button></p>` : ''}<//>`;
 }
 
@@ -109,11 +111,11 @@ export function ServidoresDoPortal() {
 export function Guia({ tabelas, erro, onEnviar }) {
   const [aberta, setAberta] = useState(null), adm = administrador(), fora = repetidas(tabelas || []);
   const apagar = async (t) => { if (await confirmar(`Apagar do banco "${consulta(t.consulta)?.nome || t.consulta}, ${t.ano}, ${t.entidade}"?`, { ok: 'Apagar', danger: true })) tentar(() => q(S.sb.rpc('transp_tabela_apagar', { p_tabela: t.id })), 'Tabela apagada.').catch(() => {}); };
-  return html`<details class="vs-tr-opcionais"><summary>Opcionais: outras consultas do portal</summary><${Quadro} largo titulo="Só quando você precisar" nota="Nada daqui é cobrado. O portal pede a verificação contra robôs, então uma pessoa precisa salvar o arquivo.">
+  return html`<${Quadro} largo titulo="Todas as consultas, uma por uma" nota="O favorito já faz isto sozinho. Use se ele não conseguir alguma.">
       <ol class="vs-tr-passos"><li>Clique em <b>Abrir no portal</b>, na consulta que você quer.</li><li>Escolha a entidade e o ano e clique em <b>Consultar</b>. Se aparecer a verificação, marque a caixa.</li><li>Clique no desenho da <b>impressora</b>, embaixo da tabela, e escolha o formato. <b>XLSX</b> ou <b>CSV</b> são os melhores; PDF, XLS, ODS e Word também servem.</li>${adm ? html`<li>Volte aqui e clique em <b>Enviar planilha</b>, na mesma consulta. O app confere de qual consulta é o arquivo e mostra as primeiras linhas antes de salvar.</li>` : html`<li>Entregue o arquivo ao Administrador, que é quem envia.</li>`}</ol>
       ${erro ? html`<p class="red">${erro}</p>` : ''}<//>
     <div class="vs-fatos-grade">${GUIA.map((g) => html`<${Quadro} titulo=${g.grupo}><ul class="vs-tr-guia">${g.itens.map((x) => { const l = (tabelas || []).filter((t) => t.consulta === x.slug); return html`<li><b>${x.nome}</b><p class="note">${x.para}</p>
         <div class="acoes"><a href=${x.link} target="_blank" rel="noopener noreferrer">Abrir no portal</a>${adm && x.so !== 'link' && tabelas ? html`<button type="button" class="link-btn" onClick=${() => onEnviar(x.slug)}>Enviar planilha</button>` : ''}</div>
         ${l.map((t) => html`<div class="enviada"><button type="button" onClick=${() => setAberta(t)}>Ver ${t.ano}${l.some((y) => y.entidade !== t.entidade) ? ', ' + t.entidade : ''}</button><small class="muted">${n(t.linhas)} linha(s), ${quandoBR(t.criado_em)}${fora.has(t.id) ? '. Repetida: já está dentro de TODAS AS ENTIDADES e não entra nas contas. Pode apagar.' : soSomas(t) ? '. Só somas: busque de novo para ter os nomes.' : ''}</small>${adm ? html`<button type="button" class="link-btn" onClick=${() => apagar(t)}>Apagar</button>` : ''}</div>`)}</li>`; })}</ul><//>`)}</div>
-    </details>${aberta ? html`<${Tabela} t=${aberta} onFechar=${() => setAberta(null)} />` : ''}`;
+    ${aberta ? html`<${Tabela} t=${aberta} onFechar=${() => setAberta(null)} />` : ''}`;
 }
