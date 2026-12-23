@@ -1,15 +1,15 @@
 /* Aba Transparência: "Buscar no portal". O guia das consultas que o portal não deixa buscar sozinho (link de cada uma e o passo a passo), o envio da planilha e a tabela com gráfico
    de cada uma. Leitura e guia em consultas-regras.js; banco em supabase/transparencia-consultas.sql. */
 import { html, useState, useEffect, useMemo, S, q, tentar, confirmar, toast, msgErro, quandoBR, dataBR, hojeISO, Janela, Campo, comProgresso } from './base.js?v=9';
-import { reais, curto, nomeIgual } from './transparencia-regras.js?v=1';
-import { PORTAL, GUIA, consulta, lerConsulta, sugerirGrafico, agrupar, reconhecer, filtroDoArquivo } from './consultas-regras.js?v=4';
-import { conferirDocumentos, envioRepetido, repetidas } from './diario-transp-regras.js?v=3';
-import { doDiario } from './transparencia-diario.js?v=4';
-import { contasDoMunicipio } from './transparencia-contas.js?v=5';
-import { linhasDaTabela } from './transparencia-contratos.js?v=5';
-import { n, administrador, marcaDe, Quadro, Cartoes, Barras, baixarExcel } from './transparencia-pecas.js?v=3';
+import { reais, curto, nomeIgual } from './transparencia-regras.js?v=3';
+import { PORTAL, GUIA, consulta, lerConsulta, sugerirGrafico, agrupar, reconhecer, filtroDoArquivo } from './consultas-regras.js?v=5';
+import { conferirDocumentos, envioRepetido, repetidas } from './diario-transp-regras.js?v=4';
+import { doDiario } from './transparencia-diario.js?v=5';
+import { contasDoMunicipio } from './transparencia-contas.js?v=6';
+import { linhasDaTabela } from './transparencia-contratos.js?v=6';
+import { n, administrador, marcaDe, Quadro, Cartoes, Barras, baixarExcel } from './transparencia-pecas.js?v=4';
 import { IconeBaixar } from './icone-baixar.js?v=1';
-import { gravarTabela, chaveTabela } from './transparencia-gravar.js?v=1';
+import { gravarTabela, chaveTabela } from './transparencia-gravar.js?v=2';
 
 const TODAS = 'TODAS AS ENTIDADES', ENTIDADES = ['MUNICIPIO DE INDAIAL', 'FUNDO MUNICIPAL DE SAUDE'];
 const mostrar = (v, tipo) => (v == null ? '-' : tipo === 'dinheiro' ? reais(v) : tipo === 'data' ? dataBR(v) : tipo === 'numero' ? n(v) : v);
