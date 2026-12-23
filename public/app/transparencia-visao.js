@@ -122,7 +122,7 @@ export function Dividas({ r, p, irPara, onEmpresa }) {
 const verEmpresa = (r, x, faixa) => ({ fontes: x.filas.map((chave) => ordem(r, { de: 'abertos', chave, ...(faixa ? { faixa } : {}) })) });
 export function Empresas({ r, onEmpresa }) {
   const [busca, setBusca] = useState(''), [so, setSo] = useState(''), termo = nomeIgual(busca).split(' ').filter(Boolean), l = r.empresas.filter((x) => (!so || (so === 'espera' ? x.vencido > 0 : x.recebeu > 0)) && termo.every((w) => (nomeIgual(x.nome) + ' ' + x.filas.join(' ')).includes(w))).sort((a, b) => b.recebeu + b.falta - a.recebeu - a.falta);
-  return html`<div class="vs-tr-busca"><input type="search" placeholder="Digite o nome da empresa" aria-label="Procurar empresa" value=${busca} onInput=${(e) => setBusca(e.target.value)} autofocus />
+  return html`<div class="vs-tr-procura"><input type="search" placeholder="Digite o nome da empresa" aria-label="Procurar empresa" value=${busca} onInput=${(e) => setBusca(e.target.value)} autofocus />
       <select aria-label="Mostrar" value=${so} onChange=${(e) => setSo(e.target.value)}><option value="">Todas</option><option value="espera">Esperando receber</option><option value="recebeu">${`Receberam em ${r.ano}`}</option></select></div>
     ${l.length ? html`<div class="vs-tr-sembusca"><${Tabela} key=${busca + so} limite=${25} arquivo=${`empresas-${r.ano}`} itens=${l} onEmpresa=${onEmpresa} colunas=${[COL.nome, COL.recebeu(r.ano), COL.falta, COL.vencido, COL.atraso, COL.dias]} /></div>` : html`<p class="vs-vazio">Nenhuma empresa com esse nome recebeu ou espera receber da Prefeitura.</p>`}`;
 }
