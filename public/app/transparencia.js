@@ -4,18 +4,21 @@
 import { html, useState, useEffect, S, q, toast, msgErro, dataBR, difDias, hojeISO, Janela, comProgresso } from './base.js?v=9';
 import { TIPOS, FAIXAS, nomeIgual, semaforo, reais, curto, mesesDoAno, vencimentos, mesCurto } from './transparencia-regras.js?v=3';
 import { empresas, Ficha } from './empresas-dados.js?v=6';
-import { n, administrador, cnpjBR, Quadro, Cartoes, Barras, Legenda, Colunas, Sinal, baixarExcel } from './transparencia-pecas.js?v=4';
-import { Contas, Saude } from './transparencia-contas.js?v=7';
-import { Repasses } from './transparencia-repasses.js?v=5';
-import { Contratos, EmpresaContratada } from './transparencia-contratos.js?v=6';
-import { ServidoresDoPortal } from './transparencia-consultas.js?v=9';
-import { Arquivos } from './transparencia-buscar.js?v=1';
-import { Orcamento, Pessoal, Licitacoes, Precos, SaudeNumero } from './transparencia-diario.js?v=5';
+import { n, administrador, cnpjBR, NUMERADOS, Num, linhaAbre, abrirOrigem, Quadro, Cartoes, Barras, Legenda, Colunas, Sinal, baixarExcel } from './transparencia-pecas.js?v=5';
+import { Contas, Saude } from './transparencia-contas.js?v=8';
+import { Repasses } from './transparencia-repasses.js?v=6';
+import { Contratos, EmpresaContratada } from './transparencia-contratos.js?v=7';
+import { ServidoresDoPortal } from './transparencia-consultas.js?v=10';
+import { Arquivos } from './transparencia-buscar.js?v=2';
+import { Orcamento, Pessoal, Licitacoes, Precos, SaudeNumero } from './transparencia-diario.js?v=6';
 import { foraDosTotais } from './diario-transp-regras.js?v=4';
 import { IconeBaixar } from './icone-baixar.js?v=1';
-import { veioDoPortal } from './transparencia-favorito.js?v=4';
-import { CompararAnos, RecebidoPorEmpresa, PrecosQueMudaram } from './transparencia-anos.js?v=1';
-import { Parcerias, DocumentosPublicos } from './transparencia-listas.js?v=2';
+import { veioDoPortal } from './transparencia-favorito.js?v=5';
+import { CompararAnos, RecebidoPorEmpresa, PrecosQueMudaram } from './transparencia-anos.js?v=2';
+import { Parcerias, DocumentosPublicos } from './transparencia-listas.js?v=3';
+import { Impostos, Receitas, Programas, Restos, Compras, EmendasDoPortal, Obras } from './transparencia-novas.js?v=1';
+import { Resumo, Conferencia, Caminho } from './transparencia-conferencia.js?v=1';
+import { Origem } from './transparencia-origem.js?v=1';
 
 
 /* ---------- as contas de um credor ---------- */
@@ -49,7 +52,7 @@ function Credores({ entidade, onAbrir }) {
     await baixarExcel('credores-a-receber.xlsx', [{ nome: 'A receber', colunas: [{ t: 'Credor', l: 44 }, { t: 'CNPJ', l: 20 }, { t: 'A receber', l: 18 }, { t: 'Já vencido', l: 18 }, { t: 'Contas', l: 9 }, { t: 'Vencimento mais antigo', l: 22 }, { t: 'Situação', l: 16 }],
       linhas: l.map((r) => [r.credor, cnpjBR(r.cnpj), reais(r.a_pagar), reais(r.atrasado), r.notas, dataBR(r.vence_em), semaforo(r)[1]]) }]); } catch (e) { toast(msgErro(e)); } };
   const trocar = (f) => (e) => { f(e.target.value); setLimite(25); };
-  return html`<${Quadro} largo titulo="Quem tem dinheiro a receber" nota="Clique numa linha para ver as contas do credor.">
+  return html`<${Quadro} num=${808} largo titulo="Quem tem dinheiro a receber" nota="Clique numa linha para ver as contas do credor.">
     <div class="vs-ruas-busca"><input type="search" placeholder="Nome ou CNPJ" aria-label="Procurar credor" value=${busca} onInput=${trocar(setBusca)} />
       <select aria-label="Situação" value=${sit} onChange=${trocar(setSit)}><option value="">Todos</option><option value="atrasado">Com atraso</option><option value="em_dia">Sem atraso</option></select>
       <select aria-label="Ordem" value=${ordem} onChange=${trocar(setOrdem)}>${ORDENS.map(([k, t]) => html`<option value=${k}>${t}</option>`)}</select>
@@ -64,17 +67,18 @@ function Credores({ entidade, onAbrir }) {
 
 function AReceber({ p, entidade, onAbrir }) {
   if (!p.aberto.n) return html`<p class="vs-vazio">Nenhuma conta em aberto nos arquivos enviados${entidade ? ' para esta entidade' : ''}. Esta parte precisa da tela "${TIPOS.ordem}" ou "${TIPOS.a_pagar}" do portal.</p>`;
+  const abre = (mais) => ({ fontes: [{ ordem: { de: 'abertos', ...(entidade ? { entidade } : {}), ...mais } }] });
   const v = Number(p.aberto.v), at = Number(p.atrasado.v), hoje = hojeISO().slice(0, 7), faixa = (id) => p.faixas.find((f) => f.id === id);
-  return html`<${Cartoes} itens=${[['Total a pagar', reais(v), `${n(p.aberto.n)} contas de ${n(p.aberto.credores)} credores`], ['Já vencido', reais(at), `${n(p.atrasado.n)} contas, ${Math.round((at / v) * 100)}% do total`, at ? 'red' : ''],
-      ['Credores com atraso', n(p.atrasado.credores), `de ${n(p.aberto.credores)}`], ['Maior atraso', n(p.atrasado.maior) + ' dias', 'desde o vencimento'], ['Vence em até 7 dias', reais(p.semana.v), n(p.semana.n) + ' contas']]} />
+  return html`<${Cartoes} num=${801} itens=${[['Total a pagar', reais(v), `${n(p.aberto.n)} contas de ${n(p.aberto.credores)} credores`, '', abre()], ['Já vencido', reais(at), `${n(p.atrasado.n)} contas, ${Math.round((at / v) * 100)}% do total`, at ? 'red' : '', abre({ faixa: 'atrasado' })],
+      ['Credores com atraso', n(p.atrasado.credores), `de ${n(p.aberto.credores)}`, '', abre({ faixa: 'atrasado' })], ['Maior atraso', n(p.atrasado.maior) + ' dias', 'desde o vencimento', '', abre({ faixa: 'mais90' })], ['Vence em até 7 dias', reais(p.semana.v), n(p.semana.n) + ' contas', '', abre({ faixa: 'semana' })]]} />
     <div class="vs-fatos-grade">
-      <${Quadro} titulo="Há quanto tempo está vencido"><${Barras} itens=${FAIXAS.filter(([id]) => faixa(id)).map(([id, nome, cor]) => ({ nome, cor, v: Number(faixa(id).v), dica: n(faixa(id).n) + ' contas' }))} /><//>
-      <${Quadro} titulo="Maiores valores a receber"><${Barras} itens=${p.credores.map((x) => ({ nome: x.nome, v: Number(x.v), dica: n(x.n) + ' contas', ir: () => onAbrir(x.chave) }))} /><//>
-      ${p.vinculos.length ? html`<${Quadro} linha=${p.categorias.length < 2 && p.entidades.length < 2} titulo="De onde vem o dinheiro" nota="O vínculo de cada conta no portal, os 10 maiores. Em vermelho, o que já venceu."><${Barras} itens=${p.vinculos.map((x) => ({ nome: x.nome, v: Number(x.v), parte: Number(x.atrasado), dica: `${reais(x.atrasado)} vencido, ${n(x.n)} contas` }))} /><//>` : ''}
-      ${p.categorias.length > 1 ? html`<${Quadro} titulo="Por categoria" nota="Em vermelho, o que já venceu."><${Barras} itens=${p.categorias.map((x) => ({ nome: x.nome, v: Number(x.v), parte: Number(x.atrasado), dica: `${reais(x.atrasado)} vencido, ${n(x.n)} contas` }))} /><//>` : ''}
-      ${p.entidades.length < 2 ? '' : html`<${Quadro} titulo="Por entidade" nota="Em vermelho, o que já venceu."><${Barras} itens=${p.entidades.map((x) => ({ nome: x.nome, v: Number(x.v), parte: Number(x.atrasado), dica: `${reais(x.atrasado)} vencido` }))} /><//>`}
+      <${Quadro} num=${802} titulo="Há quanto tempo está vencido"><${Barras} itens=${FAIXAS.filter(([id]) => faixa(id)).map(([id, nome, cor]) => ({ nome, cor, v: Number(faixa(id).v), dica: n(faixa(id).n) + ' contas', ver: abre({ faixa: id }) }))} /><//>
+      <${Quadro} num=${803} titulo="Maiores valores a receber"><${Barras} itens=${p.credores.map((x) => ({ nome: x.nome, v: Number(x.v), dica: n(x.n) + ' contas', ver: { ...abre({ chave: x.chave }), empresa: { nome: x.nome, credor: x.chave } } }))} /><//>
+      ${p.vinculos.length ? html`<${Quadro} num=${804} linha=${p.categorias.length < 2 && p.entidades.length < 2} titulo="De onde vem o dinheiro" nota="O vínculo de cada conta no portal, os 10 maiores. Em vermelho, o que já venceu."><${Barras} itens=${p.vinculos.map((x) => ({ nome: x.nome, v: Number(x.v), parte: Number(x.atrasado), dica: `${reais(x.atrasado)} vencido, ${n(x.n)} contas`, ver: abre({ vinculo: x.nome }) }))} /><//>` : ''}
+      ${p.categorias.length > 1 ? html`<${Quadro} num=${805} titulo="Por categoria" nota="Em vermelho, o que já venceu."><${Barras} itens=${p.categorias.map((x) => ({ nome: x.nome, v: Number(x.v), parte: Number(x.atrasado), dica: `${reais(x.atrasado)} vencido, ${n(x.n)} contas`, ver: abre({ categoria: x.nome }) }))} /><//>` : ''}
+      ${p.entidades.length < 2 ? '' : html`<${Quadro} num=${806} titulo="Por entidade" nota="Em vermelho, o que já venceu."><${Barras} itens=${p.entidades.map((x) => ({ nome: x.nome, v: Number(x.v), parte: Number(x.atrasado), dica: `${reais(x.atrasado)} vencido`, ver: abre({ entidade: x.nome }) }))} /><//>`}
     </div>
-    <${Quadro} largo titulo="Pelo mês do vencimento" nota="Os meses que já passaram estão em vermelho."><${Colunas} aria="Valor a pagar por mês de vencimento" cores=${['var(--s1)']} itens=${vencimentos(p.vencimentos).map((x) => ({ nome: x.nome, v: [x.v], cor: x.mes < hoje ? '#dc2626' : null, dica: `${x.nome}: ${reais(x.v)} em ${n(x.n)} contas` }))} /><//>
+    <${Quadro} num=${807} largo titulo="Pelo mês do vencimento" nota="Os meses que já passaram estão em vermelho."><${Colunas} aria="Valor a pagar por mês de vencimento" cores=${['var(--s1)']} itens=${vencimentos(p.vencimentos).map((x) => ({ nome: x.nome, v: [x.v], cor: x.mes < hoje ? '#dc2626' : null, dica: `${x.nome}: ${reais(x.v)} em ${n(x.n)} contas`, ver: abre(/^até/.test(x.nome) ? { ate_mes: x.mes } : { mes: x.mes }) }))} /><//>
     <${Credores} entidade=${entidade} onAbrir=${onAbrir} />`;
 }
 
@@ -82,24 +86,41 @@ function AReceber({ p, entidade, onAbrir }) {
 function Pagos({ p, ano, entidade, onAno, onAbrir }) {
   if (!p.anos.length) return html`<p class="vs-vazio">Nenhum pagamento nos arquivos enviados. Esta parte usa a tela "${TIPOS.pagamento}" do portal ou, sem ela, o que já foi pago na "${TIPOS.ordem}".</p>`;
   const meses = mesesDoAno(ano, p.pago_meses, p.pago_anterior), temAntes = p.pago_anterior.length > 0, cores = ['var(--s1)', 'var(--s-other)'], comPrazo = meses.filter((m) => m.prazo != null), maior = [...meses].sort((a, b) => b.v - a.v)[0];
+  const abre = (mais, de = 'pagos') => ({ fontes: [{ ordem: { de, ano, ...(entidade ? { entidade } : {}), ...mais } }] });
   const excel = () => baixarExcel(`pagamentos-${ano}.xlsx`, [{ nome: 'Por mês', colunas: [{ t: 'Mês', l: 12 }, { t: 'Pago', l: 20 }, { t: 'Pagamentos', l: 13 }, { t: 'Credores', l: 11 }, { t: 'Prazo médio (dias)', l: 18 }], linhas: meses.map((m) => [mesCurto(m.mes), reais(m.v), m.n, m.credores, m.prazo ?? '']) },
     { nome: 'Quem mais recebeu', colunas: [{ t: 'Credor', l: 44 }, { t: 'Recebido', l: 20 }, { t: 'Pagamentos', l: 13 }], linhas: p.pago_credores.map((x) => [x.nome, reais(x.v), x.n]) }]).catch((e) => toast(msgErro(e)));
   return html`<div class="vs-ruas-busca"><label class="vs-linha">Ano <select value=${ano} onChange=${(e) => onAno(Number(e.target.value))}>${p.anos.map((a) => html`<option value=${a} selected=${a === ano}>${a}</option>`)}</select></label><button type="button" onClick=${excel}><${IconeBaixar} />Excel</button></div>
-    <${Cartoes} itens=${[['Pago em ' + ano, reais(p.pago.v), n(p.pago.n) + ' pagamentos'], ['Credores', n(p.pago.credores), 'receberam no ano'], ['Mês com mais pagamentos', maior.v ? mesCurto(maior.mes) : '-', reais(maior.v)], ['Prazo médio', p.prazo == null ? '-' : n(p.prazo) + ' dias', p.prazo == null ? 'o arquivo não traz a data de liquidação' : 'da liquidação ao pagamento']]} />
-    <${Quadro} largo titulo="Pago por mês">${temAntes ? html`<${Legenda} itens=${[[ano, cores[0]], [ano - 1, cores[1]]]} />` : ''}<${Colunas} aria="Pago por mês" cores=${cores} itens=${meses.map((m) => ({ nome: m.nome, v: temAntes ? [m.v, m.antes] : [m.v], dica: `${mesCurto(m.mes)}: ${reais(m.v)}${temAntes ? `\n${ano - 1}: ${reais(m.antes)}` : ''}` }))} /><//>
+    <${Cartoes} num=${701} itens=${[['Pago em ' + ano, reais(p.pago.v), n(p.pago.n) + ' pagamentos', '', abre()], ['Credores', n(p.pago.credores), 'receberam no ano', '', abre()], ['Mês com mais pagamentos', maior.v ? mesCurto(maior.mes) : '-', reais(maior.v), '', abre({ mes: maior.mes })], ['Prazo médio', p.prazo == null ? '-' : n(p.prazo) + ' dias', p.prazo == null ? 'o arquivo não traz a data de liquidação' : 'da liquidação ao pagamento', '', abre()], Number(p.pago_sem_data) > 0 ? ['Pago sem data', reais(p.pago_sem_data), 'fora dos outros números desta tela', '', abre({}, 'sem_data')] : null]} />
+    <${Quadro} num=${702} largo titulo="Pago por mês">${temAntes ? html`<${Legenda} itens=${[[ano, cores[0]], [ano - 1, cores[1]]]} />` : ''}<${Colunas} aria="Pago por mês" cores=${cores} itens=${meses.map((m) => ({ nome: m.nome, v: temAntes ? [m.v, m.antes] : [m.v], dica: `${mesCurto(m.mes)}: ${reais(m.v)}${temAntes ? `\n${ano - 1}: ${reais(m.antes)}` : ''}`, ver: (i) => ({ titulo: `Pago em ${mesCurto(`${ano - i}${m.mes.slice(4)}`)}`, valor: reais(i ? m.antes : m.v), dica: '', ...abre({ ano: ano - i, mes: `${ano - i}${m.mes.slice(4)}` }) }) }))} /><//>
     ${Number(p.pago_sem_data) > 0 ? html`<p class="note">Além disso, ${reais(p.pago_sem_data)} aparecem como pagos no portal sem a data, em geral pagamentos parciais ou retenções. Eles não entram nos números desta tela.</p>` : ''}
     <div class="vs-fatos-grade">
-      <${Quadro} titulo="Quem mais recebeu"><${Barras} itens=${p.pago_credores.map((x) => ({ nome: x.nome, v: Number(x.v), dica: n(x.n) + ' pagamentos', ir: () => onAbrir(x.chave) }))} /><//>
-      <div>${comPrazo.length ? html`<${Quadro} titulo="Quantos dias a Prefeitura leva para pagar" nota="Média de dias entre a liquidação e o pagamento, pelo mês do pagamento."><${Colunas} aria="Prazo médio por mês" cores=${['var(--s3)']} rotulo=${(x) => n(Math.round(x))} itens=${meses.map((m) => ({ nome: m.nome, v: [Number(m.prazo || 0)], dica: m.prazo == null ? 'sem dados' : n(m.prazo) + ' dias' }))} /><//>` : ''}
-        ${p.pago_entidades.length < 2 ? '' : html`<${Quadro} largo=${comPrazo.length > 0} titulo="Por entidade"><${Barras} itens=${p.pago_entidades.map((x) => ({ nome: x.nome, v: Number(x.v), dica: n(x.n) + ' pagamentos' }))} /><//>`}</div>
+      <${Quadro} num=${703} titulo="Quem mais recebeu"><${Barras} itens=${p.pago_credores.map((x) => ({ nome: x.nome, v: Number(x.v), dica: n(x.n) + ' pagamentos', ver: { ...abre({ chave: x.chave }), empresa: { nome: x.nome, credor: x.chave } } }))} /><//>
+      <div>${comPrazo.length ? html`<${Quadro} num=${704} titulo="Quantos dias a Prefeitura leva para pagar" nota="Média de dias entre a liquidação e o pagamento, pelo mês do pagamento."><${Colunas} aria="Prazo médio por mês" cores=${['var(--s3)']} rotulo=${(x) => n(Math.round(x))} itens=${meses.map((m) => ({ nome: m.nome, v: [Number(m.prazo || 0)], dica: m.prazo == null ? 'sem dados' : n(m.prazo) + ' dias', ver: abre({ mes: m.mes }) }))} /><//>` : ''}
+        ${p.pago_entidades.length < 2 ? '' : html`<${Quadro} num=${705} largo=${comPrazo.length > 0} titulo="Por entidade"><${Barras} itens=${p.pago_entidades.map((x) => ({ nome: x.nome, v: Number(x.v), dica: n(x.n) + ' pagamentos', ver: abre({ entidade: x.nome }) }))} /><//>`}</div>
     </div>
-    <${Quadro} largo titulo="Mês a mês"><div class="scroll"><table class="vs-tab"><thead><tr><th>Mês</th><th class="num">Pago</th>${temAntes ? html`<th class="num">Em ${ano - 1}</th>` : ''}<th class="num">Pagamentos</th><th class="num">Credores</th><th class="num">Prazo médio</th></tr></thead><tbody>
-      ${meses.map((m) => html`<tr><td>${mesCurto(m.mes)}</td><td class="num">${reais(m.v)}</td>${temAntes ? html`<td class="num">${reais(m.antes)}</td>` : ''}<td class="num">${n(m.n)}</td><td class="num">${n(m.credores)}</td><td class="num">${m.prazo == null ? '-' : n(m.prazo) + ' dias'}</td></tr>`)}</tbody></table></div><//>`;
+    <${Quadro} num=${706} largo titulo="Mês a mês"><div class="scroll"><table class="vs-tab"><thead><tr><th>Mês</th><th class="num">Pago</th>${temAntes ? html`<th class="num">Em ${ano - 1}</th>` : ''}<th class="num">Pagamentos</th><th class="num">Credores</th><th class="num">Prazo médio</th></tr></thead><tbody>
+      ${meses.map((m) => html`<tr ...${linhaAbre({ titulo: `Pago em ${mesCurto(m.mes)}`, valor: reais(m.v), ...abre({ mes: m.mes }) })}><td>${mesCurto(m.mes)}</td><td class="num">${reais(m.v)}</td>${temAntes ? html`<td class="num">${reais(m.antes)}</td>` : ''}<td class="num">${n(m.n)}</td><td class="num">${n(m.credores)}</td><td class="num">${m.prazo == null ? '-' : n(m.prazo) + ' dias'}</td></tr>`)}</tbody></table></div><//>`;
 }
 
 /* ---------- a aba ---------- */
+/* As partes, em grupos: [id, nome no botão, número provisório, título, fonte]. */
+const PORTAL = 'Portal da Transparência de Indaial.', DOM = 'Diário Oficial dos Municípios';
+const GRUPOS = [
+  ['Visão geral', [['resumo', 'Resumo', 100, 'Resumo', 'Portal da Transparência e Diário Oficial dos Municípios.'], ['conferencia', 'Conferência', 1400, 'Conferência entre o Diário e o portal', `${DOM}, Portal da Transparência e PNCP.`], ['caminho', 'Caminho do dinheiro', 1500, 'Caminho do dinheiro', 'Da licitação ao pagamento, com o Diário Oficial e o Portal da Transparência.']]],
+  ['O que entra', [['impostos', 'Impostos', 200, 'Impostos e taxas', PORTAL], ['receitas', 'Receitas', 300, 'Receitas do município', PORTAL], ['repasses', 'Repasses', 400, 'Repasses da União e do Estado', 'Fontes do governo federal, buscadas sozinhas.'], ['emendas', 'Emendas e convênios', 500, 'Emendas e convênios de receita', PORTAL]]],
+  ['O que sai', [['contas', 'Contas do município', 600, 'Contas do município', 'Tesouro Nacional, Siconfi.'], ['pagos', 'Pagamentos', 700, 'Pagamentos da Prefeitura', PORTAL], ['receber', 'A receber', 800, 'Quem tem a receber da Prefeitura', PORTAL], ['restos', 'Restos a pagar', 900, 'Restos a pagar', PORTAL], ['programas', 'Programas e ações', 1000, 'Programas e ações', PORTAL], ['orcamento', 'Orçamento', 1100, 'Mudanças no orçamento', `Decretos do ${DOM}.`], ['compras', 'Compras', 1200, 'Compras', PORTAL], ['anos', 'Comparar anos', 1300, 'Comparar anos', 'Planilhas do Portal da Transparência de Indaial.']]],
+  ['Contratos e obras', [['contratos', 'Contratos', 1600, 'Contratos', `${DOM}, PNCP e Portal da Transparência.`], ['licitacoes', 'Licitações', 1700, 'Licitações', `${DOM} e PNCP.`], ['obras', 'Obras', 1800, 'Obras', PORTAL], ['precos', 'Preços', 1900, 'Preços', `O que a Prefeitura paga por item, no ${DOM}.`], ['parcerias', 'Parcerias', 2000, 'Parcerias e convênios', PORTAL]]],
+  ['Mais', [['pessoal', 'Pessoal', 2100, 'Pessoal', `Portal da Transparência e ${DOM}.`], ['saude', 'Saúde', 2200, 'Saúde', `Tesouro Nacional e ${DOM}.`], ['documentos', 'Documentos', 2300, 'Orçamento e auditorias', 'Documentos do Portal da Transparência de Indaial.'], ['arquivos', 'Buscar no portal', 2400, 'Buscar no portal', 'O favorito faz o caminho e você só marca a verificação contra robôs.']]],
+];
+const PARTES = GRUPOS.flatMap(([, l]) => l);
+/* Clicar numa linha de tabela que não tem ação própria mostra a linha inteira e a fonte. */
+function linhaClicada(e) {
+  const td = e.target.closest('td'), tr = td?.parentElement, tab = tr?.closest('table'); if (!tr || !tab?.tHead || tr.hasAttribute('tabindex') || e.target.closest('a,button,input,select,label') || e.target.closest('dialog') !== e.currentTarget.closest('dialog') || String(getSelection())) return;
+  const cols = [...tab.tHead.rows[0].cells].map((c) => c.innerText.trim()), vals = [...tr.cells].map((c) => c.title || c.innerText.trim()), a = tr.querySelector('a[href]');
+  abrirOrigem({ quadro: tab.closest('.vs-fato')?.querySelector('h4 .t')?.textContent || '', titulo: vals[0], fontes: [{ nome: 'Esta linha', colunas: [{ t: 'Informação', tipo: 'texto' }, { t: 'Valor', tipo: 'texto' }], linhas: cols.map((c, i) => [c, vals[i]]), links: a ? cols.map((c, i) => (tr.cells[i]?.contains(a) ? a.href : '')) : null }] });
+}
 export function Transparencia() {
-  const [parte, setParte] = useState(veioDoPortal() && administrador() ? 'arquivos' : ''), [entidade, setEntidade] = useState(''), [ano, setAno] = useState(new Date().getFullYear()), [st, setSt] = useState(null), [erro, setErro] = useState(''), [credor, setCredor] = useState(''), [empresa, setEmpresa] = useState(null);
+  const [parte, setParte] = useState(veioDoPortal() && administrador() ? 'arquivos' : ''), [entidade, setEntidade] = useState(''), [ano, setAno] = useState(new Date().getFullYear()), [st, setSt] = useState(null), [erro, setErro] = useState(''), [credor, setCredor] = useState(''), [empresa, setEmpresa] = useState(null), [origem, setOrigem] = useState(null);
   useEffect(() => {
     let vivo = true;
     const f = async () => {
@@ -112,21 +133,31 @@ export function Transparencia() {
     };
     f(); addEventListener('vs-mudou', f); return () => { vivo = false; removeEventListener('vs-mudou', f); };
   }, [entidade, ano]);
+  useEffect(() => { const f = (e) => setOrigem({ ...e.detail, vez: Date.now() }); addEventListener('vs-tr-origem', f); return () => removeEventListener('vs-tr-origem', f); }, []);
   if (!st) return html`<div class="panel vs-tr">${erro ? html`<p class="red">${erro}</p>` : html`<p class="vs-vazio">Carregando…</p>`}</div>`;
-  const vazio = !st.envios.length, atual = parte || (vazio ? 'contas' : 'receber');
-  const partes = [['receber', 'A receber'], ['pagos', 'Pagamentos'], ['anos', 'Comparar anos'], ['contas', 'Contas do município'], ['repasses', 'Repasses'], ['orcamento', 'Orçamento'], ['pessoal', 'Pessoal'], ['saude', 'Saúde'], ['contratos', 'Contratos'], ['parcerias', 'Parcerias'], ['licitacoes', 'Licitações'], ['precos', 'Preços'], ['documentos', 'Documentos'], ['arquivos', 'Buscar no portal']];
-  const TITULOS = { anos: ['Comparar anos', 'Planilhas do Portal da Transparência de Indaial.'], parcerias: ['Parcerias e convênios', 'Portal da Transparência de Indaial.'], documentos: ['Orçamento e auditorias', 'Documentos do Portal da Transparência de Indaial.'], repasses: ['Repasses da União e do Estado', 'Fontes do governo federal, buscadas sozinhas.'], contas: ['Contas do município', 'Tesouro Nacional, Siconfi.'], saude: ['Saúde', 'Tesouro Nacional e Diário Oficial dos Municípios.'], orcamento: ['Mudanças no orçamento', 'Decretos do Diário Oficial dos Municípios.'], pessoal: ['Movimento de pessoal', 'Portarias e decretos do Diário Oficial dos Municípios.'], contratos: ['Contratos', 'Diário Oficial dos Municípios, PNCP e Portal da Transparência.'], licitacoes: ['Licitações', 'Diário Oficial dos Municípios e PNCP.'], precos: ['Preços', 'O que a Prefeitura paga por item, no Diário Oficial dos Municípios.'], arquivos: ['Buscar no portal', 'O favorito faz o caminho e você só marca a verificação contra robôs.'] }, [titulo, fonte] = TITULOS[atual] || ['Pagamentos da Prefeitura', 'Portal da Transparência de Indaial.'];
+  const vazio = !st.envios.length, atual = parte || (vazio ? 'contas' : 'resumo'), [, nomeParte, , titulo, fonte] = PARTES.find(([id]) => id === atual);
+  const irPara = (id) => { setParte(id); document.querySelector('.vs-tr')?.scrollIntoView({ block: 'start' }); };
   const doPortal = atual === 'receber' || atual === 'pagos', faltam = doPortal ? foraDosTotais(st.envios, { entidade, ano: atual === 'pagos' ? st.ano : null }) : [], entidades = [...new Set(st.envios.map((e) => e.entidade))].sort();
   const datas = st.envios.filter((e) => (atual === 'pagos' ? true : e.tipo !== 'pagamento') && (!entidade || e.entidade === entidade)).map((e) => e.criado_em).sort(), velho = datas.length ? difDias(hojeISO(), datas[0]) : 0;
-  return html`<div class="panel vs-tr">
+  const nada = html`<p class="vs-vazio">Ainda não há dados. ${administrador() ? 'Comece por "Buscar no portal".' : 'O Administrador precisa enviar os arquivos do portal.'}</p>`, abrir = setEmpresa;
+  const TELAS = {
+    resumo: () => html`<${Resumo} p=${st.p} irPara=${irPara} />`, conferencia: () => html`<${Conferencia} />`, caminho: () => html`<${Caminho} />`,
+    impostos: () => html`<${Impostos} />`, receitas: () => html`<${Receitas} />`, repasses: () => html`<${Repasses} />`, emendas: () => html`<${EmendasDoPortal} />`,
+    contas: () => html`<${Contas} />`, restos: () => html`<${Restos} />`, programas: () => html`<${Programas} />`, orcamento: () => html`<${Orcamento} />`, compras: () => html`<${Compras} />`, anos: () => html`<${CompararAnos} onAbrir=${abrir} />`,
+    pagos: () => (vazio ? nada : html`<${Pagos} p=${st.p} ano=${st.ano} entidade=${entidade} onAno=${setAno} onAbrir=${setCredor} /><${RecebidoPorEmpresa} onAbrir=${abrir} />`), receber: () => (vazio ? nada : html`<${AReceber} p=${st.p} entidade=${entidade} onAbrir=${setCredor} />`),
+    contratos: () => html`<${Contratos} onAbrir=${abrir} />`, licitacoes: () => html`<${Licitacoes} onAbrir=${abrir} />`, obras: () => html`<${Obras} />`, precos: () => html`<${Precos} onAbrir=${abrir} /><${PrecosQueMudaram} onAbrir=${abrir} />`, parcerias: () => html`<${Parcerias} onAbrir=${abrir} />`,
+    pessoal: () => html`<${ServidoresDoPortal} /><${Pessoal} />`, saude: () => html`<${Saude} onAbrir=${abrir} />`, documentos: () => html`<${DocumentosPublicos} />`, arquivos: () => html`<${Arquivos} envios=${st.envios} uso=${st.uso} />`,
+  };
+  return html`<div class="panel vs-tr" onClick=${linhaClicada}>
     <div class="vs-cab"><div><h2>${titulo}</h2><p class="note">${fonte}${datas.length && doPortal ? ` Dados enviados ao app em ${dataBR(datas[0])}${dataBR(datas.at(-1)) !== dataBR(datas[0]) ? ' a ' + dataBR(datas.at(-1)) : ''}.` : ''}</p></div>
       ${entidades.length > 1 && doPortal ? html`<select aria-label="Entidade" value=${entidade} onChange=${(e) => setEntidade(e.target.value)}><option value="">Todas as entidades</option>${entidades.map((x) => html`<option value=${x}>${x}</option>`)}</select>` : ''}</div>
     ${erro ? html`<p class="red">${erro}</p>` : ''}
-    <div class="vs-fatos-abas" role="group" aria-label="Partes">${partes.map(([id, nome]) => html`<button type="button" class=${id === atual ? 'ativo' : ''} aria-pressed=${id === atual} onClick=${() => setParte(id)}>${nome}${id === 'saude' ? html` <${SaudeNumero} />` : ''}</button>`)}</div>
+    <div class="vs-fatos-abas vs-tr-menu" role="group" aria-label="Partes">${GRUPOS.map(([grupo, l]) => html`<div><small>${grupo}</small><span>${l.map(([id, nome, num]) => html`<button type="button" data-parte=${nome} class=${id === atual ? 'ativo' : ''} aria-pressed=${id === atual} onClick=${() => setParte(id)}><${Num} n=${num} />${nome}${id === 'saude' ? html` <${SaudeNumero} />` : ''}</button>`)}</span></div>`)}</div>
+    <select class="vs-tr-menu-cel" aria-label="Parte da aba" value=${atual} onChange=${(e) => setParte(e.target.value)}>${GRUPOS.map(([grupo, l]) => html`<optgroup label=${grupo}>${l.map(([id, nome, num]) => html`<option value=${id} selected=${id === atual}>${NUMERADOS ? num + ' ' : ''}${nome}</option>`)}</optgroup>`)}</select>
       ${velho > 15 && atual === 'receber' ? html`<p class="vs-emp-novo">Estes dados são de ${n(velho)} dias atrás. Uma conta que aparece vencida pode já ter sido paga.</p>` : ''}
       ${doPortal && faltam.length ? html`<p class="vs-emp-novo"><b>Total parcial.</b> Não entram na soma: ${faltam.join('; ')}.</p>` : ''}
-      ${atual === 'contas' ? html`<${Contas} />` : atual === 'repasses' ? html`<${Repasses} />` : atual === 'saude' ? html`<${Saude} onAbrir=${setEmpresa} />` : atual === 'anos' ? html`<${CompararAnos} onAbrir=${setEmpresa} />` : atual === 'parcerias' ? html`<${Parcerias} onAbrir=${setEmpresa} />` : atual === 'documentos' ? html`<${DocumentosPublicos} />` : atual === 'contratos' ? html`<${Contratos} onAbrir=${setEmpresa} />` : atual === 'licitacoes' ? html`<${Licitacoes} onAbrir=${setEmpresa} />` : atual === 'precos' ? html`<${Precos} onAbrir=${setEmpresa} /><${PrecosQueMudaram} onAbrir=${setEmpresa} />` : atual === 'orcamento' ? html`<${Orcamento} />` : atual === 'pessoal' ? html`<${ServidoresDoPortal} /><${Pessoal} />` : atual === 'arquivos' ? html`<${Arquivos} envios=${st.envios} uso=${st.uso} />` : vazio ? html`<p class="vs-vazio">Ainda não há dados. ${administrador() ? 'Comece por "Buscar no portal".' : 'O Administrador precisa enviar os arquivos do portal.'}</p>`
-        : atual === 'receber' ? html`<${AReceber} p=${st.p} entidade=${entidade} onAbrir=${setCredor} />` : html`<${Pagos} p=${st.p} ano=${st.ano} entidade=${entidade} onAno=${setAno} onAbrir=${setCredor} /><${RecebidoPorEmpresa} onAbrir=${setEmpresa} />`}
+      <div key=${atual}>${TELAS[atual]()}</div>
+    ${origem ? html`<${Origem} key=${origem.vez} o=${origem} parte=${nomeParte} onFechar=${() => setOrigem(null)} onEmpresa=${(e) => { setOrigem(null); if (e.credor) setCredor(e.credor); else setEmpresa(e); }} />` : ''}
     ${empresa ? html`<${EmpresaContratada} key=${empresa.chave} e=${empresa} onFechar=${() => setEmpresa(null)} />` : ''}
     ${credor ? html`<${Credor} chave=${credor} onFechar=${() => setCredor('')} />` : ''}
   </div>`;

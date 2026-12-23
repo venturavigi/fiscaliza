@@ -84,6 +84,7 @@ const FUNCOES = {
   restaurar_exclusao: 'Restaurando', confirmar_exclusao: 'Confirmando a exclusão', osm_gravar: 'Gravando as ruas', osm_finalizar: 'Terminando as ruas',
   empresas_gravar: 'Salvando as empresas', empresas_publicar: 'Salvando as empresas', empresas_ler: 'Carregando as empresas',
   aniversarios: 'Carregando os aniversários', postar_aniversarios: 'Postando os aniversários', dom_tipos: 'Carregando os tipos do Diário',
+  transp_linhas: 'Buscando os lançamentos', transp_lancamentos: 'Buscando os lançamentos', transp_atos_pessoal: 'Buscando as publicações', transp_mensal: 'Somando os meses', transp_agrupar: 'Somando os valores', transp_caminho: 'Seguindo o caminho do dinheiro', transp_painel: 'Carregando os pagamentos', transp_credores: 'Carregando os credores',
 };
 const ACOES = {
   coletar: 'Buscando no Diário Oficial', dom_coletar: 'Buscando no Diário dos Municípios', dom_texto: 'Lendo a publicação do Diário',

@@ -2,13 +2,13 @@
    Só o Administrador. A leitura dos arquivos está em transparencia-regras.js e consultas-regras.js; o favorito, em public/ipm/transparencia.js. */
 import { html, useState, useEffect, useRef, S, q, tentar, confirmar, toast, msgErro, quandoBR, dataBR, hojeISO, nomePessoa, Janela, Campo, comProgresso } from './base.js?v=9';
 import { TIPOS, CATEGORIAS, nomeIgual, lerTabela, interpretar, reais } from './transparencia-regras.js?v=3';
-import { n, mb, administrador, marcaDe, Quadro } from './transparencia-pecas.js?v=4';
-import { Guia, Documentos, ConferirConsulta, Tabela } from './transparencia-consultas.js?v=9';
+import { n, mb, administrador, marcaDe, Quadro } from './transparencia-pecas.js?v=5';
+import { Guia, Documentos, ConferirConsulta, Tabela } from './transparencia-consultas.js?v=10';
 import { GUIA, reconhecer } from './consultas-regras.js?v=6';
 import { conferirDocumentos, linhaDoEnvio, envioRepetido } from './diario-transp-regras.js?v=4';
 import { guardadoPorAno } from './busca-regras.js?v=1';
 import { gravarEnvio, chaveEnvio } from './transparencia-gravar.js?v=2';
-import { ComoBuscar, DoFavorito } from './transparencia-favorito.js?v=4';
+import { ComoBuscar, DoFavorito } from './transparencia-favorito.js?v=5';
 
 const POR_LINHA = 300; // bytes por registro no banco: 281 medidos com um PDF real de 3.375 linhas, com folga
 
@@ -21,7 +21,7 @@ function Guardado({ envios, tabelas }) {
   const [aberta, setAberta] = useState(null), g = guardadoPorAno({ envios, tabelas, hoje: hojeISO() }), curta = (em) => dataBR(String(em).slice(0, 10)).slice(0, 5), so = GUIA.flatMap((x) => x.itens).filter((x) => x.so === 'link');
   const Celula = ({ c, nome, larga }) => { if (!c) return html`<span class="falta" title="Ainda não buscado">-</span>`; const texto = html`${larga ? `Lista única, ${n(c.linhas)} linhas, buscada em ${dataBR(String(c.em).slice(0, 10))}` : curta(c.em)}`, dica = `${nome}: ${n(c.linhas)} linhas, buscado ${quandoBR(c.em)}${c.velho ? '. Vale buscar de novo.' : ''}`, classe = 'guardado' + (c.velho ? ' velho' : '');
     return c.tabela ? html`<button type="button" class=${classe} title=${dica} onClick=${() => setAberta(c.tabela)}>${texto}</button>` : html`<span class=${classe} title=${dica}>${texto}</span>`; };
-  return html`<${Quadro} largo titulo="O que já está no app" nota="A data em que cada consulta foi buscada. Em amarelo, vale buscar de novo. Clique para ver a tabela.">
+  return html`<${Quadro} num=${2401} largo titulo="O que já está no app" nota="A data em que cada consulta foi buscada. Em amarelo, vale buscar de novo. Clique para ver a tabela.">
     <div class="scroll" style="max-height:none"><table class="vs-tab vs-tr-anos"><thead><tr><th>Consulta</th>${g.anos.map((a) => html`<th>${a}</th>`)}</tr></thead>
       ${g.grupos.map((x) => html`<tbody><tr class="grupo"><th colspan=${g.anos.length + 1} scope="rowgroup">${x.grupo}</th></tr>${x.linhas.map((l) => html`<tr key=${l.id}><td>${l.nome}</td>${l.unica ? html`<td colspan=${g.anos.length} class="unica"><${Celula} c=${l.unica.c} nome=${l.nome} larga /></td>` : l.anos.map((c, i) => html`<td><${Celula} c=${c} nome=${`${l.nome}, ${g.anos[i]}`} /></td>`)}</tr>`)}</tbody>`)}</table></div>
     <p class="note">Ficam só no site de cada uma: ${so.map((x, i) => html`${i ? ', ' : ''}<a href=${x.link} target="_blank" rel="noopener noreferrer">${x.nome}</a>`)}.</p><//>
@@ -106,12 +106,12 @@ export function Arquivos({ envios, uso }) {
     <input ref=${campo} type="file" multiple hidden accept=".pdf,.csv,.txt,.xlsx,.ods,.xls,.docx,.odt,.json,.html,.htm" onChange=${(e) => { const fs = [...e.target.files]; e.target.value = ''; abrir(fs, clicado.current); }} />
     <${ComoBuscar} jaUsou=${envios.length + tabelas.length > 0} resumo=${html`<${Resumo} envios=${envios} tabelas=${tabelas} />`} /><${DoFavorito} envios=${envios} tabelas=${tabelas} uso=${uso} />
     <${Guardado} envios=${envios} tabelas=${tabelas} />
-    ${uso ? html`<${Quadro} largo titulo="Espaço usado"><div class="vs-fato-medidor"><b>${mb(uso.bytes)}</b> <span>de ${mb(uso.limite)}</span><span class="trilho"><i style=${`width:${pc}%${pc > 85 ? ';background:#dc2626' : ''}`}></i></span><small>${pc > 85 ? 'Está perto do limite. Ao chegar nele, o app não aceita mais arquivos até você apagar algum.' : 'Ao chegar no limite, o app avisa e não salva mais nada, sem apagar o que já está guardado.'}</small></div><//>` : ''}
+    ${uso ? html`<${Quadro} num=${2402} largo titulo="Espaço usado"><div class="vs-fato-medidor"><b>${mb(uso.bytes)}</b> <span>de ${mb(uso.limite)}</span><span class="trilho"><i style=${`width:${pc}%${pc > 85 ? ';background:#dc2626' : ''}`}></i></span><small>${pc > 85 ? 'Está perto do limite. Ao chegar nele, o app não aceita mais arquivos até você apagar algum.' : 'Ao chegar no limite, o app avisa e não salva mais nada, sem apagar o que já está guardado.'}</small></div><//>` : ''}
     <details class="vs-tr-opcionais"><summary>Enviar arquivos à mão, sem o favorito</summary>
       <div class=${'vs-tr-solta' + (sobre ? ' sobre' : '')} onDragOver=${(e) => { e.preventDefault(); setSobre(true); }} onDragLeave=${() => setSobre(false)} onDrop=${(e) => { e.preventDefault(); setSobre(false); linha.current = null; abrir([...e.dataTransfer.files]); }}>
         <button type="button" onClick=${() => escolher('')}>Enviar arquivos do portal</button> <span class="muted">ou arraste para cá. Pode enviar vários de uma vez, em PDF, XLSX, XLS, CSV, ODS ou Word: o app reconhece cada um e põe no lugar certo.</span></div>
       <${Documentos} envios=${envios} tabelas=${tabelas} onEnviar=${escolher} />
-      <${Quadro} largo titulo="Arquivos de pagamentos enviados">${!envios.length ? html`<p class="vs-vazio">Nenhum arquivo enviado.</p>` : html`<div class="scroll"><table class="vs-tab"><thead><tr><th>Tela do portal</th><th>Entidade</th><th>Ano</th><th>Categoria</th><th class="num">Linhas</th><th>Enviado</th><th></th></tr></thead><tbody>
+      <${Quadro} num=${2403} largo titulo="Arquivos de pagamentos enviados">${!envios.length ? html`<p class="vs-vazio">Nenhum arquivo enviado.</p>` : html`<div class="scroll"><table class="vs-tab"><thead><tr><th>Tela do portal</th><th>Entidade</th><th>Ano</th><th>Categoria</th><th class="num">Linhas</th><th>Enviado</th><th></th></tr></thead><tbody>
         ${envios.map((e) => html`<tr key=${e.id}><td>${TIPOS[e.tipo]}</td><td>${e.entidade}</td><td>${e.ano}</td><td>${e.categoria || '-'}</td><td class="num">${n(e.linhas)}</td><td>${quandoBR(e.criado_em)}, por ${nomePessoa(e.criado_por)}</td><td><button type="button" class="link-btn" onClick=${() => apagar(e)}>Apagar</button></td></tr>`)}</tbody></table></div>`}<//>
       <${Guia} tabelas=${tabelas} erro="" onEnviar=${escolher} /></details>
     ${lidos ? html`<${Conferir} lidos=${lidos} envios=${envios} tabelas=${tabelas} esperado=${linha.current} uso=${uso} onFechar=${() => setLidos(null)} />` : fila.length ? html`<${ConferirConsulta} key=${fila.length + fila[0].arquivo.name} ...${fila[0]} tabelas=${tabelas} onFechar=${() => setFila(fila.slice(1))} />` : ''}`;

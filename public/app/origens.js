@@ -1,7 +1,7 @@
 /* Balão "de onde vem": ao parar o mouse em cima de um dado, em qualquer aba, o Administrador vê a origem dele.
    Um ouvinte só para o app inteiro; as abas não precisam saber dele. As regras ficam em origens-regras.js. */
 import { S } from './base.js?v=9';
-import { CHEGADAS, origem, regraDe } from './origens-regras.js?v=3';
+import { CHEGADAS, origem, regraDe } from './origens-regras.js?v=4';
 
 const CHAVE = 'vs_origens', ESPERA = 500, ANDOU = 30;
 const FORA = 'input,select,textarea,label,nav,form .vs-acoes,.vs-dlg-top,.vs-fatos-abas,.vs-abas-mini,.vs-clima-abas,.vs-org-abas,.vs-org-mapa,.vs-ori,.vs-mn-partes,.fp-seg,button.primary,button.danger,.vs-btn';
@@ -14,7 +14,7 @@ function sumir() { clearTimeout(espera); espera = null; balao?.remove(); balao =
 const cru = (el) => (el?.textContent || '').replace(/\s+/g, ' ').trim();
 function visto(el) {
   return {
-    el, e: (s) => el.matches(s), texto: () => cru(el), titulo: () => cru(el.querySelector('h2,h3,h4')),
+    el, e: (s) => el.matches(s), texto: () => cru(el), titulo: () => { const h = el.querySelector('h2,h3,h4'); return cru(h?.querySelector('.t') || h); },
     coluna: () => (el.cellIndex >= 0 ? cru(el.closest('table')?.tHead?.rows[0]?.cells[el.cellIndex]) : ''),
   };
 }
@@ -23,7 +23,7 @@ function achar(alvo) {
   const raiz = alvo.closest('dialog,.vs-view,#folha'); if (!raiz || alvo === raiz) return null;
   const aba = location.hash.split(/[/?]/)[1] || 'visao', acima = [];
   for (let el = alvo; el && el !== raiz.parentElement; el = el.parentElement) acima.push(visto(el));
-  const parte = aba === 'manutencao' ? location.hash.split(/[/?]/)[2] || 'ajustes' : cru(document.querySelector('.vs-tr .vs-fatos-abas .ativo,.vs-abas-mini .ativo'));
+  const aberta = document.querySelector('.vs-tr .vs-fatos-abas .ativo,.vs-abas-mini .ativo'), parte = aba === 'manutencao' ? location.hash.split(/[/?]/)[2] || 'ajustes' : aberta?.dataset.parte || cru(aberta);
   const r = regraDe(aba, parte, acima); if (!r) return null;
   // Espaço vazio entre os quadros não é dado.
   if (r.i === acima.length - 1 && !cru(alvo).length && !alvo.closest('svg,canvas,img')) return null;
