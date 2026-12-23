@@ -72,18 +72,20 @@ export function juntarContratos(diario, portal) {
 }
 
 /* ---------- o que o app tem e o que falta ---------- */
-const ENTIDADES = [['Município', /^MUNICIPIO DE INDAIAL/], ['Fundo Municipal de Saúde', /FUNDO MUNICIPAL DE SAUDE/]];
+const ENTIDADES = [['Município', /^MUNICIPIO DE INDAIAL/, 'Município de Indaial'], ['Fundo Municipal de Saúde', /FUNDO MUNICIPAL DE SAUDE/, 'Fundo Municipal de Saúde']];
 /* Só o combinado com o dono conta como necessário: bens e serviços, das duas entidades, todo mês, e os contratos a cada 3 meses. Locações, obras, anos anteriores e as outras consultas são opcionais e nunca aparecem como falta. */
 const TODO_MES = [['I - Fornecimento de Bens', 'bens'], ['III - Prestação de Serviços', 'serviços']];
-/* → { arquivos: [{ slug, nome, para, entidade?, categoria?, situacao, em }], tem, velhos, faltam, total }. Situação: 'tem', 'velho' ou 'falta'. */
+/* → { arquivos: [{ slug, nome, para, entidade?, categoria?, escolher, formato, situacao, em }], tem, velhos, faltam, total }. Situação: 'tem', 'velho' ou 'falta'. escolher: [[campo do portal, valor]]. */
 export function conferirDocumentos({ envios, tabelas, hoje }) {
   const ano = Number(hoje.slice(0, 4)), ver = (x, dias) => ({ em: x?.criado_em || null, situacao: !x ? 'falta' : x.ano < ano || Math.round((Date.parse(hoje) - Date.parse(String(x.criado_em).slice(0, 10))) / 864e5) > dias ? 'velho' : 'tem' });
-  const arquivos = ENTIDADES.flatMap(([entidade, r]) => TODO_MES.map(([categoria, nome]) => ({ slug: 'ordem-cronologica-para-pagamento', nome: `Pagamentos de ${nome}, ${entidade}`, para: 'Todo mês.', entidade, categoria, ...ver(envios.find((e) => e.tipo === 'ordem' && e.ano === ano && e.categoria === categoria && r.test(nomeIgual(e.entidade))), 31) })));
+  const arquivos = ENTIDADES.flatMap(([entidade, r, noPortal]) => TODO_MES.map(([categoria, nome]) => ({ slug: 'ordem-cronologica-para-pagamento', nome: `Pagamentos de ${nome}, ${entidade}`, para: 'Todo mês.', entidade, categoria, escolher: [['Entidade', noPortal], ['Categoria', categoria], ['Ano', ano]], formato: 'PDF', ...ver(envios.find((e) => e.tipo === 'ordem' && e.ano === ano && e.categoria === categoria && r.test(nomeIgual(e.entidade))), 31) })));
   const contratos = tabelas.filter((t) => t.consulta === 'contratos-e-seus-aditivos').sort((a, b) => b.ano - a.ano || (a.criado_em < b.criado_em ? 1 : -1))[0];
-  arquivos.push({ slug: 'contratos-e-seus-aditivos', nome: 'Contratos e aditivos', para: 'A cada 3 meses. Traz o valor e o fim de cada contrato, que o Diário Oficial quase nunca publica.', ...ver(contratos, 92) });
+  arquivos.push({ slug: 'contratos-e-seus-aditivos', nome: 'Contratos e aditivos', para: 'A cada 3 meses. Traz o valor e o fim de cada contrato, que o Diário Oficial quase nunca publica.', escolher: [['Entidade', ENTIDADES[0][2]], ['Ano', ano]], formato: 'XLSX ou CSV', ...ver(contratos, 92) });
   const conta = (s) => arquivos.filter((x) => x.situacao === s).length;
   return { arquivos, tem: conta('tem'), velhos: conta('velho'), faltam: conta('falta'), total: arquivos.length };
 }
+/* Qual linha da lista um arquivo de pagamentos atende. → a linha, ou null (opcional ou de outro ano). */
+export const linhaDoEnvio = (arquivos, e, hoje) => (e.tipo === 'ordem' && Number(e.ano) === Number(hoje.slice(0, 4)) && arquivos.find((x) => x.categoria === e.categoria && ENTIDADES.find(([n]) => n === x.entidade)?.[1].test(nomeIgual(e.entidade)))) || null;
 /* O que não entra nos totais dos pagamentos: as categorias não enviadas de cada entidade e ano e a entidade principal sem nenhum envio. → ['Município, 2026: locações e obras', …] */
 export function foraDosTotais(envios, { entidade = '', ano = null } = {}) {
   const curto = (c) => ({ I: 'bens', II: 'locações', III: 'serviços', IV: 'obras' })[c.split(' - ')[0]], g = new Map();

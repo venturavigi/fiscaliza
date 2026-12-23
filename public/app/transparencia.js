@@ -5,17 +5,15 @@ import { html, useState, useEffect, useRef, S, q, tentar, confirmar, toast, msgE
 import { TIPOS, CATEGORIAS, FAIXAS, nomeIgual, semaforo, lerTabela, interpretar, reais, curto, mesesDoAno, vencimentos, mesCurto } from './transparencia-regras.js?v=1';
 import { empresas, Ficha } from './empresas-dados.js?v=4';
 import { n, mb, administrador, marcaDe, cnpjBR, Quadro, Cartoes, Barras, Legenda, Colunas, Sinal, baixarExcel } from './transparencia-pecas.js?v=3';
-import { Contas, Saude } from './transparencia-contas.js?v=3';
-import { Repasses } from './transparencia-repasses.js?v=1';
-import { Contratos, EmpresaContratada } from './transparencia-contratos.js?v=3';
-import { Guia, Documentos, ConferirConsulta } from './transparencia-consultas.js?v=3';
-import { Orcamento, Pessoal, Licitacoes, Precos, SaudeNumero } from './transparencia-diario.js?v=2';
+import { Contas, Saude } from './transparencia-contas.js?v=4';
+import { Repasses } from './transparencia-repasses.js?v=2';
+import { Contratos, EmpresaContratada } from './transparencia-contratos.js?v=4';
+import { Guia, Documentos, ConferirConsulta } from './transparencia-consultas.js?v=4';
+import { Orcamento, Pessoal, Licitacoes, Precos, SaudeNumero } from './transparencia-diario.js?v=3';
 import { reconhecer } from './consultas-regras.js?v=3';
-import { envioRepetido, foraDosTotais } from './diario-transp-regras.js?v=1';
+import { conferirDocumentos, linhaDoEnvio, envioRepetido, foraDosTotais } from './diario-transp-regras.js?v=2';
 import { IconeBaixar } from './icone-baixar.js?v=1';
 
-const PORTAL = 'https://indaial.atende.net/transparencia/item/';
-const TELAS = { ordem: 'ordem-cronologica-para-pagamento', a_pagar: 'empenhos-a-pagar', pagamento: 'pagamentos' };
 const POR_LINHA = 300; // bytes por registro no banco: 281 medidos com um PDF real de 3.375 linhas, com folga
 
 /* ---------- as contas de um credor ---------- */
@@ -101,11 +99,17 @@ function Pagos({ p, ano, entidade, onAno, onAbrir }) {
 const chaveEnvio = (e) => [e.tipo, nomeIgual(e.entidade), Number(e.ano), e.categoria || ''].join('|');
 const nomeEnvio = (e) => `${TIPOS[e.tipo]}, ${e.entidade}, ${e.ano}${e.categoria ? ', ' + e.categoria : ''}`;
 /* Os arquivos lidos, um por linha, antes de salvar. O PDF do portal já diz a entidade, o ano e a categoria; nos outros formatos a pessoa escolhe. */
-function Conferir({ lidos, envios, uso, onFechar }) {
+/* tabelas: as outras consultas guardadas. esperado: a linha da lista em que a pessoa clicou, ou nada. */
+function Conferir({ lidos, envios, tabelas, esperado, uso, onFechar }) {
   const [l, setL] = useState(() => lidos.map(({ arquivo, r, erro, marca }) => ({ arquivo, r, erro, marca, tipo: r?.tipo, entidade: r?.entidades.length === 1 ? r.entidades[0] : '', ano: String(r?.anos[0] || new Date().getFullYear()), categoria: r?.categoria || '', fixo: !!r?.conferido }))), [ocupado, setOcupado] = useState(false);
   const guardados = envios.map((e) => ({ ...e, chave: chaveEnvio(e) })), repetido = (x) => envioRepetido({ chave: chaveEnvio(x), marca: x.marca }, guardados), mudar = (i, o) => setL(l.map((x, k) => (k === i ? { ...x, ...o } : x))), bons = l.filter((x) => x.r), chaves = bons.map(chaveEnvio);
+  const hoje = hojeISO(), docs = conferirDocumentos({ envios, tabelas, hoje }).arquivos, linhaDe = (x) => linhaDoEnvio(docs, x, hoje), faltam = docs.filter((d) => d.situacao !== 'tem');
+  const jaTem = (x, e) => { const d = linhaDe(x), quando = quandoBR(e.criado_em); return d && d.situacao !== 'tem' ? `Já está guardado, igual, desde ${quando}. Para atualizar "${d.nome}", faça a consulta de novo no portal e salve um PDF novo.`
+    : `Já está guardado, igual, desde ${quando}. ${d ? `Ele é o de "${d.nome}", que está em dia.` : 'Não precisa enviar de novo.'}${faltam.length ? ` Ainda ${faltam.length > 1 ? 'faltam' : 'falta'}: ${faltam.map((f) => f.nome).join('; ')}.` : ''}`; };
+  // Clicou numa linha e nenhum arquivo é dela: diz o que era esperado e o que veio.
+  const trocado = esperado?.categoria && bons.length > 0 && !bons.some((x) => linhaDe(x)?.nome === esperado.nome) && bons.every((x) => x.fixo) && html`<p class="vs-emp-novo">Você clicou em <b>${esperado.nome}</b>, mas ${bons.length > 1 ? 'nenhum destes arquivos é dessa linha' : html`este arquivo é de <b>${linhaDe(bons[0])?.nome || nomeEnvio(bons[0])}</b>`}. Para o que falta, escolha no portal ${esperado.escolher.map(([k, v]) => `${k}: ${v}`).join(', ')}, clique em <b>Consultar</b>, espere a tabela mudar e só então clique na impressora.</p>`;
   const problema = (x, i) => (x.erro ? x.erro : x.r.entidades.length > 1 ? 'Mistura mais de uma entidade. Salve no portal um arquivo para cada.' : x.tipo === 'pagamento' && x.r.anos.length > 1 ? 'Mistura mais de um ano. Salve no portal um arquivo por ano.'
-    : l.findIndex((y) => y.r && (chaveEnvio(y) === chaveEnvio(x) || y.marca === x.marca)) !== i ? 'Igual a outro arquivo desta lista.' : repetido(x).igual ? `Já está guardado, igual, desde ${quandoBR(repetido(x).igual.criado_em)}. Não precisa enviar de novo.`
+    : l.findIndex((y) => y.r && (chaveEnvio(y) === chaveEnvio(x) || y.marca === x.marca)) !== i ? 'Igual a outro arquivo desta lista.' : repetido(x).igual ? jaTem(x, repetido(x).igual)
     : repetido(x).outro ? `O mesmo conteúdo já está guardado como "${nomeEnvio(repetido(x).outro)}". Confira a entidade, o ano e a categoria.` : '');
   const falta = bons.some((x) => !x.entidade.trim() || !(Number(x.ano) >= 2013) || (x.tipo === 'ordem' && !x.categoria)), linhas = bons.reduce((s, x) => s + x.r.itens.length, 0), cabe = !uso || uso.bytes + linhas * POR_LINHA < uso.limite;
   const nomes = [...new Set([...envios.map((e) => e.entidade), 'MUNICIPIO DE INDAIAL'])], salvaveis = l.filter((x, i) => !problema(x, i));
@@ -127,7 +131,7 @@ function Conferir({ lidos, envios, uso, onFechar }) {
     } catch (e) { toast(msgErro(e) + (feitos ? ` ${feitos} arquivo(s) já tinham sido salvos.` : '')); setOcupado(false); setL(l.filter((x) => !salvaveis.slice(0, feitos).includes(x))); }
     dispatchEvent(new Event('vs-mudou'));
   };
-  return html`<${Janela} titulo="Conferir antes de salvar" larga onFechar=${onFechar}><form class="vs-form" onSubmit=${salvar}>
+  return html`<${Janela} titulo="Conferir antes de salvar" larga onFechar=${onFechar}><form class="vs-form" onSubmit=${salvar}>${trocado || ''}
     ${l.map((x, i) => { const p = problema(x, i), antes = x.r && !repetido(x).igual && envios.find((e) => chaveEnvio(e) === chaveEnvio(x)), pagos = x.tipo === 'pagamento'; return html`<section class="vs-tr-lido" key=${x.arquivo.name + i}>
       ${!x.r ? html`<b>${x.arquivo.name}</b>` : html`<b>${TIPOS[x.tipo]}${x.fixo ? `: ${x.entidade}, ${x.ano}` : ''}${x.fixo && x.categoria ? html`<br />${x.categoria}` : ''}</b>
         ${x.fixo ? '' : html`<div class="vs-2c"><${Campo} rotulo="Entidade escolhida no portal"><input list="vs-tr-ent" required maxlength="160" value=${x.entidade} onInput=${(e) => mudar(i, { entidade: e.target.value })} /><//>
@@ -144,9 +148,9 @@ function Conferir({ lidos, envios, uso, onFechar }) {
 
 /* "Buscar no portal". Qualquer arquivo do portal entra por qualquer botão: o app olha o conteúdo e leva cada um para o lugar dele (pagamentos ou uma das outras consultas); na dúvida, pergunta. */
 function Arquivos({ envios, uso }) {
-  const campo = useRef(null), clicado = useRef(''), [lidos, setLidos] = useState(null), [fila, setFila] = useState([]), [sobre, setSobre] = useState(false), [tabelas, setTabelas] = useState(null), [erro, setErro] = useState(''), adm = administrador();
+  const campo = useRef(null), clicado = useRef(''), linha = useRef(null), [lidos, setLidos] = useState(null), [fila, setFila] = useState([]), [sobre, setSobre] = useState(false), [tabelas, setTabelas] = useState(null), [erro, setErro] = useState(''), adm = administrador();
   useEffect(() => { let vivo = true; const f = () => q(S.sb.from('transp_tabelas').select('*').eq('publicado', true).order('ano', { ascending: false }).order('entidade')).then((l) => vivo && (setTabelas(l), setErro('')), (e) => vivo && (setTabelas([]), setErro(msgErro(e)))); f(); addEventListener('vs-mudou', f); return () => { vivo = false; removeEventListener('vs-mudou', f); }; }, []);
-  const escolher = (consulta) => { clicado.current = consulta; campo.current.click(); };
+  const escolher = (consulta, doc = null) => { clicado.current = consulta; linha.current = doc; campo.current.click(); };
   const abrir = async (fs, consulta = '') => {
     const l = [], outras = []; if (!fs.length) return;
     try {
@@ -154,7 +158,7 @@ function Arquivos({ envios, uso }) {
         try {
           if (f.size > 60 * 1048576) throw new Error('Este arquivo passa de 60 MB.');
           const pdf = (await f.slice(0, 5).text()) === '%PDF-'; let brutas;
-          try { brutas = await lerTabela(f); } catch (e) { throw pdf && consulta && /tabela neste PDF/.test(e.message) ? new Error('Este PDF não é da Ordem Cronológica. Nesta consulta, clique na impressora do portal e escolha XLSX ou CSV: assim o app lê todas as colunas.') : e; }
+          try { brutas = await lerTabela(f); } catch (e) { throw pdf && /tabela neste PDF/.test(e.message) ? new Error(consulta ? 'Esta consulta não pode ser em PDF. No portal, clique na impressora e escolha XLSX ou CSV, e envie esse arquivo.' : 'Este PDF não é de pagamentos (Ordem Cronológica). Só os pagamentos são em PDF. Se ele é de contratos ou de outra consulta, volte ao portal, clique na impressora e escolha XLSX ou CSV.') : e; }
           const rec = pdf ? null : reconhecer(brutas, f.name); let r = null, falha = null;
           if (!rec || (rec.certeza !== 'certa' && rec.slug !== 'restos-a-pagar')) try { r = interpretar(brutas); } catch (e) { falha = e; }
           if (r && consulta && !pdf && rec.slug === consulta) r = null; // as colunas servem para as duas: vale onde a pessoa clicou
@@ -169,19 +173,15 @@ function Arquivos({ envios, uso }) {
   if (!tabelas) return html`<p class="vs-vazio">Carregando…</p>`;
   return html`${erro ? html`<p class="red">${erro}</p>` : ''}
     <input ref=${campo} type="file" multiple hidden accept=".pdf,.csv,.txt,.xlsx,.ods,.xls,.html,.htm" onChange=${(e) => { const fs = [...e.target.files]; e.target.value = ''; abrir(fs, clicado.current); }} />
-    ${adm ? html`<div class=${'vs-tr-solta' + (sobre ? ' sobre' : '')} onDragOver=${(e) => { e.preventDefault(); setSobre(true); }} onDragLeave=${() => setSobre(false)} onDrop=${(e) => { e.preventDefault(); setSobre(false); abrir([...e.dataTransfer.files]); }}>
+    ${adm ? html`<div class=${'vs-tr-solta' + (sobre ? ' sobre' : '')} onDragOver=${(e) => { e.preventDefault(); setSobre(true); }} onDragLeave=${() => setSobre(false)} onDrop=${(e) => { e.preventDefault(); setSobre(false); linha.current = null; abrir([...e.dataTransfer.files]); }}>
       <button type="button" class="primary" onClick=${() => escolher('')}>Enviar arquivos do portal</button> <span class="muted">ou arraste para cá. Pode ser de qualquer consulta: o app reconhece qual é.</span></div>` : ''}
     <${Documentos} envios=${envios} tabelas=${tabelas} onEnviar=${escolher} />
-    ${adm ? html`<${Quadro} largo titulo="Pagamentos: como atualizar" nota="Alimenta as telas A receber e Pagamentos. O portal pede uma verificação contra robôs a cada consulta, por isso o app não consegue buscar sozinho.">
-      <ol class="vs-tr-passos"><li>Abra a <a href=${PORTAL + TELAS.ordem} target="_blank" rel="noopener noreferrer">${TIPOS.ordem}</a> no portal.</li>
-        <li>Escolha a entidade, a categoria e o ano. Deixe "Listar apenas a Pagar" desmarcado e clique em <b>Consultar</b>.</li>
-        <li>Clique no desenho da <b>impressora</b>, embaixo da tabela, e salve o PDF.</li><li>São <b>4 PDFs por mês</b>: bens e serviços, do Município e do Fundo Municipal de Saúde. Locações, obras e anos anteriores são opcionais; sem eles, o total aparece como parcial.</li><li>Envie todos os PDFs de uma vez, no botão lá do alto.</li></ol><//>
-    ${uso ? html`<${Quadro} largo titulo="Espaço usado"><div class="vs-fato-medidor"><b>${mb(uso.bytes)}</b> <span>de ${mb(uso.limite)}</span><span class="trilho"><i style=${`width:${pc}%${pc > 85 ? ';background:#dc2626' : ''}`}></i></span><small>${pc > 85 ? 'Está perto do limite. Ao chegar nele, o app não aceita mais arquivos até você apagar algum.' : 'Ao chegar no limite, o app avisa e não salva mais nada, sem apagar o que já está guardado.'}</small></div><//>` : ''}
+    ${adm ? html`${uso ? html`<${Quadro} largo titulo="Espaço usado"><div class="vs-fato-medidor"><b>${mb(uso.bytes)}</b> <span>de ${mb(uso.limite)}</span><span class="trilho"><i style=${`width:${pc}%${pc > 85 ? ';background:#dc2626' : ''}`}></i></span><small>${pc > 85 ? 'Está perto do limite. Ao chegar nele, o app não aceita mais arquivos até você apagar algum.' : 'Ao chegar no limite, o app avisa e não salva mais nada, sem apagar o que já está guardado.'}</small></div><//>` : ''}
     <${Quadro} largo titulo="Arquivos de pagamentos enviados">${!envios.length ? html`<p class="vs-vazio">Nenhum arquivo enviado.</p>` : html`<div class="scroll"><table class="vs-tab"><thead><tr><th>Tela do portal</th><th>Entidade</th><th>Ano</th><th>Categoria</th><th class="num">Linhas</th><th>Enviado</th><th></th></tr></thead><tbody>
       ${envios.map((e) => html`<tr key=${e.id}><td>${TIPOS[e.tipo]}</td><td>${e.entidade}</td><td>${e.ano}</td><td>${e.categoria || '-'}</td><td class="num">${n(e.linhas)}</td><td>${quandoBR(e.criado_em)}, por ${nomePessoa(e.criado_por)}</td><td><button type="button" class="link-btn" onClick=${() => apagar(e)}>Apagar</button></td></tr>`)}</tbody></table></div>`}<//>
 ` : ''}
     <${Guia} tabelas=${tabelas} erro="" onEnviar=${escolher} />
-    ${lidos ? html`<${Conferir} lidos=${lidos} envios=${envios} uso=${uso} onFechar=${() => setLidos(null)} />` : fila.length ? html`<${ConferirConsulta} key=${fila.length + fila[0].arquivo.name} ...${fila[0]} tabelas=${tabelas} onFechar=${() => setFila(fila.slice(1))} />` : ''}`;
+    ${lidos ? html`<${Conferir} lidos=${lidos} envios=${envios} tabelas=${tabelas} esperado=${linha.current} uso=${uso} onFechar=${() => setLidos(null)} />` : fila.length ? html`<${ConferirConsulta} key=${fila.length + fila[0].arquivo.name} ...${fila[0]} tabelas=${tabelas} onFechar=${() => setFila(fila.slice(1))} />` : ''}`;
 }
 
 /* ---------- a aba ---------- */

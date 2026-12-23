@@ -3,10 +3,10 @@
 import { html, useState, useEffect, useMemo, S, q, tentar, confirmar, toast, msgErro, quandoBR, dataBR, hojeISO, Janela, Campo, comProgresso } from './base.js?v=9';
 import { reais, curto, nomeIgual } from './transparencia-regras.js?v=1';
 import { PORTAL, GUIA, consulta, lerConsulta, sugerirGrafico, agrupar, reconhecer, temPessoas, filtroDoArquivo } from './consultas-regras.js?v=3';
-import { conferirDocumentos, envioRepetido } from './diario-transp-regras.js?v=1';
-import { doDiario } from './transparencia-diario.js?v=2';
-import { contasDoMunicipio } from './transparencia-contas.js?v=3';
-import { linhasDaTabela } from './transparencia-contratos.js?v=3';
+import { conferirDocumentos, envioRepetido } from './diario-transp-regras.js?v=2';
+import { doDiario } from './transparencia-diario.js?v=3';
+import { contasDoMunicipio } from './transparencia-contas.js?v=4';
+import { linhasDaTabela } from './transparencia-contratos.js?v=4';
 import { n, administrador, marcaDe, Quadro, Cartoes, Barras, baixarExcel } from './transparencia-pecas.js?v=3';
 import { IconeBaixar } from './icone-baixar.js?v=1';
 
@@ -57,10 +57,15 @@ export function Documentos({ envios, tabelas, onEnviar }) {
   const d = conferirDocumentos({ envios, tabelas, hoje: hojeISO() }), Selo = ({ s, em }) => html`<span class=${'vs-risco ' + SITUACAO[s][0]} title=${em ? 'Enviado ' + quandoBR(em) : null}>${SITUACAO[s][1]}</span>`;
   const s = auto.diario ? auto.diario.situacao : null, semTexto = s?.tipos.reduce((x, t) => x + t.sem_texto, 0) || 0, espera = s?.tipos.reduce((x, t) => x + t.esperando, 0) || 0, r = auto.contas ? auto.contas.anos[0] : null;
   const linha = (nome, ok, texto) => html`<li><span class=${'vs-risco ' + (ok == null ? 'nada' : ok ? 'baixo' : 'medio')}>${ok == null ? 'Conferindo' : ok ? 'Em dia' : 'Incompleto'}</span><div><b>${nome}</b><p class="note">${texto}</p></div></li>`;
-  const pendentes = d.velhos + d.faltam;
+  const pendentes = d.velhos + d.faltam, pagamentos = d.arquivos.some((x) => x.categoria && x.situacao !== 'tem');
   return html`<${Quadro} largo titulo="Arquivos para enviar">
       <div class="vs-fato-medidor"><b>${n(d.tem)}</b> <span>de ${n(d.total)} em dia. ${pendentes ? `${pendentes === 1 ? 'Falta 1 arquivo' : `Faltam ${n(pendentes)} arquivos`}.` : 'Nada para enviar agora.'}</span><span class="trilho"><i style=${`width:${(d.tem / d.total) * 100}%`}></i></span></div>
-      <ul class="vs-tr-docs">${d.arquivos.map((x) => html`<li><${Selo} s=${x.situacao} em=${x.em} /><div><b>${x.nome}</b>${x.em ? html` <small class="muted">enviado ${quandoBR(x.em)}</small>` : ''}<p class="note">${x.para}</p>${x.situacao === 'tem' ? '' : html`<span class="acoes"><a href=${PORTAL + x.slug} target="_blank" rel="noopener noreferrer">Abrir no portal</a>${adm ? html`<button type="button" class="link-btn" onClick=${() => onEnviar(x.categoria ? '' : x.slug)}>Enviar arquivo</button>` : ''}</span>`}</div></li>`)}</ul><//>
+      ${pendentes ? html`<ol class="vs-tr-passos"><li>Na linha que falta, clique em <b>Abrir no portal</b> e escolha exatamente o que está escrito nela.</li>
+        <li>Clique em <b>Consultar</b> e <b>espere a tabela mudar</b>. Em pagamentos, deixe "Listar apenas a Pagar" desmarcado.</li>
+        <li>Clique na <b>impressora</b>, embaixo da tabela, e salve no formato da linha: <b>pagamentos em PDF</b>, <b>contratos em XLSX ou CSV</b>.</li>
+        ${adm ? html`<li>Volte aqui e clique em <b>Enviar arquivo</b>. Pode enviar vários de uma vez.</li>` : html`<li>Entregue o arquivo ao Administrador, que é quem envia.</li>`}</ol>
+      ${pagamentos ? html`<p class="vs-emp-novo">Os pagamentos são <b>4 arquivos diferentes, da mesma página do portal</b>. Para cada um, troque a entidade ou a categoria e clique em <b>Consultar</b> de novo antes da impressora. Sem isso, o portal gera o mesmo arquivo outra vez.</p>` : ''}` : ''}
+      <ul class="vs-tr-docs">${d.arquivos.map((x) => html`<li><${Selo} s=${x.situacao} em=${x.em} /><div><b>${x.nome}</b>${x.em ? html` <small class="muted">enviado ${quandoBR(x.em)}</small>` : ''}<p class="note">${x.para}</p>${x.situacao === 'tem' ? '' : html`<p class="escolher">${x.escolher.map(([k, v]) => html`<span>${k}: <b>${v}</b></span>`)}<span>Salvar em: <b>${x.formato}</b></span></p><span class="acoes"><a href=${PORTAL + x.slug} target="_blank" rel="noopener noreferrer">Abrir no portal</a>${adm ? html`<button type="button" class="link-btn" onClick=${() => onEnviar(x.categoria ? '' : x.slug, x)}>Enviar arquivo</button>` : ''}</span>`}</div></li>`)}</ul><//>
     <${Quadro} largo titulo="O app busca sozinho" nota="Não precisa enviar nada: contas do município, repasses da União e do Estado, emendas federais, Saúde, orçamento, pessoal, licitações, preços e a lista de contratos."><ul class="vs-tr-docs">
         ${linha('Contas do município (Tesouro Nacional)', auto.contas === undefined ? null : !!auto.contas, r ? `Até o ${r.bimestre}º bimestre de ${r.ano}, o relatório mais novo. ${auto.contas.anos.length} anos.` : auto.contas === false ? 'O site do Tesouro não respondeu agora.' : '')}
         ${linha('Diário Oficial dos Municípios', auto.diario === undefined ? null : !!s && s.dias >= 360 && !espera && !semTexto, s ? `${s.desde ? `De ${dataBR(s.desde)} a ${dataBR(s.ate)}, ${n(s.dias)} de 365 dias.` : 'Nenhum dia guardado ainda.'} ${s.tipos.map((t) => `${t.nome}: ${n(t.n)}`).join(', ')}.${espera ? ` ${n(espera)} ainda não lida(s).` : ''}${semTexto ? ` ${n(semTexto)} sem texto: o arquivo não abriu.` : ''}` : auto.diario === false ? 'Não deu para ler agora.' : '')}</ul><//>`;
