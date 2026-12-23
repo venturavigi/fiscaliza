@@ -1,6 +1,7 @@
-/* Aba Transparência, contas sem tela (testadas em tests/transparencia.test.mjs): lê o arquivo salvo no Portal da Transparência (o PDF da impressora do portal, CSV, .xlsx, .ods ou página .html),
+/* Aba Transparência, contas sem tela (testadas em tests/transparencia.test.mjs): lê o arquivo salvo no Portal da Transparência (PDF, CSV, .xlsx, .xls, .ods, .docx, JSON ou página .html),
    acha a linha dos títulos, reconhece de qual tela ele veio e transforma cada linha num registro. O portal pode mudar a ordem das colunas: vale o nome delas. */
 import { lerZip, textosCompartilhados, textoHtml, abrirPDF } from './ler-arquivo.js?v=4';
+import { tabelaQualquer, linhasXls, linhasDocx, linhasJson, totalDeRegistros, paginasFaltando, textoDe } from './leitura-portal.js?v=1';
 
 export const TIPOS = { ordem: 'Ordem Cronológica para Pagamento', a_pagar: 'Empenhos a Pagar', pagamento: 'Pagamentos' };
 /* A Ordem Cronológica só é consultada por categoria: são quatro arquivos por entidade e ano. */
@@ -63,25 +64,27 @@ export const linhasHtml = (t) => (t.match(/<tr\b[\s\S]*?<\/tr>/gi) || []).map((t
    Cada pedaço de texto vai para a coluna em que está. Devolve a tabela com `meta`: o filtro (entidade, categoria, ano) e as somas do próprio portal, para conferir a leitura. */
 const DINHEIRO = /^-?[\d.]+,\d{2}$/;
 export function tabelaDoPdf(paginas) {
-  const linhas = [], meta = {}; let col = null, reg = null, vinculo = '', somas = null, filtro = '';
+  const linhas = [], meta = {}; let col = null, reg = null, vinculo = '', somas = null, filtro = '', altura = 0; const TOTAL = /Total\s*(?:de\s*)?Registros/i;
   for (const itens of paginas) {
     const porY = [];
     for (const i of itens) { if (!i.s.trim() || i.y < 20) continue; const l = porY.find((x) => Math.abs(x.y - i.y) < 2); if (l) l.i.push(i); else porY.push({ y: i.y, i: [i] }); }
     porY.sort((a, b) => b.y - a.y);
     let fimTitulo = Infinity, dentro = false, noVinculo = false, topo = '';
+    const semTitulo = !!col && !porY.some((l) => l.i.length > 3 && l.i.some((x) => x.s.trim() === 'Credor')); // a última página pode trazer só as somas, sem repetir os títulos
     for (const { y, i } of porY) {
       i.sort((a, b) => a.x - b.x); const t = limpo(i.map((x) => x.s).join(' ')), v = t.match(/^Vínculo: ?\S+ - Descrição: ?(.+)/i);
+      altura ||= v || i.some((x) => x.s.trim() === 'Credor') ? y : 0; if (semTitulo && !dentro && y <= altura + 1) { dentro = true; fimTitulo = Infinity; reg = somas && !Object.keys(somas).length ? null : reg; }
       if (v) { vinculo = v[1]; dentro = noVinculo = true; continue; }
       if (i.some((x) => x.s.trim() === 'Credor') && i.length > 3) { // a linha dos títulos; "Data / de / Vencimento" continua nas duas de baixo
-        col = i.map((x) => ({ x: x.x, meio: x.x + x.w / 2, t: x.s.trim() })); fimTitulo = y - 22; dentro = true; noVinculo = false; somas = null; continue;
+        col = i.map((x) => ({ x: x.x, meio: x.x + x.w / 2, t: x.s.trim() })); fimTitulo = y - 22; dentro = true; noVinculo = false; if (somas && Object.keys(somas).length) somas = null; continue;
       }
-      if (noVinculo) { vinculo += ' ' + t; continue; } // descrição comprida, em duas linhas
+      if (TOTAL.test(t)) { reg = null; noVinculo = false; continue; }
+      if (noVinculo && !/^(Soma: ?)+$/.test(t)) { vinculo += ' ' + t; continue; } // descrição comprida, em duas linhas
       if (!dentro) { topo += ' ' + t; continue; }
       if (!col) continue;
       const de = (x) => { let k = 0; col.forEach((c, j) => { if (c.x <= x.x + 1.5) k = j; }); return k; };
-      if (y > fimTitulo) { for (const x of i) { const c = col[de(x)]; c.t += ' ' + x.s.trim(); } continue; }
+      if (y > fimTitulo && !semTitulo && !/^(Soma: ?)+$/.test(t)) { for (const x of i) { const c = col[de(x)]; c.t += ' ' + x.s.trim(); } continue; }
       if (/^(Soma: ?)+$/.test(t)) { somas = {}; reg = null; continue; }
-      const total = t.match(/Total de Registros: ?([\d.]+)/i); if (total) { meta.registros = Number(total[1].replace(/\./g, '')); continue; }
       const perto = (x) => { const m = x.x + x.w / 2; let k = -1; col.forEach((c, j) => { if (/pag|valor|saldo|empenhado|liquidado/i.test(c.t) && !/data|ordem/i.test(c.t) && (k < 0 || Math.abs(c.meio - m) < Math.abs(col[k].meio - m))) k = j; }); return k < 0 ? de(x) : k; };
       if (somas) { if (!/^\d+$/.test(i[0].s.trim())) { for (const x of i) if (DINHEIRO.test(x.s.trim())) somas[col[perto(x)].t] = dinheiro(x.s.trim()); meta.somas = somas; continue; } somas = null; }
       const posicao = /^posi/i.test(col[0].t), novo = posicao ? /^\d+$/.test(i[0].s.trim()) && de(i[0]) === 0 : i.some((x) => DINHEIRO.test(x.s.trim()));
@@ -91,6 +94,7 @@ export function tabelaDoPdf(paginas) {
     filtro ||= (topo.match(/\b(?:Entidade|Ano|Data|Categoria) Igual .*/) || [''])[0];
   }
   if (!col) throw new Error('Não achei a tabela neste PDF. Ele precisa ser o que o portal gera no botão da impressora, embaixo da consulta.');
+  const tudo = textoDe(paginas), registros = totalDeRegistros(tudo); if (registros != null) meta.registros = registros; meta.falta = paginasFaltando(tudo, paginas.length);
   for (const p of filtro.split(' / ')) { const [, k, v] = p.match(/^(\S.*?) Igual (.+)$/) || []; if (k) meta[chaveTitulo(k)] = limpo(v); }
   return Object.assign([[...col.map((c) => c.t), 'Vínculo'], ...linhas.map((l) => [...l, l.vinculo])], { meta });
 }
@@ -101,18 +105,24 @@ export async function lerTabela(arquivo) {
   if (b[0] === 0x25 && b[1] === 0x50 && b[2] === 0x44) {
     const doc = await abrirPDF(arquivo), paginas = [];
     for (let p = 1; p <= doc.numPages; p++) paginas.push((await (await doc.getPage(p)).getTextContent()).items.map((i) => ({ x: i.transform[4], y: i.transform[5], w: i.width, s: i.str })));
-    doc.destroy?.(); return tabelaDoPdf(paginas);
+    doc.destroy?.();
+    if (!paginas.some((p) => p.some((i) => i.s.trim()))) throw new Error('Este PDF é uma imagem, sem texto para ler. Salve o arquivo pelo botão da impressora do portal.');
+    // A Ordem Cronológica tem leitura própria, conferida pelas somas; o PDF das outras consultas vira uma tabela comum.
+    let ordem = null; try { ordem = tabelaDoPdf(paginas); } catch (e) { /* não tem a coluna Credor */ }
+    return ordem && (/Ordem Cronol[óo]gica/i.test(textoDe(paginas.slice(0, 1))) || tipoDasColunas(acharColunas(ordem[0])) === 'ordem') ? ordem : tabelaQualquer(paginas);
   }
-  if (b[0] === 0xd0 && b[1] === 0xcf) throw new Error('Este é um Excel antigo (.xls), que o app não lê. Abra no Excel, use "Salvar como", escolha .xlsx ou CSV e envie de novo.');
+  if (b[0] === 0xd0 && b[1] === 0xcf) return linhasXls(buf);
   if (b[0] === 0x50 && b[1] === 0x4b) {
     const z = await lerZip(buf);
     if (z['content.xml']) return linhasOds(await txt(z, 'content.xml'));
+    if (z['word/document.xml']) { const l = linhasDocx(await txt(z, 'word/document.xml')); if (l.length) return l; throw new Error('Não achei uma tabela neste documento do Word.'); }
     const comp = textosCompartilhados(await txt(z, 'xl/sharedStrings.xml')), abas = Object.keys(z).filter((n) => /^xl\/worksheets\/sheet\d+\.xml$/.test(n)).sort((x, y) => x.length - y.length || (x < y ? -1 : 1)), l = [];
     for (const a of abas) for (const x of linhasXlsx(await txt(z, a), comp)) l.push(x);
     if (l.length) return l;
     throw new Error('Não achei uma planilha neste arquivo.');
   }
   const t = textoHtml(buf);
+  if (/^\ufeff?\s*[[{]/.test(t)) return linhasJson(t);
   return /<tr\b/i.test(t) ? linhasHtml(t) : lerCsv(t);
 }
 
@@ -163,10 +173,12 @@ export const soCnpj = (v) => { const s = String(v ?? '').toUpperCase().replace(/
 const numeroEmpenho = (v) => { const m = limpo(v).match(/^(\d+) ?- ?(\d+) ?\/ ?(\d{4})$/); return m ? m[1] + (Number(m[2]) ? '-' + m[2] : '') + '/' + m[3] : limpo(v); };
 /* As linhas do arquivo → { tipo, itens, ignoradas, entidade, ano, total }. Linhas de total, títulos repetidos e linhas sem credor ficam de fora. */
 export function interpretar(linhas) {
-  const meta = linhas.meta || {};
+  let meta = linhas.meta || {};
   let cab = -1, c = {}, tipo = '';
   for (let i = 0; i < Math.min(linhas.length, 40) && !tipo; i++) { c = acharColunas(linhas[i]); tipo = tipoDasColunas(c); cab = i; }
   if (!tipo) throw new Error('Não reconheci as colunas deste arquivo. Ele precisa vir de uma destas telas do portal: ' + Object.values(TIPOS).join(', ') + '.');
+  // Na planilha, o filtro usado no portal vem acima dos títulos: "Entidade Igual … / Categoria Igual … / Ano Igual …".
+  if (!linhas.meta) for (const p of linhas.slice(0, cab).flat().map(limpo).join(' / ').split(' / ')) { const [, k, v] = p.match(/^(Entidade|Categoria|Ano)(?: Igual|:) ?(.+)$/i) || []; if (k) meta = { ...meta, [chaveTitulo(k)]: v }; }
   const itens = [], entidades = {}, anos = {}; let ignoradas = 0;
   for (const l of linhas.slice(cab + 1)) {
     if (!l.some((x) => x !== '' && x != null)) continue;
@@ -178,7 +190,7 @@ export function interpretar(linhas) {
     const x = { empenho: numeroEmpenho(v('empenho')), vinculo: limpo(v('vinculo')).slice(0, 120), liquidacao: limpo(v('liquidacao')), descricao: limpo(v('descricao')).replace(/\b\d{3}\.?\d{3}\.?\d{3}-\d{2}\b/g, '(CPF)').slice(0, 200), cnpj: soCnpj(v('cnpj')) || (doc && soCnpj(doc[0])) || null, credor: nome.slice(0, 160),
       liquidado_em: dia(v('liquidado_em')), vence_em: dia(v('novo_vencimento')) || dia(v('vence_em')), pago_em: dia(v('pago_em')), valor: dinheiro(v('valor')), pago: dinheiro(v('pago')), a_pagar: dinheiro(v('a_pagar')) };
     if (tipo === 'pagamento') { x.pago_em ||= dia(v('data')); x.valor ??= x.pago; }
-    const certo = nome && !/^(sub)?total|^credor$/i.test(nome) && (tipo === 'pagamento' ? x.pago != null && x.pago_em : x.a_pagar != null || x.pago != null);
+    const certo = nome && !/^(sub)?tota(l|is)( (geral|do|da|de|dos|das|por)\b.*)?:?$|^credor$/i.test(nome) && (tipo === 'pagamento' ? x.pago != null && x.pago_em : x.a_pagar != null || x.pago != null);
     if (!certo) { ignoradas++; continue; }
     for (const k of Object.keys(x)) if (x[k] === '' || x[k] == null) delete x[k];
     itens.push({ n: itens.length + 1, ...x });
@@ -189,10 +201,12 @@ export function interpretar(linhas) {
   const mais = (o) => Object.entries(o).sort((a, b) => b[1] - a[1]).map(([k]) => k), soma = (k) => itens.reduce((s, i) => s + Math.round((i[k] || 0) * 100), 0) / 100;
   // O PDF traz as somas do portal: se a leitura não bater com elas, nada é aceito.
   if (meta.registros != null && meta.registros !== itens.length + ignoradas) throw new Error(`O portal diz que o arquivo tem ${meta.registros} linhas e o app leu ${itens.length + ignoradas}. Nada foi salvo; avise o suporte.`);
-  if (meta.registros == null && linhas.meta) throw new Error('Este PDF está sem a última página, onde ficam os totais. Gere de novo no portal.');
+  if (meta.falta) throw new Error(`Este PDF tem ${meta.falta.tem} página(s), mas o portal diz que são ${meta.falta.total}. Gere de novo no portal e espere terminar de baixar.`);
+  // Sem o total de registros, o PDF só vale se estiver com todas as páginas ("Pág 3 / 3") e as somas do fim baterem.
+  if (meta.registros == null && linhas.meta && !(meta.falta === false && meta.somas)) throw new Error('Não achei os totais no fim deste PDF, então não dá para conferir se ele está completo. No portal, clique na impressora e escolha XLSX ou CSV, e envie esse arquivo.');
   for (const [t, s] of Object.entries(meta.somas || {})) { const k = Object.entries(acharColunas([t])).map(([x]) => x)[0], campo = c[k] != null && limpo(linhas[cab][c[k]]) === t ? k : null; if (campo && Math.abs(soma(campo) - s) > 0.009) throw new Error(`A soma da coluna "${t}" não bate com a do portal (${reais(soma(campo))} no app, ${reais(s)} no portal). Nada foi salvo; avise o suporte.`); }
   const categoria = CATEGORIAS.find((x) => chaveTitulo(x) === chaveTitulo(meta.categoria)) || '';
-  return { tipo, itens, ignoradas, categoria, conferido: !!meta.somas && meta.registros != null, entidades: meta.entidade ? [meta.entidade] : mais(entidades), anos: tipo !== 'pagamento' && /^\d{4}$/.test(meta.ano) ? [Number(meta.ano)] : mais(anos).map(Number), soma: tipo === 'pagamento' ? soma('pago') : soma('a_pagar'), semVencimento: tipo === 'pagamento' ? 0 : itens.filter((i) => i.a_pagar > 0 && !i.vence_em).length, semCnpj: itens.filter((i) => !i.cnpj).length };
+  return { tipo, itens, ignoradas, categoria, conferido: !!linhas.meta && !!meta.somas, entidades: meta.entidade ? [meta.entidade] : mais(entidades), anos: tipo !== 'pagamento' && /^\d{4}$/.test(meta.ano) ? [Number(meta.ano)] : mais(anos).map(Number), soma: tipo === 'pagamento' ? soma('pago') : soma('a_pagar'), semVencimento: tipo === 'pagamento' ? 0 : itens.filter((i) => i.a_pagar > 0 && !i.vence_em).length, semCnpj: itens.filter((i) => !i.cnpj).length };
 }
 
 /* ---------- o que a tela escreve ---------- */
