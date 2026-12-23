@@ -179,7 +179,12 @@
   const fecharJanelas = (W) => { const f = W.document.querySelector('.btn-fechar-relatorio'); if (f) f.click(); for (const b of W.document.querySelectorAll('[id^="janela_"][id*="_107_"] button[name=fechar]')) if (visivel(b)) b.click(); };
 
   /* O portal \u00e0s vezes fecha o acesso por um tempo quando acha que h\u00e1 pedidos demais. A\u00ed \u00e9 parar e esperar: insistir s\u00f3 piora. */
-  let olhou = 0; const restrito = (W) => { if (Date.now() - olhou < 1500) return; olhou = Date.now(); if (/seu acesso foi restrito|identificou uma atividade incomum/i.test(W.document.body.textContent)) throw new Restrito('o portal restringiu o acesso por um tempo'); };
+  let olhou = 0, desde = 0; const restrito = (W) => {
+    if (Date.now() - olhou < 1500) return; olhou = Date.now();
+    // Com a caixa da verificacao na tela, ainda e a vez da pessoa; so conta quando o aviso fica sozinho por 8 segundos.
+    if (verificando(W) || !/seu acesso foi restrito|identificou uma atividade incomum/i.test(W.document.body.textContent)) { desde = 0; return; }
+    if (!desde) desde = Date.now(); else if (Date.now() - desde > 8000) { desde = 0; throw new Restrito('o portal restringiu o acesso por um tempo'); }
+  };
   const comoCsv = (linhas) => new TextEncoder().encode('\ufeff' + linhas.map((l) => l.map((v) => `"${String(v ?? '').replace(/\s+/g, ' ').trim().replace(/"/g, '""')}"`).join(';')).join('\r\n'));
   /* Conv\u00eanios, parcerias e auditorias: a p\u00e1gina j\u00e1 traz a lista dos arquivos, sem consulta e sem verifica\u00e7\u00e3o. Guarda o nome, a data e o endere\u00e7o de cada um. */
   async function lerArquivos(x) {

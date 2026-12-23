@@ -1,6 +1,6 @@
 /* Consultas do Portal da Transparência que o app não consegue buscar sozinho (o portal pede uma verificação contra robôs): o guia, com o link de cada uma,
    e a leitura da planilha que a pessoa salva lá. Serve para qualquer consulta: as colunas são reconhecidas pelo conteúdo. Sem tela, testado. */
-import { dinheiro, dia } from './transparencia-regras.js?v=1';
+import { dinheiro, dia } from './transparencia-regras.js?v=3';
 export const PORTAL = 'https://indaial.atende.net/transparencia/item/';
 /* `so`: 'link' só abre o portal: a fila de espera e os medicamentos ficam em outro site, que só responde a quem tem a autorização dele e mostra linhas de pacientes. Os nomes de servidores ficam como o portal publica (a aba é só do Administrador); CPF nunca. */
 export const GUIA = [
@@ -61,8 +61,8 @@ export function lerConsulta(brutas) {
   if (cab < 0) throw new Error('Não achei uma tabela com títulos nas colunas neste arquivo.');
   const titulos = l[cab], corpo = l.slice(cab + 1).filter((x) => cheias(x) >= 2 && !total(x) && x.some((v, i) => v !== '' && v !== titulos[i]));
   const colunas = titulos.map((t, i) => {
-    const vs = corpo.map((x) => x[i]).filter((v) => v != null && v !== ''), quase = (f) => vs.length && vs.filter(f).length >= vs.length * 0.9, nome = semAcento(t), codigo = /cnpj|codigo|^cod|numero|^n[ºo°.]|empenho|processo|contrato$|ano$|cep/.test(nome);
-    const tipo = quase((v) => typeof v === 'string' && dia(v)) || (/^data|vencimento|\binicio\b|\bfim\b/.test(nome) && quase((v) => dia(v))) ? 'data' : !codigo && quase((v) => typeof v === 'number' || NUMERO.test(v)) ? (/valor|r\$|saldo|total|pago|empenhad|liquidad|previst|arrecad|realizad|salario|remunera|custo|orcad|atualizad/.test(nome) || vs.some((v) => typeof v === 'string' && /,\d{2}\)?$/.test(v)) ? 'dinheiro' : 'numero') : 'texto';
+    const vs = corpo.map((x) => x[i]).filter((v) => v != null && v !== ''), quase = (f) => vs.length && vs.filter(f).length >= vs.length * 0.9, nome = semAcento(t), codigo = /cnpj|codigo|^cod|numero|^n[ºo°.]|empenho|processo|contrato$|ano$|cep/.test(nome) && !/^valor/.test(nome), longo = vs.some((v) => /^[\d.\-/ ]+$/.test(v) && !/[eE]/.test(v) && String(v).replace(/\D/g, '').length >= 13); // 13 dígitos ou mais é código (conta, vínculo): como número perderia o fim
+    const tipo = quase((v) => typeof v === 'string' && dia(v)) || (/^data|vencimento|\binicio\b|\bfim\b/.test(nome) && quase((v) => dia(v))) ? 'data' : !codigo && !longo && quase((v) => typeof v === 'number' || NUMERO.test(v)) ? (/valor|r\$|saldo|total|pago|empenhad|liquidad|previst|arrecad|realizad|salario|remunera|custo|orcad|atualizad/.test(nome) || vs.some((v) => typeof v === 'string' && /,\d{2}\)?$/.test(v)) ? 'dinheiro' : 'numero') : 'texto';
     return { i, t: String(t).slice(0, 80), nome, tipo, n: vs.length };
   }).filter((c) => c.t && c.n && !PESSOAL.test(c.nome));
   const linhas = corpo.map((x) => colunas.map((c) => { const v = x[c.i]; return v == null || v === '' ? null : c.tipo === 'data' ? dia(v) : c.tipo === 'texto' ? (/^https:\/\/\S+$/.test(v) ? String(v) : semCpf(String(v))).slice(0, 300) || null : dinheiro(v); })).filter((x) => x.some((v) => v != null));

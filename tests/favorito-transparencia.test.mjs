@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { GUIA, SEM_ANO } from '../public/app/consultas-regras.js';
+import { GUIA, SEM_ANO, lerConsulta } from '../public/app/consultas-regras.js';
 import { CATEGORIAS } from '../public/app/transparencia-regras.js';
 import { guardadoPorAno } from '../public/app/busca-regras.js';
 
@@ -45,4 +45,9 @@ test('o que está guardado, ano por ano', () => {
   assert.deepEqual(de('compras').anos.map((c) => c && c.velho), [true, true, false, null, null]); // 2025 foi buscado antes de o ano acabar
   assert.equal(de('obras').anos[0].tabela.entidade, 'TODAS AS ENTIDADES'); assert.equal(de('convenios').unica.c.linhas, 5);
   assert.equal(g.emDia, 3); assert.equal(g.ultima, '2026-12-22T10:00:00Z');
+});
+test('colunas do portal: valor do empenho é dinheiro, conta comprida é texto e endereço fica inteiro', () => {
+  const link = 'https://indaial.atende.net/atende.php?rot=1&file=A52998224725B';
+  const { colunas, linhas } = lerConsulta([['Empenho', 'Valor Empenho', 'Vínculo', 'Link'], ['1/2026', '1.000,50', '3339030010000000123', link], ['2/2026', '20,00', '3339030010000000124', link]]);
+  assert.deepEqual(colunas.map((c) => c.tipo), ['texto', 'dinheiro', 'texto', 'texto']); assert.deepEqual(linhas[0], ['1/2026', 1000.5, '3339030010000000123', link]);
 });

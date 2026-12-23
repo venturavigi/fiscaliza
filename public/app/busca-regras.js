@@ -1,6 +1,6 @@
 /* "Buscar no portal": o que está guardado de cada consulta, ano por ano. Sem tela, testado. */
-import { nomeIgual, CATEGORIAS } from './transparencia-regras.js?v=2';
-import { GUIA, SEM_ANO } from './consultas-regras.js?v=5';
+import { nomeIgual, CATEGORIAS } from './transparencia-regras.js?v=3';
+import { GUIA, SEM_ANO } from './consultas-regras.js?v=6';
 
 const ENTIDADES = [['Município', /^MUNICIPIO DE INDAIAL/], ['Fundo de Saúde', /FUNDO MUNICIPAL DE SAUDE/]], NOMES = ['bens', 'locações', 'serviços', 'obras'], DIAS = 31;
 /* → { anos: [2026, …], grupos: [{ grupo, linhas: [{ id, nome, anos: [célula ou null] } ou { id, nome, unica: { c } }] }], emDia, total, ultima }.

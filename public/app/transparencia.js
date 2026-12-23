@@ -2,18 +2,21 @@
    salva no Portal da Transparência e envia aqui: o portal pede uma verificação contra robôs a cada consulta, então o app não busca sozinho.
    As contas e a leitura do arquivo ficam em transparencia-regras.js; as somas vêm prontas do banco (supabase/transparencia.sql). */
 import { html, useState, useEffect, S, q, toast, msgErro, dataBR, difDias, hojeISO, Janela, comProgresso } from './base.js?v=9';
-import { TIPOS, FAIXAS, nomeIgual, semaforo, reais, curto, mesesDoAno, vencimentos, mesCurto } from './transparencia-regras.js?v=2';
-import { empresas, Ficha } from './empresas-dados.js?v=5';
-import { n, administrador, cnpjBR, Quadro, Cartoes, Barras, Legenda, Colunas, Sinal, baixarExcel } from './transparencia-pecas.js?v=3';
-import { Contas, Saude } from './transparencia-contas.js?v=6';
-import { Repasses } from './transparencia-repasses.js?v=4';
-import { Contratos, EmpresaContratada } from './transparencia-contratos.js?v=5';
-import { ServidoresDoPortal } from './transparencia-consultas.js?v=8';
+import { TIPOS, FAIXAS, nomeIgual, semaforo, reais, curto, mesesDoAno, vencimentos, mesCurto } from './transparencia-regras.js?v=3';
+import { empresas, Ficha } from './empresas-dados.js?v=6';
+import { n, administrador, cnpjBR, Quadro, Cartoes, Barras, Legenda, Colunas, Sinal, baixarExcel } from './transparencia-pecas.js?v=4';
+import { Contas, Saude } from './transparencia-contas.js?v=7';
+import { Repasses } from './transparencia-repasses.js?v=5';
+import { Contratos, EmpresaContratada } from './transparencia-contratos.js?v=6';
+import { ServidoresDoPortal } from './transparencia-consultas.js?v=9';
 import { Arquivos } from './transparencia-buscar.js?v=1';
-import { Orcamento, Pessoal, Licitacoes, Precos, SaudeNumero } from './transparencia-diario.js?v=4';
-import { foraDosTotais } from './diario-transp-regras.js?v=3';
+import { Orcamento, Pessoal, Licitacoes, Precos, SaudeNumero } from './transparencia-diario.js?v=5';
+import { foraDosTotais } from './diario-transp-regras.js?v=4';
 import { IconeBaixar } from './icone-baixar.js?v=1';
-import { veioDoPortal } from './transparencia-favorito.js?v=3';
+import { veioDoPortal } from './transparencia-favorito.js?v=4';
+import { CompararAnos, RecebidoPorEmpresa, PrecosQueMudaram } from './transparencia-anos.js?v=1';
+import { Parcerias, DocumentosPublicos } from './transparencia-listas.js?v=2';
+
 
 /* ---------- as contas de um credor ---------- */
 function Credor({ chave, onFechar }) {
@@ -111,8 +114,8 @@ export function Transparencia() {
   }, [entidade, ano]);
   if (!st) return html`<div class="panel vs-tr">${erro ? html`<p class="red">${erro}</p>` : html`<p class="vs-vazio">Carregando…</p>`}</div>`;
   const vazio = !st.envios.length, atual = parte || (vazio ? 'contas' : 'receber');
-  const partes = [['receber', 'A receber'], ['pagos', 'Pagamentos'], ['contas', 'Contas do município'], ['repasses', 'Repasses'], ['orcamento', 'Orçamento'], ['pessoal', 'Pessoal'], ['saude', 'Saúde'], ['contratos', 'Contratos'], ['licitacoes', 'Licitações'], ['precos', 'Preços'], ['arquivos', 'Buscar no portal']];
-  const TITULOS = { repasses: ['Repasses da União e do Estado', 'Fontes do governo federal, buscadas sozinhas.'], contas: ['Contas do município', 'Tesouro Nacional, Siconfi.'], saude: ['Saúde', 'Tesouro Nacional e Diário Oficial dos Municípios.'], orcamento: ['Mudanças no orçamento', 'Decretos do Diário Oficial dos Municípios.'], pessoal: ['Movimento de pessoal', 'Portarias e decretos do Diário Oficial dos Municípios.'], contratos: ['Contratos', 'Diário Oficial dos Municípios, PNCP e Portal da Transparência.'], licitacoes: ['Licitações', 'Diário Oficial dos Municípios e PNCP.'], precos: ['Preços', 'O que a Prefeitura paga por item, no Diário Oficial dos Municípios.'], arquivos: ['Buscar no portal', 'O favorito faz o caminho e você só marca a verificação contra robôs.'] }, [titulo, fonte] = TITULOS[atual] || ['Pagamentos da Prefeitura', 'Portal da Transparência de Indaial.'];
+  const partes = [['receber', 'A receber'], ['pagos', 'Pagamentos'], ['anos', 'Comparar anos'], ['contas', 'Contas do município'], ['repasses', 'Repasses'], ['orcamento', 'Orçamento'], ['pessoal', 'Pessoal'], ['saude', 'Saúde'], ['contratos', 'Contratos'], ['parcerias', 'Parcerias'], ['licitacoes', 'Licitações'], ['precos', 'Preços'], ['documentos', 'Documentos'], ['arquivos', 'Buscar no portal']];
+  const TITULOS = { anos: ['Comparar anos', 'Planilhas do Portal da Transparência de Indaial.'], parcerias: ['Parcerias e convênios', 'Portal da Transparência de Indaial.'], documentos: ['Orçamento e auditorias', 'Documentos do Portal da Transparência de Indaial.'], repasses: ['Repasses da União e do Estado', 'Fontes do governo federal, buscadas sozinhas.'], contas: ['Contas do município', 'Tesouro Nacional, Siconfi.'], saude: ['Saúde', 'Tesouro Nacional e Diário Oficial dos Municípios.'], orcamento: ['Mudanças no orçamento', 'Decretos do Diário Oficial dos Municípios.'], pessoal: ['Movimento de pessoal', 'Portarias e decretos do Diário Oficial dos Municípios.'], contratos: ['Contratos', 'Diário Oficial dos Municípios, PNCP e Portal da Transparência.'], licitacoes: ['Licitações', 'Diário Oficial dos Municípios e PNCP.'], precos: ['Preços', 'O que a Prefeitura paga por item, no Diário Oficial dos Municípios.'], arquivos: ['Buscar no portal', 'O favorito faz o caminho e você só marca a verificação contra robôs.'] }, [titulo, fonte] = TITULOS[atual] || ['Pagamentos da Prefeitura', 'Portal da Transparência de Indaial.'];
   const doPortal = atual === 'receber' || atual === 'pagos', faltam = doPortal ? foraDosTotais(st.envios, { entidade, ano: atual === 'pagos' ? st.ano : null }) : [], entidades = [...new Set(st.envios.map((e) => e.entidade))].sort();
   const datas = st.envios.filter((e) => (atual === 'pagos' ? true : e.tipo !== 'pagamento') && (!entidade || e.entidade === entidade)).map((e) => e.criado_em).sort(), velho = datas.length ? difDias(hojeISO(), datas[0]) : 0;
   return html`<div class="panel vs-tr">
@@ -122,8 +125,8 @@ export function Transparencia() {
     <div class="vs-fatos-abas" role="group" aria-label="Partes">${partes.map(([id, nome]) => html`<button type="button" class=${id === atual ? 'ativo' : ''} aria-pressed=${id === atual} onClick=${() => setParte(id)}>${nome}${id === 'saude' ? html` <${SaudeNumero} />` : ''}</button>`)}</div>
       ${velho > 15 && atual === 'receber' ? html`<p class="vs-emp-novo">Estes dados são de ${n(velho)} dias atrás. Uma conta que aparece vencida pode já ter sido paga.</p>` : ''}
       ${doPortal && faltam.length ? html`<p class="vs-emp-novo"><b>Total parcial.</b> Não entram na soma: ${faltam.join('; ')}.</p>` : ''}
-      ${atual === 'contas' ? html`<${Contas} />` : atual === 'repasses' ? html`<${Repasses} />` : atual === 'saude' ? html`<${Saude} onAbrir=${setEmpresa} />` : atual === 'contratos' ? html`<${Contratos} onAbrir=${setEmpresa} />` : atual === 'licitacoes' ? html`<${Licitacoes} onAbrir=${setEmpresa} />` : atual === 'precos' ? html`<${Precos} onAbrir=${setEmpresa} />` : atual === 'orcamento' ? html`<${Orcamento} />` : atual === 'pessoal' ? html`<${ServidoresDoPortal} /><${Pessoal} />` : atual === 'arquivos' ? html`<${Arquivos} envios=${st.envios} uso=${st.uso} />` : vazio ? html`<p class="vs-vazio">Ainda não há dados. ${administrador() ? 'Comece por "Buscar no portal".' : 'O Administrador precisa enviar os arquivos do portal.'}</p>`
-        : atual === 'receber' ? html`<${AReceber} p=${st.p} entidade=${entidade} onAbrir=${setCredor} />` : html`<${Pagos} p=${st.p} ano=${st.ano} entidade=${entidade} onAno=${setAno} onAbrir=${setCredor} />`}
+      ${atual === 'contas' ? html`<${Contas} />` : atual === 'repasses' ? html`<${Repasses} />` : atual === 'saude' ? html`<${Saude} onAbrir=${setEmpresa} />` : atual === 'anos' ? html`<${CompararAnos} onAbrir=${setEmpresa} />` : atual === 'parcerias' ? html`<${Parcerias} onAbrir=${setEmpresa} />` : atual === 'documentos' ? html`<${DocumentosPublicos} />` : atual === 'contratos' ? html`<${Contratos} onAbrir=${setEmpresa} />` : atual === 'licitacoes' ? html`<${Licitacoes} onAbrir=${setEmpresa} />` : atual === 'precos' ? html`<${Precos} onAbrir=${setEmpresa} /><${PrecosQueMudaram} onAbrir=${setEmpresa} />` : atual === 'orcamento' ? html`<${Orcamento} />` : atual === 'pessoal' ? html`<${ServidoresDoPortal} /><${Pessoal} />` : atual === 'arquivos' ? html`<${Arquivos} envios=${st.envios} uso=${st.uso} />` : vazio ? html`<p class="vs-vazio">Ainda não há dados. ${administrador() ? 'Comece por "Buscar no portal".' : 'O Administrador precisa enviar os arquivos do portal.'}</p>`
+        : atual === 'receber' ? html`<${AReceber} p=${st.p} entidade=${entidade} onAbrir=${setCredor} />` : html`<${Pagos} p=${st.p} ano=${st.ano} entidade=${entidade} onAno=${setAno} onAbrir=${setCredor} /><${RecebidoPorEmpresa} onAbrir=${setEmpresa} />`}
     ${empresa ? html`<${EmpresaContratada} key=${empresa.chave} e=${empresa} onFechar=${() => setEmpresa(null)} />` : ''}
     ${credor ? html`<${Credor} chave=${credor} onFechar=${() => setCredor('')} />` : ''}
   </div>`;

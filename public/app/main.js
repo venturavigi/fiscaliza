@@ -1,19 +1,19 @@
 /* Estrutura do app: barra lateral com as abas, barra do topo e a aba aberta.
    O login fica no shell.js, que avisa com o evento "app-user" quando alguém entra. */
 import { html, render, useState, useEffect, S, avisar, useSessao, carregarBase, carregarRuas, NIVEIS, veTudo, podeModerar, q, hojeISO, Janela, Campo, tentar, toast, msgErro, funcao } from './base.js?v=9';
-import { VisaoGeral } from './visao.js?v=30';
-import { Agenda } from './agenda.js?v=23';
-import { Retornos } from './retornos.js?v=22';
+import { VisaoGeral } from './visao.js?v=31';
+import { Agenda } from './agenda.js?v=24';
+import { Retornos } from './retornos.js?v=23';
 import { Legislacao } from './legislacao.js?v=25';
 import { DiarioOficial } from './diario.js?v=17';
 import { IconeEquipe } from './icones-equipe.js?v=1';
 import { Usuarios, SENHA_PADRAO } from './usuarios.js?v=22';
 import { Arquivos } from './arquivos.js?v=16';
 import { Ruas, ehAdministrador } from './ruas.js?v=8';
-import { Empresas } from './empresas.js?v=10';
-import { Transparencia } from './transparencia.js?v=9';
-import { SaudeNumero } from './transparencia-diario.js?v=4';
-import { AvisoEmpresas } from './empresas-dados.js?v=5';
+import { Empresas } from './empresas.js?v=11';
+import { Transparencia } from './transparencia.js?v=10';
+import { SaudeNumero } from './transparencia-diario.js?v=5';
+import { AvisoEmpresas } from './empresas-dados.js?v=6';
 import { DocumentosRH } from './rh.js?v=20';
 import { MensagensNumero } from './mensagens.js?v=11';
 import { Colinha } from './colinha.js?v=6';
@@ -21,12 +21,12 @@ import { Perfil } from './perfil.js?v=7';
 import { AvisoExclusoes } from './exclusoes.js?v=3';
 import { BackupAutomatico } from './backup.js?v=9';
 import { contarUso } from './uso.js?v=1';
-import { Manutencao } from './manutencao.js?v=14';
-import { iniciarOrigens } from './origens.js?v=2';
+import { Manutencao } from './manutencao.js?v=15';
+import { iniciarOrigens } from './origens.js?v=3';
 import { ajustes, carregarAjustes } from './ajustes.js?v=5';
 import { abasAjustadas, podeVer } from './ajustes-regras.js?v=4'; // a lista das abas (nome, ordem e quem vê) fica aqui
 import { Sobreaviso, AvisoSobreaviso } from './sobreaviso.js?v=12';
-import { Calendario } from './calendario.js?v=9';
+import { Calendario } from './calendario.js?v=10';
 import { BarraDeBaixo, EscolherAtalhos, AvisoRede, UsoSemInternet, BaixarApp, noApp, useCelular, atalhosEmUso } from './movel.js?v=3';
 
 const I = (d) => html`<svg viewBox="0 0 24 24" aria-hidden="true"><path d=${d} /></svg>`;

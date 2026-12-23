@@ -1,14 +1,14 @@
 /* Aba Transparência, parte "Buscar no portal". Primeiro a busca com o favorito e o que já está guardado, ano por ano; o envio à mão fica fechado, no fim.
    Só o Administrador. A leitura dos arquivos está em transparencia-regras.js e consultas-regras.js; o favorito, em public/ipm/transparencia.js. */
 import { html, useState, useEffect, useRef, S, q, tentar, confirmar, toast, msgErro, quandoBR, dataBR, hojeISO, nomePessoa, Janela, Campo, comProgresso } from './base.js?v=9';
-import { TIPOS, CATEGORIAS, nomeIgual, lerTabela, interpretar, reais } from './transparencia-regras.js?v=2';
-import { n, mb, administrador, marcaDe, Quadro } from './transparencia-pecas.js?v=3';
-import { Guia, Documentos, ConferirConsulta, Tabela } from './transparencia-consultas.js?v=8';
-import { GUIA, reconhecer } from './consultas-regras.js?v=5';
-import { conferirDocumentos, linhaDoEnvio, envioRepetido } from './diario-transp-regras.js?v=3';
+import { TIPOS, CATEGORIAS, nomeIgual, lerTabela, interpretar, reais } from './transparencia-regras.js?v=3';
+import { n, mb, administrador, marcaDe, Quadro } from './transparencia-pecas.js?v=4';
+import { Guia, Documentos, ConferirConsulta, Tabela } from './transparencia-consultas.js?v=9';
+import { GUIA, reconhecer } from './consultas-regras.js?v=6';
+import { conferirDocumentos, linhaDoEnvio, envioRepetido } from './diario-transp-regras.js?v=4';
 import { guardadoPorAno } from './busca-regras.js?v=1';
-import { gravarEnvio, chaveEnvio } from './transparencia-gravar.js?v=1';
-import { ComoBuscar, DoFavorito } from './transparencia-favorito.js?v=3';
+import { gravarEnvio, chaveEnvio } from './transparencia-gravar.js?v=2';
+import { ComoBuscar, DoFavorito } from './transparencia-favorito.js?v=4';
 
 const POR_LINHA = 300; // bytes por registro no banco: 281 medidos com um PDF real de 3.375 linhas, com folga
 
@@ -22,7 +22,7 @@ function Guardado({ envios, tabelas }) {
   const Celula = ({ c, nome, larga }) => { if (!c) return html`<span class="falta" title="Ainda não buscado">-</span>`; const texto = html`${larga ? `Lista única, ${n(c.linhas)} linhas, buscada em ${dataBR(String(c.em).slice(0, 10))}` : curta(c.em)}`, dica = `${nome}: ${n(c.linhas)} linhas, buscado ${quandoBR(c.em)}${c.velho ? '. Vale buscar de novo.' : ''}`, classe = 'guardado' + (c.velho ? ' velho' : '');
     return c.tabela ? html`<button type="button" class=${classe} title=${dica} onClick=${() => setAberta(c.tabela)}>${texto}</button>` : html`<span class=${classe} title=${dica}>${texto}</span>`; };
   return html`<${Quadro} largo titulo="O que já está no app" nota="A data em que cada consulta foi buscada. Em amarelo, vale buscar de novo. Clique para ver a tabela.">
-    <div class="scroll"><table class="vs-tab vs-tr-anos"><thead><tr><th>Consulta</th>${g.anos.map((a) => html`<th>${a}</th>`)}</tr></thead>
+    <div class="scroll" style="max-height:none"><table class="vs-tab vs-tr-anos"><thead><tr><th>Consulta</th>${g.anos.map((a) => html`<th>${a}</th>`)}</tr></thead>
       ${g.grupos.map((x) => html`<tbody><tr class="grupo"><th colspan=${g.anos.length + 1} scope="rowgroup">${x.grupo}</th></tr>${x.linhas.map((l) => html`<tr key=${l.id}><td>${l.nome}</td>${l.unica ? html`<td colspan=${g.anos.length} class="unica"><${Celula} c=${l.unica.c} nome=${l.nome} larga /></td>` : l.anos.map((c, i) => html`<td><${Celula} c=${c} nome=${`${l.nome}, ${g.anos[i]}`} /></td>`)}</tr>`)}</tbody>`)}</table></div>
     <p class="note">Ficam só no site de cada uma: ${so.map((x, i) => html`${i ? ', ' : ''}<a href=${x.link} target="_blank" rel="noopener noreferrer">${x.nome}</a>`)}.</p><//>
     ${aberta ? html`<${Tabela} t=${aberta} onFechar=${() => setAberta(null)} />` : ''}`;
