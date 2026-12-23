@@ -12,9 +12,10 @@ import { comLinhas } from './transparencia-listas.js?v=7';
 import { contratosDoDiario, ListaPublicacoes } from './transparencia-contratos.js?v=11';
 import { doDiario } from './transparencia-diario.js?v=10';
 import { useSiconfi, extrasDoMunicipio, dividasDoMunicipio, siconfi } from './transparencia-contas.js?v=13';
-import { Lista } from './transparencia-novas.js?v=7';
+import { Lista } from './transparencia-novas.js?v=8';
 import { empresas, Ficha } from './empresas-dados.js?v=7';
-import { Procurar } from './transparencia-procurar.js?v=5';
+import { Procurar } from './transparencia-procurar.js?v=6';
+import { Ultimos } from './transparencia-ultimos.js?v=1';
 import { useBuscaAba } from './transparencia-filtro.js?v=1';
 
 /* ---------- os dados, buscados uma vez para as cinco telas ---------- */
@@ -79,6 +80,7 @@ export function VisaoGeral({ r, irPara, onEmpresa, busca }) {
   const [so, setSo] = useState(''), naTabela = (x) => { setSo(x); setTimeout(() => document.getElementById('vs-tr-todas')?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 50); }, rapidas = maisRapidas(r.empresas), espera = esperando(r.empresas), sobra = r.entrou - r.saiu;
   return html`<${Procurar} inicial=${busca}><div class="vs-tr-grandes"><${Cartoes} itens=${[['Entrou em ' + r.ano, curto(r.entrou), `${pc(r.entrou, r.previsto)} do previsto para o ano`, '', verEntrou(r)], ['Saiu em ' + r.ano, curto(r.saiu), r.semRestos ? 'sem as contas de anos anteriores' : sobra >= 0 ? `${curto(sobra)} a menos do que entrou` : `${curto(-sobra)} a mais do que entrou`, '', verSaiu(r)],
       ['Falta pagar hoje', curto(r.falta), 'já entregue ou de anos anteriores', '', verFalta(r)], ['Já venceu', curto(r.vencido), `${n(r.credoresVencidos)} fornecedores esperando`, r.vencido > 0 ? 'red' : '', verVencido(r)]]} /></div>
+    <${Ultimos} entidade=${r.entidade} />
     <div class="vs-fatos-grade">
       <${Quadro} titulo="Receberam mais rápido" nota=${`Média de dias das contas já pagas em ${r.ano}, a partir de ${MINIMO.pagamentos} pagamentos e ${curto(MINIMO.valor)}. A mesma empresa pode ter outra conta vencida: quando tem, aparece em vermelho.`}><${Curta} itens=${rapidas.slice(0, 6)} tempo=${(x) => dia(x.dias)} valor=${(x) => html`recebeu ${curto(x.recebeu)}${x.vencido > 0 ? html`<span class="red">, espera ${curto(x.vencido)} já vencidos</span>` : ''}`} onEmpresa=${onEmpresa} vazio="Sem pagamentos com data neste ano." />${rapidas.length > 6 ? html`<${Ir} onClick=${() => naTabela('rapidas')}>Ver as ${n(rapidas.length)} na tabela<//>` : ''}<//>
       <${Quadro} titulo="Esperando há mais tempo" nota="Só quem tem conta vencida: dias desde o vencimento da mais antiga."><${Curta} itens=${espera.slice(0, 6)} cor="red" tempo=${(x) => dia(x.atraso)} valor=${(x) => `${curto(x.vencido)} em ${n(x.nVencido)} ${x.nVencido === 1 ? 'conta vencida' : 'contas vencidas'}`} onEmpresa=${onEmpresa} vazio="Nenhuma conta vencida." />${espera.length > 6 ? html`<${Ir} onClick=${() => naTabela('vencidas')}>Ver as ${n(espera.length)} na tabela<//>` : ''}<//>

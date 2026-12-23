@@ -11,7 +11,7 @@ import { n, Quadro, Cartoes, Barras, Colunas, Legenda, fonteLista } from './tran
 import { tabelasDe, useBusca } from './transparencia-anos.js?v=6';
 import { comLinhas, Falta } from './transparencia-listas.js?v=7';
 import { pedir, useSiconfi, contasDoMunicipio } from './transparencia-contas.js?v=13';
-import { Lista, Ano, Espera, fonteLinhas, empresaDe, porMes } from './transparencia-novas.js?v=7';
+import { Lista, Ano, Espera, fonteLinhas, empresaDe, porMes } from './transparencia-novas.js?v=8';
 
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'], pc = (a, b) => (b > 0 ? Math.round((a / b) * 100) + '%' : '-');
 async function dados() {
