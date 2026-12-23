@@ -194,6 +194,8 @@ test('regras de acesso e busca no banco', { skip: !process.env.PGTESTE && 'defin
   assert.match(psql(['-d', 'fiscaliza_teste', '-f', 'tests/sql/regras-uso.sql']), /regras do uso ok/);
   for (let i = 0; i < 2; i++) psql(['-d', 'fiscaliza_teste', '-f', 'supabase/arquivos-limite.sql']);
   assert.match(psql(['-d', 'fiscaliza_teste', '-f', 'tests/sql/regras-limite.sql']), /regras do limite ok/);
+  for (let i = 0; i < 2; i++) psql(['-d', 'fiscaliza_teste', '-f', 'supabase/recibos-leitura.sql']);
+  assert.match(psql(['-d', 'fiscaliza_teste', '-f', 'tests/sql/regras-recibos.sql']), /regras dos recibos ok/);
 });
 
 test('Diário dos Municípios: RSS da pesquisa vira publicações de Indaial', () => {
