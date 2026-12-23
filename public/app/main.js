@@ -21,7 +21,8 @@ import { Perfil } from './perfil.js?v=7';
 import { AvisoExclusoes } from './exclusoes.js?v=3';
 import { BackupAutomatico } from './backup.js?v=8';
 import { contarUso } from './uso.js?v=1';
-import { Manutencao } from './manutencao.js?v=12';
+import { Manutencao } from './manutencao.js?v=13';
+import { iniciarOrigens } from './origens.js?v=1';
 import { ajustes, carregarAjustes } from './ajustes.js?v=4';
 import { abasAjustadas, podeVer } from './ajustes-regras.js?v=3'; // a lista das abas (nome, ordem e quem vê) fica aqui
 import { Sobreaviso, AvisoSobreaviso } from './sobreaviso.js?v=12';
@@ -282,7 +283,7 @@ async function entrar(u) {
   if (!u || S.user?.id === u.id) return;
   S.sb = window.APP_SB; S.user = u;
   try { await Promise.all([carregarBase(), carregarAjustes().catch(() => {})]); } catch (err) { console.warn('Perfil', err); S.perfil = null; avisar(); }
-  if (!montado) { render(html`<${App} />`, document.getElementById('vsRoot')); montado = true; }
+  if (!montado) { render(html`<${App} />`, document.getElementById('vsRoot')); montado = true; iniciarOrigens(); }
   contarUso();
 }
 document.addEventListener('app-user', (e) => entrar(e.detail));

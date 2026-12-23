@@ -1025,6 +1025,19 @@ a.vs-btn.vs-btn-forte{background:var(--btn-accent);border-color:var(--btn-accent
 .vs-org-ficha{margin-top:20px;padding:14px 18px;border-radius:12px;background:var(--surface-2)}.vs-org-ficha h3{margin:0 0 4px;font-size:15.5px}.vs-org-ficha>p{margin:0 0 6px;max-width:80ch}
 .vs-org-vai{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 28px}.vs-org-vai h4{margin:8px 0 2px;font-size:13px}.vs-org-vai li{padding:3px 0}.vs .vs-org-vai .link-btn{padding:0;font-size:inherit;min-height:0}
 .vs-org-tarefas{margin-top:8px!important}.vs-org-tarefas li{display:grid;grid-template-columns:104px 1fr;gap:14px;padding:8px 0;border-top:1px solid var(--line)}.vs-org-tarefas b{font-variant-numeric:tabular-nums}
+.vs-ori{display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,360px);gap:32px;align-items:start;margin-top:14px}
+.vs-ori-mapa{position:relative;display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:0 110px;align-items:start}
+.vs-ori-lado{display:grid;gap:16px;min-width:0}.vs-ori .vs-org-grupo{gap:7px}.vs .vs-ori .vs-org-grupo>button{padding:7px 12px}
+.vs-ori .vs-org-linhas path:not(.perto){opacity:.28}
+.vs-ori-ficha{position:sticky;top:76px;margin-top:0}.vs-ori-aqui{display:none}
+.vs-ori h4{margin:14px 0 2px;font-size:13px}.vs-ori dl{margin:0}.vs-ori dl>div{padding:7px 0;border-top:1px solid var(--line)}.vs-ori dt{font-weight:600}.vs-ori dd{margin:0}.vs-ori dd small{display:block;color:var(--muted);font-size:12.5px;line-height:1.4}
+.vs .vs-ori .link-btn{padding:0;font-size:inherit;min-height:0;text-align:left}
+.vs-org .vs-ori-caminho{display:grid;margin:8px 0 12px}.vs-ori-caminho li{position:relative;padding:7px 12px;border:1px solid var(--line-strong);border-radius:8px;background:var(--surface);font-weight:600;font-size:13px}
+.vs-ori-caminho li+li{margin-top:20px}.vs-ori-caminho li+li::before{content:"";position:absolute;left:50%;top:-20px;width:2px;height:13px;margin-left:-1px;background:var(--line-strong)}.vs-ori-caminho li+li::after{content:"";position:absolute;left:50%;top:-8px;margin-left:-5px;border:5px solid transparent;border-top:6px solid var(--text-3);border-bottom:0}
+.vs-ori-liga{display:flex;gap:8px;align-items:flex-start;max-width:300px;font-size:13px}
+.vs-origem{inset:auto;margin:0;width:auto;max-width:min(360px,calc(100vw - 16px))}
+.vs-origem .nome{display:flex;flex-wrap:wrap;gap:0 8px;align-items:baseline;font-weight:650;font-size:14px}.vs-origem small{color:var(--muted);font-weight:400;font-size:12px}
+@media (max-width:1000px){.vs-ori,.vs-ori-mapa{grid-template-columns:minmax(0,1fr);gap:20px}.vs-ori-ficha{display:none}.vs-ori-aqui{display:block;padding:12px 16px;border-radius:12px;background:var(--surface-2)}.vs-ori-aqui h3{margin:0 0 4px}}
 @media (max-width:1000px){.vs-org-linhas{display:none}.vs-org-mapa{grid-template-columns:minmax(0,1fr);gap:20px}.vs-org-grupo{gap:8px}.vs .vs-org-grupo>button[data-peca=app]{padding-block:9px}.vs-org-ficha{margin-top:0}}
 @media (max-width:1150px){.vs-org-passo{width:min(340px,100%)}.vs-org-desvio{position:relative;left:auto;top:auto;transform:none;width:100%;margin-top:8px}.vs-org-desvio::before{display:none}.vs-org-desvio i{position:static;transform:none;padding:0;background:none}.vs-org-desvio i::after{content:": "}}
 @media (max-width:800px){.vs-org-equipes{display:block;margin-left:18px!important;padding-top:0!important}.vs-org-equipes::before{display:none}

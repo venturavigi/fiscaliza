@@ -1,11 +1,14 @@
-/* Manutenção > Organização: três desenhos, um por vez, em #/manutencao/organizacao/<desenho>.
-   equipe = organograma · acessos = fluxograma de quem acessa o quê · mapa = as peças do app. O conteúdo fica em organizacao-regras.js. */
+/* Manutenção > Organização: quatro desenhos, um por vez, em #/manutencao/organizacao/<desenho>.
+   equipe = organograma · acessos = fluxograma de quem acessa o quê · mapa = as peças do app · origens = de onde vêm os dados (origens-regras.js). O conteúdo fica em organizacao-regras.js. */
 import { html, useState, useEffect, useRef, S, q, NIVEIS, veTudo } from './base.js?v=9';
 import { ajustes } from './ajustes.js?v=4';
+import { abasAjustadas } from './ajustes-regras.js?v=3';
+import { CHEGADAS, ORIGENS, REGRAS, origem, origensDaAba, quadrosDaOrigem } from './origens-regras.js?v=1';
+import { origensLigadas, ligarOrigens } from './origens.js?v=1';
 import { IconeEquipe } from './icones-equipe.js?v=1';
 import { organograma, NIVEIS_ORG, ALCANCES, acessosDo, quadroDeAcessos, paradaDe, GRUPOS, PECAS, LIGACOES, vizinhas, TAREFAS, minutos } from './organizacao-regras.js?v=4';
 
-const DESENHOS = [['equipe', 'Organograma'], ['acessos', 'Quem acessa o quê'], ['mapa', 'Como o app funciona']];
+const DESENHOS = [['equipe', 'Organograma'], ['acessos', 'Quem acessa o quê'], ['mapa', 'Como o app funciona'], ['origens', 'De onde vêm os dados']];
 const nomeDe = (p) => p.nome || p.usuario || p.email;
 const quantas = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
 
@@ -124,6 +127,42 @@ function Mapa() {
   </div>`;
 }
 
+/* ---------------------------------------------------------------- de onde vêm os dados */
+const FORA_DAS_ABAS = [{ id: 'usuarios', nome: 'Configurações' }, { id: 'manutencao', nome: 'Manutenção' }, { id: 'perfil', nome: 'Meu perfil' }];
+function Origens() {
+  const [sel, setSel] = useState('o:dom'), [t, setT] = useState(null), [ligado, setLigado] = useState(origensLigadas()), caixa = useRef(null);
+  const abas = [...abasAjustadas(ajustes()), ...FORA_DAS_ABAS], [tipo, id] = [sel[0], sel.slice(2)];
+  const fios = abas.flatMap((a) => origensDaAba(a.id).map((o) => ({ o, a: a.id })));
+  const perto = (x) => (tipo === 'o' ? x.o : x.a) === id, ligados = new Set(fios.filter(perto).flatMap((x) => ['o:' + x.o, 'a:' + x.a]));
+  useEffect(() => {
+    const el = caixa.current, medir = () => {
+      const base = el.getBoundingClientRect(), meio = {};
+      for (const b of el.querySelectorAll('[data-fio]')) { const r = b.getBoundingClientRect(); meio[b.dataset.fio] = { e: r.left - base.left, d: r.right - base.left, y: r.top - base.top + r.height / 2 }; }
+      setT(matchMedia('(max-width:1000px)').matches ? null : { w: base.width, h: base.height, meio });
+    }; medir();
+    const o = new ResizeObserver(medir); o.observe(el); return () => o.disconnect();
+  }, []);
+  const botao = (chave, nome, curto) => html`<button type="button" key=${chave} data-fio=${chave} aria-pressed=${sel === chave} class=${sel === chave ? 'sel' : ligados.has(chave) ? 'perto' : ''} onClick=${() => setSel(chave)}><b>${nome}</b>${curto ? html`<small>${curto}</small>` : ''}</button>${sel === chave ? html`<div class="vs-ori-aqui">${ficha()}</div>` : ''}`;
+  const link = (chave, nome) => html`<button type="button" class="link-btn" onClick=${() => setSel(chave)}>${nome}</button>`;
+  const ficha = () => {
+    if (tipo === 'a') return html`<h3>${abas.find((a) => a.id === id).nome}</h3><dl>${REGRAS[id].map((r) => html`<div key=${r.n}><dt>${r.n}</dt><dd>${r.o.map((o, i) => html`${i ? ' e ' : ''}${link('o:' + o, origem(o).nome)}`)}<small>${r.d}</small></dd></div>`)}</dl>`;
+    const o = origem(id);
+    return html`<h3>${o.nome}</h3><p>${CHEGADAS[o.chega]}.</p><ol class="vs-ori-caminho">${o.caminho.map((c) => html`<li>${c}</li>`)}</ol><p><b>Quando muda:</b> ${o.quando}</p>
+      <h4>Onde aparece</h4><dl>${abas.filter((a) => origensDaAba(a.id).includes(id)).map((a) => html`<div key=${a.id}><dt>${link('a:' + a.id, a.nome)}</dt><dd>${quadrosDaOrigem(id, a.id).join(', ')}</dd></div>`)}</dl>`;
+  };
+  const fio = (x) => { const a = t.meio['o:' + x.o], b = t.meio['a:' + x.a], m = (a.d + b.e) / 2; return html`<path key=${x.o + x.a} class=${perto(x) ? 'perto' : ''} d=${`M${a.d} ${a.y}C${m} ${a.y} ${m} ${b.y} ${b.e} ${b.y}`} />`; };
+  return html`<section class="panel"><div class="vs-cab"><div><h2>De onde vêm os dados</h2><p class="note">Clique numa origem para ver por onde ela passa e onde aparece, ou numa aba para ver de onde vem cada quadro.</p></div>
+      <label class="vs-ori-liga"><input type="checkbox" checked=${ligado} onChange=${(e) => { ligarOrigens(e.target.checked); setLigado(e.target.checked); }} /> <span>Mostrar a origem ao parar o mouse em um dado, em todas as abas</span></label></div>
+    <div class="vs-ori">
+      <div class="vs-ori-mapa" ref=${caixa}>
+        ${t ? html`<svg class="vs-org-linhas" width=${t.w} height=${t.h} aria-hidden="true">${[...fios].sort((x, y) => perto(x) - perto(y)).map(fio)}</svg>` : ''}
+        <div class="vs-ori-lado">${Object.entries(CHEGADAS).map(([k, nome]) => html`<section class="vs-org-grupo" key=${k}><h3>${nome}</h3>${ORIGENS.filter((o) => o.chega === k).map((o) => botao('o:' + o.id, o.nome, o.curto))}</section>`)}</div>
+        <div class="vs-ori-lado"><section class="vs-org-grupo"><h3>Abas do app</h3>${abas.map((a) => botao('a:' + a.id, a.nome))}</section></div>
+      </div>
+      <div class="vs-org-ficha vs-ori-ficha" aria-live="polite">${ficha()}</div>
+    </div></section>`;
+}
+
 export function Organizacao() {
   const ler = () => location.hash.split('?')[0].split('/').slice(3);
   const [r, set] = useState(ler());
@@ -131,6 +170,6 @@ export function Organizacao() {
   const desenho = DESENHOS.some(([k]) => k === r[0]) ? r[0] : 'equipe';
   return html`<div class="vs-org">
     <nav class="vs-org-abas" aria-label="Desenhos da Organização">${DESENHOS.map(([k, t]) => html`<a key=${k} href=${'#/manutencao/organizacao/' + k} class=${k === desenho ? 'ativo' : ''} aria-current=${k === desenho ? 'page' : null}>${t}</a>`)}</nav>
-    ${desenho === 'equipe' ? html`<${Organograma} />` : desenho === 'acessos' ? html`<${Acessos} quem=${r[1]} />` : html`<${Mapa} />`}
+    ${desenho === 'equipe' ? html`<${Organograma} />` : desenho === 'acessos' ? html`<${Acessos} quem=${r[1]} />` : desenho === 'origens' ? html`<${Origens} />` : html`<${Mapa} />`}
   </div>`;
 }
