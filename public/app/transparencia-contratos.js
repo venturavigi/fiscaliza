@@ -1,10 +1,9 @@
 /* Aba Transparência: "Contratos". Do Diário Oficial dos Municípios, que a coleta do app já traz todo dia, e do PNCP. Nada é digitado nem enviado. */
-import { html, useState, useEffect, S, q, dataBR, hojeISO, msgErro, toast, comProgresso, Janela } from './base.js?v=9';
+import { html, useState, useEffect, S, q, dataBR, hojeISO, msgErro, toast, comProgresso } from './base.js?v=9';
 import { reais, curto, mesCurto, nomeIgual } from './transparencia-regras.js?v=3';
 import { lerPublicacoes, porEmpresa, contar, pedidosContratos, pedidosLicitacoes, lerContrato, lerLicitacao, vencendo } from './contratos-regras.js?v=3';
-import { empresas, Ficha } from './empresas-dados.js?v=6';
 import { juntarContratos, contratosDaPlanilha, repetidas } from './diario-transp-regras.js?v=4';
-import { n, cnpjBR, Quadro, Cartoes, Barras, Colunas, linhaAbre, fonteLista, baixarExcel } from './transparencia-pecas.js?v=5';
+import { n, cnpjBR, Quadro, Cartoes, Barras, Colunas, linhaAbre, fonteLista, baixarExcel } from './transparencia-pecas.js?v=6';
 import { IconeBaixar } from './icone-baixar.js?v=1';
 
 let guardado = null;
@@ -50,18 +49,6 @@ export function ListaPublicacoes({ itens, limite: inicial = 25, onAbrir }) {
       ${x.empresa && !onAbrir ? (x.valor ? html`<b>${reais(x.valor)}</b>` : '') : x.empresa ? html`<button type="button" class="link-btn" onClick=${() => onAbrir({ nome: x.empresa, cnpj: x.cnpj, chave: x.cnpj || nomeIgual(x.empresa) })}>${x.empresa}</button> ${x.cnpj ? html`<small class="muted">${cnpjBR(x.cnpj)}</small>` : ''}${x.valor ? html` <b>${reais(x.valor)}</b>` : ''}` : ''}
       <p>${x.objeto || x.titulo}</p>${x.fim ? html`<small class="muted">Até ${dataBR(x.fim)}. </small>` : ''}${x.original ? html`<a href=${x.original} target="_blank" rel="noopener noreferrer">Abrir a publicação</a>` : ''}</li>`)}</ul>
     ${itens.length > limite ? html`<p class="vs-acoes"><button type="button" onClick=${() => setLimite(limite + 50)}>Mostrar mais (${n(itens.length - limite)})</button></p>` : ''}`;
-}
-
-/* Uma empresa: o que ela tem com a Prefeitura no Diário Oficial e nos pagamentos guardados, e a ficha da Receita, se for de Indaial. e: { nome, cnpj, chave }. */
-export function EmpresaContratada({ e, onFechar }) {
-  const [emp, setEmp] = useState(null), [ficha, setFicha] = useState(false), [pubs, setPubs] = useState([]), [d, setD] = useState(null), minha = (x) => (e.cnpj && x.cnpj ? x.cnpj === e.cnpj : nomeIgual(x.empresa) === nomeIgual(e.nome));
-  useEffect(() => { let vivo = true, nada = () => {};
-    contratosDoDiario().then((l) => vivo && setPubs(l.filter((x) => x.empresa && minha(x))), nada); q(S.sb.rpc('transp_credor', { p_chave: e.chave, p_nomes: [e.nome] })).then((x) => vivo && setD(x), nada);
-    empresas().then((b) => { const r = e.cnpj ? b.lista.find((y) => y.id === e.cnpj) : b.lista.filter((y) => nomeIgual(y.razao) === nomeIgual(e.nome)).sort((a, c) => c.ativa - a.ativa)[0]; if (vivo) setEmp({ r, b }); }, nada); return () => { vivo = false; }; }, [e.chave]);
-  if (ficha) return html`<${Ficha} r=${emp.r} codigos=${emp.b.base.codigos} risco=${emp.b.risco} onFechar=${() => setFicha(false)} />`;
-  return html`<${Janela} titulo=${e.nome} larga onFechar=${onFechar}><p class="note">${e.cnpj ? 'CNPJ ' + cnpjBR(e.cnpj) + '. ' : ''}${emp?.r ? html`<button type="button" class="link-btn" onClick=${() => setFicha(true)}>Abrir a ficha da empresa</button>` : emp?.b.lista.length ? 'Não está na lista das empresas de Indaial.' : ''}</p>
-    ${d && (d.n_abertos || d.n_pagos) ? html`<${Cartoes} itens=${[['A receber', reais(d.a_pagar), n(d.n_abertos) + ' conta(s)'], ['Já vencido', reais(d.atrasado), '', Number(d.atrasado) > 0 ? 'red' : ''], ['Já recebeu', reais(d.pago), n(d.n_pagos) + ' pagamento(s) guardado(s)']]} />` : ''}
-    <h4>No Diário Oficial</h4><${ListaPublicacoes} itens=${pubs} /><//>`;
 }
 
 /* O que só o PNCP tem: o valor e quando o contrato acaba, e as licitações que ainda recebem proposta. */

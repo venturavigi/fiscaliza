@@ -2,11 +2,11 @@
 import { html, useState, useEffect, toast, msgErro, hojeISO, comProgresso } from './base.js?v=9';
 import { reais, curto, mesCurto } from './transparencia-regras.js?v=3';
 import { ultimoBimestre, endereco, ateMes, resumir, mudou, mudouTexto, enderecoGestao, ultimoQuadrimestre, limites, mesAMes } from './siconfi-regras.js?v=2';
-import { Quadro, Cartoes, Barras, Legenda, Colunas, linhaAbre, fonteLista, baixarExcel } from './transparencia-pecas.js?v=5';
+import { Quadro, Cartoes, Barras, Legenda, Colunas, linhaAbre, fonteLista, baixarExcel } from './transparencia-pecas.js?v=6';
 import { porEmpresa } from './contratos-regras.js?v=3';
-import { contratosDoDiario, fontePublicacoes } from './transparencia-contratos.js?v=7';
-import { NovidadesSaude } from './transparencia-diario.js?v=6';
-import { RepassesDaSaude } from './transparencia-repasses.js?v=6';
+import { contratosDoDiario, fontePublicacoes } from './transparencia-contratos.js?v=8';
+import { NovidadesSaude } from './transparencia-diario.js?v=7';
+import { RepassesDaSaude } from './transparencia-repasses.js?v=7';
 import { GUIA } from './consultas-regras.js?v=6';
 import { IconeBaixar } from './icone-baixar.js?v=1';
 
@@ -34,7 +34,7 @@ export async function contasDoMunicipio(hoje) {
   return { anos, mesmoPeriodo };
 }
 /* Limites da lei, dívida e os últimos 12 meses. Se um dos relatórios ainda não foi entregue, usa o anterior. */
-async function extrasDoMunicipio(hoje) {
+export async function extrasDoMunicipio(hoje) {
   let { ano, bimestre } = ultimoBimestre(hoje), meses = null, a14 = [], g1 = [], g2 = [], q = ultimoQuadrimestre(hoje);
   for (let i = 0; i < 4 && !meses; i++) { const [a, b] = [ano, bimestre], x = await pedir(`x-${a}-${b}`, 1, [endereco(a, b, '03'), endereco(a, b, '14')], (a3, l) => ({ meses: mesAMes(a3, a, b), l: l.filter((y) => /AcoesEServicosPublicosDeSaude|ManutencaoEDesenvolvimentoDoEnsino/.test(y.cod_conta)).map(({ cod_conta, coluna, valor }) => ({ cod_conta, coluna, valor })) })); meses = x.meses; a14 = x.l; if (!meses && --bimestre < 1) { ano--; bimestre = 6; } }
   for (let i = 0; i < 3 && !g1.length; i++) { const { ano: a, quadrimestre: b } = q; ({ g1, g2 } = await pedir(`g-${a}-${b}`, 1, [enderecoGestao(a, b, '01'), enderecoGestao(a, b, '02')], (x, y) => { const m = (l, r) => l.filter((z) => r.test(z.cod_conta)).map(({ cod_conta, coluna, valor }) => ({ cod_conta, coluna, valor })); return { g1: m(x, /^(DespesaComPessoalTotal|PercentualLimiteMaximo)$/), g2: m(y, /^(PercentualDaDCLSobreARCL|DividaConsolidadaLiquida)$/) }; })); if (!g1.length) q = b > 1 ? { ano: a, quadrimestre: b - 1 } : { ano: a - 1, quadrimestre: 3 }; }

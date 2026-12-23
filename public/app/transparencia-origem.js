@@ -4,9 +4,9 @@ import { html, useState, useEffect, S, q, dataBR, quandoBR, msgErro, toast, Jane
 import { reais, nomeIgual, TIPOS } from './transparencia-regras.js?v=3';
 import { consulta, PORTAL } from './consultas-regras.js?v=6';
 import { colunaDe } from './anos-regras.js?v=1';
-import { regraDe, origem, CHEGADAS } from './origens-regras.js?v=4';
-import { tabelasDe } from './transparencia-anos.js?v=2';
-import { n, baixarExcel } from './transparencia-pecas.js?v=5';
+import { regraDe, origem, CHEGADAS } from './origens-regras.js?v=5';
+import { tabelasDe } from './transparencia-anos.js?v=3';
+import { n, baixarExcel } from './transparencia-pecas.js?v=6';
 import { IconeBaixar } from './icone-baixar.js?v=1';
 
 const POR_VEZ = 25;
