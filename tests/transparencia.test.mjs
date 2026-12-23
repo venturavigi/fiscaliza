@@ -73,7 +73,13 @@ test('PDF do portal: filtro, colunas, linhas quebradas, somas conferidas', () =>
   assert.equal(r.tipo, 'ordem'); assert.ok(r.conferido); assert.deepEqual([r.entidades, r.anos, r.categoria, r.soma], [['MUNICIPIO TESTE'], [2026], 'I - Fornecimento de Bens', 1700]);
   assert.deepEqual(r.itens.map((i) => [i.empenho, i.credor, i.vinculo, i.pago, i.a_pagar, i.pago_em]), [['101/2025', 'LOJA EXEMPLO LTDA', 'Educação', 0, 1000, undefined], ['102/2025', 'BAR ME', 'Educação', 1000, 0, '2026-03-05'], ['101/2025', 'OBRA SA', 'Fundo de Petróleo', 300, 700, undefined]]);
   assert.throws(() => interpretar(tabelaDoPdf(pdf('1.700,01'))), /não bate/); assert.throws(() => interpretar(tabelaDoPdf(pdf('1.700,00', 4))), /4 linhas/);
-  assert.throws(() => interpretar(tabelaDoPdf(pdf().slice(0, 1))), /última página/); assert.throws(() => tabelaDoPdf([[{ x: 1, y: 700, w: 5, s: 'Oi' }]]), /impressora/);
+  assert.throws(() => interpretar(tabelaDoPdf(pdf().slice(0, 1))), /totais no fim/); assert.throws(() => tabelaDoPdf([[{ x: 1, y: 700, w: 5, s: 'Oi' }]]), /impressora/);
+  const emp = interpretar(lerCsv('Credor;Liquidado em;A Pagar\nTOTAL SAUDE INVENTADA LTDA;05/03/2026;10,00\nTotal geral;;10,00'.replace('Liquidado em', 'Data de Liquidação'))); assert.deepEqual([emp.itens.length, emp.ignoradas], [1, 1], 'empresa com nome começado por Total não é linha de soma');
+  // A última página só com as somas, sem repetir os títulos; o número do total em outra altura ou no rodapé; e o PDF cortado.
+  const t = (x, y, s, w = s.length * 4.4) => ({ x, y, s, w }), corta = (m) => { const [a, b] = pdf(), fim = b.filter((i) => i.y <= 510 && i.y > 400); return [a, b.filter((i) => i.y > 510 || i.y < 20), [...b.filter((i) => i.y > 760), ...m(fim)]]; };
+  for (const [nome, m] of [['no alto', (f) => f.map((i) => ({ ...i, y: i.y + 220 }))], ['número abaixo', (f) => f.map((i) => ({ ...i, y: /^\d+$/.test(i.s) ? 40 : i.y }))], ['no rodapé', (f) => f.map((i) => ({ ...i, y: i.y < 490 ? 15 : i.y }))]]) { const x = interpretar(tabelaDoPdf(corta(m))); assert.ok(x.conferido, nome); assert.deepEqual([x.itens.length, x.soma, x.itens[2].vinculo], [3, 1700, 'Fundo de Petróleo'], nome); }
+  const pag = (l, n) => l.map((p, i) => [...p, t(498, 812, 'Pág'), t(525, 812, String(i + 1)), t(537, 812, '/'), t(546, 812, String(n))]), semTotal = pdf().map((p) => p.filter((i) => i.y !== 480));
+  assert.ok(interpretar(tabelaDoPdf(pag(semTotal, 2))).conferido); assert.throws(() => interpretar(tabelaDoPdf(pag(semTotal, 3))), /diz que são 3/);
   assert.equal(nomeIgual('Açaí & Cia. Ltda - MATRIZ'), 'ACAI CIA'); assert.equal(nomeIgual('MAR S/A'), 'MAR');
 });
 test('valores, datas e semáforo', () => {
