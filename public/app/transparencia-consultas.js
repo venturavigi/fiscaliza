@@ -5,12 +5,13 @@ import { useOrdem } from './ordenar.js?v=1';
 import { reais, curto, nomeIgual } from './transparencia-regras.js?v=4';
 import { PORTAL, GUIA, consulta, lerConsulta, sugerirGrafico, agrupar, reconhecer, filtroDoArquivo } from './consultas-regras.js?v=7';
 import { conferirDocumentos, envioRepetido, repetidas } from './diario-transp-regras.js?v=5';
-import { doDiario } from './transparencia-diario.js?v=9';
-import { contasDoMunicipio } from './transparencia-contas.js?v=11';
-import { linhasDaTabela } from './transparencia-contratos.js?v=10';
+import { doDiario } from './transparencia-diario.js?v=10';
+import { contasDoMunicipio } from './transparencia-contas.js?v=12';
+import { linhasDaTabela } from './transparencia-contratos.js?v=11';
 import { n, administrador, marcaDe, Quadro, Cartoes, Barras, baixarExcel } from './transparencia-pecas.js?v=7';
 import { IconeBaixar } from './icone-baixar.js?v=1';
 import { gravarTabela, chaveTabela } from './transparencia-gravar.js?v=3';
+import { palavras, casaTexto } from './filtro-regras.js?v=1';
 
 const TODAS = 'TODAS AS ENTIDADES', ENTIDADES = ['MUNICIPIO DE INDAIAL', 'FUNDO MUNICIPAL DE SAUDE'];
 const mostrar = (v, tipo) => (v == null ? '-' : tipo === 'dinheiro' ? reais(v) : tipo === 'data' ? dataBR(v) : tipo === 'numero' ? n(v) : v);
@@ -79,11 +80,11 @@ export function Tabela({ t, onFechar }) {
   useEffect(() => { let vivo = true; linhasDaTabela(t.id).then((l) => { if (vivo) { setLinhas(l); setG(sugerirGrafico({ colunas: cols, linhas: l })); } }, (e) => vivo && setErro(msgErro(e))); return () => { vivo = false; }; }, [t.id]);
   const item = consulta(t.consulta), titulo = `${item?.nome || t.consulta}, ${t.ano}`;
   if (!linhas) return html`<${Janela} titulo=${titulo} larga onFechar=${onFechar}>${erro ? html`<p class="red">${erro}</p>` : html`<p class="vs-vazio">Carregando…</p>`}<//>`;
-  const termo = busca.trim().toLowerCase(), filtradas = linhas.filter((l) => !termo || l.some((v, i) => String(mostrar(v, cols[i].tipo)).toLowerCase().includes(termo))), valor = (l, k) => l[k], vistas = ordenar(filtradas, valor);
+  const termo = palavras(busca), filtradas = !termo.length ? linhas : linhas.filter((l) => casaTexto(l.map((v, i) => mostrar(v, cols[i].tipo)).join(' '), termo)), valor = (l, k) => l[k], vistas = ordenar(filtradas, valor);
   const dinheiros = cols.map((c, i) => [c, i]).filter(([c]) => c.tipo === 'dinheiro'), textos = cols.map((c, i) => [c, i]).filter(([c]) => c.tipo === 'texto');
   const excel = () => baixarExcel(`${t.consulta}-${t.ano}.xlsx`, [{ nome: 'Dados', colunas: cols.map((c) => ({ t: c.t, l: c.tipo === 'texto' ? 34 : 18 })), linhas: vistas.map((l) => l.map((v, i) => (v == null ? '' : mostrar(v, cols[i].tipo)))) }]).catch((e) => toast(msgErro(e)));
   return html`<${Janela} titulo=${titulo} larga onFechar=${onFechar}><p class="note">${t.entidade}. Enviado ${quandoBR(t.criado_em)}. ${item ? html`<a href=${item.link} target="_blank" rel="noopener noreferrer">Abrir no portal</a>` : ''}</p>
-    <${Cartoes} itens=${[['Linhas', n(vistas.length), termo ? `de ${n(linhas.length)}` : 'na tabela'], ...dinheiros.slice(0, 3).map(([c, i]) => [c.t, reais(vistas.reduce((s, l) => s + (l[i] || 0), 0)), 'soma'])]} />
+    <${Cartoes} itens=${[['Linhas', n(vistas.length), termo.length ? `de ${n(linhas.length)}` : 'na tabela'], ...dinheiros.slice(0, 3).map(([c, i]) => [c.t, reais(vistas.reduce((s, l) => s + (l[i] || 0), 0)), 'soma'])]} />
     ${g ? html`<${Quadro} largo titulo="Gráfico"><div class="vs-ruas-busca"><label class="vs-linha">Por <select value=${g.por} onChange=${(e) => setG({ ...g, por: Number(e.target.value) })}>${textos.map(([c, i]) => html`<option value=${i} selected=${i === g.por}>${c.t}</option>`)}</select></label>
       <label class="vs-linha">Mostrar <select value=${g.soma} onChange=${(e) => setG({ ...g, soma: Number(e.target.value) })}><option value="-1" selected=${g.soma < 0}>Quantidade</option>${dinheiros.map(([c, i]) => html`<option value=${i} selected=${i === g.soma}>${c.t}</option>`)}</select></label></div>
       <${Barras} itens=${agrupar(vistas, g.por, g.soma).map((x) => ({ nome: x.nome, v: x.v, rotulo: g.soma < 0 ? n(x.v) : curto(x.v), dica: `${g.soma < 0 ? '' : reais(x.v) + ', '}${n(x.n)} linha(s)`, ir: () => setBusca(x.nome) }))} /><//>` : ''}

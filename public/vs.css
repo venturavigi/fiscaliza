@@ -1275,7 +1275,13 @@ a.vs-btn.vs-btn-forte{background:var(--btn-accent);border-color:var(--btn-accent
 .vs-tr-achados > .vs-fato { margin-bottom: 12px; scroll-margin-top: 80px; }
 .vs-tr-achados .vs-tr-fonte { margin: 0; padding: 0; border: 0; }
 .vs-tr-limite { margin: 0; padding-left: 20px; display: grid; gap: 7px; max-width: 95ch; }
-.vs-tr-sembusca .vs-ruas-busca input[type=search] { display: none; }
+/* A busca de cada aba: a caixa do alto vale para as listas, que perdem a delas, e `data-fora` esconde o que não foi achado (transparencia-filtro.js). */
+.vs-tr-aba .vs-ruas-busca input[type=search] { display: none; }
+.vs-tr-aba dialog .vs-ruas-busca input[type=search] { display: revert; }
+.vs-tr-aba [data-fora] { display: none !important; }
+.vs-tr-naaba { margin-top: 12px; }
+.vs-tr-achou { margin: 0 0 12px; }
+.vs-tr-achou .link-btn { padding: 0; }
 .vs-tr-empresa h3 { margin: 10px 0 2px; font-size: 21px; }
 .vs-tr-empresa > .note { margin: 0 0 12px; }
 .vs-tr-corta { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }

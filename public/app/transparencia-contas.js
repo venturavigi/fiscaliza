@@ -5,9 +5,9 @@ import { reais, curto, mesCurto } from './transparencia-regras.js?v=4';
 import { ultimoBimestre, endereco, ateMes, resumir, mudou, mudouTexto, enderecoGestao, ultimoQuadrimestre, limites, mesAMes } from './siconfi-regras.js?v=2';
 import { Quadro, Cartoes, Barras, Legenda, Colunas, linhaAbre, fonteLista, baixarExcel } from './transparencia-pecas.js?v=7';
 import { porEmpresa } from './contratos-regras.js?v=4';
-import { contratosDoDiario, fontePublicacoes } from './transparencia-contratos.js?v=10';
-import { NovidadesSaude } from './transparencia-diario.js?v=9';
-import { RepassesDaSaude } from './transparencia-repasses.js?v=9';
+import { contratosDoDiario, fontePublicacoes } from './transparencia-contratos.js?v=11';
+import { NovidadesSaude } from './transparencia-diario.js?v=10';
+import { RepassesDaSaude } from './transparencia-repasses.js?v=10';
 import { GUIA } from './consultas-regras.js?v=7';
 import { IconeBaixar } from './icone-baixar.js?v=1';
 
