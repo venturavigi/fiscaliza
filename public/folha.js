@@ -806,6 +806,17 @@
   });
   // "Ano a ano": o gráfico só é desenhado com o quadro aberto (fechado, ele não tem tamanho).
   document.addEventListener('toggle', (e) => { if (e.target.matches?.('[data-fp-anos]') && e.target.open !== st.anos) { st.anos = e.target.open; if (st.anos) render(false); } }, true);
+  // Clicar no título de uma coluna ordena a tabela; de novo, inverte. Número começa pelo maior e texto, de A a Z; sem valor fica no fim. A mesma regra das outras abas (app/ordenar.js).
+  document.addEventListener('click', (e) => {
+    const th = e.target.closest?.('#folha .fp-tbl thead th'); if (!th) return;
+    const corpo = th.closest('table').tBodies[0], antes = [...corpo.rows], k = th.cellIndex, de = th.dataset.ordem;
+    const l = antes.map((tr) => { const t = tr.cells[k].textContent.trim(), num = t.replace(/[^\d,−-]/g, '').replace('−', '-').replace(',', '.'); return { tr, t, v: t === 'igual' ? 0 : /\d/.test(num) ? Number(num) : null, vazio: !t || t === 'não veio' }; });
+    const cheios = l.filter((x) => !x.vazio), numeros = k > 0 || cheios.every((x) => /^\d+$/.test(x.t));
+    const por = (inv) => [...cheios.slice().sort((a, b) => (numeros ? b.v - a.v : a.t.localeCompare(b.t, 'pt-BR', { numeric: true })) * (inv ? -1 : 1)), ...l.filter((x) => x.vazio)].map((x) => x.tr);
+    const normal = por(false), inverte = de ? de === 'normal' : normal.every((tr, i) => tr === antes[i]);
+    th.parentNode.querySelectorAll('th').forEach((x) => delete x.dataset.ordem); th.dataset.ordem = inverte ? 'inversa' : 'normal';
+    corpo.append(...(inverte ? por(true) : normal));
+  });
   document.addEventListener('click', async (e) => {
     const nav = e.target.closest?.('#folha [data-fp-parte],#folha [data-fp-ir],#folha [data-fp-vistos],#folha [data-fp-iguais]');
     if (nav) {

@@ -1,11 +1,12 @@
 /* Aba Transparência: "Repasses". O dinheiro que a União e o Estado mandam para Indaial, buscado sozinho nas fontes públicas do governo federal, sem usar o banco.
    Leitura e contas em repasses-regras.js. */
 import { html, useState, useEffect, toast, msgErro, dataBR, hojeISO, comProgresso } from './base.js?v=9';
+import { Ordem } from './ordenar.js?v=1';
 import { reais, curto, mesCurto } from './transparencia-regras.js?v=3';
 import { ultimoBimestre, endereco, mudou, mudouTexto } from './siconfi-regras.js?v=2';
 import { PRIMEIRO_ANO, enderecoMSC, resumirMSC, soma, doSUS, MENSAIS, mesesDosRepasses, tresMeses, QUEDA, FONTES_GASTO, VIGILANCIAS, TIPOS_EMENDA, ESTADOS, arrumarEmendas, aChegar, porAutor, autorIgual } from './repasses-regras.js?v=1';
 import { n, Quadro, Cartoes, Barras, Legenda, Colunas, linhaAbre, fonteLista, baixarExcel } from './transparencia-pecas.js?v=6';
-import { pedir, useSiconfi } from './transparencia-contas.js?v=9';
+import { pedir, useSiconfi } from './transparencia-contas.js?v=10';
 import { IconeBaixar } from './icone-baixar.js?v=1';
 
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
@@ -37,8 +38,8 @@ function MesAMes() {
     <div class="vs-ruas-busca"><label class="vs-linha">Repasse <select value=${qual} onChange=${(e) => setQual(e.target.value)}>${MENSAIS.map(([, nome, quem]) => html`<option value=${nome} selected=${nome === qual}>${nome === quem ? nome : `${nome} (${quem})`}</option>`)}</select></label></div>
     <${Legenda} itens=${[['Este período', cores[0]], ['Um ano antes', cores[1]]]} />
     <${Colunas} aria=${`${qual} por mês`} cores=${cores} itens=${meses.map((x) => { const v = m[x][qual] || 0, a = m[antes(x)]?.[qual] || 0; return { nome: mesCurto(x), v: [v, a], dica: `${mesCurto(x)}: ${reais(v)}\n${mesCurto(antes(x))}: ${reais(a)}` }; })} />
-    ${tres.length ? html`<div class="scroll"><table class="vs-tab"><thead><tr><th>Repasse</th><th>Quem manda</th><th class="num">${periodo}</th><th class="num">Um ano antes</th><th class="num">Mudou</th></tr></thead><tbody>
-      ${tres.map((x) => html`<tr><td>${x.nome}</td><td>${x.quem}</td><td class="num">${reais(x.v)}</td><td class="num">${reais(x.antes)}</td><td class=${'num' + (x.pc != null && x.pc <= QUEDA ? ' red' : '')}>${mudouTexto(x.pc) || '-'}</td></tr>`)}</tbody></table></div>` : ''}<//>`;
+    ${tres.length ? html`<div class="scroll"><${Ordem} itens=${tres} por=${[(x) => x.nome, (x) => x.quem, (x) => x.v, (x) => x.antes, (x) => x.pc]}>${(ord, clicar) => html`<table class="vs-tab"><thead onClick=${clicar}><tr><th>Repasse</th><th>Quem manda</th><th class="num">${periodo}</th><th class="num">Um ano antes</th><th class="num">Mudou</th></tr></thead><tbody>
+      ${ord.map((x) => html`<tr><td>${x.nome}</td><td>${x.quem}</td><td class="num">${reais(x.v)}</td><td class="num">${reais(x.antes)}</td><td class=${'num' + (x.pc != null && x.pc <= QUEDA ? ' red' : '')}>${mudouTexto(x.pc) || '-'}</td></tr>`)}</tbody></table>`}<//></div>` : ''}<//>`;
 }
 
 /* O que veio para a Vigilância em Saúde e de onde saiu o dinheiro gasto. */
@@ -81,8 +82,8 @@ function Emendas() {
       <select aria-label="Tipo" value=${f.tipo} onChange=${trocar('tipo')}><option value="">Todos os tipos</option>${Object.entries(TIPOS_EMENDA).map(([k, t]) => html`<option value=${k}>${t}</option>`)}</select>
       <select aria-label="Autor" value=${f.autor} onChange=${trocar('autor')}><option value="">Todos os autores</option>${[...new Map(l.filter((x) => x.autor).map((x) => [autorIgual(x.autor), x.autor]))].sort((a, b) => a[0].localeCompare(b[0])).map(([k, t]) => html`<option value=${k}>${t}</option>`)}</select>
       <button type="button" disabled=${!lista.length} onClick=${excel}><${IconeBaixar} />Excel</button><small class="muted">${n(lista.length)} na lista</small></div>
-    ${lista.length ? html`<div class="scroll" style="max-height:none"><table class="vs-tab vs-tr-emendas"><thead><tr><th>Ano</th><th>Autor</th><th>Para quê</th><th>Quem recebe</th><th class="num">Valor</th><th class="num">Recebido</th><th>Situação</th></tr></thead><tbody>
-      ${lista.slice(0, limite).map((x) => html`<tr key=${x.id} ...${linhaAbre({ titulo: x.para || TIPOS_EMENDA[x.tipo], valor: reais(x.v), ...tg([x]) })}><td>${x.ano}</td><td>${x.autor || TIPOS_EMENDA[x.tipo]}</td><td title=${x.orgao || null}>${x.para || '-'}</td><td>${x.quem}</td><td class="num">${reais(x.v)}</td><td class="num">${valor(x)}</td><td><span class=${'vs-risco ' + (CORES[x.estado] || '')}>${ESTADOS[x.estado]}</span>${x.quando ? html`<small class="muted"> ${dataBR(x.quando)}</small>` : ''}</td></tr>`)}</tbody></table></div>
+    ${lista.length ? html`<div class="scroll" style="max-height:none"><${Ordem} itens=${lista} por=${[(x) => x.ano, (x) => x.autor || TIPOS_EMENDA[x.tipo], (x) => x.para, (x) => x.quem, (x) => Number(x.v), (x) => (x.recebido == null ? null : Number(x.recebido)), (x) => ESTADOS[x.estado]]}>${(ord, clicar) => html`<table class="vs-tab vs-tr-emendas"><thead onClick=${clicar}><tr><th>Ano</th><th>Autor</th><th>Para quê</th><th>Quem recebe</th><th class="num">Valor</th><th class="num">Recebido</th><th>Situação</th></tr></thead><tbody>
+      ${ord.slice(0, limite).map((x) => html`<tr key=${x.id} ...${linhaAbre({ titulo: x.para || TIPOS_EMENDA[x.tipo], valor: reais(x.v), ...tg([x]) })}><td>${x.ano}</td><td>${x.autor || TIPOS_EMENDA[x.tipo]}</td><td title=${x.orgao || null}>${x.para || '-'}</td><td>${x.quem}</td><td class="num">${reais(x.v)}</td><td class="num">${valor(x)}</td><td><span class=${'vs-risco ' + (CORES[x.estado] || '')}>${ESTADOS[x.estado]}</span>${x.quando ? html`<small class="muted"> ${dataBR(x.quando)}</small>` : ''}</td></tr>`)}</tbody></table>`}<//></div>
       ${lista.length > limite ? html`<p class="vs-acoes"><button type="button" onClick=${() => setLimite(limite + 50)}>Mostrar mais (${n(lista.length - limite)})</button></p>` : ''}` : html`<p class="vs-vazio">Nada com estes filtros.</p>`}
     <p class="note">"Previsto": programa em que o TransfereGov não diz quanto já foi pago. Conferir na fonte: <a href="https://www.gov.br/transferegov/pt-br" target="_blank" rel="noopener noreferrer">TransfereGov</a> e, para a Saúde, <a href="https://consultafns.saude.gov.br/" target="_blank" rel="noopener noreferrer">Fundo Nacional de Saúde</a>.</p><//>`;
 }

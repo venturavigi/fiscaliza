@@ -2,32 +2,33 @@
    salva no Portal da Transparência e envia aqui: o portal pede uma verificação contra robôs a cada consulta, então o app não busca sozinho.
    As contas e a leitura do arquivo ficam em transparencia-regras.js; as somas vêm prontas do banco (supabase/transparencia.sql). */
 import { html, useState, useEffect, useRef, S, q, toast, msgErro, dataBR, difDias, hojeISO, comProgresso } from './base.js?v=9';
+import { Ordem, useOrdem } from './ordenar.js?v=1';
 import { TIPOS, FAIXAS, semaforo, reais, mesesDoAno, vencimentos, mesCurto } from './transparencia-regras.js?v=3';
 import { n, administrador, cnpjBR, linhaAbre, abrirOrigem, Quadro, Cartoes, Barras, Legenda, Colunas, Sinal, baixarExcel } from './transparencia-pecas.js?v=6';
-import { Contas, Saude } from './transparencia-contas.js?v=9';
-import { Repasses } from './transparencia-repasses.js?v=7';
-import { Contratos } from './transparencia-contratos.js?v=8';
-import { ServidoresDoPortal } from './transparencia-consultas.js?v=11';
-import { Arquivos } from './transparencia-buscar.js?v=3';
-import { Orcamento, Pessoal, Licitacoes, Precos, SaudeNumero } from './transparencia-diario.js?v=7';
+import { Contas, Saude } from './transparencia-contas.js?v=10';
+import { Repasses } from './transparencia-repasses.js?v=8';
+import { Contratos } from './transparencia-contratos.js?v=9';
+import { ServidoresDoPortal } from './transparencia-consultas.js?v=12';
+import { Arquivos } from './transparencia-buscar.js?v=4';
+import { Orcamento, Pessoal, Licitacoes, Precos, SaudeNumero } from './transparencia-diario.js?v=8';
 import { foraDosTotais } from './diario-transp-regras.js?v=4';
 import { IconeBaixar } from './icone-baixar.js?v=1';
-import { veioDoPortal } from './transparencia-favorito.js?v=6';
-import { useBusca, CompararAnos, RecebidoPorEmpresa, PrecosQueMudaram } from './transparencia-anos.js?v=3';
-import { Parcerias, DocumentosPublicos } from './transparencia-listas.js?v=4';
-import { Impostos, Receitas, Programas, Restos, Compras, EmendasDoPortal, Obras } from './transparencia-novas.js?v=2';
-import { Resumo, Conferencia, Caminho } from './transparencia-conferencia.js?v=2';
-import { dadosTratados, VisaoGeral, Entradas, Saidas, Dividas, Empresas, EmpresaPagina } from './transparencia-visao.js?v=1';
+import { veioDoPortal } from './transparencia-favorito.js?v=7';
+import { useBusca, CompararAnos, RecebidoPorEmpresa, PrecosQueMudaram } from './transparencia-anos.js?v=4';
+import { Parcerias, DocumentosPublicos } from './transparencia-listas.js?v=5';
+import { Impostos, Receitas, Programas, Restos, Compras, EmendasDoPortal, Obras } from './transparencia-novas.js?v=3';
+import { Resumo, Conferencia, Caminho } from './transparencia-conferencia.js?v=3';
+import { dadosTratados, VisaoGeral, Entradas, Saidas, Dividas, Empresas, EmpresaPagina } from './transparencia-visao.js?v=2';
 import { resumir, orgaoBonito } from './visao-regras.js?v=1';
-import { Origem } from './transparencia-origem.js?v=2';
+import { Origem } from './transparencia-origem.js?v=3';
 
 /* ---------- A receber ---------- */
 const ORDENS = [['valor', 'Maior valor'], ['atrasado', 'Maior valor vencido'], ['atraso', 'Mais tempo de atraso'], ['notas', 'Mais contas'], ['nome', 'Nome, de A a Z']];
 function Credores({ entidade, onAbrir }) {
-  const [busca, setBusca] = useState(''), [sit, setSit] = useState(''), [ordem, setOrdem] = useState('valor'), [limite, setLimite] = useState(25), [st, setSt] = useState(null), [erro, setErro] = useState('');
+  const [busca, setBusca] = useState(''), [sit, setSit] = useState(''), [ordem, setOrdem] = useState('valor'), [limite, setLimite] = useState(25), [st, setSt] = useState(null), [erro, setErro] = useState(''), { ordem: coluna, ordenar, clicar } = useOrdem(), tudo = coluna.k != null;
   const pedir = (lim) => q(S.sb.rpc('transp_credores', { p_entidade: entidade || null, p_busca: busca, p_situacao: sit, p_ordem: ordem, p_limite: lim, p_pular: 0 }));
-  useEffect(() => { let vivo = true; const t = setTimeout(() => pedir(limite).then((l) => { if (vivo) { setSt(l); setErro(''); } }, (e) => vivo && setErro(msgErro(e))), busca ? 300 : 0); return () => { vivo = false; clearTimeout(t); }; }, [entidade, busca, sit, ordem, limite]);
-  const total = Number(st?.[0]?.total || 0), comCnpj = st?.some((r) => r.cnpj);
+  useEffect(() => { let vivo = true; const t = setTimeout(() => pedir(tudo ? 5000 : limite).then((l) => { if (vivo) { setSt(l); setErro(''); } }, (e) => vivo && setErro(msgErro(e))), busca ? 300 : 0); return () => { vivo = false; clearTimeout(t); }; }, [entidade, busca, sit, ordem, tudo || limite]);
+  const total = Number(st?.[0]?.total || 0), comCnpj = st?.some((r) => r.cnpj), valor = (r, k) => ({ sit: Number(r.atraso), nome: r.credor, cnpj: r.cnpj, vence: r.vence_em, notas: Number(r.notas), atrasado: Number(r.atrasado), valor: Number(r.a_pagar) })[k], vistos = ordenar(st || [], valor).slice(0, limite);
   const excel = async () => { try { const l = await comProgresso(pedir(5000), 'Montando o Excel…');
     await baixarExcel('credores-a-receber.xlsx', [{ nome: 'A receber', colunas: [{ t: 'Credor', l: 44 }, { t: 'CNPJ', l: 20 }, { t: 'A receber', l: 18 }, { t: 'Já vencido', l: 18 }, { t: 'Contas', l: 9 }, { t: 'Vencimento mais antigo', l: 22 }, { t: 'Situação', l: 16 }],
       linhas: l.map((r) => [r.credor, cnpjBR(r.cnpj), reais(r.a_pagar), reais(r.atrasado), r.notas, dataBR(r.vence_em), semaforo(r)[1]]) }]); } catch (e) { toast(msgErro(e)); } };
@@ -38,10 +39,10 @@ function Credores({ entidade, onAbrir }) {
       <select aria-label="Ordem" value=${ordem} onChange=${trocar(setOrdem)}>${ORDENS.map(([k, t]) => html`<option value=${k}>${t}</option>`)}</select>
       <button type="button" disabled=${!total} onClick=${excel}><${IconeBaixar} />Excel</button><small class="muted">${n(total)} credor(es)</small></div>
     ${erro ? html`<p class="red">${erro}</p>` : !st ? html`<p class="vs-vazio">Carregando…</p>` : !st.length ? html`<p class="vs-vazio">Nenhum credor com essa busca.</p>` : html`
-      <div class="scroll" style="max-height:none"><table class="vs-tab vs-tr-tab"><thead><tr><th>Situação</th><th>Credor</th>${comCnpj ? html`<th>CNPJ</th>` : ''}<th>Vencimento mais antigo</th><th class="num">Contas</th><th class="num">Já vencido</th><th class="num">A receber</th></tr></thead>
-        <tbody>${st.map((r) => html`<tr key=${r.chave} tabindex="0" onClick=${() => onAbrir({ nome: r.credor, chave: r.chave, cnpj: r.cnpj })} onKeyDown=${(e) => { if (e.key === 'Enter') onAbrir({ nome: r.credor, chave: r.chave, cnpj: r.cnpj }); }}>
+      <div class="scroll" style="max-height:none"><table class="vs-tab vs-tr-tab"><thead onClick=${clicar(vistos, valor, ['sit', 'nome', ...(comCnpj ? ['cnpj'] : []), 'vence', 'notas', 'atrasado', 'valor'])}><tr><th>Situação</th><th>Credor</th>${comCnpj ? html`<th>CNPJ</th>` : ''}<th>Vencimento mais antigo</th><th class="num">Contas</th><th class="num">Já vencido</th><th class="num">A receber</th></tr></thead>
+        <tbody>${vistos.map((r) => html`<tr key=${r.chave} tabindex="0" onClick=${() => onAbrir({ nome: r.credor, chave: r.chave, cnpj: r.cnpj })} onKeyDown=${(e) => { if (e.key === 'Enter') onAbrir({ nome: r.credor, chave: r.chave, cnpj: r.cnpj }); }}>
           <td><${Sinal} r=${r} /></td><td><b>${r.credor}</b></td>${comCnpj ? html`<td class="cnpj">${cnpjBR(r.cnpj) || '-'}</td>` : ''}<td class="venc">${dataBR(r.vence_em) || '-'}</td><td class="num contas">${n(r.notas)}</td><td class=${'num vencido' + (Number(r.atrasado) > 0 ? ' red' : '')}>${reais(r.atrasado)}</td><td class="num"><b>${reais(r.a_pagar)}</b></td></tr>`)}</tbody></table></div>
-      ${total > st.length ? html`<p class="vs-acoes"><button type="button" onClick=${() => setLimite(limite + 50)}>Mostrar mais (${n(total - st.length)})</button></p>` : ''}`}
+      ${total > vistos.length ? html`<p class="vs-acoes"><button type="button" onClick=${() => setLimite(limite + 50)}>Mostrar mais (${n(total - vistos.length)})</button></p>` : ''}`}
   <//>`;
 }
 
@@ -78,8 +79,8 @@ function Pagos({ p, ano, entidade, onAno, onAbrir }) {
       <div>${comPrazo.length ? html`<${Quadro} num=${704} titulo="Quantos dias a Prefeitura leva para pagar" nota="Média de dias entre a liquidação e o pagamento, pelo mês do pagamento."><${Colunas} aria="Prazo médio por mês" cores=${['var(--s3)']} rotulo=${(x) => n(Math.round(x))} itens=${meses.map((m) => ({ nome: m.nome, v: [Number(m.prazo || 0)], dica: m.prazo == null ? 'sem dados' : n(m.prazo) + ' dias', ver: abre({ mes: m.mes }) }))} /><//>` : ''}
         ${p.pago_entidades.length < 2 ? '' : html`<${Quadro} num=${705} largo=${comPrazo.length > 0} titulo="Por entidade"><${Barras} itens=${p.pago_entidades.map((x) => ({ nome: x.nome, v: Number(x.v), dica: n(x.n) + ' pagamentos', ver: abre({ entidade: x.nome }) }))} /><//>`}</div>
     </div>
-    <${Quadro} num=${706} largo titulo="Mês a mês"><div class="scroll"><table class="vs-tab"><thead><tr><th>Mês</th><th class="num">Pago</th>${temAntes ? html`<th class="num">Em ${ano - 1}</th>` : ''}<th class="num">Pagamentos</th><th class="num">Credores</th><th class="num">Prazo médio</th></tr></thead><tbody>
-      ${meses.map((m) => html`<tr ...${linhaAbre({ titulo: `Pago em ${mesCurto(m.mes)}`, valor: reais(m.v), ...abre({ mes: m.mes }) })}><td>${mesCurto(m.mes)}</td><td class="num">${reais(m.v)}</td>${temAntes ? html`<td class="num">${reais(m.antes)}</td>` : ''}<td class="num">${n(m.n)}</td><td class="num">${n(m.credores)}</td><td class="num">${m.prazo == null ? '-' : n(m.prazo) + ' dias'}</td></tr>`)}</tbody></table></div><//>`;
+    <${Quadro} num=${706} largo titulo="Mês a mês"><div class="scroll"><${Ordem} itens=${meses} por=${[(m) => m.mes, (m) => Number(m.v), ...(temAntes ? [(m) => Number(m.antes)] : []), (m) => Number(m.n), (m) => Number(m.credores), (m) => (m.prazo == null ? null : Number(m.prazo))]}>${(ord, clicar) => html`<table class="vs-tab"><thead onClick=${clicar}><tr><th>Mês</th><th class="num">Pago</th>${temAntes ? html`<th class="num">Em ${ano - 1}</th>` : ''}<th class="num">Pagamentos</th><th class="num">Credores</th><th class="num">Prazo médio</th></tr></thead><tbody>
+      ${ord.map((m) => html`<tr ...${linhaAbre({ titulo: `Pago em ${mesCurto(m.mes)}`, valor: reais(m.v), ...abre({ mes: m.mes }) })}><td>${mesCurto(m.mes)}</td><td class="num">${reais(m.v)}</td>${temAntes ? html`<td class="num">${reais(m.antes)}</td>` : ''}<td class="num">${n(m.n)}</td><td class="num">${n(m.credores)}</td><td class="num">${m.prazo == null ? '-' : n(m.prazo) + ' dias'}</td></tr>`)}</tbody></table>`}<//></div><//>`;
 }
 
 /* ---------- a aba ---------- */

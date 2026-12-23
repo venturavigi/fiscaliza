@@ -7,12 +7,12 @@ import { lerLinhas, mesmoNome, chaveNome } from './conferencia-regras.js?v=1';
 import { juntarTudo, resumir, maisRapidas, esperando, orgaoBonito, MINIMO } from './visao-regras.js?v=1';
 import { licitacoes } from './diario-transp-regras.js?v=4';
 import { n, cnpjBR, Quadro, Cartoes, Barras, Colunas, Legenda, fonteLista } from './transparencia-pecas.js?v=6';
-import { tabelasDe, useBusca } from './transparencia-anos.js?v=3';
-import { comLinhas } from './transparencia-listas.js?v=4';
-import { contratosDoDiario, ListaPublicacoes } from './transparencia-contratos.js?v=8';
-import { doDiario } from './transparencia-diario.js?v=7';
-import { useSiconfi, extrasDoMunicipio } from './transparencia-contas.js?v=9';
-import { Lista } from './transparencia-novas.js?v=2';
+import { tabelasDe, useBusca } from './transparencia-anos.js?v=4';
+import { comLinhas } from './transparencia-listas.js?v=5';
+import { contratosDoDiario, ListaPublicacoes } from './transparencia-contratos.js?v=9';
+import { doDiario } from './transparencia-diario.js?v=8';
+import { useSiconfi, extrasDoMunicipio } from './transparencia-contas.js?v=10';
+import { Lista } from './transparencia-novas.js?v=3';
 import { empresas, Ficha } from './empresas-dados.js?v=6';
 
 /* ---------- os dados, buscados uma vez para as cinco telas ---------- */

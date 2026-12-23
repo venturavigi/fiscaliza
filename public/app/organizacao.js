@@ -1,6 +1,7 @@
 /* Manutenção > Organização: quatro desenhos, um por vez, em #/manutencao/organizacao/<desenho>.
    equipe = organograma · acessos = fluxograma de quem acessa o quê · mapa = as peças do app · origens = de onde vêm os dados (origens-regras.js). O conteúdo fica em organizacao-regras.js. */
 import { html, useState, useEffect, useRef, S, q, NIVEIS, veTudo } from './base.js?v=9';
+import { Ordem } from './ordenar.js?v=1';
 import { ajustes } from './ajustes.js?v=5';
 import { abasAjustadas } from './ajustes-regras.js?v=4';
 import { CHEGADAS, ORIGENS, REGRAS, origem, origensDaAba, quadrosDaOrigem } from './origens-regras.js?v=5';
@@ -64,9 +65,9 @@ function Acessos({ quem }) {
     </section>
     <section class="panel"><h2>Todos os níveis lado a lado</h2>
       <p class="note">Segue o que está em <a href="#/manutencao/ajustes">Ajustes do app</a>. Esconder uma aba tira do menu, mas não muda quem pode ver os dados no banco.</p>
-      <div class="scroll vs-org-rolar"><table class="vs-tab vs-org-quadro"><thead><tr><th>Aba</th>${[...NIVEIS_ORG].reverse().map((n) => html`<th>${n.nome}</th>`)}</tr></thead><tbody>
-        ${quadroDeAcessos(ajustes()).map((l) => html`<tr key=${l.id}><th scope="row">${l.nome}</th>${l.niveis.map((c) => html`<td key=${c.nivel}><span class=${'vs-org-selo a-' + c.alcance} title=${c.texto || null}>${ALCANCES[c.alcance]}</span></td>`)}</tr>`)}
-      </tbody></table></div></section>
+      <div class="scroll vs-org-rolar"><${Ordem} itens=${quadroDeAcessos(ajustes())} por=${[(l) => l.nome, ...NIVEIS_ORG.map((_, i) => (l) => ALCANCES[l.niveis[i].alcance])]}>${(ord, clicar) => html`<table class="vs-tab vs-org-quadro"><thead onClick=${clicar}><tr><th>Aba</th>${[...NIVEIS_ORG].reverse().map((n) => html`<th>${n.nome}</th>`)}</tr></thead><tbody>
+        ${ord.map((l) => html`<tr key=${l.id}><th scope="row">${l.nome}</th>${l.niveis.map((c) => html`<td key=${c.nivel}><span class=${'vs-org-selo a-' + c.alcance} title=${c.texto || null}>${ALCANCES[c.alcance]}</span></td>`)}</tr>`)}
+      </tbody></table>`}<//></div></section>
   </div>`;
 }
 

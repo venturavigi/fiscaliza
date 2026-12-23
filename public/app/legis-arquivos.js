@@ -4,10 +4,11 @@
    A tabela é editável (área, tipo e título) e aceita apagar vários de uma vez. Clicar na linha abre a norma (ou o arquivo). As normas (leis, decretos, RDC…)
    viram também normas da Legislação, com a busca por artigo. A busca e o filtro por área ficam no alto da aba (legislacao.js). */
 import { html, abrirDoArmazenamento, useState, useEffect, useRef, S, q, tentar, confirmar, useDados, toast, msgErro, quandoBR, nomePessoa, souAutor, podeModerar, semAcento, Janela, Campo } from './base.js?v=9';
+import { Ordem } from './ordenar.js?v=1';
 import { lerArquivo, classificar, ehNorma, AREAS, TIPOS_DOC } from './ler-arquivo.js?v=4';
 import { ajustes } from './ajustes.js?v=5';
 import { lerNorma, decodificar } from './legis-texto.js?v=3';
-import { gravarNorma } from './legislacao.js?v=25';
+import { gravarNorma } from './legislacao.js?v=26';
 import { IconeBaixar } from './icone-baixar.js?v=1';
 
 const LIMITE = 25 * 1024 * 1024;
@@ -272,14 +273,14 @@ export function ArquivosLegislacao({ busca = '', area = '', areas, onContar, esc
       </div></div>
     ${selecionados.length ? html`<div class="vs-linha" style="margin:0 0 12px"><button class="danger-btn" onClick=${() => apagarLista(selecionados)}>Apagar ${selecionados.length} selecionado(s)</button></div>` : ''}
     ${erro ? html`<p class="red">${/area|titulo|tipo_doc|norma_id|column/i.test(erro) ? 'Falta rodar o arquivo supabase/rh-arquivos-areas.sql no SQL Editor do Supabase.' : erro}</p>` : ''}
-    ${escondido ? '' : html`<div class="scroll" style="max-height:none"><table class=${'vs-tab vs-arq' + (selecionados.length ? ' com-marcados' : '')}>
-      <thead><tr><th class="sel">${apagaveis.length ? html`<input type="checkbox" aria-label="Selecionar todos" checked=${apagaveis.length > 0 && selecionados.length === apagaveis.length}
+    ${escondido ? '' : html`<div class="scroll" style="max-height:none"><${Ordem} itens=${lista} por=${[null, (a) => a.titulo || a.nome, (a) => a.area, (a) => a.tipo_doc, (a) => a.tamanho, (a) => nomePessoa(a.criado_por), null]}>${(ord, clicar) => html`<table class=${'vs-tab vs-arq' + (selecionados.length ? ' com-marcados' : '')}>
+      <thead onClick=${clicar}><tr><th class="sel">${apagaveis.length ? html`<input type="checkbox" aria-label="Selecionar todos" checked=${apagaveis.length > 0 && selecionados.length === apagaveis.length}
         onChange=${(e) => setMarcados(e.target.checked ? new Set(apagaveis.map((a) => a.id)) : new Set())} />` : ''}</th>
         <th>Arquivo e título</th><th>Área</th><th>Tipo</th><th>Tamanho</th><th>Enviado por</th><th></th></tr></thead>
       <tbody>
         ${!dados ? html`<tr><td colspan="7" class="vs-vazio">Carregando…</td></tr>` : !lista.length ? html`<tr><td colspan="7" class="vs-vazio">Nenhum arquivo${filtrando ? ' aqui' : ' ainda'}.</td></tr>` : ''}
-        ${lista.map((a) => html`<${Linha} key=${a.id} a=${a} areas=${areas} trecho=${noTexto?.trechos[a.id]} palavras=${busca} marcado=${marcados.has(a.id)} onMarcar=${(s) => marcar(a.id, s)}
+        ${ord.map((a) => html`<${Linha} key=${a.id} a=${a} areas=${areas} trecho=${noTexto?.trechos[a.id]} palavras=${busca} marcado=${marcados.has(a.id)} onMarcar=${(s) => marcar(a.id, s)}
           onAbrir=${() => abrir(a)} onBaixar=${() => baixar(a)} onApagar=${() => apagarLista([a])} />`)}
-      </tbody></table></div>`}
+      </tbody></table>`}<//></div>`}
   </div>`;
 }

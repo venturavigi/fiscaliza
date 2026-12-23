@@ -1,6 +1,7 @@
 /* Aba Ruas (só Administrador): ruas, endereços, bairros e rodovias de Indaial guardados no banco (fonte: OpenStreetMap).
    São usados nas sugestões dos campos de endereço. A busca no OpenStreetMap e nos CEPs (ViaCEP) roda neste navegador, só no botão daqui. */
 import { html, useState, S, q, useDados, carregarRuas, semAcento, toast, quandoBR } from './base.js?v=9';
+import { Ordem } from './ordenar.js?v=1';
 import { buscarIndaial, gravarIndaial } from './osm.js?v=1';
 import { buscarCeps } from './ceps.js?v=1';
 
@@ -75,29 +76,33 @@ export function Ruas() {
     const c = await buscarCeps(S.sb, setPasso, sinal);
     dispatchEvent(new Event('vs-mudou')); toast(textoCeps(c).trim());
   });
-  const t = semAcento(busca.trim());
+  const t = semAcento(busca.trim()), num = (v) => (v == null ? null : Number(v));
   const casa = (...c) => !t || semAcento(c.filter(Boolean).join(' ')).includes(t);
-  let linhas = [], cab = [], linha = null;
+  let linhas = [], cab = [], linha = null, por = [];
   if (dados) {
     if (aba === 'ruas') {
       linhas = dados.ruas.filter((r) => casa(r.logradouro, r.bairro, (r.bairros || []).join(' '), r.tipo, r.ref, cepsDa(r.logradouro).map((c) => c.cep + ' ' + c.cep.replace('-', '')).join(' ')));
       cab = ['Rua', 'Tipo', 'CEP', 'Bairro(s)', 'Extensão', 'Mapa'];
+      por = [(r) => r.logradouro, (r) => r.tipo, (r) => cepsDa(r.logradouro)[0]?.cep, (r) => (r.bairros?.length ? r.bairros.join(', ') : r.bairro), (r) => num(r.extensao_m), null];
       linha = (r) => html`<tr><td>${r.logradouro}${r.ref && r.ref !== r.logradouro ? html` <small class="muted">${r.ref}</small>` : ''}</td><td>${r.tipo || '—'}</td>
         <td>${cepsDa(r.logradouro).length ? cepsDa(r.logradouro).map((c) => html`<div>${c.cep}${c.complemento ? html` <small class="muted">${c.complemento}</small>` : ''}</div>`) : '—'}</td>
         <td>${(r.bairros?.length ? r.bairros : r.bairro ? [r.bairro] : []).join(', ') || '—'}</td><td class="num">${km(r.extensao_m)}</td><td><${Mapa} href=${r.osm_ids?.length ? 'https://www.openstreetmap.org/way/' + r.osm_ids[0] : null} /></td></tr>`;
     } else if (aba === 'numeros') {
       linhas = dados.numeros.filter((n) => casa(n.rua, n.numero, n.cep, n.bairro, n.complemento, n.nome));
       cab = ['Rua', 'Número', 'Complemento', 'CEP', 'Bairro', 'Mapa'];
+      por = [(n) => n.rua, (n) => n.numero, (n) => n.complemento, (n) => n.cep, (n) => n.bairro, null];
       linha = (n) => html`<tr><td>${n.rua}${n.nome ? html` <small class="muted">${n.nome}</small>` : ''}</td><td>${n.numero}</td><td>${n.complemento || '—'}</td><td>${n.cep || '—'}</td><td>${n.bairro || '—'}</td>
         <td><${Mapa} href=${n.lat != null ? ponto(n.lat, n.lon) : osm(n.osm_id)} /></td></tr>`;
     } else if (aba === 'bairros') {
       linhas = dados.bairros.filter((b) => casa(b.nome, b.tipo));
       cab = ['Bairro', 'Tipo', 'Limites no mapa', 'Área', 'Ruas', 'Mapa'];
+      por = [(b) => b.nome, (b) => b.tipo, (b) => !!b.limites, (b) => num(b.area_km2), (b) => num(b.ruas), null];
       linha = (b) => html`<tr><td>${b.nome}</td><td>${b.tipo}</td><td>${b.limites ? 'Sim' : 'Não (só o ponto)'}</td>
         <td class="num">${b.area_km2 != null ? Number(b.area_km2).toLocaleString('pt-BR') + ' km²' : '—'}</td><td class="num">${b.ruas}</td><td><${Mapa} href=${osm(b.osm_id)} /></td></tr>`;
     } else {
       linhas = dados.ruas.filter((r) => r.rodovia && casa(r.logradouro, r.ref, r.rodovia, r.bairros?.join(' ')));
       cab = ['Rodovia', 'Nome', 'Esfera', 'Tipo', 'Extensão em Indaial', 'Mapa'];
+      por = [(r) => r.ref, (r) => r.logradouro, (r) => r.rodovia, (r) => r.tipo, (r) => num(r.extensao_m), null];
       linha = (r) => html`<tr><td><b>${r.ref || '—'}</b></td><td>${r.logradouro}</td><td>${r.rodovia}</td><td>${r.tipo || '—'}</td><td class="num">${km(r.extensao_m)}</td>
         <td><${Mapa} href=${r.osm_ids?.length ? 'https://www.openstreetmap.org/way/' + r.osm_ids[0] : null} /></td></tr>`;
     }
@@ -117,8 +122,8 @@ export function Ruas() {
     <div class="vs-ruas-busca"><input type="search" placeholder="Procurar…" value=${busca} onInput=${(e) => { setBusca(e.target.value); setLimite(200); }} />
       ${dados ? html`<small class="muted">${linhas.length} encontrado(s)</small>` : ''}</div>
     ${dados && !linhas.length ? html`<p class="vs-vazio">${busca ? 'Nada com essa busca.' : (ehAdministrador() ? 'A lista está vazia. Clique em "Buscar no OpenStreetMap agora".' : 'A lista ainda está vazia.')}</p>` : ''}
-    ${linhas.length ? html`<div class="scroll" style="max-height:none"><table class="vs-tab vs-ruas"><thead><tr>${cab.map((c) => html`<th>${c}</th>`)}</tr></thead>
-      <tbody>${linhas.slice(0, limite).map(linha)}</tbody></table></div>
+    ${linhas.length ? html`<div class="scroll" style="max-height:none"><${Ordem} key=${aba} itens=${linhas} por=${por}>${(ord, clicar) => html`<table class="vs-tab vs-ruas"><thead onClick=${clicar}><tr>${cab.map((c) => html`<th>${c}</th>`)}</tr></thead>
+      <tbody>${ord.slice(0, limite).map(linha)}</tbody></table>`}<//></div>
       ${linhas.length > limite ? html`<p><button type="button" onClick=${() => setLimite(limite + 500)}>Mostrar mais (${linhas.length - limite} restantes)</button></p>` : ''}` : ''}
     <p class="note">Dados © colaboradores do OpenStreetMap (licença ODbL). CEPs das ruas: ViaCEP (base pública dos Correios).</p>
   </div>`;
