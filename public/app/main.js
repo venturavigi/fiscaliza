@@ -25,7 +25,7 @@ import { Manutencao } from './manutencao.js?v=20';
 import { iniciarOrigens } from './origens.js?v=6';
 import { ajustes, carregarAjustes } from './ajustes.js?v=5';
 import { abasAjustadas, podeVer } from './ajustes-regras.js?v=4'; // a lista das abas (nome, ordem e quem vê) fica aqui
-import { Sobreaviso, AvisoSobreaviso } from './sobreaviso.js?v=12';
+import { Sobreaviso, AvisoSobreaviso } from './sobreaviso.js?v=13';
 import { Calendario } from './calendario.js?v=11';
 import { BarraDeBaixo, EscolherAtalhos, AvisoRede, UsoSemInternet, BaixarApp, noApp, useCelular, atalhosEmUso } from './movel.js?v=3';
 

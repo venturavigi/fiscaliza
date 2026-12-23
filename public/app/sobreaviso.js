@@ -4,6 +4,7 @@
 import { html, useState, useEffect, useRef, S, q, tentar, confirmar, podeModerar, toast, msgErro, Etiqueta, pessoa, quandoBR, nomePessoa, hojeISO } from './base.js?v=9';
 import { feriadosDoPeriodo } from './feriados.js?v=4';
 import { inicioMes, moverMes, diasNoMes, diaSemana, fimDeSemana, horasDia, horasDe, limparDias, diasEmTexto, escalados, pintar, sobreavisoAgora } from './sobreaviso-regras.js?v=3';
+import { ValorSobreaviso } from './folha-escala.js?v=1';
 import { IconeBaixar } from './icone-baixar.js?v=1';
 
 const LETRAS = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
@@ -146,6 +147,7 @@ export function Sobreaviso() {
         <${Grade} mes=${mes} linhas=${comDias} feriados=${feriados} nomesFeriados=${nomesFeriados} hoje=${hoje} />
         ${hoje ? html`<div class="vs-sob-hoje"><span>Hoje, dia ${dois(hoje)}</span>${deHoje.length
           ? deHoje.map((i) => html`<b>${nomeDe(i)}</b>`) : html`<span class="muted">ninguém na escala</span>`}</div>` : ''}
+        <${ValorSobreaviso} mes=${mes} vez=${vez} />
         <${Legenda} />
         <p class="note">${feriados.length ? `Feriados considerados: ${diasEmTexto(feriados)}. ` : ''}${semDias.length ? `Sem dias neste mês: ${semDias.map(nomeDe).join(', ')}. ` : ''}${mes < atual ? 'Mês encerrado, só para consulta. ' : ''}Atualizada por ${nomePessoa(escala.atualizado_por || escala.criado_por)}, ${quandoBR(escala.atualizado_em)}.</p>`}
   </section>`;
