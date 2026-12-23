@@ -4,8 +4,9 @@ import { reais, curto, nomeIgual } from './transparencia-regras.js?v=4';
 import { consulta } from './consultas-regras.js?v=7';
 import { colunaDe, documentosDe } from './anos-regras.js?v=2';
 import { n, Quadro, Cartoes, Barras } from './transparencia-pecas.js?v=7';
-import { linhasDaTabela } from './transparencia-contratos.js?v=10';
-import { tabelasDe, useBusca } from './transparencia-anos.js?v=5';
+import { linhasDaTabela } from './transparencia-contratos.js?v=11';
+import { tabelasDe, useBusca } from './transparencia-anos.js?v=6';
+import { useBuscaAba } from './transparencia-filtro.js?v=1';
 
 /* As tabelas com as linhas dentro. São pequenas: no máximo alguns milhares de linhas. */
 export const comLinhas = async (slugs) => Promise.all((await tabelasDe(slugs)).map(async (t) => ({ ...t, linhas: await linhasDaTabela(t.id) })));
@@ -13,9 +14,9 @@ const Portal = ({ slug, children }) => { const c = consulta(slug); return c ? ht
 export const Falta = ({ slug }) => html`<p class="vs-vazio">Ainda não foi buscado. Busque em <b>Buscar no portal</b> ou <${Portal} slug=${slug}>veja direto no portal<//>.</p>`;
 
 function ListaDocumentos({ docs, grupos: comGrupo }) {
-  const [busca, setBusca] = useState(''), [mais, setMais] = useState(20), termo = nomeIgual(busca).split(' ').filter(Boolean), vistos = docs.filter((d) => { const t = nomeIgual(`${d.grupo} ${d.nome} ${d.resumo} .`); return termo.every((x) => t.includes(x)); });
-  return html`<div class="vs-ruas-busca"><input type="search" placeholder="Procurar pelo nome, número ou ano" aria-label="Procurar documento" value=${busca} onInput=${(e) => { setBusca(e.target.value); setMais(20); }} /><small class="muted">${n(vistos.length)} documento(s)</small></div>
-    <ul class="vs-tr-guia">${vistos.slice(0, mais).map((d) => html`<li>${d.link ? html`<a href=${d.link} target="_blank" rel="noopener noreferrer"><b>${d.nome}</b></a>` : html`<b>${d.nome}</b>`}<p class="note">${[comGrupo && d.grupo, /^\d{4}-\d\d-\d\d/.test(d.data) ? dataBR(d.data) : d.data].filter(Boolean).join(' · ')}</p>${d.resumo ? html`<p class="note">${d.resumo}</p>` : ''}</li>`)}</ul>
+  const [mais, setMais] = useState(20), [busca, setBusca, casa] = useBuscaAba(() => setMais(20)), vistos = docs.filter((d) => casa(`${d.grupo} ${d.nome} ${d.resumo || ''} ${d.data || ''} ${dataBR(d.data) || ''}`));
+  return html`<div class="vs-ruas-busca"><input type="search" placeholder="Procurar pelo nome, número ou ano" aria-label="Procurar documento" value=${busca} onInput=${(e) => setBusca(e.target.value)} /><small class="muted">${n(vistos.length)} documento(s)</small></div>
+    <ul class="vs-tr-guia" data-achados=${vistos.length}>${vistos.slice(0, mais).map((d) => html`<li>${d.link ? html`<a href=${d.link} target="_blank" rel="noopener noreferrer"><b>${d.nome}</b></a>` : html`<b>${d.nome}</b>`}<p class="note">${[comGrupo && d.grupo, /^\d{4}-\d\d-\d\d/.test(d.data) ? dataBR(d.data) : d.data].filter(Boolean).join(' · ')}</p>${d.resumo ? html`<p class="note">${d.resumo}</p>` : ''}</li>`)}</ul>
     ${vistos.length > mais ? html`<p class="vs-acoes"><button type="button" onClick=${() => setMais(mais + 40)}>Mostrar mais (${n(vistos.length - mais)})</button></p>` : ''}`;
 }
 const maisNovos = (l) => [...l].sort((a, b) => (a.data < b.data ? 1 : a.data > b.data ? -1 : 0));

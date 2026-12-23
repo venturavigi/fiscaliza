@@ -6,7 +6,7 @@ import { consulta, PORTAL } from './consultas-regras.js?v=7';
 import { termos } from './busca-transp-regras.js?v=1';
 import { n } from './transparencia-pecas.js?v=7';
 import { repetidas } from './diario-transp-regras.js?v=5';
-import { Fonte } from './transparencia-origem.js?v=5';
+import { Fonte } from './transparencia-origem.js?v=6';
 
 const PRIMEIRAS = 5, DIARIO = 200, T = (t, tipo = 'texto') => ({ t, tipo });
 const FILA = [T('Credor'), T('O que é'), T('Empenho'), T('Liquidação'), T('Liquidado em', 'data'), T('Vencimento', 'data'), T('Pago em', 'data'), T('Pago', 'dinheiro'), T('A receber', 'dinheiro'), T('De onde vem o dinheiro'), T('Categoria'), T('Entidade')];
@@ -28,9 +28,9 @@ async function procurar(busca) {
   return l;
 }
 
-/* A caixa e, com uma busca feita, os resultados no lugar dos quadros da Visão geral (children). */
-export function Procurar({ children }) {
-  const [escrito, setEscrito] = useState(''), [busca, setBusca] = useState(''), [l, setL] = useState(null), [erro, setErro] = useState('');
+/* inicial: a busca que veio de outra aba. A caixa e, com uma busca feita, os resultados no lugar dos quadros da Visão geral (children). */
+export function Procurar({ inicial = '', children }) {
+  const [escrito, setEscrito] = useState(inicial), [busca, setBusca] = useState(termos(inicial).length ? inicial : ''), [l, setL] = useState(null), [erro, setErro] = useState('');
   useEffect(() => { let vivo = true; setL(null); setErro(''); if (busca) procurar(busca).then((x) => vivo && setL(x), (e) => vivo && setErro(/transp_buscar/.test(e.message) ? 'Falta preparar o banco para esta busca (arquivo supabase/transparencia-busca-vigilancia.sql).' : msgErro(e))); return () => { vivo = false; }; }, [busca]);
   const ir = (e) => { e.preventDefault(); const t = escrito.trim(); if (t && !termos(t).length) { setBusca(''); setErro('Escreva pelo menos 3 letras ou números.'); } else setBusca(t); }, limpar = () => { setEscrito(''); setBusca(''); setErro(''); };
   const ate = (id) => document.getElementById('achado-' + id)?.scrollIntoView({ block: 'start', behavior: 'smooth' }), total = l?.reduce((s, x) => s + x.n, 0);

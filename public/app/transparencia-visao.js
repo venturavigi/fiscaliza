@@ -7,14 +7,15 @@ import { lerLinhas, mesmoNome, chaveNome } from './conferencia-regras.js?v=2';
 import { juntarTudo, resumir, maisRapidas, esperando, orgaoBonito, MINIMO } from './visao-regras.js?v=2';
 import { licitacoes } from './diario-transp-regras.js?v=5';
 import { n, cnpjBR, Quadro, Cartoes, Barras, Colunas, Legenda, fonteLista } from './transparencia-pecas.js?v=7';
-import { tabelasDe, useBusca } from './transparencia-anos.js?v=5';
-import { comLinhas } from './transparencia-listas.js?v=6';
-import { contratosDoDiario, ListaPublicacoes } from './transparencia-contratos.js?v=10';
-import { doDiario } from './transparencia-diario.js?v=9';
-import { useSiconfi, extrasDoMunicipio } from './transparencia-contas.js?v=11';
-import { Lista } from './transparencia-novas.js?v=5';
+import { tabelasDe, useBusca } from './transparencia-anos.js?v=6';
+import { comLinhas } from './transparencia-listas.js?v=7';
+import { contratosDoDiario, ListaPublicacoes } from './transparencia-contratos.js?v=11';
+import { doDiario } from './transparencia-diario.js?v=10';
+import { useSiconfi, extrasDoMunicipio } from './transparencia-contas.js?v=12';
+import { Lista } from './transparencia-novas.js?v=6';
 import { empresas, Ficha } from './empresas-dados.js?v=7';
-import { Procurar } from './transparencia-procurar.js?v=3';
+import { Procurar } from './transparencia-procurar.js?v=4';
+import { useBuscaAba } from './transparencia-filtro.js?v=1';
 
 /* ---------- os dados, buscados uma vez para as cinco telas ---------- */
 const CR = { entidade: /^entidade/, conta: /^conta$/, desc: /^descricao da conta/, vinculo: /^descricao do vinculo/, previsto: /^orcado/, v: /^valor no periodo/ };
@@ -74,9 +75,9 @@ function Conferido({ r }) {
 
 /* ---------- Visão geral ---------- */
 const MOSTRAR = { '': 'Todas', rapidas: 'Receberam mais rápido', vencidas: 'Já venceu' };
-export function VisaoGeral({ r, irPara, onEmpresa }) {
+export function VisaoGeral({ r, irPara, onEmpresa, busca }) {
   const [so, setSo] = useState(''), naTabela = (x) => { setSo(x); setTimeout(() => document.getElementById('vs-tr-todas')?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 50); }, rapidas = maisRapidas(r.empresas), espera = esperando(r.empresas), sobra = r.entrou - r.saiu;
-  return html`<${Procurar}><div class="vs-tr-grandes"><${Cartoes} itens=${[['Entrou em ' + r.ano, curto(r.entrou), `${pc(r.entrou, r.previsto)} do previsto para o ano`, '', verEntrou(r)], ['Saiu em ' + r.ano, curto(r.saiu), r.semRestos ? 'sem as contas de anos anteriores' : sobra >= 0 ? `${curto(sobra)} a menos do que entrou` : `${curto(-sobra)} a mais do que entrou`, '', verSaiu(r)],
+  return html`<${Procurar} inicial=${busca}><div class="vs-tr-grandes"><${Cartoes} itens=${[['Entrou em ' + r.ano, curto(r.entrou), `${pc(r.entrou, r.previsto)} do previsto para o ano`, '', verEntrou(r)], ['Saiu em ' + r.ano, curto(r.saiu), r.semRestos ? 'sem as contas de anos anteriores' : sobra >= 0 ? `${curto(sobra)} a menos do que entrou` : `${curto(-sobra)} a mais do que entrou`, '', verSaiu(r)],
       ['Falta pagar hoje', curto(r.falta), 'já entregue ou de anos anteriores', '', verFalta(r)], ['Já venceu', curto(r.vencido), `${n(r.credoresVencidos)} fornecedores esperando`, r.vencido > 0 ? 'red' : '', verVencido(r)]]} /></div>
     <div class="vs-fatos-grade">
       <${Quadro} titulo="Receberam mais rápido" nota=${`Média de dias das contas já pagas em ${r.ano}, a partir de ${MINIMO.pagamentos} pagamentos e ${curto(MINIMO.valor)}. A mesma empresa pode ter outra conta vencida: quando tem, aparece em vermelho.`}><${Curta} itens=${rapidas.slice(0, 6)} tempo=${(x) => dia(x.dias)} valor=${(x) => html`recebeu ${curto(x.recebeu)}${x.vencido > 0 ? html`<span class="red">, espera ${curto(x.vencido)} já vencidos</span>` : ''}`} onEmpresa=${onEmpresa} vazio="Sem pagamentos com data neste ano." />${rapidas.length > 6 ? html`<${Ir} onClick=${() => naTabela('rapidas')}>Ver as ${n(rapidas.length)} na tabela<//>` : ''}<//>
@@ -132,10 +133,9 @@ export function Dividas({ r, p, irPara, onEmpresa }) {
 /* ---------- Empresas ---------- */
 const verEmpresa = (r, x, faixa) => ({ fontes: x.filas.map((chave) => ordem(r, { de: 'abertos', chave, ...(faixa ? { faixa } : {}) })) });
 export function Empresas({ r, onEmpresa }) {
-  const [busca, setBusca] = useState(''), [so, setSo] = useState(''), termo = nomeIgual(busca).split(' ').filter(Boolean), l = r.empresas.filter((x) => (!so || (so === 'espera' ? x.vencido > 0 : x.recebeu > 0)) && termo.every((w) => (nomeIgual(x.nome) + ' ' + x.filas.join(' ')).includes(w))).sort((a, b) => b.recebeu + b.falta - a.recebeu - a.falta);
-  return html`<div class="vs-tr-procura"><input type="search" placeholder="Digite o nome da empresa" aria-label="Procurar empresa" value=${busca} onInput=${(e) => setBusca(e.target.value)} autofocus />
-      <select aria-label="Mostrar" value=${so} onChange=${(e) => setSo(e.target.value)}><option value="">Todas</option><option value="espera">Esperando receber</option><option value="recebeu">${`Receberam em ${r.ano}`}</option></select></div>
-    ${l.length ? html`<div class="vs-tr-sembusca"><${Tabela} key=${busca + so} limite=${25} arquivo=${`empresas-${r.ano}`} itens=${l} onEmpresa=${onEmpresa} colunas=${[COL.nome, COL.recebeu(r.ano), COL.falta, COL.vencido, COL.atraso, COL.dias]} /></div>` : html`<p class="vs-vazio">Nenhuma empresa com esse nome recebeu ou espera receber da Prefeitura.</p>`}`;
+  const [busca, , casa] = useBuscaAba(), [so, setSo] = useState(''), l = r.empresas.filter((x) => (!so || (so === 'espera' ? x.vencido > 0 : x.recebeu > 0)) && casa([...x.nomes, ...x.filas, reais(x.recebeu), reais(x.falta), reais(x.vencido)].join(' '))).sort((a, b) => b.recebeu + b.falta - a.recebeu - a.falta);
+  return html`<div class="vs-tr-filtros"><select aria-label="Mostrar" value=${so} onChange=${(e) => setSo(e.target.value)}><option value="">Todas</option><option value="espera">Esperando receber</option><option value="recebeu">${`Receberam em ${r.ano}`}</option></select></div>
+    ${l.length ? html`<div class="vs-fato largo"><${Tabela} key=${busca + so} filtrada limite=${25} arquivo=${`empresas-${r.ano}`} itens=${l} onEmpresa=${onEmpresa} colunas=${[COL.nome, COL.recebeu(r.ano), COL.falta, COL.vencido, COL.atraso, COL.dias]} /></div>` : html`<p class="vs-vazio">Nenhuma empresa com essa busca recebeu ou espera receber da Prefeitura.</p>`}`;
 }
 const igual = (x, nome) => nome && x.nomes.some((y) => mesmoNome(y, nome));
 /* Tudo de uma empresa em uma página. e: { nome, cnpj, chave } de qualquer lista da aba. */
