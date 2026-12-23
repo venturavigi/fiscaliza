@@ -1,5 +1,6 @@
 /* Aba Configurações (só Administrativo, Coordenação e Administrador): pessoas, senhas, equipes e histórico (só Administrador). As ruas ficam na aba Ruas. */
 import { html, useState, useEffect, useRef, S, avisar, q, tentar, confirmar, useDados, carregarBase, Janela, Campo, NIVEIS, podeModerar, quandoBR, dataBR, toast, msgErro, funcao, pessoasVisiveis } from './base.js?v=9';
+import { Ordem } from './ordenar.js?v=1';
 import { GRUPOS_ICONES, ICONES_EQUIPE, IconeEquipe, sugerirIcone } from './icones-equipe.js?v=1';
 import { sugerirUsuario } from './regras.js?v=5';
 import { useRegistrosBackup, Situacao, PastaDoBackup } from './backup.js?v=9';
@@ -110,23 +111,23 @@ function Pessoas() {
   return html`<div>
     ${pend.length ? html`<div class="panel" style="border-color:var(--accent)">
       <h2>Aguardando liberação (${pend.length})</h2><p class="note">Contas novas só veem a própria Folha até alguém liberar.</p>
-      <table class="vs-tab"><thead><tr><th>Nome</th><th>Usuário ou e-mail</th><th>Cadastro</th><th>Liberar como Fiscal da equipe</th></tr></thead><tbody>
-        ${pend.map((p) => html`<tr><td>${p.nome}</td><td>${p.usuario || p.email}</td><td>${dataBR(p.criado_em)}</td>
+      <${Ordem} itens=${pend} por=${[(p) => p.nome, (p) => p.usuario || p.email, (p) => p.criado_em, null]}>${(ord, clicar) => html`<table class="vs-tab"><thead onClick=${clicar}><tr><th>Nome</th><th>Usuário ou e-mail</th><th>Cadastro</th><th>Liberar como Fiscal da equipe</th></tr></thead><tbody>
+        ${ord.map((p) => html`<tr key=${p.id}><td>${p.nome}</td><td>${p.usuario || p.email}</td><td>${dataBR(p.criado_em)}</td>
           <td class="vs-linha">${S.equipes.map((e) => html`<button onClick=${() => liberar(p, e.id)}>${e.nome}</button>`)}</td></tr>`)}
-      </tbody></table></div>` : ''}
+      </tbody></table>`}<//></div>` : ''}
     <div class="panel">
       <div class="vs-cab"><div><h2>Usuários</h2>
         <p class="note">Fiscal fica em uma equipe: vê e inclui agenda e retornos só dela. Administrativo, Coordenação e Administrador podem estar em qualquer equipe (ou em nenhuma) e continuam vendo e incluindo em todas; a equipe deles só decide os post-its da equipe. Só o Administrador dá o nível de Administrador.</p></div>
         <button class="primary" onClick=${() => setNova(true)}>+ Nova pessoa</button></div>
-      <div class="scroll" style="max-height:none;margin-top:10px"><table class="vs-tab vs-usuarios vs-usu-cartoes">
+      <div class="scroll" style="max-height:none;margin-top:10px"><${Ordem} itens=${outros} por=${[(p) => p.nome, (p) => p.usuario || p.email, (p) => NIVEIS[p.nivel], (p) => S.equipes.find((e) => e.id === p.equipe_id)?.nome, null, (p) => (p.aniversario ? aniv[p.id]?.dia_mes || '' : null), (p) => !!p.sobreaviso_acesso, (p) => !!p.backup, (p) => (p.ativo ? 'ativo' : 'desativado')]}>${(ord, clicar) => html`<table class="vs-tab vs-usuarios vs-usu-cartoes">
         <colgroup><col style="width:17%" /><col style="width:10%" /><col style="width:13%" /><col style="width:12%" /><col style="width:7%" /><col style="width:9%" /><col style="width:9%" /><col style="width:8%" /><col style="width:15%" /></colgroup>
-        <thead><tr><th>Nome</th><th>Usuário</th><th>Nível</th><th>Equipe</th><th class="c">Senha</th>
+        <thead onClick=${clicar}><tr><th>Nome</th><th>Usuário</th><th>Nível</th><th>Equipe</th><th class="c">Senha</th>
           <th class="c" title="No dia do aniversário, o app posta um informe para todos (só o dia e o mês)">Aniversário</th>
           <th class="c" title="Quem estiver marcado entra na escala de sobreaviso e pode abrir a aba">Sobreaviso</th>
           <th class="c" title="O Fiscaliza aberto no Chrome ou Edge das pessoas marcadas grava o backup numa pasta do computador, nos horários escolhidos abaixo">Backup</th><th class="c">Situação</th></tr></thead><tbody>
-        ${outros.map((p) => {
+        ${ord.map((p) => {
           const eu = p.id === S.user.id, travado = eu || (p.nivel === 'administrador' && !souAdmin);
-          return html`<tr><td class="nome">${p.nome || '—'}${eu ? html` <small class="muted">(você)</small>` : ''}</td><td class="nome">${p.usuario || html`<span class="muted">${p.email}</span>`}</td>
+          return html`<tr key=${p.id}><td class="nome">${p.nome || '—'}${eu ? html` <small class="muted">(você)</small>` : ''}</td><td class="nome">${p.usuario || html`<span class="muted">${p.email}</span>`}</td>
             <td>${travado ? NIVEIS[p.nivel] : html`<select value=${p.nivel} onChange=${(e) => mudar(p, 'nivel', e.target.value)}>
               ${p.nivel === 'pendente' ? html`<option value="pendente">${NIVEIS.pendente}</option>` : ''}${niveis.map(([k, v]) => html`<option value=${k}>${v}</option>`)}</select>`}</td>
             <td><select value=${p.equipe_id || ''} onChange=${(e) => mudar(p, 'equipe_id', e.target.value || null)}>
@@ -143,7 +144,7 @@ function Pessoas() {
             <td class="c"><div class="vs-usuario-acoes">${eu ? 'ativo' : html`<button class=${p.ativo ? 'danger-btn' : ''} disabled=${travado} onClick=${() => desativar(p)}>${p.ativo ? 'Desativar' : 'Reativar'}</button>`}
               ${souAdmin && !eu ? html`<button type="button" class="danger-btn" onClick=${() => setExcluir(p)}>Excluir</button>` : ''}</div></td></tr>`;
         })}
-      </tbody></table></div>
+      </tbody></table>`}<//></div>
       <p class="note">As contas são criadas aqui. Toda conta nova e todo reset usam a senha ${SENHA_PADRAO}, e a pessoa troca no primeiro acesso.
         Com "Aniversário" marcado (vem marcado em toda conta nova), o app posta um informe para todos no dia do aniversário da pessoa (só o dia e o mês), usando a data de nascimento que ela preencheu no Meu perfil. É o único informe que o app posta sozinho.</p>
     </div>
@@ -183,12 +184,12 @@ function HorariosBackup() {
           <option value="">Escolha a hora…</option>${HORAS.filter((h) => !lista.includes(h)).map((h) => html`<option value=${h}>${h}</option>`)}</select>
         <button type="submit" disabled=${!nova}>+ Incluir horário</button></form>` : ''}
     </div>
-    ${marcados.length ? html`<table class="vs-tab vs-usuarios" style="margin-top:12px">
+    ${marcados.length ? html`<${Ordem} itens=${marcados} por=${[(p) => p.nome || p.usuario, (p) => ult[p.id]?.quando]}>${(ord, clicar) => html`<table class="vs-tab vs-usuarios" style="margin-top:12px">
       <colgroup><col style="width:30%" /><col style="width:70%" /></colgroup>
-      <thead><tr><th>Pessoa</th><th>Último backup</th></tr></thead><tbody>
-      ${marcados.map((p) => html`<tr><td class="nome">${p.nome || p.usuario}</td>
+      <thead onClick=${clicar}><tr><th>Pessoa</th><th>Último backup</th></tr></thead><tbody>
+      ${ord.map((p) => html`<tr key=${p.id}><td class="nome">${p.nome || p.usuario}</td>
         <td><${Situacao} r=${ult[p.id]} /></td></tr>`)}
-      </tbody></table>
+      </tbody></table>`}<//>
       <p class="note">O backup guarda só as informações do app: Retornos e Agenda em Excel (um arquivo por equipe, com o nome da equipe), os arquivos da Legislação sempre em PDF, os arquivos da aba Arquivos e as colinhas em PDF.</p>`
       : html`<p class="note">Ninguém marcado ainda.</p>`}
     <${PastaDoBackup} />
@@ -365,9 +366,9 @@ function Historico() {
   return html`<div class="panel">
     <div class="vs-cab"><div><h2>Histórico</h2><p class="note">Quem criou, mudou ou apagou o quê (últimas 300 ações).</p></div>
       <select value=${tabela} onChange=${(e) => setTabela(e.target.value)} style="width:auto"><option value="">Tudo</option>${Object.entries(TABELAS).map(([k, v]) => html`<option value=${k}>${v}</option>`)}</select></div>
-    <div class="scroll" style="max-height:480px"><table class="vs-tab"><thead><tr><th>Quando</th><th>Quem</th><th>O quê</th><th>Ação</th><th>Detalhe</th></tr></thead><tbody>
-      ${(dados || []).map((a) => html`<tr><td>${quandoBR(a.quando)}</td><td><b>${a.usuario_nome || '—'}</b></td><td>${TABELAS[a.tabela] || a.tabela}</td><td>${a.acao}</td><td>${a.resumo}</td></tr>`)}
-    </tbody></table></div>
+    <div class="scroll" style="max-height:480px"><${Ordem} itens=${dados || []} por=${[(a) => a.quando, (a) => a.usuario_nome, (a) => TABELAS[a.tabela] || a.tabela, (a) => a.acao, (a) => a.resumo]}>${(ord, clicar) => html`<table class="vs-tab"><thead onClick=${clicar}><tr><th>Quando</th><th>Quem</th><th>O quê</th><th>Ação</th><th>Detalhe</th></tr></thead><tbody>
+      ${ord.map((a) => html`<tr><td>${quandoBR(a.quando)}</td><td><b>${a.usuario_nome || '—'}</b></td><td>${TABELAS[a.tabela] || a.tabela}</td><td>${a.acao}</td><td>${a.resumo}</td></tr>`)}
+    </tbody></table>`}<//></div>
   </div>`;
 }
 

@@ -1,12 +1,13 @@
 /* Aba Transparência: "Buscar no portal". O guia das consultas que o portal não deixa buscar sozinho (link de cada uma e o passo a passo), o envio da planilha e a tabela com gráfico
    de cada uma. Leitura e guia em consultas-regras.js; banco em supabase/transparencia-consultas.sql. */
 import { html, useState, useEffect, useMemo, S, q, tentar, confirmar, toast, msgErro, quandoBR, dataBR, hojeISO, Janela, Campo, comProgresso } from './base.js?v=9';
+import { useOrdem } from './ordenar.js?v=1';
 import { reais, curto, nomeIgual } from './transparencia-regras.js?v=3';
 import { PORTAL, GUIA, consulta, lerConsulta, sugerirGrafico, agrupar, reconhecer, filtroDoArquivo } from './consultas-regras.js?v=6';
 import { conferirDocumentos, envioRepetido, repetidas } from './diario-transp-regras.js?v=4';
-import { doDiario } from './transparencia-diario.js?v=7';
-import { contasDoMunicipio } from './transparencia-contas.js?v=9';
-import { linhasDaTabela } from './transparencia-contratos.js?v=8';
+import { doDiario } from './transparencia-diario.js?v=8';
+import { contasDoMunicipio } from './transparencia-contas.js?v=10';
+import { linhasDaTabela } from './transparencia-contratos.js?v=9';
 import { n, administrador, marcaDe, Quadro, Cartoes, Barras, baixarExcel } from './transparencia-pecas.js?v=6';
 import { IconeBaixar } from './icone-baixar.js?v=1';
 import { gravarTabela, chaveTabela } from './transparencia-gravar.js?v=2';
@@ -74,12 +75,11 @@ export function Documentos({ envios, tabelas, onEnviar }) {
 const celula = (v, tipo) => (typeof v === 'string' && /^https:\/\/\S+$/.test(v) ? html`<a href=${v} target="_blank" rel="noopener noreferrer">Abrir</a>` : mostrar(v, tipo));
 /* Uma tabela guardada: somas, gráfico à escolha, busca, ordem e Excel. */
 export function Tabela({ t, onFechar }) {
-  const [linhas, setLinhas] = useState(null), [erro, setErro] = useState(''), [busca, setBusca] = useState(''), [ordem, setOrdem] = useState([-1, 1]), [limite, setLimite] = useState(50), [g, setG] = useState(null), cols = t.colunas;
+  const [linhas, setLinhas] = useState(null), [erro, setErro] = useState(''), [busca, setBusca] = useState(''), { ordenar, clicar } = useOrdem(), [limite, setLimite] = useState(50), [g, setG] = useState(null), cols = t.colunas;
   useEffect(() => { let vivo = true; linhasDaTabela(t.id).then((l) => { if (vivo) { setLinhas(l); setG(sugerirGrafico({ colunas: cols, linhas: l })); } }, (e) => vivo && setErro(msgErro(e))); return () => { vivo = false; }; }, [t.id]);
   const item = consulta(t.consulta), titulo = `${item?.nome || t.consulta}, ${t.ano}`;
   if (!linhas) return html`<${Janela} titulo=${titulo} larga onFechar=${onFechar}>${erro ? html`<p class="red">${erro}</p>` : html`<p class="vs-vazio">Carregando…</p>`}<//>`;
-  const termo = busca.trim().toLowerCase(), vistas = linhas.filter((l) => !termo || l.some((v, i) => String(mostrar(v, cols[i].tipo)).toLowerCase().includes(termo))), [k, sentido] = ordem;
-  if (k >= 0) vistas.sort((a, b) => (a[k] == null) - (b[k] == null) || sentido * (typeof a[k] === 'number' && typeof b[k] === 'number' ? a[k] - b[k] : String(a[k]).localeCompare(String(b[k]), 'pt-BR', { numeric: true })));
+  const termo = busca.trim().toLowerCase(), filtradas = linhas.filter((l) => !termo || l.some((v, i) => String(mostrar(v, cols[i].tipo)).toLowerCase().includes(termo))), valor = (l, k) => l[k], vistas = ordenar(filtradas, valor);
   const dinheiros = cols.map((c, i) => [c, i]).filter(([c]) => c.tipo === 'dinheiro'), textos = cols.map((c, i) => [c, i]).filter(([c]) => c.tipo === 'texto');
   const excel = () => baixarExcel(`${t.consulta}-${t.ano}.xlsx`, [{ nome: 'Dados', colunas: cols.map((c) => ({ t: c.t, l: c.tipo === 'texto' ? 34 : 18 })), linhas: vistas.map((l) => l.map((v, i) => (v == null ? '' : mostrar(v, cols[i].tipo)))) }]).catch((e) => toast(msgErro(e)));
   return html`<${Janela} titulo=${titulo} larga onFechar=${onFechar}><p class="note">${t.entidade}. Enviado ${quandoBR(t.criado_em)}. ${item ? html`<a href=${item.link} target="_blank" rel="noopener noreferrer">Abrir no portal</a>` : ''}</p>
@@ -88,7 +88,7 @@ export function Tabela({ t, onFechar }) {
       <label class="vs-linha">Mostrar <select value=${g.soma} onChange=${(e) => setG({ ...g, soma: Number(e.target.value) })}><option value="-1" selected=${g.soma < 0}>Quantidade</option>${dinheiros.map(([c, i]) => html`<option value=${i} selected=${i === g.soma}>${c.t}</option>`)}</select></label></div>
       <${Barras} itens=${agrupar(vistas, g.por, g.soma).map((x) => ({ nome: x.nome, v: x.v, rotulo: g.soma < 0 ? n(x.v) : curto(x.v), dica: `${g.soma < 0 ? '' : reais(x.v) + ', '}${n(x.n)} linha(s)`, ir: () => setBusca(x.nome) }))} /><//>` : ''}
     <div class="vs-ruas-busca"><input type="search" placeholder="Procurar na tabela" aria-label="Procurar na tabela" value=${busca} onInput=${(e) => { setBusca(e.target.value); setLimite(50); }} /><button type="button" onClick=${excel}><${IconeBaixar} />Excel</button></div>
-    <div class="scroll"><table class="vs-tab vs-tr-dados"><thead><tr>${cols.map((c, i) => html`<th class=${c.tipo === 'dinheiro' || c.tipo === 'numero' ? 'num' : ''} aria-sort=${i === k ? (sentido > 0 ? 'ascending' : 'descending') : null}><button type="button" onClick=${() => setOrdem([i, i === k ? -sentido : 1])}>${c.t}${i === k ? (sentido > 0 ? ' ↑' : ' ↓') : ''}</button></th>`)}</tr></thead>
+    <div class="scroll"><table class="vs-tab vs-tr-dados"><thead onClick=${clicar(vistas, valor)}><tr>${cols.map((c) => html`<th class=${c.tipo === 'dinheiro' || c.tipo === 'numero' ? 'num' : ''}>${c.t}</th>`)}</tr></thead>
       <tbody>${vistas.slice(0, limite).map((l) => html`<tr>${l.map((v, i) => html`<td class=${cols[i].tipo === 'dinheiro' || cols[i].tipo === 'numero' ? 'num' : cols[i].tipo === 'data' ? 'junto' : ''}>${celula(v, cols[i].tipo)}</td>`)}</tr>`)}</tbody></table></div>
     ${vistas.length > limite ? html`<p class="vs-acoes"><button type="button" onClick=${() => setLimite(limite + 100)}>Mostrar mais (${n(vistas.length - limite)})</button></p>` : ''}<//>`;
 }

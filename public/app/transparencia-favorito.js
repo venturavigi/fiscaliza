@@ -1,6 +1,7 @@
 /* O favorito "Enviar ao Fiscaliza" na aba Transparência: como instalar e usar, e a conferência do que ele entrega. O favorito roda no portal (public/ipm/transparencia.js),
    a pessoa marca a verificação contra robôs e os arquivos chegam aqui por postMessage. Nada é salvo sem o clique em "Salvar". */
 import { html, useState, useEffect, useRef, toast, msgErro, quandoBR, Janela, comProgresso } from './base.js?v=9';
+import { Ordem } from './ordenar.js?v=1';
 import { TIPOS, CATEGORIAS, lerTabela, interpretar, reais } from './transparencia-regras.js?v=3';
 import { PORTAL, consulta, lerConsulta, reconhecer } from './consultas-regras.js?v=6';
 import { envioRepetido } from './diario-transp-regras.js?v=4';
@@ -80,9 +81,9 @@ export function DoFavorito({ envios, tabelas, uso }) {
   };
   const trocar = (x) => setFora((f) => { const s = new Set(f); if (!s.delete(x.entregue)) s.add(x.entregue); return s; });
   return html`<${Janela} titulo="Conferir o que veio do portal" larga onFechar=${ocupado ? () => {} : fechar}>
-    <div class="scroll"><table class="vs-tab com-marcados vs-tr-veio"><thead><tr><th></th><th>Consulta</th><th>Entidade</th><th>Ano</th><th class="num">Linhas</th><th>Situação</th></tr></thead><tbody>${linhas.map((x) => html`<tr key=${x.entregue}>
+    <div class="scroll"><${Ordem} itens=${linhas} por=${[null, (x) => x.nome, (x) => x.entidade, (x) => Number(x.ano) || null, (x) => (x.r ? x.linhas : null), (x) => (x.erro ? 'Erro' : x.igual || x.outro ? 'Já guardado' : x.alerta ? 'Conferir' : 'Novo')]}>${(ord, clicar) => html`<table class="vs-tab com-marcados vs-tr-veio"><thead onClick=${clicar}><tr><th></th><th>Consulta</th><th>Entidade</th><th>Ano</th><th class="num">Linhas</th><th>Situação</th></tr></thead><tbody>${ord.map((x) => html`<tr key=${x.entregue}>
       <td><input type="checkbox" aria-label=${'Salvar ' + x.nome} checked=${marcada(x)} disabled=${!x.pode || ocupado} onChange=${() => trocar(x)} /></td><td><b>${x.nome}</b></td><td>${x.entidade || '-'}</td><td>${x.ano || '-'}</td><td class="num">${x.r ? n(x.linhas) : '-'}</td>
-      <td>${x.erro ? html`<span class="red">${x.erro}</span>` : x.igual ? html`<span class="green">Já está guardado, igual, desde ${quandoBR(x.igual.criado_em)}.</span>` : x.outro ? html`<span class="red">O mesmo conteúdo já está guardado em outra consulta, entidade ou ano.</span>` : html`${x.alerta ? html`<span class="red">${x.alerta} Marque para salvar assim mesmo. </span>` : ''}${x.detalhe} ${x.antes ? `Entra no lugar do enviado ${quandoBR(x.antes.criado_em)}.` : ''}`}</td></tr>`)}</tbody></table></div>
+      <td>${x.erro ? html`<span class="red">${x.erro}</span>` : x.igual ? html`<span class="green">Já está guardado, igual, desde ${quandoBR(x.igual.criado_em)}.</span>` : x.outro ? html`<span class="red">O mesmo conteúdo já está guardado em outra consulta, entidade ou ano.</span>` : html`${x.alerta ? html`<span class="red">${x.alerta} Marque para salvar assim mesmo. </span>` : ''}${x.detalhe} ${x.antes ? `Entra no lugar do enviado ${quandoBR(x.antes.criado_em)}.` : ''}`}</td></tr>`)}</tbody></table>`}<//></div>
     <p class="note">Vai ocupar até ${mb(bytes)} no banco. Os nomes de servidores ficam como o portal publica. CPF não é guardado.</p>${cabe ? '' : html`<p class="red">Não cabe no limite de ${mb(uso.limite)}. Desmarque alguns.</p>`}
     <p class="vs-acoes"><button type="button" disabled=${ocupado} onClick=${() => { contar(linhas.filter((x) => x.igual).map((x) => x.entregue)); fechar(); }}>Fechar</button>${linhas.some((x) => x.pode) ? html`<button type="button" class="primary" disabled=${ocupado || !salvar.length || !cabe} onClick=${gravar}>${salvar.length === 1 ? 'Salvar 1 arquivo' : `Salvar ${salvar.length} arquivos`}</button>` : ''}</p><//>`;
 }

@@ -2,9 +2,9 @@
    balão com a ementa ao parar o mouse no nome da lei; ficha da norma com o texto, o índice e a busca dentro do texto
    (anterior / próxima e caixa para mudar a busca). As normas entram pelos arquivos de legislação (legis-arquivos.js). */
 import { html, abrirDoArmazenamento, useState, useEffect, useRef, S, q, tentar, confirmar, useDados, Autor, Janela, Campo, veTudo, podeModerar, souAutor,
-  dataBR, msgErro, toast } from './base.js?v=9';
+  CampoData, dataBR, msgErro, toast } from './base.js?v=9';
 import { trechoHTML } from './regras.js?v=5';
-import { ArquivosLegislacao, SeletorArea, useAreas, areaDe, useBalao, resumoNorma, resumoDe, marcarTrecho } from './legis-arquivos.js?v=17';
+import { ArquivosLegislacao, SeletorArea, useAreas, areaDe, useBalao, resumoNorma, resumoDe, marcarTrecho } from './legis-arquivos.js?v=18';
 
 const ESFERAS = { federal: 'Federal', sc: 'Santa Catarina', municipal: 'Municipal' };
 const TIPOS = ['Lei', 'Lei Complementar', 'Decreto', 'Decreto-Lei', 'RDC', 'Resolução', 'Portaria', 'Instrução Normativa', 'Medida Provisória', 'Nota Técnica', 'Outro'];

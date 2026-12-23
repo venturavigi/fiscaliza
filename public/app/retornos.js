@@ -2,6 +2,7 @@
 import { html, useState, S, q, carregarBase, tentar, confirmar, useDados, Autor, Janela, Campo, SeletorEquipe, Etiqueta, equipe, veTudo, equipesGravaveis,
   hojeISO, somaDias, dataBR, nomePessoa, CampoEndereco, LinkMapa, BotoesEquipe, CampoData, pessoasVisiveis } from './base.js?v=9';
 import { CampoEmpresa, EmpresaDoRetorno } from './empresas-dados.js?v=6';
+import { Ordem } from './ordenar.js?v=1';
 import { enderecoDe, extrasDaEmpresa } from './empresas-regras.js?v=6';
 import { camposExtras, CamposExtras } from './ajustes.js?v=5';
 import { textoDosCampos } from './ajustes-regras.js?v=4';
@@ -110,8 +111,8 @@ function Importar({ onFechar }) {
       <div class="vs-linha"><span>Equipe dos retornos:</span>${veTudo() ? html`<${SeletorEquipe} valor=${eq} onTroca=${setEq} />` : html`<${Etiqueta} equipeId=${eq} />`}</div>
       ${txt.trim() ? html`<p class=${lido.itens.length ? 'green' : 'red'}>${lido.itens.length} linha(s) prontas para importar${lido.ignoradas ? ` · ${lido.ignoradas} vai(ão) ficar de fora` : ''}.</p>` : ''}
       ${lido.motivos.length ? html`<ul class="note vs-imp-fora">${lido.motivos.slice(0, 20).map((m) => html`<li>${m}</li>`)}${lido.motivos.length > 20 ? html`<li>e mais ${lido.motivos.length - 20}</li>` : ''}</ul>` : ''}
-      ${lido.itens.length ? html`<div class="scroll" style="max-height:220px"><table class="vs-tab"><thead><tr><th>Estabelecimento</th><th>Vistoria</th><th>Dias</th><th>Observação</th></tr></thead>
-        <tbody>${lido.itens.slice(0, 50).map((i) => html`<tr><td>${i.estabelecimento}</td><td>${dataBR(i.data_vistoria)}</td><td>${i.dias_retorno}</td><td>${i.observacao}</td></tr>`)}</tbody></table></div>` : ''}
+      ${lido.itens.length ? html`<div class="scroll" style="max-height:220px"><${Ordem} itens=${lido.itens} por=${[(i) => i.estabelecimento, (i) => i.data_vistoria, (i) => i.dias_retorno, (i) => i.observacao]}>${(ord, clicar) => html`<table class="vs-tab"><thead onClick=${clicar}><tr><th>Estabelecimento</th><th>Vistoria</th><th>Dias</th><th>Observação</th></tr></thead>
+        <tbody>${ord.slice(0, 50).map((i) => html`<tr><td>${i.estabelecimento}</td><td>${dataBR(i.data_vistoria)}</td><td>${i.dias_retorno}</td><td>${i.observacao}</td></tr>`)}</tbody></table>`}<//></div>` : ''}
       <div class="vs-acoes"><button type="button" onClick=${onFechar}>Cancelar</button><button class="primary" disabled=${!lido.itens.length || !eq} onClick=${importar}>Importar</button></div>
     </div>
   <//>`;
@@ -138,6 +139,7 @@ function DiasExtra() {
   </form>`;
 }
 
+const nomeEquipeFiscal = (r) => `${equipe(r.equipe_id)?.nome || ''} ${r.fiscal_id ? nomePessoa(r.fiscal_id) : ''}`.trim();
 /* Histórico: retornos já concluídos, no fim da aba. Dá para abrir, reabrir e excluir (um ou vários). */
 function Historico({ eq, busca, onAbrir, onVer: setVer }) {
   const [sel, setSel] = useState(new Set()), [limite, setLimite] = useState(100);
@@ -159,12 +161,12 @@ function Historico({ eq, busca, onAbrir, onVer: setVer }) {
     <div class="vs-cab"><div><h2>Histórico de retornos</h2><p class="note">Retornos já concluídos${dados ? ' · ' + lista.length : ''}. Clique numa linha para abrir.</p></div>
       ${sel.size ? html`<button type="button" class="danger-btn" onClick=${() => apagar([...sel])}>Excluir ${sel.size} selecionado(s)</button>` : ''}</div>
     ${erro ? html`<p class="red">${erro}</p>` : ''}
-    <div class="scroll" style="max-height:none"><table class=${'vs-tab vs-ret' + (sel.size ? ' com-marcados' : '')}>
-      <thead><tr><th class="sel"><input type="checkbox" title="Marcar todos" checked=${todos} onChange=${(e) => setSel(e.target.checked ? new Set(lista.map((r) => r.id)) : new Set())} /></th>
+    <div class="scroll" style="max-height:none"><${Ordem} itens=${lista} por=${[null, (r) => r.estabelecimento, (r) => r.endereco, (r) => r.data_vistoria, (r) => r.data_retorno, (r) => r.concluido_em, nomeEquipeFiscal, comExtras, null]}>${(ord, clicar) => html`<table class=${'vs-tab vs-ret' + (sel.size ? ' com-marcados' : '')}>
+      <thead onClick=${clicar}><tr><th class="sel"><input type="checkbox" title="Marcar todos" checked=${todos} onChange=${(e) => setSel(e.target.checked ? new Set(lista.map((r) => r.id)) : new Set())} /></th>
         <th class="esq">Estabelecimento</th><th class="esq">Endereço</th><th>Data vistoria</th><th>Data retorno</th><th>Concluído em</th><th>Equipe · Fiscal</th><th class="esq">Observação</th><th></th></tr></thead>
       <tbody>
         ${!dados ? html`<tr><td colspan="9" class="vs-vazio">Carregando…</td></tr>` : !lista.length ? html`<tr><td colspan="9" class="vs-vazio">Nenhum retorno concluído${busca ? ' com essa busca' : ''}.</td></tr>` : ''}
-        ${lista.slice(0, limite).map((r) => html`<tr class=${'feito clicavel' + (sel.has(r.id) ? ' marcado' : '')} onClick=${(e) => { if (!e.target.closest('a,button,input')) onAbrir(r); }}>
+        ${ord.slice(0, limite).map((r) => html`<tr key=${r.id} class=${'feito clicavel' + (sel.has(r.id) ? ' marcado' : '')} onClick=${(e) => { if (!e.target.closest('a,button,input')) onAbrir(r); }}>
           <td class="sel"><input type="checkbox" checked=${sel.has(r.id)} onChange=${(e) => marcar(r.id, e.target.checked)} /></td>
           <td class="est"><${NomeEmpresa} r=${r} onVer=${setVer} /></td><td class="end"><${Cel} t=${r.endereco}><${LinkMapa} endereco=${r.endereco} /><//></td>
           <td class="c">${dataBR(r.data_vistoria)}</td><td class="c">${dataBR(r.data_retorno)}</td><td class="c">${dataBR(r.concluido_em)}</td>
@@ -172,7 +174,7 @@ function Historico({ eq, busca, onAbrir, onVer: setVer }) {
           <td class="obs"><${Cel} t=${comExtras(r)} /></td>
           <td class="acoes"><button onClick=${() => reabrir(r)}>Reabrir</button> <${BotaoX} rotulo=${'Excluir do histórico ' + r.estabelecimento} onClick=${() => apagar([r.id])} /></td>
         </tr>`)}
-      </tbody></table></div>
+      </tbody></table>`}<//></div>
     ${lista.length > limite ? html`<p><button type="button" onClick=${() => setLimite(limite + 300)}>Mostrar mais (${lista.length - limite} restantes)</button></p>` : ''}
   </div>`;
 }
@@ -209,11 +211,11 @@ export function Retornos() {
       </div>
       ${veTudo() ? html`<${BotoesEquipe} valor=${eq} onTroca=${setEq} />` : ''}
       ${erro ? html`<p class="red">${erro}</p>` : ''}
-      <div class="scroll" style="max-height:none"><table class="vs-tab vs-ret">
-        <thead><tr><th class="esq">Estabelecimento</th><th class="esq">Endereço</th><th>Data vistoria</th><th>Dias p/ retorno</th><th>Data retorno</th><th>Situação</th><th>Equipe · Fiscal</th><th class="esq">Observação</th><th></th></tr></thead>
+      <div class="scroll" style="max-height:none"><${Ordem} itens=${lista} por=${[(r) => r.estabelecimento, (r) => r.endereco, (r) => r.data_vistoria, (r) => r.dias_retorno, (r) => r.data_retorno, (r) => { const s = situacao(r, hoje); return s.feito ? null : s.dias; }, nomeEquipeFiscal, comExtras, null]}>${(ord, clicar) => html`<table class="vs-tab vs-ret">
+        <thead onClick=${clicar}><tr><th class="esq">Estabelecimento</th><th class="esq">Endereço</th><th>Data vistoria</th><th>Dias p/ retorno</th><th>Data retorno</th><th>Situação</th><th>Equipe · Fiscal</th><th class="esq">Observação</th><th></th></tr></thead>
         <tbody>
           ${!dados ? html`<tr><td colspan="9" class="vs-vazio">Carregando…</td></tr>` : !lista.length ? html`<tr><td colspan="9" class="vs-vazio">Nenhum retorno${busca ? ' com essa busca' : ''}.</td></tr>` : ''}
-          ${lista.map((r) => { const s = situacao(r, hoje); return html`<tr class=${(s.contato ? 'contato' : s.atraso ? 'atraso' : s.feito ? 'feito' : '') + ' clicavel'}
+          ${ord.map((r) => { const s = situacao(r, hoje); return html`<tr key=${r.id} class=${(s.contato ? 'contato' : s.atraso ? 'atraso' : s.feito ? 'feito' : '') + ' clicavel'}
             onClick=${(e) => { if (!e.target.closest('a,button,select')) setForm(r); }} title="Clique para abrir">
             <td class="est"><div class=${r.anterior_id ? 'com-prazo' : ''}><${NomeEmpresa} r=${r} onVer=${setVer} />${r.anterior_id ? html`<small class="muted">novo prazo</small>` : ''}</div></td>
             <td class="end"><${Cel} t=${r.endereco}><${LinkMapa} endereco=${r.endereco} /><//></td><td class="c">${dataBR(r.data_vistoria)}</td><td class="c">${r.dias_retorno}</td><td class="c">${dataBR(r.data_retorno)}</td>
@@ -223,7 +225,7 @@ export function Retornos() {
             <td class="obs"><${Cel} t=${comExtras(r)} /></td>
             <td class="acoes">${s.feito ? html`<button onClick=${() => reabrir(r)}>Reabrir</button>` : html`<button onClick=${() => setConcluir(r)}>Concluir</button>`} <${BotaoX} rotulo=${'Apagar o retorno de ' + r.estabelecimento} onClick=${() => apagarRetorno(r).catch(() => {})} /></td>
           </tr>`; })}
-        </tbody></table></div>
+        </tbody></table>`}<//></div>
       <${DiasExtra} />
     </div>
     <${Historico} eq=${eq} busca=${t} onAbrir=${setForm} onVer=${setVer} />

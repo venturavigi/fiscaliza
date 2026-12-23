@@ -1,6 +1,7 @@
 /* Saúde do app (Manutenção, só o Administrador): o que está funcionando, quanto do plano grátis está em uso, os acessos e o que pode ser excluído.
    As contas ficam em saude-regras.js; os números vêm de saude_do_app() e uso_do_app() (supabase/uso-recursos.sql). */
 import { html, useState, useEffect, S, q, msgErro, funcao, hojeISO, quandoBR, dataBR, pessoasVisiveis } from './base.js?v=9';
+import { Ordem } from './ordenar.js?v=1';
 import { URL_TEMPO } from './tempo.js?v=1';
 import { medidores, ocupacao, ritmo, diasDeAcesso, podeExcluir, contarEnvios, LIMITES, PAINEL, tamanho, num } from './saude-regras.js?v=1';
 
@@ -89,7 +90,7 @@ function Acessos({ u }) {
     <dl class="vs-uso-nums"><div><dt>Hoje</dt><dd>${num(hoje.vezes || 0)}</dd></div><div><dt>Últimos 7 dias</dt><dd>${num(soma(7))}</dd></div><div><dt>Últimos 30 dias</dt><dd>${num(soma(30))}</dd></div><div><dt>Pessoas em 30 dias</dt><dd>${num(u.pessoas30 || 0)}</dd></div></dl>
     <div class="vs-uso-dias" role="img" aria-label=${`Acessos por dia nos últimos 30 dias. Maior dia: ${max}.`}>${l.map((d) => html`<span key=${d.dia} data-dica=${dica(d)}><i style=${`height:${d.vezes ? Math.max(4, (d.vezes / max) * 100) : 0}%`}></i></span>`)}</div>
     <div class="vs-uso-eixo"><span>${dataBR(l[0].dia).slice(0, 5)}</span><span>hoje</span></div>
-    <details><summary>Ver em tabela</summary><table class="vs-tab"><thead><tr><th>Dia</th><th class="num">Acessos</th><th class="num">Pessoas</th></tr></thead><tbody>${l.filter((d) => d.vezes != null).reverse().map((d) => html`<tr key=${d.dia}><td>${dataBR(d.dia)}</td><td class="num">${d.vezes}</td><td class="num">${d.pessoas}</td></tr>`)}</tbody></table></details>
+    <details><summary>Ver em tabela</summary><${Ordem} itens=${l.filter((d) => d.vezes != null).reverse()} por=${[(d) => d.dia, (d) => d.vezes, (d) => d.pessoas]}>${(ord, clicar) => html`<table class="vs-tab"><thead onClick=${clicar}><tr><th>Dia</th><th class="num">Acessos</th><th class="num">Pessoas</th></tr></thead><tbody>${ord.map((d) => html`<tr key=${d.dia}><td>${dataBR(d.dia)}</td><td class="num">${d.vezes}</td><td class="num">${d.pessoas}</td></tr>`)}</tbody></table>`}<//></details>
   </section>`;
 }
 

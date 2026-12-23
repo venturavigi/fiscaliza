@@ -5,7 +5,7 @@
 import { html, useState, useEffect, useMemo, useRef, S, q, toast, confirmar, msgErro, quandoBR, nomePessoa, comProgresso, CampoData } from './base.js?v=9';
 import { procurar, procurarFino, sugerir, bonito, CAMPOS_FINOS, NOME_RISCO, NIVEIS_RISCO, COLUNAS, ORDEM_PADRAO, temFiltro, filtrarColunas, ordenar, data, emTexto, soAtivas, contaAtivas, tamanho, mesBR, TODOS_ARQUIVOS, textoDoAndamento, lerAndamento, baseDoAndamento, conferirBase, MARCA_DADOS } from './empresas-regras.js?v=6';
 import { empresas, comprimir, abrir, base64, deBase64, copia, Ficha, mesDaReceita } from './empresas-dados.js?v=6';
-import { Fatos } from './empresas-fatos.js?v=5';
+import { Fatos } from './empresas-fatos.js?v=6';
 import { IconeBaixar } from './icone-baixar.js?v=1';
 
 const LIMITE_BANCO = 500 * 1048576, PARTE = 524288;

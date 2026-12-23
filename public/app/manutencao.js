@@ -1,12 +1,13 @@
 /* Aba Manutenção (só o Administrador): mudar o app sem código. Partes, cada uma com endereço próprio:
    #/manutencao (ajustes), /tabelas (INSS e IRRF da Folha), /saude (o que está funcionando e o uso do plano grátis, em saude.js), /organizacao (organograma, acessos e mapa do app, em organizacao.js) e /manual (o manual do dono, em public/manual/). */
 import { html, useState, useEffect, S, q, tentar, confirmar, msgErro, Campo, Janela, hojeISO } from './base.js?v=9';
+import { Ordem } from './ordenar.js?v=1';
 import { ajustes, gravarParte } from './ajustes.js?v=5';
 import { abasAjustadas, QUEM, AGENDA, MEIAS_HORAS, problemaNaAgenda, COR, CORES, corLegivel, TIPOS_CAMPO, MAX_CAMPOS, problemaNosCampos, lerNumero, comDeducao, problemaNaTabela } from './ajustes-regras.js?v=4';
 import { TIPOS_DOC } from './ler-arquivo.js?v=4';
-import { Saude } from './saude.js?v=1';
+import { Saude } from './saude.js?v=2';
 import { IconeBaixar } from './icone-baixar.js?v=1';
-import { Organizacao } from './organizacao.js?v=10';
+import { Organizacao } from './organizacao.js?v=11';
 
 const PARTES = [['ajustes', 'Ajustes do app'], ['tabelas', 'Tabelas da Folha'], ['saude', 'Saúde do app'], ['organizacao', 'Organização'], ['manual', 'Manual do dono']];
 const Opcoes = ({ lista, valor }) => lista.map(([k, t]) => html`<option value=${k} selected=${k === valor}>${t}</option>`);
@@ -193,13 +194,13 @@ function Tabelas() {
       Os valores oficiais estão em <a href="https://www.gov.br/inss" target="_blank" rel="noopener noreferrer">gov.br/inss</a> (procure "tabela de contribuição mensal") e em <a href="https://www.gov.br/receitafederal" target="_blank" rel="noopener noreferrer">gov.br/receitafederal</a> (procure "tabela do imposto de renda, incidência mensal").</p></div>
     ${['inss', 'ir', 'reducao'].map((tipo) => html`<section class="panel" key=${tipo}>
       <div class="vs-cab"><h2>${NOMES[tipo]}</h2><button type="button" class="primary" onClick=${() => setForm({ tipo, nova: true, t: { ...T[tipo][0], from: proxima(T[tipo]) } })}>+ Nova tabela</button></div>
-      <div class="scroll" style="max-height:none"><table class="vs-tab"><thead><tr><th>Vale a partir de</th><th>Valores</th><th></th></tr></thead><tbody>
-        ${T[tipo].map((t) => html`<tr key=${t.from}><td><b>${mesAno(t.from)}</b></td>
+      <div class="scroll" style="max-height:none"><${Ordem} itens=${T[tipo]} por=${[(t) => t.from, null, null]}>${(ord, clicar) => html`<table class="vs-tab"><thead onClick=${clicar}><tr><th>Vale a partir de</th><th>Valores</th><th></th></tr></thead><tbody>
+        ${ord.map((t) => html`<tr key=${t.from}><td><b>${mesAno(t.from)}</b></td>
           <td>${tipo === 'reducao' ? `Até R$ ${dinheiro(t.ate)}: redução de até R$ ${dinheiro(t.valor)}. Acaba em R$ ${dinheiro(t.fim)}.`
             : t.rows.map(([l, a]) => (l === Infinity ? 'acima' : 'até ' + dinheiro(l)) + ': ' + (a ? pct(a) + '%' : 'isento')).join(' · ')}</td>
           <td class="acoes"><button type="button" onClick=${() => setForm({ tipo, t })}>Mudar</button>
             ${(guardadas?.[tipo] || []).some((x) => x.from === t.from) ? html` <button type="button" onClick=${() => tirar(tipo, t)}>${fabrica[tipo].some((x) => x.from === t.from) ? 'Voltar ao original' : 'Tirar'}</button>` : ''}</td></tr>`)}
-      </tbody></table></div></section>`)}
+      </tbody></table>`}<//></div></section>`)}
     <${Testar} />
     ${form ? html`<${FormTabela} ...${form} outras=${T[form.tipo].map((x) => x.from)} onFechar=${() => { setForm(null); setVez(vez + 1); }} />` : ''}
   </div>`;

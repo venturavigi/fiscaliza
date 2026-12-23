@@ -1,6 +1,7 @@
 /* Fatos e curiosidades sobre as empresas ativas, abaixo da tabela da aba Empresas: Fiscalização, Cidade e Curiosidades, uma parte por vez,
    e o "Você sabia?" do dia, que também aparece na Visão Geral. As contas ficam em empresas-fatos-regras.js. Gráficos em HTML e SVG, sem biblioteca. */
 import { html, useState, useEffect, useMemo, useRef, S, q, veTudo, nomeEquipe } from './base.js?v=9';
+import { Ordem } from './ordenar.js?v=1';
 import { fatos, data, mesBR, bonito, NOME_RISCO, NIVEIS_RISCO } from './empresas-regras.js?v=6';
 import { fiscalizacao, cidade, curiosidades, frases, doDia, nomeLimpo, MARCOS } from './empresas-fatos-regras.js?v=2';
 import { empresas } from './empresas-dados.js?v=6';
@@ -36,8 +37,8 @@ function useLargura() {
   useEffect(() => { const o = new ResizeObserver(([e]) => setL(Math.max(260, Math.round(e.contentRect.width)))); o.observe(ref.current); return () => o.disconnect(); }, []);
   return [ref, l];
 }
-const Tabela = ({ anos }) => html`<details class="vs-fato-tabela"><summary>Ver em tabela</summary><div class="scroll"><table class="vs-tab"><thead><tr><th>Ano</th><th>Abertas</th><th>Fechadas</th></tr></thead>
-  <tbody>${[...anos].reverse().map((a) => html`<tr><td>${a.ano}</td><td>${n(a.abertas)}</td><td>${n(a.fechadas)}</td></tr>`)}</tbody></table></div></details>`;
+const Tabela = ({ anos }) => html`<details class="vs-fato-tabela"><summary>Ver em tabela</summary><div class="scroll"><${Ordem} itens=${[...anos].reverse()} por=${[(a) => a.ano, (a) => a.abertas, (a) => a.fechadas]}>${(ord, clicar) => html`<table class="vs-tab"><thead onClick=${clicar}><tr><th>Ano</th><th>Abertas</th><th>Fechadas</th></tr></thead>
+  <tbody>${ord.map((a) => html`<tr><td>${a.ano}</td><td>${n(a.abertas)}</td><td>${n(a.fechadas)}</td></tr>`)}</tbody></table>`}<//></div></details>`;
 
 /* Linha do tempo: abertas e fechadas por ano; passar o mouse, o dedo ou as setas mostra o ano. */
 function LinhaDoTempo({ anos, parcial, mes }) {

@@ -1,12 +1,13 @@
 /* Aba Transparência: "Contas do município" e "Saúde". Tudo vem sozinho do Siconfi (Tesouro Nacional), direto no navegador e sem usar o banco; contas em siconfi-regras.js. */
 import { html, useState, useEffect, toast, msgErro, hojeISO, comProgresso } from './base.js?v=9';
+import { Ordem } from './ordenar.js?v=1';
 import { reais, curto, mesCurto } from './transparencia-regras.js?v=3';
 import { ultimoBimestre, endereco, ateMes, resumir, mudou, mudouTexto, enderecoGestao, ultimoQuadrimestre, limites, mesAMes } from './siconfi-regras.js?v=2';
 import { Quadro, Cartoes, Barras, Legenda, Colunas, linhaAbre, fonteLista, baixarExcel } from './transparencia-pecas.js?v=6';
 import { porEmpresa } from './contratos-regras.js?v=3';
-import { contratosDoDiario, fontePublicacoes } from './transparencia-contratos.js?v=8';
-import { NovidadesSaude } from './transparencia-diario.js?v=7';
-import { RepassesDaSaude } from './transparencia-repasses.js?v=7';
+import { contratosDoDiario, fontePublicacoes } from './transparencia-contratos.js?v=9';
+import { NovidadesSaude } from './transparencia-diario.js?v=8';
+import { RepassesDaSaude } from './transparencia-repasses.js?v=8';
 import { GUIA } from './consultas-regras.js?v=6';
 import { IconeBaixar } from './icone-baixar.js?v=1';
 
@@ -76,8 +77,8 @@ export function Contas() {
     ${mais?.limites.length ? html`<${Quadro} num=${608} largo titulo="Limites da lei" nota="Saúde e Educação têm um mínimo; pessoal e dívida, um máximo. O traço marca o limite. Vale o relatório mais novo."><${Limites} itens=${mais.limites} /><//>` : ''}
     ${mais?.meses ? html`<${Quadro} num=${609} largo titulo="Arrecadação dos últimos 12 meses" nota="Só as receitas correntes: impostos, taxas e repasses."><${Colunas} aria="Arrecadação por mês" cores=${['var(--s1)']} itens=${mais.meses.meses.map((m) => ({ nome: mesCurto(m.mes), v: [m.v], dica: `${mesCurto(m.mes)}: ${reais(m.v)}`, ver: { fontes: [siconfi([[mesCurto(m.mes), 'Receitas correntes', m.v]])] } }))} /><//>
       <${Quadro} num=${610} largo titulo="Impostos e repasses em 12 meses"><${Barras} itens=${mais.meses.impostos.map((x) => ({ ...x, dica: reais(x.v), rotulo: curto(x.v), ver: { fontes: [siconfi([['Últimos 12 meses', x.nome, x.v]])] } }))} /><//>` : ''}
-    <${Quadro} num=${611} largo titulo="Ano a ano"><div class="scroll"><table class="vs-tab"><thead><tr><th>Período</th><th class="num">Arrecadado</th><th class="num">Gasto</th><th class="num">Diferença</th><th class="num">Vigilância Sanitária</th></tr></thead><tbody>
-      ${anos.map((x) => html`<tr><td>${nomeAno(x)}</td><td class="num">${reais(x.receita)}</td><td class="num">${reais(x.despesa)}</td><td class=${'num' + (x.receita < x.despesa ? ' red' : '')}>${reais(x.receita - x.despesa)}</td><td class="num">${x.vigilancia == null ? '-' : reais(x.vigilancia)}</td></tr>`)}</tbody></table></div><//>
+    <${Quadro} num=${611} largo titulo="Ano a ano"><div class="scroll"><${Ordem} itens=${anos} por=${[(x) => x.ano, (x) => x.receita, (x) => x.despesa, (x) => x.receita - x.despesa, (x) => x.vigilancia]}>${(ord, clicar) => html`<table class="vs-tab"><thead onClick=${clicar}><tr><th>Período</th><th class="num">Arrecadado</th><th class="num">Gasto</th><th class="num">Diferença</th><th class="num">Vigilância Sanitária</th></tr></thead><tbody>
+      ${ord.map((x) => html`<tr><td>${nomeAno(x)}</td><td class="num">${reais(x.receita)}</td><td class="num">${reais(x.despesa)}</td><td class=${'num' + (x.receita < x.despesa ? ' red' : '')}>${reais(x.receita - x.despesa)}</td><td class="num">${x.vigilancia == null ? '-' : reais(x.vigilancia)}</td></tr>`)}</tbody></table>`}<//></div><//>
     <p class="note">"Gasto" é a despesa liquidada: o serviço foi feito ou o material foi entregue, mesmo que ainda não tenha sido pago. Os totais incluem o que um órgão do município paga a outro, como a previdência dos servidores.</p>`;
 }
 
