@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { extrair, ehSaude, valorDe, lerItens, linhasPdf, fornecedor, precisaOriginal } from '../supabase/functions/diario-dados/diario-dados.js';
-import { orcamento, pessoal, licitacoes, juntarContratos, contratosDaPlanilha, conferirDocumentos, envioRepetido, foraDosTotais, novidadesSaude } from '../public/app/diario-transp-regras.js';
+import { orcamento, pessoal, licitacoes, juntarContratos, contratosDaPlanilha, conferirDocumentos, linhaDoEnvio, envioRepetido, foraDosTotais, novidadesSaude } from '../public/app/diario-transp-regras.js';
 import { GUIA, consulta, lerConsulta, reconhecer, temPessoas, filtroDoArquivo } from '../public/app/consultas-regras.js';
 import { lerPublicacao } from '../public/app/contratos-regras.js';
 
@@ -90,6 +90,8 @@ test('o que o app tem, o que falta e o envio repetido', () => {
   const B = 'I - Fornecimento de Bens', L = 'II - Locações', P = 'III - Prestação de Serviços', F = 'FUNDO MUNICIPAL DE SAÚDE', envios = [env(B, 2026, '2026-12-20'), env(P, 2026, '2026-10-01'), env(L, 2025, '2026-01-01'), env(B, 2025, '2026-12-20', F)];
   const d = conferirDocumentos({ envios, tabelas: [{ consulta: 'contratos-e-seus-aditivos', ano: 2026, criado_em: '2026-10-05' }, { consulta: 'obras', ano: 2020, criado_em: '2020-01-01' }], hoje: '2026-12-22' });
   assert.deepEqual(d.arquivos.map((x) => x.situacao), ['tem', 'velho', 'falta', 'falta', 'tem'], 'opcional e ano anterior não contam como falta');
+  assert.deepEqual(d.arquivos[3].escolher, [['Entidade', 'Fundo Municipal de Saúde'], ['Categoria', P], ['Ano', 2026]]); assert.deepEqual(d.arquivos.map((x) => x.formato), ['PDF', 'PDF', 'PDF', 'PDF', 'XLSX ou CSV']);
+  assert.equal(linhaDoEnvio(d.arquivos, env(P, 2026, '', F), '2026-12-22'), d.arquivos[3]); assert.equal(linhaDoEnvio(d.arquivos, env(L, 2026, ''), '2026-12-22'), null); assert.equal(linhaDoEnvio(d.arquivos, env(B, 2025, ''), '2026-12-22'), null);
   assert.deepEqual(foraDosTotais(envios), ['Município, 2026: locações e obras', 'Município, 2025: bens, serviços e obras', 'Fundo Municipal de Saúde, 2025: locações, serviços e obras']);
   assert.deepEqual(foraDosTotais(envios.slice(0, 2), { ano: 2026 }), ['Município, 2026: locações e obras', 'Fundo Municipal de Saúde: tudo']); assert.deepEqual(foraDosTotais([]), []); assert.deepEqual(foraDosTotais(envios, { entidade: F }).length, 1);
   const g = [{ chave: 'a', marca: '1' }, { chave: 'b', marca: '2' }, { chave: 'c', marca: null }];
