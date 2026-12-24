@@ -1,4 +1,4 @@
-/* Depósitos do Fundo Nacional de Saúde para Indaial, sem tela (chegam por functions/fns).
+/* Depósitos do Fundo Nacional de Saúde para Indaial, sem tela (chegam por supabase/functions/fns).
    Contas: vale o valor cheio, sem tirar os descontos (empréstimo e outros), porque é assim que a Prefeitura registra. O depósito cancelado pelo Ministério aparece na lista e não entra em soma nenhuma. */
 const centavos = (v) => Math.round(v * 100) / 100, semAcento = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 /* Área na tela → os nomes da mesma área no balancete da Prefeitura (repasses-regras.js). A Prefeitura guarda o piso da enfermagem e os outros repasses de gestão junto da Atenção Primária: separados, pareceriam errados. */

@@ -1,7 +1,8 @@
-/* Depósitos do Fundo Nacional de Saúde: a função que repassa, e as contas contra o que a Prefeitura registrou. Números inventados. */
+/* Depósitos do Fundo Nacional de Saúde: a leitura do site, e as contas contra o que a Prefeitura registrou. Números inventados. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { arrumarDepositos, somaDe, comparar, parcelas, depositoIgual, nomeDoPrograma, OBRAS } from '../public/app/fns-regras.js';
+import { depositos, anoValido } from '../supabase/functions/fns/fns.js';
 
 const MANUT = 'Manutenção das Ações e Serviços Públicos de Saúde', VISA = 'INCENTIVO FINANCEIRO AOS ESTADOS, DISTRITO FEDERAL E MUNICÍPIOS EXECUÇÃO AÇÕES VIGILÂNCIA SANITÁRIA';
 const d = (em, v, area, mais = {}) => ({ em, v, desconto: 0, bloco: MANUT, area, programa: 'X', parcela: 'Única em 2026', cancelado: '', ...mais });
@@ -23,13 +24,12 @@ test('Vigilância Sanitária: parcelas que faltam e o depósito ainda não regis
   assert.equal(nomeDoPrograma(VISA), 'Ações de Vigilância Sanitária'); assert.equal(nomeDoPrograma('FAEC - TRATAMENTO DE DOENÇA MACULAR'), 'FAEC - tratamento de doença macular'); assert.equal(nomeDoPrograma('SAMU 192'), 'SAMU 192');
 });
 
-test('functions/fns: só o ano pedido de Indaial, sem conta bancária, e tenta de novo quando a conexão cai', async () => {
-  const { onRequestGet } = await import('../functions/fns/[[caminho]].js'), pedir = async (c, site = 'same-origin') => { const r = await onRequestGet({ request: new Request('https://x/f', { headers: { 'sec-fetch-site': site } }), params: { caminho: c } }); return { s: r.status, j: await r.json() }; }, antes = globalThis.fetch;
-  const linha = { id: { esferaAdministrativa: 'MUNICIPAL', programaFundo: { descricao: VISA }, processoFormatado: '1/2026' }, valorTotal: 100, valorDescontoTotal: 0, uf: 'SC', anoPagamento: '2026', dataCriacaoSiafi: '11/12/2026', competencia: '12/12 em 2026', numeroDocumentoSiafi: '9', codigoBanco: '001', codigoAgencia: '5', contaCorrente: '777' };
+test('leitura do Ministério: só o ano pedido de Indaial, sem conta bancária, e tenta de novo quando a conexão cai', async () => {
+  const antes = globalThis.fetch, linha = { id: { esferaAdministrativa: 'MUNICIPAL', programaFundo: { descricao: VISA }, processoFormatado: '1/2026' }, valorTotal: 100, valorDescontoTotal: 0, uf: 'SC', anoPagamento: '2026', dataCriacaoSiafi: '11/12/2026', competencia: '12/12 em 2026', numeroDocumentoSiafi: '9', codigoBanco: '001', codigoAgencia: '5', contaCorrente: '777' };
   let vezes = 0, dados = [linha]; globalThis.fetch = async (u) => { assert.ok(u.startsWith('https://consultafns.saude.gov.br/')); if (++vezes === 1) throw new Error('caiu'); return new Response(JSON.stringify({ resultado: { dados, total: dados.length } })); };
   try {
-    const r = await pedir(['2026']); assert.equal(r.s, 200); assert.equal(vezes, 2); assert.deepEqual([r.j.itens[0].em, r.j.itens[0].v, r.j.itens[0].parcela], ['2026-12-11', 100, '12/12 em 2026']); assert.ok(!/777/.test(JSON.stringify(r.j)));
-    dados = [{ ...linha, uf: 'PE' }]; assert.equal((await pedir(['2026'])).s, 502);
-    for (const c of [[], ['x'], ['2018'], ['2099'], ['2026', '1']]) assert.equal((await pedir(c)).s, 404); assert.equal((await pedir(['2026'], 'cross-site')).s, 403);
+    const l = await depositos(2026); assert.equal(vezes, 2); assert.deepEqual([l[0].em, l[0].v, l[0].parcela], ['2026-12-11', 100, '12/12 em 2026']); assert.ok(!/777/.test(JSON.stringify(l)));
+    dados = [{ ...linha, uf: 'PE' }]; await assert.rejects(depositos(2026), /outra coisa/);
+    for (const a of [NaN, 2018, 2099, 2026.5]) assert.ok(!anoValido(a)); assert.ok(anoValido(2026));
   } finally { globalThis.fetch = antes; }
 });

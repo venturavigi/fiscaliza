@@ -13,7 +13,7 @@ export const ORIGENS = [
   { id: 'doe', chega: 'sozinho', nome: 'Diário Oficial do Estado', curto: 'Atos de Santa Catarina', caminho: ['Site do Diário', 'Função do servidor', 'Banco de dados', 'Tela'], quando: 'Todo dia, às 6h. Ficam guardados os últimos 365 dias.' },
   { id: 'siconfi', chega: 'sozinho', nome: 'Tesouro Nacional (Siconfi)', curto: 'Contas que a Prefeitura entrega', caminho: ['Site do Tesouro', 'Tela'], quando: 'O app confere uma vez por dia. O número muda quando a Prefeitura entrega um relatório novo.' },
   { id: 'transferegov', chega: 'sozinho', nome: 'TransfereGov', curto: 'Emendas e convênios federais', caminho: ['Site do governo federal', 'Site do app', 'Tela'], quando: 'Uma vez por dia, ao abrir a parte Repasses.' },
-  { id: 'fns', chega: 'sozinho', nome: 'Fundo Nacional de Saúde', curto: 'Depósitos do SUS', caminho: ['Site do Ministério da Saúde', 'Site do app', 'Tela'], quando: 'Uma vez por dia, ao abrir Repasses ou Vigilância Sanitária.' },
+  { id: 'fns', chega: 'sozinho', nome: 'Fundo Nacional de Saúde', curto: 'Depósitos do SUS', caminho: ['Site do Ministério da Saúde', 'Função do servidor', 'Tela'], quando: 'Uma vez por dia, ao abrir Repasses ou Vigilância Sanitária.' },
   { id: 'pncp', chega: 'sozinho', nome: 'PNCP', curto: 'Portal Nacional de Contratações', caminho: ['Site do PNCP', 'Tela'], quando: 'Ao abrir Contratos ou Licitações na Transparência.' },
   { id: 'tempo', chega: 'sozinho', nome: 'Open-Meteo', curto: 'Previsão do tempo', caminho: ['Site do Open-Meteo', 'Tela'], quando: 'A cada hora.' },
   { id: 'inmet', chega: 'sozinho', nome: 'INMET', curto: 'Alertas de tempo severo', caminho: ['Site do INMET', 'Função do servidor', 'Tela'], quando: 'Ao abrir a Visão Geral.' },

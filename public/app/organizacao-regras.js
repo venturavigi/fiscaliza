@@ -94,7 +94,7 @@ export const PECAS = [
   { id: 'tempo', grupo: 'direto', nome: 'Open-Meteo', curto: 'Previsão do tempo', oque: 'A previsão do quadro "Hoje", na Visão Geral.', para: 'Só o quadro do tempo some.', manual: 'tempo' },
   { id: 'siconfi', grupo: 'direto', nome: 'Siconfi (Tesouro)', curto: 'Contas e repasses', oque: 'A receita, a despesa e os repasses da União e do Estado para Indaial, na aba Transparência.', para: 'Só as contas do município e os repasses deixam de atualizar.' },
   { id: 'transferegov', grupo: 'direto', nome: 'TransfereGov', curto: 'Emendas e convênios', oque: 'As emendas, os convênios e os programas federais para Indaial, na aba Transparência, em Repasses.', para: 'Só a lista de emendas deixa de atualizar.' },
-  { id: 'fns', grupo: 'direto', nome: 'Fundo Nacional de Saúde', curto: 'Depósitos do SUS', oque: 'Cada depósito do Ministério da Saúde para Indaial, na aba Transparência, em Repasses e em Vigilância Sanitária.', para: 'Só os depósitos do SUS deixam de atualizar.' },
+  { id: 'fns', grupo: 'servidor', nome: 'Fundo Nacional de Saúde', curto: 'Depósitos do SUS', oque: 'Cada depósito do Ministério da Saúde para Indaial, na aba Transparência, em Repasses e em Vigilância Sanitária.', para: 'Só os depósitos do SUS deixam de atualizar.' },
   { id: 'pncp', grupo: 'direto', nome: 'PNCP', curto: 'Contratos e licitações', oque: 'O valor e o vencimento dos contratos da Prefeitura e as licitações abertas, na aba Transparência.', para: 'Os contratos do Diário Oficial continuam aparecendo.' },
   { id: 'osm', grupo: 'direto', nome: 'OpenStreetMap', curto: 'Ruas e bairros', oque: 'As ruas, os números e os bairros de Indaial. Só o Administrador busca, na aba Ruas.', para: 'As ruas já guardadas continuam valendo.' },
   { id: 'viacep', grupo: 'direto', nome: 'ViaCEP', curto: 'CEPs das ruas', oque: 'O CEP de cada rua. Só o Administrador busca, na aba Ruas.', para: 'Os CEPs já guardados continuam valendo.' },
@@ -106,7 +106,7 @@ export const LIGACOES = [
   ['app', 'login', 'usuário e senha'], ['app', 'banco', 'lê e grava os dados'], ['app', 'arquivos', 'envia e abre arquivos'], ['app', 'funcao', 'pede contas, buscas e backup'],
   ['relogio', 'funcao', 'manda buscar os Diários'], ['relogio', 'banco', 'posta avisos e faz a limpeza'], ['funcao', 'banco', 'guarda o que buscou'],
   ['dom', 'funcao', 'publicações de Indaial'], ['doe', 'funcao', 'publicações do Estado'], ['inmet', 'funcao', 'alertas do tempo'],
-  ['tempo', 'app', 'previsão do tempo'], ['siconfi', 'app', 'receita, despesa e repasses'], ['transferegov', 'app', 'emendas e convênios'], ['fns', 'app', 'depósitos do SUS'], ['pncp', 'app', 'contratos e licitações'], ['osm', 'app', 'ruas e bairros'], ['viacep', 'app', 'CEPs'],
+  ['tempo', 'app', 'previsão do tempo'], ['siconfi', 'app', 'receita, despesa e repasses'], ['transferegov', 'app', 'emendas e convênios'], ['fns', 'funcao', 'depósitos do SUS'], ['pncp', 'app', 'contratos e licitações'], ['osm', 'app', 'ruas e bairros'], ['viacep', 'app', 'CEPs'],
   ['prefeitura', 'app', 'PDFs enviados à mão'], ['app', 'backup', 'grava a cópia'],
 ];
 export function vizinhas(id) {

@@ -1,6 +1,6 @@
 /* Aba Transparência: os depósitos do Fundo Nacional de Saúde, um por um, contra o que a Prefeitura registrou (partes "Repasses" e "Vigilância Sanitária").
-   Vêm do site do Ministério da Saúde por functions/fns, sem usar o banco. Contas em fns-regras.js. */
-import { html, useState, useEffect, msgErro, dataBR, hojeISO, comProgresso } from './base.js?v=9';
+   Vêm do site do Ministério da Saúde pela função do servidor (supabase/functions/fns), sem usar o banco. Contas em fns-regras.js. */
+import { html, S, useState, useEffect, msgErro, dataBR, hojeISO, comProgresso } from './base.js?v=9';
 import { reais, curto, mesCurto } from './transparencia-regras.js?v=4';
 import { arrumarDepositos, somaDe, comparar, parcelas, depositoIgual, AREAS, OBRAS } from './fns-regras.js?v=1';
 import { Quadro, Colunas, fonteLista } from './transparencia-pecas.js?v=7';
@@ -12,7 +12,7 @@ async function depositosDe(ano) {
   const ler = () => { try { return JSON.parse(localStorage.getItem(GUARDA)) || {}; } catch { return {}; } }, g = ler()[ano], corre = ano === Number(hojeISO().slice(0, 4));
   if (g && Date.now() - g.em < (corre ? DIA : 30 * DIA)) return g;
   try {
-    const r = await fetch('/fns/' + ano), j = await r.json().catch(() => null); if (!r.ok || !j?.itens) throw new Error(j?.erro || 'O site do Fundo Nacional de Saúde não respondeu.');
+    const { data: j, error } = await S.sb.functions.invoke('fns', { body: { ano } }); if (error || !j?.itens) throw new Error(j?.erro || 'O site do Fundo Nacional de Saúde não respondeu.');
     const novo = { em: Date.now(), l: j.itens }; try { localStorage.setItem(GUARDA, JSON.stringify({ ...ler(), [ano]: novo })); } catch { /* cheio: só não guarda */ }
     return novo;
   } catch (e) { if (g) return { ...g, velho: true }; throw e; }
