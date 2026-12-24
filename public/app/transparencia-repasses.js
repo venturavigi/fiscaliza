@@ -6,8 +6,9 @@ import { reais, curto, mesCurto } from './transparencia-regras.js?v=4';
 import { ultimoBimestre, endereco, mudou, mudouTexto } from './siconfi-regras.js?v=3';
 import { PRIMEIRO_ANO, enderecoMSC, resumirMSC, soma, doSUS, MENSAIS, mesesDosRepasses, tresMeses, QUEDA, FONTES_GASTO, VIGILANCIAS, TIPOS_EMENDA, ESTADOS, arrumarEmendas, aChegar, porAutor, autorIgual } from './repasses-regras.js?v=2';
 import { n, Quadro, Cartoes, Barras, Legenda, Colunas, linhaAbre, fonteLista, baixarExcel } from './transparencia-pecas.js?v=7';
-import { pedir, useSiconfi } from './transparencia-contas.js?v=13';
+import { pedir, useSiconfi } from './transparencia-contas.js?v=14';
 import { IconeBaixar } from './icone-baixar.js?v=1';
+import { DepositosFNS } from './transparencia-fns.js?v=1';
 import { useBuscaAba } from './transparencia-filtro.js?v=1';
 
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
@@ -47,7 +48,7 @@ function MesAMes() {
 function Vigilancia({ r, antes, contra }) {
   const veio = r.uniao.find((x) => x.nome === 'SUS: Vigilância em Saúde')?.v || 0, veioAntes = antes?.uniao.find((x) => x.nome === 'SUS: Vigilância em Saúde')?.v, cores = { municipio: 'var(--s1)', uniao: 'var(--s3)', estado: 'var(--s2)', outras: 'var(--s-other)' };
   const areas = Object.entries(VIGILANCIAS).filter(([k]) => r.gasto[k]); if (!veio && !areas.length) return '';
-  return html`<${Quadro} num=${406} largo titulo="Vigilância em Saúde: o que veio e o que foi gasto" nota="A União manda um valor só para toda a Vigilância em Saúde, sem separar a Sanitária. O gasto mostra de onde saiu o dinheiro de cada uma.">
+  return html`<${Quadro} num=${406} largo titulo="Vigilância em Saúde: o que veio e o que foi gasto" nota="O balancete não separa o repasse da Sanitária: o valor só dela está na parte Vigilância Sanitária. O gasto mostra de onde saiu o dinheiro de cada uma.">
     <p>A União mandou <b>${reais(veio)}</b>${veioAntes ? ` (${mudouTexto(mudou(veio, veioAntes))} sobre ${contra})` : ''}.</p>
     <div class="vs-fatos-grade">${areas.map(([k, nome]) => { const g = r.gasto[k], total = Object.values(g).reduce((s, v) => s + v, 0); return html`<div><h4>${nome}: ${curto(total)}</h4><${Barras} itens=${FONTES_GASTO.filter(([f]) => g[f] > 0).map(([f, t]) => ({ nome: t, v: g[f], cor: cores[f], rotulo: `${curto(g[f])} (${pct((g[f] / total) * 100)})`, dica: reais(g[f]) }))} /></div>`; })}</div><//>`;
 }
@@ -112,6 +113,7 @@ export function Repasses() {
       <${Quadro} num=${410} titulo="Emendas de deputados e senadores" nota="Só o que a Prefeitura marcou como emenda no balancete. Já está dentro dos repasses acima.">${r.emendas.length ? html`<${Barras} itens=${barras('emendas')} />` : html`<p class="vs-vazio">Nenhuma marcada neste período.</p>`}<//>
     </div>
     <${Vigilancia} r=${r} antes=${antes} contra=${contra} />
+    <${DepositosFNS} repasses=${r} />
     <${MesAMes} />
     <${Emendas} />`;
 }

@@ -9,7 +9,7 @@ import { tributo, porTributo, ritmo, grupoDaReceita, lerLinhas, somar, juntar, c
 import { n, Quadro, Cartoes, Barras, Colunas, Legenda, linhaAbre, baixarExcel } from './transparencia-pecas.js?v=7';
 import { tabelasDe, useBusca, agrupar } from './transparencia-anos.js?v=6';
 import { comLinhas, Falta } from './transparencia-listas.js?v=7';
-import { empenhosDe } from './transparencia-origem.js?v=8';
+import { empenhosDe } from './transparencia-origem.js?v=9';
 import { IconeBaixar } from './icone-baixar.js?v=1';
 import { useBuscaAba } from './transparencia-filtro.js?v=1';
 

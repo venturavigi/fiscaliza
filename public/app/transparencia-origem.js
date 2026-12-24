@@ -5,10 +5,10 @@ import { useOrdem } from './ordenar.js?v=1';
 import { reais, nomeIgual, TIPOS } from './transparencia-regras.js?v=4';
 import { consulta, PORTAL } from './consultas-regras.js?v=7';
 import { colunaDe } from './anos-regras.js?v=2';
-import { regraDe, origem, CHEGADAS } from './origens-regras.js?v=8';
+import { regraDe, origem, CHEGADAS } from './origens-regras.js?v=9';
 import { tabelasDe } from './transparencia-anos.js?v=6';
 import { n, baixarExcel, mostrar, linhaAbre } from './transparencia-pecas.js?v=7';
-import { resolver, Publicacao, ehDom, listaDoDiario, COLUNAS_DIARIO } from './transparencia-ficha.js?v=4';
+import { resolver, Publicacao, ehDom, listaDoDiario, COLUNAS_DIARIO } from './transparencia-ficha.js?v=5';
 import { Campos } from './ficha.js?v=1';
 import { palavras, casaTexto, colunaDaSoma } from './filtro-regras.js?v=1';
 import { IconeBaixar } from './icone-baixar.js?v=1';
@@ -63,7 +63,7 @@ export function Fonte({ f, busca = '', aoTer }) {
       ${pares.map(({ l, j, link }) => html`<tr ...${f.simples ? {} : linhaAbre(() => f.cada?.(j) || { linha: { f, l, link } }, 'Ver tudo desta linha')}>${vis.map((c) => { const t = mostrar(l[c.i], c.tipo); return html`<td class=${eNumero(c.tipo) ? 'num' : c.tipo === 'data' ? 'junto' : ''} title=${t.length > 90 ? t : null}><span class="corta">${t}</span></td>`; })}${r.links ? html`<td class="junto">${link ? html`<a data-original=${ehDom(link) ? null : ''} href=${link} target="_blank" rel="noopener noreferrer">Abrir</a>` : '-'}</td>` : ''}</tr>`)}</tbody></table></div>` : !linhas.length && !falta ? html`<p class="vs-vazio">${ps.length ? 'Nada com essa busca nesta lista.' : 'Nenhum lançamento.'}</p>` : ''}
     ${!falta && quantas > linhas.length ? html`<p class="vs-acoes"><button type="button" onClick=${() => setLimite(limite * 2 + 50)}>Mostrar mais (${n(quantas - linhas.length)})</button></p>` : ''}</section>`;
 }
-const LINKS = { dom: ['https://www.diariomunicipal.sc.gov.br/', 'Diário Oficial dos Municípios'], siconfi: ['https://siconfi.tesouro.gov.br/', 'Siconfi'], pncp: ['https://pncp.gov.br/app/contratos?q=indaial', 'PNCP'], transferegov: ['https://www.gov.br/transferegov/pt-br', 'TransfereGov'], portal: ['https://indaial.atende.net/transparencia', 'Portal da Transparência'] };
+const LINKS = { dom: ['https://www.diariomunicipal.sc.gov.br/', 'Diário Oficial dos Municípios'], siconfi: ['https://siconfi.tesouro.gov.br/', 'Siconfi'], pncp: ['https://pncp.gov.br/app/contratos?q=indaial', 'PNCP'], transferegov: ['https://www.gov.br/transferegov/pt-br', 'TransfereGov'], fns: ['https://consultafns.saude.gov.br/', 'Fundo Nacional de Saúde'], portal: ['https://indaial.atende.net/transparencia', 'Portal da Transparência'] };
 /* bruto: o que foi clicado (ver `abrirOrigem` em transparencia-pecas.js) · parte: o nome da parte aberta · onVoltar: só quando há outra janela por baixo. */
 export function Origem({ o: bruto, parte, onFechar, onVoltar, onEmpresa }) {
   const [o] = useState(() => resolver(bruto)), [fontes, setFontes] = useState(o.fontes ? null : []), [mais, setMais] = useState({}), [erro, setErro] = useState(''), [tem, setTem] = useState(false), [escrito, setEscrito] = useState(''), [busca, setBusca] = useState('');

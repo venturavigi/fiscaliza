@@ -11,11 +11,11 @@ import { tabelasDe, useBusca } from './transparencia-anos.js?v=6';
 import { comLinhas } from './transparencia-listas.js?v=7';
 import { contratosDoDiario, ListaPublicacoes } from './transparencia-contratos.js?v=11';
 import { doDiario } from './transparencia-diario.js?v=10';
-import { useSiconfi, extrasDoMunicipio, dividasDoMunicipio, siconfi } from './transparencia-contas.js?v=13';
-import { Lista } from './transparencia-novas.js?v=8';
+import { useSiconfi, extrasDoMunicipio, dividasDoMunicipio, siconfi } from './transparencia-contas.js?v=14';
+import { Lista } from './transparencia-novas.js?v=9';
 import { empresas, Ficha } from './empresas-dados.js?v=7';
-import { Procurar } from './transparencia-procurar.js?v=6';
-import { Ultimos } from './transparencia-ultimos.js?v=1';
+import { Procurar } from './transparencia-procurar.js?v=7';
+import { Ultimos } from './transparencia-ultimos.js?v=2';
 import { useBuscaAba } from './transparencia-filtro.js?v=1';
 
 /* ---------- os dados, buscados uma vez para as cinco telas ---------- */

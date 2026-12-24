@@ -9,7 +9,7 @@ import { COM_DIA, tabelasComDia, juntarUltimos } from './ultimos-regras.js?v=1';
 import { Quadro } from './transparencia-pecas.js?v=7';
 import { tabelasDe, useBusca } from './transparencia-anos.js?v=6';
 import { contratosDoDiario } from './transparencia-contratos.js?v=11';
-import { Lista } from './transparencia-novas.js?v=8';
+import { Lista } from './transparencia-novas.js?v=9';
 
 const DIAS = [7, 15, 30], PREFEITURA = /^municipio de indaial/i;
 async function buscar(dias) {
