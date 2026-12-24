@@ -7,3 +7,6 @@ verify_jwt = false
 
 [functions.diario-dados]
 verify_jwt = false
+
+[functions.fns]
+verify_jwt = false
