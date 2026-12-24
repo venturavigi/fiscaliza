@@ -4,10 +4,10 @@ import { Ordem } from './ordenar.js?v=1';
 import { reais, curto, nomeIgual } from './transparencia-regras.js?v=4';
 import { repetidas } from './diario-transp-regras.js?v=5';
 import { colunaDe, pareceEmpresa, cortarEm, juntarAnos, compararAnos, variacao, pctBR, contratosMexidos } from './anos-regras.js?v=2';
-import { n, Quadro, Cartoes, Barras, Colunas, linhaAbre, fonteLista, baixarExcel } from './transparencia-pecas.js?v=7';
-import { contratosDoDiario } from './transparencia-contratos.js?v=11';
+import { n, Quadro, Cartoes, Barras, Colunas, linhaAbre, fonteLista, baixarExcel } from './transparencia-pecas.js?v=8';
+import { contratosDoDiario } from './transparencia-contratos.js?v=12';
 import { IconeBaixar } from './icone-baixar.js?v=1';
-import { useBuscaAba } from './transparencia-filtro.js?v=1';
+import { useBuscaAba } from './transparencia-filtro.js?v=2';
 
 /* As consultas guardadas, sem as cópias. → [{ id, consulta, entidade, ano, colunas, criado_em }] */
 export async function tabelasDe(slugs) { const l = await q(S.sb.from('transp_tabelas').select('*').eq('publicado', true).in('consulta', slugs)), fora = repetidas(l); return l.filter((t) => !fora.has(t.id)).sort((a, b) => b.ano - a.ano); }

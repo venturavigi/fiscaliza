@@ -49,9 +49,9 @@ test('dívidas: empréstimos, aposentadorias e dinheiro de impostos dos relatór
   const i = 'Recursos Não Vinculados de Impostos ', c = caixaDosImpostos(2025, [x('DisponibilidadeDeCaixaBruta', 'a', 10, i), x('RestosAPagarLiquidadosENaoPagosDoExercicio', 'c', 30, i), x('DisponibilidadeDeCaixaLiquidaAposRP', 'i', -20, i), x('DisponibilidadeDeCaixaLiquidaAposRP', 'i', 99, 'TOTAL DOS RECURSOS NÃO VINCULADOS (I)')]);
   assert.equal(c.saldo, -20); assert.equal(c.partes.reduce((s, y) => s + y[1], 0), c.saldo); assert.equal(caixaDosImpostos(2021, [x('DisponibilidadeDeCaixaLiquidaAposRP', 'i', 5, 'TOTAL DOS RECURSOS NÃO VINCULADOS (I)')]), null);
 });
-test('as cinco abas têm a sua origem no balão, e nenhuma parte sumiu do "Mais"', () => {
+test('as seis abas têm a sua origem no balão, e nenhuma parte sumiu do "Mais"', () => {
   const s = readFileSync(new URL('../public/app/transparencia.js', import.meta.url), 'utf8'), abas = [...s.slice(s.indexOf('const ABAS'), s.indexOf('/* O resto')).matchAll(/\['[a-z]+', '([^']+)'\]/g)].map((x) => x[1]);
-  assert.deepEqual(abas, ['Visão geral', 'Entradas', 'Saídas', 'Dívidas', 'Empresas']);
+  assert.deepEqual(abas, ['Visão geral', 'Diagnóstico', 'Entradas', 'Saídas', 'Dívidas', 'Empresas']);
   for (const p of abas) assert.notEqual(regraDe('transparencia', p, [{ e: (x) => x.split(',').includes('.vs-tr'), titulo: () => '', coluna: () => '', texto: () => '' }]).regra.n, REGRAS.transparencia.at(-1).n, p);
   for (const m of s.slice(s.indexOf('const GRUPOS'), s.indexOf('const PARTES')).matchAll(/\['([a-z]+)', '[^']+', \d+/g)) assert.ok(new RegExp(`[ {]${m[1]}: \\(\\) =>`).test(s), m[1]);
 });

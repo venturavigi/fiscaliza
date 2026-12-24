@@ -3,13 +3,13 @@
 import { html, useState, useEffect, useRef, S, q, tentar, confirmar, toast, msgErro, quandoBR, dataBR, hojeISO, nomePessoa, Janela, Campo, comProgresso } from './base.js?v=9';
 import { Ordem, useOrdem } from './ordenar.js?v=1';
 import { TIPOS, CATEGORIAS, nomeIgual, lerTabela, interpretar, reais } from './transparencia-regras.js?v=4';
-import { n, mb, administrador, marcaDe, Quadro } from './transparencia-pecas.js?v=7';
-import { Guia, Documentos, ConferirConsulta, Tabela } from './transparencia-consultas.js?v=15';
+import { n, mb, administrador, marcaDe, Quadro } from './transparencia-pecas.js?v=8';
+import { Guia, Documentos, ConferirConsulta, Tabela } from './transparencia-consultas.js?v=16';
 import { GUIA, reconhecer } from './consultas-regras.js?v=7';
 import { conferirDocumentos, linhaDoEnvio, envioRepetido } from './diario-transp-regras.js?v=5';
 import { guardadoPorAno } from './busca-regras.js?v=2';
 import { gravarEnvio, chaveEnvio } from './transparencia-gravar.js?v=3';
-import { ComoBuscar, DoFavorito } from './transparencia-favorito.js?v=8';
+import { ComoBuscar, DoFavorito } from './transparencia-favorito.js?v=9';
 
 const POR_LINHA = 300; // bytes por registro no banco: 281 medidos com um PDF real de 3.375 linhas, com folga
 

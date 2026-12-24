@@ -4,10 +4,10 @@ import { html, useState, useEffect, S, q, dataBR, hojeISO, msgErro, toast, comPr
 import { Ordem, useOrdem } from './ordenar.js?v=1';
 import { reais, curto, mesCurto, nomeIgual } from './transparencia-regras.js?v=4';
 import { orcamento, pessoal, licitacoes, novidadesSaude, orgaoCurto, ORIGENS, FASES } from './diario-transp-regras.js?v=5';
-import { n, cnpjBR, Quadro, Cartoes, Barras, Legenda, Colunas, linhaAbre, fonteLista, baixarExcel } from './transparencia-pecas.js?v=7';
-import { contratosDoDiario, DoPncp } from './transparencia-contratos.js?v=11';
+import { n, cnpjBR, Quadro, Cartoes, Barras, Legenda, Colunas, linhaAbre, fonteLista, baixarExcel } from './transparencia-pecas.js?v=8';
+import { contratosDoDiario, DoPncp } from './transparencia-contratos.js?v=12';
 import { IconeBaixar } from './icone-baixar.js?v=1';
-import { useBuscaAba } from './transparencia-filtro.js?v=1';
+import { useBuscaAba } from './transparencia-filtro.js?v=2';
 
 let guardado = null;
 export const doDiario = () => (guardado ||= q(S.sb.rpc('transp_diario')).catch((e) => { guardado = null; throw /transp_diario/.test(e.message) ? new Error('Falta preparar o banco para esta parte (arquivo supabase/diario-dados.sql).') : e; }));

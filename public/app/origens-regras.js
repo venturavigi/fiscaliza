@@ -84,6 +84,9 @@ export const REGRAS = {
     { n: 'Lista e ficha das empresas', o: ['receita'], d: 'Cadastro do CNPJ, como está na Receita.' },
   ],
   transparencia: [
+    { n: 'Contas vencidas e fila', s: Q, p: /^Diagnóstico/, t: /^(Fornecedores|Há contas|Contas novas|E se)/, o: ['portal', 'conta'], d: 'Ordem Cronológica do portal. A fila compara cada pagamento com a conta mais antiga ainda aberta do mesmo órgão, tipo e fonte de dinheiro.' },
+    { n: 'O que a Prefeitura anunciou', s: Q, p: /^Diagnóstico/, t: /^O que a Prefeitura anunciou/, o: ['conta'], d: 'Notícia escrita à mão no app, com a data e o endereço. Não muda sozinha.' },
+    { n: 'Diagnóstico', s: TR, p: /^Diagnóstico/, o: ['siconfi', 'portal', 'conta'], d: 'Relatórios que a Prefeitura entrega ao Tesouro, planilhas do portal e regras fixas do app, que escolhem os problemas e escrevem os textos.' },
     { n: 'Mês a mês das entradas', s: Q, p: /^Entradas/, t: /^Mês a mês/, o: ['siconfi'], d: 'Relatório de receita (RREO) que a Prefeitura entrega ao Tesouro a cada dois meses.' },
     { n: 'Entradas', s: TR, p: /^Entradas/, o: ['portal', 'conta'], d: 'Planilha "Receitas orçamentárias", já com os descontos e sem o que um órgão do município paga a outro.' },
     { n: 'Contratos e licitações da empresa', s: Q, p: /^Empresas/, t: /^(Contratos|Licitações)/, o: ['dom', 'portal'], d: 'Extratos e resultados publicados no Diário, juntos com a planilha de contratos do portal.' },

@@ -6,7 +6,7 @@ import { TIPOS, CATEGORIAS, lerTabela, interpretar, reais } from './transparenci
 import { PORTAL, consulta, lerConsulta, reconhecer } from './consultas-regras.js?v=7';
 import { envioRepetido } from './diario-transp-regras.js?v=5';
 import { gravarEnvio, gravarTabela, chaveEnvio, chaveTabela } from './transparencia-gravar.js?v=3';
-import { n, mb, marcaDe } from './transparencia-pecas.js?v=7';
+import { n, mb, marcaDe } from './transparencia-pecas.js?v=8';
 
 const DO_PORTAL = /^https:\/\/([a-z0-9-]+\.)*atende\.net$/;
 export const veioDoPortal = () => !!window.opener && window.name === 'fiscaliza_transparencia';
