@@ -3,8 +3,8 @@
 import { html, S, useState, useEffect, msgErro, dataBR, hojeISO, comProgresso } from './base.js?v=9';
 import { reais, curto, mesCurto } from './transparencia-regras.js?v=4';
 import { arrumarDepositos, somaDe, comparar, parcelas, depositoIgual, AREAS, OBRAS } from './fns-regras.js?v=1';
-import { Quadro, Colunas, fonteLista } from './transparencia-pecas.js?v=7';
-import { Lista } from './transparencia-novas.js?v=9';
+import { Quadro, Colunas, fonteLista } from './transparencia-pecas.js?v=8';
+import { Lista } from './transparencia-novas.js?v=10';
 
 const GUARDA = 'vs_fns_1', DIA = 864e5, SITE = 'https://consultafns.saude.gov.br/#/detalhada', MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 /* O ano corrente vale 1 dia no aparelho; os fechados, 30. Sem resposta, vale o que estava guardado, com o dia da busca. */

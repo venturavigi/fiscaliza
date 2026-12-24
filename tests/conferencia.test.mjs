@@ -50,9 +50,9 @@ test('impostos, receitas e obras: nome curto, ritmo do ano e situação', () => 
 test('números provisórios: todo quadro e todo grupo de cartões da aba tem o seu, sem repetir', () => {
   const vistos = new Map();
   for (const [f, s] of fontes) {
-    // As cinco abas do alto (transparencia-visao.js e transparencia-ultimos.js) e a página de uma empresa ficam sem número.
+    // As seis abas do alto (transparencia-visao.js, transparencia-diagnostico.js e transparencia-ultimos.js) e a página de uma empresa ficam sem número.
     for (const m of s.matchAll(/<\$\{(Quadro|Cartoes)\}([^]*?)(?=titulo=|itens=)(titulo=(?:"[^"]*"|\$\{[^}]*\})|itens=)/g)) { const num = /num=\$\{(\d+)\}/.exec(m[2])?.[1]; if (!num) continue; const nome = m[1] === 'Quadro' ? m[3] : f + m.index; vistos.set(num, [...(vistos.get(num) || []), nome]); }
-    if (!/pecas|visao|ultimos/.test(f)) for (const m of s.matchAll(/<\$\{Quadro\} (?![^>]*?num=)[^>]*titulo="([^"]+)"/g)) assert.ok(['Recebido por ano', 'Gráfico'].includes(m[1]), `${f}: "${m[1]}" sem número`);
+    if (!/pecas|visao|diagnostico|ultimos/.test(f)) for (const m of s.matchAll(/<\$\{Quadro\} (?![^>]*?num=)[^>]*titulo="([^"]+)"/g)) assert.ok(['Recebido por ano', 'Gráfico'].includes(m[1]), `${f}: "${m[1]}" sem número`);
   }
   assert.ok(vistos.size > 100, String(vistos.size));
   // O mesmo número só se repete em versões do mesmo quadro: carregando, com erro ou sem a planilha.

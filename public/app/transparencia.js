@@ -4,26 +4,27 @@
 import { html, useState, useEffect, useRef, S, q, toast, msgErro, dataBR, difDias, hojeISO, comProgresso } from './base.js?v=9';
 import { Ordem, useOrdem } from './ordenar.js?v=1';
 import { TIPOS, FAIXAS, semaforo, reais, mesesDoAno, vencimentos, mesCurto } from './transparencia-regras.js?v=4';
-import { n, administrador, cnpjBR, linhaAbre, abrirOrigem, Quadro, Cartoes, Barras, Legenda, Colunas, Sinal, baixarExcel } from './transparencia-pecas.js?v=7';
-import { Contas, Saude } from './transparencia-contas.js?v=14';
-import { Repasses } from './transparencia-repasses.js?v=12';
-import { Contratos } from './transparencia-contratos.js?v=11';
-import { ServidoresDoPortal } from './transparencia-consultas.js?v=16';
-import { Arquivos } from './transparencia-buscar.js?v=8';
-import { Orcamento, Pessoal, Licitacoes, Precos, SaudeNumero } from './transparencia-diario.js?v=10';
+import { n, administrador, cnpjBR, linhaAbre, abrirOrigem, Quadro, Cartoes, Barras, Legenda, Colunas, Sinal, baixarExcel } from './transparencia-pecas.js?v=8';
+import { Contas, Saude } from './transparencia-contas.js?v=15';
+import { Repasses } from './transparencia-repasses.js?v=13';
+import { Contratos } from './transparencia-contratos.js?v=12';
+import { ServidoresDoPortal } from './transparencia-consultas.js?v=17';
+import { Arquivos } from './transparencia-buscar.js?v=9';
+import { Orcamento, Pessoal, Licitacoes, Precos, SaudeNumero } from './transparencia-diario.js?v=11';
 import { foraDosTotais } from './diario-transp-regras.js?v=5';
 import { IconeBaixar } from './icone-baixar.js?v=1';
-import { veioDoPortal } from './transparencia-favorito.js?v=8';
-import { useBusca, CompararAnos, RecebidoPorEmpresa, PrecosQueMudaram } from './transparencia-anos.js?v=6';
-import { Parcerias, DocumentosPublicos } from './transparencia-listas.js?v=7';
-import { Impostos, Receitas, Programas, Restos, Compras, EmendasDoPortal, Obras } from './transparencia-novas.js?v=9';
-import { Resumo, Conferencia, Caminho } from './transparencia-conferencia.js?v=9';
-import { dadosTratados, VisaoGeral, Entradas, Saidas, Dividas, Empresas, EmpresaPagina } from './transparencia-visao.js?v=8';
+import { veioDoPortal } from './transparencia-favorito.js?v=9';
+import { useBusca, CompararAnos, RecebidoPorEmpresa, PrecosQueMudaram } from './transparencia-anos.js?v=7';
+import { Parcerias, DocumentosPublicos } from './transparencia-listas.js?v=8';
+import { Impostos, Receitas, Programas, Restos, Compras, EmendasDoPortal, Obras } from './transparencia-novas.js?v=10';
+import { Resumo, Conferencia, Caminho } from './transparencia-conferencia.js?v=10';
+import { dadosTratados, VisaoGeral, Entradas, Saidas, Dividas, Empresas, EmpresaPagina } from './transparencia-visao.js?v=9';
+import { Diagnostico } from './transparencia-diagnostico.js?v=1';
 import { resumir, orgaoBonito } from './visao-regras.js?v=3';
-import { VigilanciaSanitaria } from './transparencia-visa.js?v=7';
-import { Origem } from './transparencia-origem.js?v=9';
-import { ehDom } from './transparencia-ficha.js?v=5';
-import { BuscaDaAba, useBuscaAba } from './transparencia-filtro.js?v=1';
+import { VigilanciaSanitaria } from './transparencia-visa.js?v=8';
+import { Origem } from './transparencia-origem.js?v=10';
+import { ehDom } from './transparencia-ficha.js?v=6';
+import { BuscaDaAba, useBuscaAba } from './transparencia-filtro.js?v=2';
 
 /* ---------- A receber ---------- */
 const ORDENS = [['valor', 'Maior valor'], ['atrasado', 'Maior valor vencido'], ['atraso', 'Mais tempo de atraso'], ['notas', 'Mais contas'], ['nome', 'Nome, de A a Z']];
@@ -88,7 +89,7 @@ function Pagos({ p, ano, entidade, onAno, onAbrir }) {
 
 /* ---------- a aba ---------- */
 /* As cinco abas do alto, que respondem quase tudo. Os dados delas já vêm juntados e sem repetição (transparencia-visao.js). */
-const ABAS = [['visao', 'Visão geral'], ['entradas', 'Entradas'], ['saidas', 'Saídas'], ['dividas', 'Dívidas'], ['empresas', 'Empresas']];
+const ABAS = [['visao', 'Visão geral'], ['diagnostico', 'Diagnóstico'], ['entradas', 'Entradas'], ['saidas', 'Saídas'], ['dividas', 'Dívidas'], ['empresas', 'Empresas']];
 /* O resto fica no botão "Mais", em grupos: [id, nome no botão, número provisório, título, fonte]. "Buscar no portal" tem o botão dele no canto. */
 const PORTAL = 'Portal da Transparência de Indaial.', DOM = 'Diário Oficial dos Municípios';
 const GRUPOS = [
@@ -141,7 +142,7 @@ export function Transparencia() {
   const nada = html`<p class="vs-vazio">Ainda não há dados. ${administrador() ? 'Comece por "Buscar no portal".' : 'O Administrador precisa enviar os arquivos do portal.'}</p>`;
   const painel = { p: st.p, ano: st.ano, anos: st.p.anos }, daAba = (f) => () => (r ? f() : erroM ? html`<p class="red">${erroM}</p>` : m ? html`<p class="vs-vazio">Ainda não há dados. Comece por "Buscar no portal".</p>` : html`<p class="vs-vazio">Juntando os dados…</p>`);
   const TELAS = {
-    visao: daAba(() => html`<${VisaoGeral} r=${r} irPara=${irPara} onEmpresa=${abrir} busca=${emTudo} />`), entradas: daAba(() => html`<${Entradas} r=${r} m=${m} irPara=${irPara} />`), saidas: daAba(() => html`<${Saidas} r=${r} p=${painel} irPara=${irPara} onEmpresa=${abrir} />`),
+    visao: daAba(() => html`<${VisaoGeral} r=${r} irPara=${irPara} onEmpresa=${abrir} busca=${emTudo} />`), diagnostico: daAba(() => html`<${Diagnostico} m=${m} irPara=${irPara} />`), entradas: daAba(() => html`<${Entradas} r=${r} m=${m} irPara=${irPara} />`), saidas: daAba(() => html`<${Saidas} r=${r} p=${painel} irPara=${irPara} onEmpresa=${abrir} />`),
     dividas: daAba(() => html`<${Dividas} r=${r} p=${painel} irPara=${irPara} onEmpresa=${abrir} />`), empresas: daAba(() => html`<${Empresas} r=${r} onEmpresa=${abrir} />`),
     resumo: () => html`<${Resumo} p=${st.p} irPara=${irPara} />`, conferencia: () => html`<${Conferencia} />`, caminho: () => html`<${Caminho} />`,
     impostos: () => html`<${Impostos} />`, receitas: () => html`<${Receitas} />`, repasses: () => html`<${Repasses} />`, emendas: () => html`<${EmendasDoPortal} />`,
@@ -152,7 +153,7 @@ export function Transparencia() {
   };
   // Toda aba tem a busca dela no alto; a Visão geral tem "Procurar em tudo".
   const comBusca = (chave, nome, dica, tela) => html`<${BuscaDaAba} key=${chave} nome=${nome} dica=${dica} inicial=${buscas.current[chave] || ''} aoMudar=${(t) => { buscas.current[chave] = t; }} emTudo=${(t) => irPara('visao', t)} foco=${chave === 'empresas'}>${tela}<//>`;
-  const mostra = empresa ? 'empresas' : atual, filtros = r && ((aba && !(empresa && entidade)) || empresa), buscado = m?.buscado;
+  const mostra = empresa ? 'empresas' : atual, filtros = r && ((aba && atual !== 'diagnostico' && !(empresa && entidade)) || empresa), buscado = m?.buscado;
   return html`<div class="panel vs-tr" onClick=${linhaClicada}>
     <div class="vs-tr-topo"><div class="vs-fatos-abas vs-tr-menu" role="group" aria-label="Partes">${ABAS.map(([id, nome]) => html`<button type="button" data-parte=${nome} class=${id === mostra ? 'ativo' : ''} aria-pressed=${id === mostra} onClick=${() => irPara(id)}>${nome}</button>`)}
         <${Mais} atual=${atual} nome=${!empresa && !aba && atual !== 'arquivos' ? nomeParte : ''} onIr=${irPara} /></div>

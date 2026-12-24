@@ -4,9 +4,9 @@ import { Ordem } from './ordenar.js?v=1';
 import { reais, curto, mesCurto, nomeIgual } from './transparencia-regras.js?v=4';
 import { lerPublicacoes, porEmpresa, contar, pedidosContratos, pedidosLicitacoes, lerContrato, lerLicitacao, vencendo } from './contratos-regras.js?v=4';
 import { juntarContratos, contratosDaPlanilha, repetidas } from './diario-transp-regras.js?v=5';
-import { n, cnpjBR, Quadro, Cartoes, Barras, Colunas, linhaAbre, fonteLista, baixarExcel } from './transparencia-pecas.js?v=7';
+import { n, cnpjBR, Quadro, Cartoes, Barras, Colunas, linhaAbre, fonteLista, baixarExcel } from './transparencia-pecas.js?v=8';
 import { IconeBaixar } from './icone-baixar.js?v=1';
-import { useBuscaAba } from './transparencia-filtro.js?v=1';
+import { useBuscaAba } from './transparencia-filtro.js?v=2';
 
 let guardado = null;
 addEventListener('vs-mudou', () => { guardado = null; publicado = null; });

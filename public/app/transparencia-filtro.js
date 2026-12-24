@@ -4,7 +4,7 @@
 import { html, useState, useEffect, useRef } from './base.js?v=9';
 import { createContext, useContext, useLayoutEffect } from '../vendor/preact-htm.mjs?v=1';
 import { palavras, casaTexto } from './filtro-regras.js?v=1';
-import { n } from './transparencia-pecas.js?v=7';
+import { n } from './transparencia-pecas.js?v=8';
 
 const Filtro = createContext(null);
 /* → [busca, mudar, casa(texto)]. Fora de uma aba com caixa, a lista tem a busca dela. reiniciar: volta a lista ao começo quando a busca muda. */

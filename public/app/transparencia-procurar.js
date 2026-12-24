@@ -4,9 +4,9 @@ import { html, useState, useEffect, S, q, quandoBR, msgErro } from './base.js?v=
 import { TIPOS, chaveTitulo } from './transparencia-regras.js?v=4';
 import { consulta, PORTAL } from './consultas-regras.js?v=7';
 import { termos } from './busca-transp-regras.js?v=1';
-import { n } from './transparencia-pecas.js?v=7';
+import { n } from './transparencia-pecas.js?v=8';
 import { repetidas } from './diario-transp-regras.js?v=5';
-import { Fonte } from './transparencia-origem.js?v=9';
+import { Fonte } from './transparencia-origem.js?v=10';
 
 const PRIMEIRAS = 5, DIARIO = 200, T = (t, tipo = 'texto') => ({ t, tipo });
 const FILA = [T('Credor'), T('O que é'), T('Empenho'), T('Liquidação'), T('Liquidado em', 'data'), T('Vencimento', 'data'), T('Pago em', 'data'), T('Pago', 'dinheiro'), T('A receber', 'dinheiro'), T('De onde vem o dinheiro'), T('Categoria'), T('Entidade')];

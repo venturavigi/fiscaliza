@@ -30,11 +30,11 @@ export function Barras({ itens, cor = 'var(--s1)' }) {
       <span class="trilho vs-tr-trilho">${x.parte > 0 ? html`<i style=${`width:${l(x.parte)};background:#dc2626`}></i>` : ''}<i style=${`width:${l(x.v - (x.parte || 0))};background:${x.cor || cor}`}></i></span></button></li>`; })}</ul>`;
 }
 export const Legenda = ({ itens }) => html`<p class="vs-fato-legenda">${itens.map(([t, c]) => html`<span><i style=${'background:' + c}></i>${t}</span>`)}</p>`;
-/* Colunas em pé, uma ou duas séries: [{ nome, dica, v: [n, n], ver }]. ver(i) recebe a série clicada. */
-export function Colunas({ itens, cores, rotulo = curto, aria }) {
+/* Colunas em pé, uma ou duas séries: [{ nome, dica, v: [n, n], ver }]. ver(i) recebe a série clicada. todos: escreve o valor das duas séries. */
+export function Colunas({ itens, cores, rotulo = curto, aria, alto = 150, todos }) {
   const max = Math.max(1, ...itens.flatMap((x) => x.v));
-  return html`<div class=${'vs-tr-colunas' + (itens.length > 8 ? ' muitas' : '')} role="group" aria-label=${aria}>${itens.map((x) => html`<button type="button" title=${x.dica} aria-label=${x.dica} onClick=${(e) => { const i = Number(e.target.dataset?.i || 0); clicou(e, { ver: x.ver, titulo: `${aria}, ${x.nome}`, valor: rotulo(x.v[i]), dica: x.dica }, i); }}><small>${x.v[0] ? rotulo(x.v[0]) : ''}</small>
-    <span>${x.v.map((v, i) => html`<i data-i=${i} style=${`height:${v > 0 ? Math.max(2, (v / max) * 150) : 0}px;background:${x.cor || cores[i]}`}></i>`)}</span><b>${x.nome}</b></button>`)}</div>`;
+  return html`<div class=${'vs-tr-colunas' + (itens.length > 8 ? ' muitas' : '')} role="group" aria-label=${aria}>${itens.map((x) => html`<button type="button" title=${x.dica} aria-label=${x.dica} onClick=${(e) => { const i = Number(e.target.dataset?.i || 0); clicou(e, { ver: x.ver, titulo: `${aria}, ${x.nome}`, valor: rotulo(x.v[i]), dica: x.dica }, i); }}><small>${todos ? x.v.map((v) => rotulo(v)).join(' / ') : x.v[0] ? rotulo(x.v[0]) : ''}</small>
+    <span>${x.v.map((v, i) => html`<i data-i=${i} style=${`height:${v > 0 ? Math.max(2, (v / max) * alto) : 0}px;background:${x.cor || cores[i]}`}></i>`)}</span><b>${x.nome}</b></button>`)}</div>`;
 }
 /* Uma linha de tabela que abre a origem, também com o teclado. */
 export const linhaAbre = (ver, dica, ir) => ({ class: 'abre', tabindex: 0, title: dica || null, onClick: (e) => { if (!e.target.closest('a,button,input') && !String(getSelection())) clicou(e, { ver, ir }); }, onKeyDown: (e) => { if (e.key === 'Enter' && e.target === e.currentTarget) clicou(e, { ver, ir }); } });

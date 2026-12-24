@@ -6,17 +6,17 @@ import { colunaDe } from './anos-regras.js?v=2';
 import { lerLinhas, mesmoNome, chaveNome } from './conferencia-regras.js?v=2';
 import { juntarTudo, resumir, maisRapidas, esperando, orgaoBonito, MINIMO } from './visao-regras.js?v=3';
 import { licitacoes } from './diario-transp-regras.js?v=5';
-import { n, cnpjBR, Quadro, Cartoes, Barras, Colunas, Legenda, fonteLista } from './transparencia-pecas.js?v=7';
-import { tabelasDe, useBusca } from './transparencia-anos.js?v=6';
-import { comLinhas } from './transparencia-listas.js?v=7';
-import { contratosDoDiario, ListaPublicacoes } from './transparencia-contratos.js?v=11';
-import { doDiario } from './transparencia-diario.js?v=10';
-import { useSiconfi, extrasDoMunicipio, dividasDoMunicipio, siconfi } from './transparencia-contas.js?v=14';
-import { Lista } from './transparencia-novas.js?v=9';
+import { n, cnpjBR, Quadro, Cartoes, Barras, Colunas, Legenda, fonteLista } from './transparencia-pecas.js?v=8';
+import { tabelasDe, useBusca } from './transparencia-anos.js?v=7';
+import { comLinhas } from './transparencia-listas.js?v=8';
+import { contratosDoDiario, ListaPublicacoes } from './transparencia-contratos.js?v=12';
+import { doDiario } from './transparencia-diario.js?v=11';
+import { useSiconfi, extrasDoMunicipio, dividasDoMunicipio, siconfi } from './transparencia-contas.js?v=15';
+import { Lista } from './transparencia-novas.js?v=10';
 import { empresas, Ficha } from './empresas-dados.js?v=7';
-import { Procurar } from './transparencia-procurar.js?v=7';
-import { Ultimos } from './transparencia-ultimos.js?v=2';
-import { useBuscaAba } from './transparencia-filtro.js?v=1';
+import { Procurar } from './transparencia-procurar.js?v=8';
+import { Ultimos } from './transparencia-ultimos.js?v=3';
+import { useBuscaAba } from './transparencia-filtro.js?v=2';
 
 /* ---------- os dados, buscados uma vez para as cinco telas ---------- */
 const CR = { entidade: /^entidade/, conta: /^conta$/, desc: /^descricao da conta/, vinculo: /^descricao do vinculo/, previsto: /^orcado/, v: /^valor no periodo/ };
@@ -42,7 +42,7 @@ const PAGO = /valor pago|^pago/;
 /* A data de uma receita: o último dia em que entrou, ou até quando vale o total do ano, quando o portal não dá o dia. */
 const diaDe = (x) => x.dia || x.ate, escreveDia = (x) => (x.dia ? dataBR(x.dia) : x.ate ? `até ${dataBR(x.ate)}` : '');
 const NOTA_DIA = 'Data: o último dia em que o dinheiro entrou, que o portal só publica para impostos e taxas. Nas outras receitas há só o total do ano, e aparece "até" o dia da busca.';
-const fonteReceita = (l) => { const itens = [...l].sort((a, b) => b.v - a.v); return fonteLista('Receitas orçamentárias', [{ t: 'Receita', tipo: 'texto' }, { t: 'Data', tipo: 'texto' }, { t: 'Destino (vínculo)', tipo: 'texto' }, { t: 'Órgão', tipo: 'texto' }, { t: 'Previsto no ano', tipo: 'dinheiro' }, { t: 'Entrou', tipo: 'dinheiro' }], itens.map((x) => [x.desc, escreveDia(x), x.vinculo, orgaoBonito(x.entidade), x.previsto, x.v]), { cada: (i) => ({ receita: itens[i] }), porValor: (i, k) => (k === 1 ? diaDe(itens[i]) : undefined), soma: itens.reduce((s, x) => s + x.v, 0), nota: 'Portal da Transparência de Indaial. Valores negativos são descontos, como a parte do Fundeb. ' + NOTA_DIA }); };
+export const fonteReceita = (l) => { const itens = [...l].sort((a, b) => b.v - a.v); return fonteLista('Receitas orçamentárias', [{ t: 'Receita', tipo: 'texto' }, { t: 'Data', tipo: 'texto' }, { t: 'Destino (vínculo)', tipo: 'texto' }, { t: 'Órgão', tipo: 'texto' }, { t: 'Previsto no ano', tipo: 'dinheiro' }, { t: 'Entrou', tipo: 'dinheiro' }], itens.map((x) => [x.desc, escreveDia(x), x.vinculo, orgaoBonito(x.entidade), x.previsto, x.v]), { cada: (i) => ({ receita: itens[i] }), porValor: (i, k) => (k === 1 ? diaDe(itens[i]) : undefined), soma: itens.reduce((s, x) => s + x.v, 0), nota: 'Portal da Transparência de Indaial. Valores negativos são descontos, como a parte do Fundeb. ' + NOTA_DIA }); };
 const ordem = (r, mais) => ({ ordem: { ...(r.entidade ? { entidade: r.entidade } : {}), ...mais } });
 const verEntrou = (r) => () => ({ valor: reais(r.entrou), fontes: [fonteReceita(r.entradas.flatMap((x) => x.itens))] });
 const FORA = 'Os lançamentos abaixo incluem o que um órgão do município paga a outro (previdência e plano de saúde dos servidores), que o total da tela não conta.';
@@ -122,9 +122,9 @@ export function Saidas({ r, p, irPara, onEmpresa }) {
 /* ---------- Dívidas ---------- */
 /* O que o município deve além das contas a pagar. São medidas e datas diferentes: nunca somar entre si nem com "Falta pagar". */
 const FIM = ['abril', 'agosto', 'dezembro'];
+export const verCaixa = (x) => ({ titulo: `Dinheiro de impostos no fim de ${x.ano}`, valor: reais(x.saldo), nota: 'O que havia em caixa menos o que já estava comprometido. É o dinheiro livre: o que só pode ir para a Saúde, a Educação e outros fins fica de fora.', fontes: [siconfi([...x.partes.map(([nome, v]) => [`Fim de ${x.ano}`, nome, v]), [`Fim de ${x.ano}`, x.saldo < 0 ? 'Faltou' : 'Sobrou', x.saldo]])] });
 function OutrasDividas({ r }) {
   const [st, espera] = useSiconfi(dividasDoMunicipio), reservado = r.reservas.reduce((s, x) => s + x.v, 0), a = st?.atual, quando = (x) => `${FIM[x.quadrimestre - 1]} de ${x.ano}`, caixa = st?.caixas.at(-1);
-  const verCaixa = (x) => ({ titulo: `Dinheiro de impostos no fim de ${x.ano}`, valor: reais(x.saldo), nota: 'O que havia em caixa menos o que já estava comprometido. É o dinheiro livre: o que só pode ir para a Saúde, a Educação e outros fins fica de fora.', fontes: [siconfi([...x.partes.map(([nome, v]) => [`Fim de ${x.ano}`, nome, v]), [`Fim de ${x.ano}`, x.saldo < 0 ? 'Faltou' : 'Sobrou', x.saldo]])] });
   const verLonga = (campo, nome) => ({ fontes: [siconfi([...(st.dividas.some((x) => x.ano === a.ano) ? [] : [a]), ...[...st.dividas].reverse()].filter((x) => x[campo] != null).map((x) => [quando(x), nome, x[campo]]))] });
   const verReservas = () => ({ valor: reais(reservado), nota: 'Reservado (empenhado) menos o que já foi entregue. Ainda não é conta a pagar: pode ser entregue ou cancelado.', fontes: [fonteLista('Empenhos, por tipo de despesa', [{ t: 'Despesa', tipo: 'texto' }, { t: 'Órgão', tipo: 'texto' }, { t: 'Reservado', tipo: 'dinheiro' }, { t: 'Já entregue', tipo: 'dinheiro' }, { t: 'Falta entregar', tipo: 'dinheiro' }], r.reservas.map((x) => [x.d, orgaoBonito(x.entidade), x.empenhado, x.entregue, x.v]), { ano: r.anoAberto, soma: reservado, nota: 'Portal da Transparência de Indaial.' }), empenhos(r, /empenhado/, [], r.anoAberto)] });
   return html`<${Quadro} largo titulo="Além das contas a pagar" nota='Não some estes valores entre si nem com "Falta pagar": cada um mede uma coisa, em uma data.'>

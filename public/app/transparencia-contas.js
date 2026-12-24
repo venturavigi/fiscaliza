@@ -3,11 +3,11 @@ import { html, useState, useEffect, toast, msgErro, hojeISO, comProgresso } from
 import { Ordem } from './ordenar.js?v=1';
 import { reais, curto, mesCurto } from './transparencia-regras.js?v=4';
 import { ultimoBimestre, endereco, ateMes, resumir, mudou, mudouTexto, enderecoGestao, ultimoQuadrimestre, limites, mesAMes, dividaLonga, caixaDosImpostos } from './siconfi-regras.js?v=3';
-import { Quadro, Cartoes, Barras, Legenda, Colunas, linhaAbre, fonteLista, baixarExcel } from './transparencia-pecas.js?v=7';
+import { Quadro, Cartoes, Barras, Legenda, Colunas, linhaAbre, fonteLista, baixarExcel } from './transparencia-pecas.js?v=8';
 import { porEmpresa } from './contratos-regras.js?v=4';
-import { contratosDoDiario, fontePublicacoes } from './transparencia-contratos.js?v=11';
-import { NovidadesSaude } from './transparencia-diario.js?v=10';
-import { RepassesDaSaude } from './transparencia-repasses.js?v=12';
+import { contratosDoDiario, fontePublicacoes } from './transparencia-contratos.js?v=12';
+import { NovidadesSaude } from './transparencia-diario.js?v=11';
+import { RepassesDaSaude } from './transparencia-repasses.js?v=13';
 import { GUIA } from './consultas-regras.js?v=7';
 import { IconeBaixar } from './icone-baixar.js?v=1';
 
@@ -57,7 +57,7 @@ export function useSiconfi(carregar) {
 const pct = (x) => x.toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + '%';
 /* Uma barra por limite, com a marca de onde ele fica. */
 export const siconfi = (linhas) => fonteLista('Relatórios entregues ao Tesouro Nacional (Siconfi)', [{ t: 'Período', tipo: 'texto' }, { t: 'O que é', tipo: 'texto' }, { t: 'Valor', tipo: 'dinheiro' }], linhas, { link: 'https://siconfi.tesouro.gov.br/', nota: 'A Prefeitura entrega o total pronto, sem cada lançamento. Os lançamentos da Prefeitura estão em "Impostos", "Receitas", "Pagamentos" e "Caminho do dinheiro".' });
-const Limites = ({ itens }) => html`<ul class="vs-tr-limites">${itens.map((x) => { const ok = x.minimo ? x.pc >= x.limite : x.pc <= x.limite, max = Math.max(x.pc, x.limite) * 1.15; return html`<li ...${linhaAbre({ titulo: x.nome, valor: pct(x.pc), fontes: [siconfi([['Relatório mais novo', x.nome, x.valor]])] }, reais(x.valor))}><span class="nome">${x.nome}</span><span class=${'valor' + (ok ? '' : ' red')}>${pct(x.pc)}</span>
+export const Limites = ({ itens }) => html`<ul class="vs-tr-limites">${itens.map((x) => { const ok = x.minimo ? x.pc >= x.limite : x.pc <= x.limite, max = Math.max(x.pc, x.limite) * 1.15; return html`<li ...${linhaAbre({ titulo: x.nome, valor: pct(x.pc), fontes: [siconfi([['Relatório mais novo', x.nome, x.valor]])] }, reais(x.valor))}><span class="nome">${x.nome}</span><span class=${'valor' + (ok ? '' : ' red')}>${pct(x.pc)}</span>
     <span class="trilho"><i style=${`width:${(x.pc / max) * 100}%;background:${ok ? 'var(--s3)' : '#dc2626'}`}></i><em style=${`left:${(x.limite / max) * 100}%`}></em></span><small>${x.minimo ? `A lei exige pelo menos ${pct(x.limite)}` : `A lei permite até ${pct(x.limite)}`}${ok ? '' : x.minimo ? '. Ainda abaixo do mínimo' : '. Acima do limite'}</small></li>`; })}</ul>`;
 export function Contas() {
   const [st, espera] = useSiconfi(contasDoMunicipio), [mais] = useSiconfi(extrasDoMunicipio), [ano, setAno] = useState(null);
