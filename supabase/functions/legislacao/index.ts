@@ -22,7 +22,7 @@
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { lerNorma } from './legis-texto.js';
 import { lerSenado, lerAlesc, lerAnvisa, lerDoe, pdfsDoe, textoDoe, doeBusca, DOE, ruasOverpass, textoDom, domTextoUrl, termosAchados,
-  lerDomEntidade, domEntidadeUrl, textoXmlWord, textoXmlOdt, textoDoc, textoLinhasPdf, enderecosVigencia, revogacaoCitada } from './fontes.js';
+  lerDomEntidade, domEntidadeUrl, textoXmlWord, textoXmlOdt, textoDoc, textoRtf, textoPuro, textoLinhasPdf, enderecosVigencia, revogacaoCitada } from './fontes.js';
 import { unzipSync, strFromU8 } from 'npm:fflate@0.8.2';
 import { getDocumentProxy } from 'npm:unpdf@1.9.1';
 
@@ -410,7 +410,7 @@ async function textoDePdf(bytes: Uint8Array) {
   try { await pdf.destroy(); } catch { /* nada */ }
   return textoLinhasPdf(paginas);
 }
-/* Texto de um arquivo pelo começo dele: PDF, .docx/.odt (zip) ou .doc antigo. */
+/* Texto de um arquivo pelo começo dele: PDF, .docx/.odt (zip), .doc antigo, RTF ou texto puro. */
 async function textoDoArquivo(bytes: Uint8Array) {
   const ini = String.fromCharCode(...bytes.slice(0, 4));
   if (ini === '%PDF') return await textoDePdf(bytes);
@@ -421,7 +421,8 @@ async function textoDoArquivo(bytes: Uint8Array) {
     return '';
   }
   if (bytes[0] === 0xd0 && bytes[1] === 0xcf && bytes[2] === 0x11 && bytes[3] === 0xe0) return textoDoc(bytes);
-  return '';
+  if (ini === '{\\rt') return textoRtf(bytes);
+  return textoPuro(bytes);
 }
 type AtoDom = { id: number; original_url?: string | null; pdf_url?: string | null };
 /* Texto inteiro do ato: primeiro o arquivo original (o que a entidade enviou), depois o texto extraído do Diário

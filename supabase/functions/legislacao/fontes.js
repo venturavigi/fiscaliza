@@ -256,6 +256,42 @@ export function textoDoc(bytes) {
   const b = trechosDoc(new TextDecoder('windows-1252').decode(bytes));
   return (a.length > b.length ? a : b).split('\n').filter((l) => !/Microsoft|Times New Roman|^Normal$/.test(l)).join('\n').replace(/[ \t]+/g, ' ').replace(/ *\n */g, '\n').replace(/\n{3,}/g, '\n\n').trim();
 }
+/* RTF (as portarias do RH vêm como .doc, mas por dentro são RTF): só o texto, sem fontes, estilos, cores nem imagens. */
+const RTF_PULA = new Set(['fonttbl', 'colortbl', 'stylesheet', 'listtable', 'listoverridetable', 'info', 'pict', 'object', 'themedata', 'datastore', 'generator', 'fldinst', 'rsidtbl', 'xmlnstbl', 'latentstyles', 'pgdsctbl', 'nonshppict']);
+const RTF_QUEBRA = new Set(['par', 'line', 'row', 'sect', 'page']);
+const RTF_SINAL = { tab: ' ', cell: ' ', emdash: '—', endash: '–', lquote: '‘', rquote: '’', ldblquote: '“', rdblquote: '”', bullet: '•' };
+export function textoRtf(bytes) {
+  const latim = new TextDecoder('windows-1252');
+  const s = latim.decode(bytes);
+  const re = /\\([a-z]+)(-?\d+)? ?|\\'([0-9a-f]{2})|\\([^a-z])|([{}])|[\r\n]+|([^\\{}\r\n]+)/gi;
+  let out = '', g = { pula: false, uc: 1 }, falta = 0, m; const pilha = [];
+  const poe = (t) => { if (falta > 0) { const n = Math.min(falta, t.length); falta -= n; t = t.slice(n); } if (!g.pula) out += t; };
+  while ((m = re.exec(s))) {
+    const [, cmd, num, hex, simb, chave, texto] = m;
+    if (chave === '{') { pilha.push(g); g = { ...g }; falta = 0; }
+    else if (chave === '}') { g = pilha.pop() || g; falta = 0; }
+    else if (cmd === 'bin') re.lastIndex += Math.max(0, Number(num) || 0);
+    else if (cmd === 'uc') g.uc = Number(num) || 0;
+    else if (cmd === 'u') { if (!g.pula) out += String.fromCharCode((Number(num) + 65536) % 65536); falta = g.uc; } // depois vêm g.uc letras para programas antigos
+    else if (RTF_PULA.has(cmd)) g.pula = true;
+    else if (RTF_QUEBRA.has(cmd)) { if (!g.pula) out += '\n'; }
+    else if (RTF_SINAL[cmd]) { if (!g.pula) out += RTF_SINAL[cmd]; }
+    else if (hex) poe(latim.decode(new Uint8Array([parseInt(hex, 16)])));
+    else if (simb === '*') g.pula = true;
+    else if (simb === '~') poe(' ');
+    else if (simb === '_') poe('-');
+    else if (simb && '\\{}'.includes(simb)) poe(simb);
+    else if (texto) poe(texto);
+  }
+  return out.replace(/[ \t\u00a0]+/g, ' ').replace(/ *\n */g, '\n').replace(/\n{2,}/g, '\n').trim();
+}
+/* Arquivo de texto puro (os editais de trânsito do DETRAN vêm em .txt). Volta '' se não for texto. */
+export function textoPuro(bytes) {
+  if (bytes.slice(0, 4000).some((b) => b < 9 || (b > 13 && b < 32 && b !== 27))) return '';
+  let t; try { t = new TextDecoder('utf-8', { fatal: true }).decode(bytes); } catch { t = new TextDecoder('windows-1252').decode(bytes); }
+  if (/^\s*<(!doctype|html|\?xml)/i.test(t)) return '';
+  return t.replace(/\r\n?|\f/g, '\n').replace(/[ \t]+/g, ' ').replace(/ *\n */g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+}
 /* Linhas tiradas do PDF (pdf.js): junta a linha que continua a frase de cima. */
 export function textoLinhasPdf(paginas) {
   const linhas = paginas.join('\n').split('\n').map((l) => l.replace(/\s+/g, ' ').trim()).filter(Boolean);
