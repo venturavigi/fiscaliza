@@ -5,9 +5,9 @@ import { Ordem } from './ordenar.js?v=1';
 import { ajustes, gravarParte } from './ajustes.js?v=5';
 import { abasAjustadas, QUEM, AGENDA, MEIAS_HORAS, problemaNaAgenda, COR, CORES, corLegivel, TIPOS_CAMPO, MAX_CAMPOS, problemaNosCampos, lerNumero, comDeducao, problemaNaTabela } from './ajustes-regras.js?v=4';
 import { TIPOS_DOC } from './ler-arquivo.js?v=4';
-import { Saude } from './saude.js?v=2';
+import { Saude } from './saude.js?v=3';
 import { IconeBaixar } from './icone-baixar.js?v=1';
-import { Organizacao } from './organizacao.js?v=16';
+import { Organizacao } from './organizacao.js?v=17';
 
 const PARTES = [['ajustes', 'Ajustes do app'], ['tabelas', 'Tabelas da Folha'], ['saude', 'Saúde do app'], ['organizacao', 'Organização'], ['manual', 'Manual do dono']];
 const Opcoes = ({ lista, valor }) => lista.map(([k, t]) => html`<option value=${k} selected=${k === valor}>${t}</option>`);

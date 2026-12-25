@@ -6,7 +6,7 @@ import { reais, curto, nomeIgual } from './transparencia-regras.js?v=4';
 import { PORTAL, GUIA, consulta, lerConsulta, sugerirGrafico, agrupar, reconhecer, filtroDoArquivo } from './consultas-regras.js?v=7';
 import { conferirDocumentos, envioRepetido, repetidas } from './diario-transp-regras.js?v=5';
 import { doDiario } from './transparencia-diario.js?v=11';
-import { contasDoMunicipio } from './transparencia-contas.js?v=15';
+import { contasDoMunicipio } from './transparencia-contas.js?v=16';
 import { linhasDaTabela } from './transparencia-contratos.js?v=12';
 import { n, administrador, marcaDe, Quadro, Cartoes, Barras, baixarExcel } from './transparencia-pecas.js?v=8';
 import { IconeBaixar } from './icone-baixar.js?v=1';
@@ -69,7 +69,7 @@ export function Documentos({ envios, tabelas, onEnviar }) {
       <ul class="vs-tr-docs">${d.arquivos.map((x) => html`<li><${Selo} s=${x.situacao} em=${x.em} /><div><b>${x.nome}</b>${x.em ? html` <small class="muted">enviado ${quandoBR(x.em)}</small>` : ''}<p class="note">${x.para}</p>${x.situacao === 'tem' ? '' : html`<p class="escolher">${x.escolher.map(([k, v]) => html`<span>${k}: <b>${v}</b></span>`)}<span>Melhor formato: <b>${x.formato}</b></span></p><span class="acoes"><a href=${PORTAL + x.slug} target="_blank" rel="noopener noreferrer">Abrir no portal</a>${adm ? html`<button type="button" class="link-btn" onClick=${() => onEnviar(x.categoria ? '' : x.slug, x)}>Enviar arquivo</button>` : ''}</span>`}</div></li>`)}</ul><//>
     <${Quadro} num=${2405} largo titulo="O app busca sozinho" nota="Não precisa enviar nada: contas do município, repasses da União e do Estado, emendas federais, Saúde, orçamento, pessoal, licitações, preços e a lista de contratos."><ul class="vs-tr-docs">
         ${linha('Contas do município (Tesouro Nacional)', auto.contas === undefined ? null : !!auto.contas, r ? `Até o ${r.bimestre}º bimestre de ${r.ano}, o relatório mais novo. ${auto.contas.anos.length} anos.` : auto.contas === false ? 'O site do Tesouro não respondeu agora.' : '')}
-        ${linha('Diário Oficial dos Municípios', auto.diario === undefined ? null : !!s && s.dias >= 360 && !espera && !semTexto, s ? `${s.desde ? `De ${dataBR(s.desde)} a ${dataBR(s.ate)}, ${n(s.dias)} de 365 dias.` : 'Nenhum dia guardado ainda.'} ${s.tipos.map((t) => `${t.nome}: ${n(t.n)}`).join(', ')}.${espera ? ` ${n(espera)} ainda não lida(s).` : ''}${semTexto ? ` ${n(semTexto)} sem texto: o arquivo não abriu.` : ''}` : auto.diario === false ? 'Não deu para ler agora.' : '')}</ul><//>`;
+        ${linha('Diário Oficial dos Municípios', auto.diario === undefined ? null : !!s && s.dias >= 360 && !espera && !semTexto, s ? `${s.desde ? `De ${dataBR(s.desde)} a ${dataBR(s.ate)}, com ${n(Math.min(s.dias, 365))} dos últimos 365 dias.` : 'Nenhum dia guardado ainda.'} ${s.tipos.map((t) => `${t.nome}: ${n(t.n)}`).join(', ')}.${espera ? ` ${n(espera)} ainda não lida(s).` : ''}${semTexto ? ` ${n(semTexto)} sem texto: o arquivo não abriu.` : ''}` : auto.diario === false ? 'Não deu para ler agora.' : '')}</ul><//>`;
 }
 
 /* Endereço de um documento do portal vira link. */

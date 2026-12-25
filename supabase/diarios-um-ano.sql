@@ -1,6 +1,7 @@
 -- Diários Oficiais: sempre o último ano guardado (Municípios e Estado). O que passa de 365 dias é apagado todo dia, e a tela
 -- lê aos poucos: a busca, os filtros e as contagens são feitos aqui no banco, e a lista vai só com o começo de cada texto.
--- Rodar depois do diario-municipal-mais.sql e do coleta-agendada.sql. Pode rodar de novo sem problema.
+-- Rodar depois do diario-municipal-mais.sql e do coleta-agendada.sql. Se rodar de novo, rode depois o diarios-guardar-usados.sql,
+-- que tira da limpeza as publicações usadas pela Transparência.
 
 create or replace function public.diarios_inicio() returns date
 language sql stable set search_path = '' as $$ select (now() at time zone 'America/Sao_Paulo')::date - 365 $$;

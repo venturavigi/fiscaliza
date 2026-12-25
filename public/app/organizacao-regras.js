@@ -87,7 +87,7 @@ export const PECAS = [
   { id: 'arquivos', grupo: 'nuvem', nome: 'Armazenamento', curto: 'PDFs e outros arquivos', oque: 'Guarda os arquivos das abas Arquivos e Legislação e os recibos da Folha. Cada recibo só abre para o dono dele.', para: 'As listas aparecem, mas os arquivos não abrem.', manual: 'espaco' },
   { id: 'funcao', grupo: 'nuvem', nome: 'Função do servidor', curto: 'Faz o que o aparelho não pode', oque: 'Cria contas, volta senhas para a padrão, prepara o backup e lê os sites que não aceitam ser lidos direto pelo aparelho. Também tira do Diário dos Municípios o que alimenta a aba Transparência: orçamento, pessoal, licitações e preços.', para: 'Não dá para criar contas, resetar senhas, fazer o backup nem buscar os Diários.', manual: 'funcao' },
   { id: 'banco', grupo: 'nuvem', nome: 'Banco de dados', curto: 'Tudo o que é escrito no app', oque: 'Guarda agenda, retornos, pessoas, normas, Diários e o resto. É ele que confere o nível e a equipe a cada pedido, mesmo que alguém tente por fora das telas.', para: 'As telas abrem sem dados. No plano grátis, o projeto é pausado depois de uma semana sem uso.', manual: 'supabase' },
-  { id: 'relogio', grupo: 'nuvem', nome: 'Tarefas automáticas', curto: 'Rodam sozinhas, todo dia', oque: 'O relógio do banco: chama a busca dos Diários e a leitura deles para a Transparência, posta os avisos de aniversário e de feriado e apaga publicações com mais de 1 ano. Não precisa de ninguém com o app aberto.', para: 'Os Diários param de atualizar. Dá para buscar à mão em "Atualizar o site", no topo.', manual: 'diario' },
+  { id: 'relogio', grupo: 'nuvem', nome: 'Tarefas automáticas', curto: 'Rodam sozinhas, todo dia', oque: 'O relógio do banco: chama a busca dos Diários e a leitura deles para a Transparência, posta os avisos de aniversário e de feriado e apaga publicações com mais de 1 ano, menos as que a Transparência usa. Não precisa de ninguém com o app aberto.', para: 'Os Diários param de atualizar. Dá para buscar à mão em "Atualizar o site", no topo.', manual: 'diario' },
   { id: 'dom', grupo: 'servidor', nome: 'Diário dos Municípios', curto: 'Atos de Indaial', oque: 'O que a Prefeitura, a Câmara e os outros órgãos de Indaial publicam.', para: 'O que já foi guardado continua na aba; faltam só as publicações novas.', manual: 'diario' },
   { id: 'doe', grupo: 'servidor', nome: 'Diário do Estado', curto: 'Atos de Santa Catarina', oque: 'As publicações do Diário Oficial de SC.', para: 'O que já foi guardado continua na aba; faltam só as publicações novas.', manual: 'diario' },
   { id: 'inmet', grupo: 'servidor', nome: 'INMET', curto: 'Alertas do tempo', oque: 'Os avisos de tempo severo para Indaial, no alto dos informes.', para: 'Só os alertas deixam de aparecer.' },
@@ -121,7 +121,7 @@ export const minutos = (h) => { const m = h.match(/^(\d+)h(\d*)/); return m ? m[
 export const TAREFAS = [
   { hora: '0h05', texto: 'Informes de aniversário', tarefa: 'aniversarios-madrugada' },
   { hora: '0h10', texto: 'Aviso de feriado', tarefa: 'feriado-madrugada' },
-  { hora: '0h20', texto: 'Apaga dos Diários o que passou de 1 ano', tarefa: 'diarios-limpeza' },
+  { hora: '0h20', texto: 'Apaga dos Diários o que passou de 1 ano, menos o que a Transparência usa', tarefa: 'diarios-limpeza' },
   { hora: '6h', texto: 'Busca os dois Diários', tarefa: 'coleta-manha' },
   { hora: '7h', texto: 'Confere de novo os aniversários', tarefa: 'aniversarios-manha' },
   { hora: '7h05', texto: 'Confere de novo os feriados', tarefa: 'feriado-manha' },

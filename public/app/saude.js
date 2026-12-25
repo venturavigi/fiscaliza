@@ -106,7 +106,7 @@ function Uso({ u }) {
       <p class="note">Sem limite no plano grátis: visitas ao site (Cloudflare) e consultas ao banco (Supabase).</p></section>
     <${Acessos} u=${u} />
     <section class="panel"><h2>O que pode ser excluído</h2>
-      <p class="note">Nada é apagado por esta tela: ela mostra onde ocupa e onde clicar. Os Diários se limpam sozinhos depois de 1 ano.</p>
+      <p class="note">Nada é apagado por esta tela: ela mostra onde ocupa e onde clicar. Os Diários se limpam sozinhos depois de 1 ano, menos o que a Transparência usa.</p>
       ${fora.length ? html`<ul class="vs-uso-excl">${fora.map((x) => html`<li><div><b>${x.nome}</b><p>${x.perde}</p></div><span class="vs-uso-tam">${tamanho(x.bytes)}<small>${x.onde === 'banco' ? 'do banco' : 'dos arquivos'}</small></span>${x.link ? html`<a class="vs-btn" href=${x.link}>${x.como}</a>` : html`<small class="vs-uso-como">${x.como}</small>`}</li>`)}</ul>`
         : html`<p class="vs-vazio">Nada que valha a pena apagar agora: não há itens na lixeira nem arquivos com mais de 1 MB.</p>`}
       <h3>O que ocupa o banco</h3>

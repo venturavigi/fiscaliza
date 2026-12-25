@@ -1,6 +1,6 @@
 -- O Diário Oficial alimentando a aba Transparência (rodar depois do transparencia-consultas.sql e do diarios-um-ano.sql; pode rodar de novo).
 -- A função diario-dados lê as publicações da Prefeitura já guardadas e grava aqui, uma linha por publicação, só o que interessa: mudanças no orçamento,
--- nomeações e exonerações (cargo e área, nunca o nome) e o andamento das licitações, com vencedores e itens. Some junto com a publicação, depois de um ano.
+-- nomeações e exonerações (cargo e área, nunca o nome) e o andamento das licitações, com vencedores e itens. O que entra aqui não é apagado (diarios-guardar-usados.sql).
 
 create table if not exists public.dom_dados (
   id bigint primary key references public.dom_publicacoes (id) on delete cascade,

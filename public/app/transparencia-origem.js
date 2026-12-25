@@ -5,10 +5,10 @@ import { useOrdem } from './ordenar.js?v=1';
 import { reais, nomeIgual, TIPOS } from './transparencia-regras.js?v=4';
 import { consulta, PORTAL } from './consultas-regras.js?v=7';
 import { colunaDe } from './anos-regras.js?v=2';
-import { regraDe, origem, CHEGADAS } from './origens-regras.js?v=10';
+import { regraDe, origem, CHEGADAS } from './origens-regras.js?v=11';
 import { tabelasDe } from './transparencia-anos.js?v=7';
 import { n, baixarExcel, mostrar, linhaAbre } from './transparencia-pecas.js?v=8';
-import { resolver, Publicacao, ehDom, listaDoDiario, COLUNAS_DIARIO } from './transparencia-ficha.js?v=6';
+import { resolver, Publicacao, ehDom, listaDoDiario, COLUNAS_DIARIO } from './transparencia-ficha.js?v=7';
 import { Campos } from './ficha.js?v=1';
 import { palavras, casaTexto, colunaDaSoma } from './filtro-regras.js?v=1';
 import { IconeBaixar } from './icone-baixar.js?v=1';
@@ -31,7 +31,7 @@ async function preparar(f) {
     return [{ fila: true, nome: `${TIPOS.ordem}${pagos ? ' e Pagamentos' : ''}`, nota: `Portal da Transparência de Indaial.${em.length ? ` Buscado de ${dataBR(em[0])} a ${dataBR(em.at(-1))}.` : ''}`, link: PORTAL + 'ordem-cronologica-para-pagamento', colunas: cols.map(([, t, tipo]) => ({ t, tipo: tipo || 'texto' })),
       paginas: true, pedir: async (lim, pular = 0) => { const r = await q(S.sb.rpc('transp_lancamentos', { p: f.ordem, p_limite: lim, p_pular: pular })); return r && { ...r, linhas: r.linhas.map((l) => cols.map(([k]) => l[k])) }; } }];
   }
-  if (f.diario) return [{ nome: 'No Diário Oficial dos Municípios', nota: `Publicações do último ano que trazem "${f.diario}".`, some: f.some, colunas: COLUNAS_DIARIO, pedir: async () => { const l = await listaDoDiario(f.diario); return { n: l.length, ...linhasDiario(l) }; } }];
+  if (f.diario) return [{ nome: 'No Diário Oficial dos Municípios', nota: `Publicações que trazem "${f.diario}".`, some: f.some, colunas: COLUNAS_DIARIO, pedir: async () => { const l = await listaDoDiario(f.diario); return { n: l.length, ...linhasDiario(l) }; } }];
   if (f.atos) return [{ nome: 'Diário Oficial dos Municípios', nota: 'Portarias e decretos de pessoal que o app leu. O título abre a publicação.', colunas: [{ t: 'Data', tipo: 'data' }, { t: 'Publicação', tipo: 'texto' }, { t: 'Entrada ou saída', tipo: 'texto' }, { t: 'Cargo', tipo: 'texto' }, { t: 'Área', tipo: 'texto' }],
     pedir: async () => { const l = (await q(S.sb.rpc('transp_atos_pessoal', { p: f.atos }))) || []; return { n: l.length, linhas: l.map((x) => [x.d, x.titulo, x.ato === 'entrada' ? 'Entrada' : 'Saída', x.cargo || '-', x.area]), links: l.map((x) => x.u) }; } }];
   return [{ ...f, nota: f.nota || '', pedir: async () => ({ n: f.linhas.length, soma: f.soma ?? null, linhas: f.linhas, links: f.links }) }];

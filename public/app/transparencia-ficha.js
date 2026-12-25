@@ -8,13 +8,13 @@ import { consertar, mesmoNome, numero, modoDe, orgaoDe } from './conferencia-reg
 import { orgaoBonito } from './visao-regras.js?v=3';
 import { fonteLista, mostrar, cnpjBR } from './transparencia-pecas.js?v=8';
 import { contratosDoDiario, publicacoesDoDiario } from './transparencia-contratos.js?v=12';
-import { contratosDoPortal, todosCaminhos, dom, doPortal, passosDa } from './transparencia-conferencia.js?v=10';
+import { contratosDoPortal, todosCaminhos, dom, doPortal, passosDa } from './transparencia-conferencia.js?v=11';
 import { useTexto } from './diario.js?v=18';
 
 /* ---------- a publicação do Diário, dentro do app ---------- */
 export const ehDom = (u) => /^https?:\/\/(www\.)?diariomunicipal\.sc\.gov\.br\/(.*[?&]id=\d+|arquivosbd\/|atos\/\d+)/.test(String(u || ''));
 export const COLUNAS_DIARIO = [{ t: 'Data', tipo: 'data' }, { t: 'Publicação', tipo: 'texto' }, { t: 'Tipo', tipo: 'texto' }];
-export const listaDoDiario = async (frase) => (await q(S.sb.rpc('listar_dom', { q: frase, limite: 200 }))) || [];
+export const listaDoDiario = async (frase) => (await q(S.sb.rpc('listar_dom', { q: frase, limite: 200, tudo: true }))) || [];
 const CAMPOS_DOM = 'id,titulo,categoria,data,entidade,original_url,pdf_url';
 async function achar(u) {
   const por = async (campo, v) => (await q(S.sb.from('dom_publicacoes').select(CAMPOS_DOM).eq(campo, v).limit(1)))?.[0], id = u.match(/[?&]id=(\d+)|\/atos\/(\d+)$/);
@@ -25,7 +25,7 @@ export function Publicacao({ url }) {
   useEffect(() => { let vivo = true; achar(url).then((x) => vivo && (x ? setP(x) : setErro(true)), () => vivo && setErro(true)); return () => { vivo = false; }; }, [url]);
   return html`<section class="vs-tr-fonte"><h4>O que foi publicado</h4>
     ${p ? html`<p class="note">${p.titulo}. Diário Oficial dos Municípios, ${dataBR(p.data)}.</p>` : ''}<p class="vs-linha"><a class="vs-btn" data-original href=${url} target="_blank" rel="noopener noreferrer">Abrir o arquivo original</a></p>
-    ${p ? html`<${Texto} id=${p.id} />` : html`<p class="vs-vazio">${erro ? 'O app não tem o texto desta publicação: guarda só o último ano. Abra o arquivo original.' : 'Buscando a publicação…'}</p>`}</section>`;
+    ${p ? html`<${Texto} id=${p.id} />` : html`<p class="vs-vazio">${erro ? 'O app não tem o texto desta publicação. Abra o arquivo original.' : 'Buscando a publicação…'}</p>`}</section>`;
 }
 function Texto({ id }) {
   const { texto, resumo, erro, carregando } = useTexto('dom_publicacoes', 'dom_texto', id);
@@ -47,7 +47,7 @@ function fichaContrato(x) {
       let c = null, e = null, lig = null; for (const y of cam?.l || []) { for (const z of y.empresas) { const t = z.contratos.find((w) => p.some((v) => v.id === w.id)); if (t && (!c?.licitacao || (y.licitacao && t.ligacao === 'certa'))) { c = y; e = z; lig = t.ligacao; } } }
       const [num, a] = k.split('/'), cita = `contrato\\D{0,30}0*${num}\\s*/\\s*(20)?${a}(\\D|$)`, credor = { r: /^credor/, nome: [...new Set([nomeIgual(nome), ...(e ? e.credores.map(nomeIgual) : [])])] };
       return { campos: [...campos(juntos), c?.titulo && !c.semLicitacao ? ['Licitação', `${c.titulo}${lig === 'certa' ? '' : ' (possível: ligada pela empresa, pela data e pelo assunto)'}`] : null], publicacao: (d.find((y) => y.id === x.id) || d.find((y) => y.tipo === x.tipo) || d[0])?.original || null,
-        fontes: [d.length > 1 && dom(d), p.length ? doPortal(p) : { nome: 'Contratos e aditivos do portal', colunas: [], linhas: [], semNada: 'Este contrato ainda não está na planilha do portal que o app tem.' }, !d.length && { nome: 'Diário Oficial dos Municípios', colunas: [], linhas: [], semNada: 'O app não achou a publicação deste contrato. Ele guarda só o último ano do Diário.' }, c && passosDa(c),
+        fontes: [d.length > 1 && dom(d), p.length ? doPortal(p) : { nome: 'Contratos e aditivos do portal', colunas: [], linhas: [], semNada: 'Este contrato ainda não está na planilha do portal que o app tem.' }, !d.length && { nome: 'Diário Oficial dos Municípios', colunas: [], linhas: [], semNada: 'O app não achou a publicação deste contrato.' }, c && passosDa(c),
           ...(k ? [ano, ano + 1].filter((y) => y <= new Date().getFullYear()).map((y, i) => ({ nome: 'Empenhos que citam este contrato', consulta: 'empenho-emitido', ano: y, somar: /empenhado/, some: i > 0, filtros: [credor, { r: /^historico|objeto/, contem: cita }], semNada: 'Nenhum empenho cita o número deste contrato. Sem essa citação, não dá para dizer com certeza quais pagamentos são dele.' })) : []),
           ...(c?.num ? cam.anos.map((y) => ({ nome: 'Empenhos da mesma licitação para esta empresa (podem ser de outros contratos dela)', consulta: 'empenho-emitido', ano: y, somar: /empenhado/, some: true, filtros: [credor, { r: /^licitacao n/, v: [String(c.num.split('/')[0])] }, { r: /^licitacao ano/, v: ['20' + c.num.split('/')[1]] }] })) : [])] };
     } };

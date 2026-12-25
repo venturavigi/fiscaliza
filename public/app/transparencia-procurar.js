@@ -6,7 +6,7 @@ import { consulta, PORTAL } from './consultas-regras.js?v=7';
 import { termos } from './busca-transp-regras.js?v=1';
 import { n } from './transparencia-pecas.js?v=8';
 import { repetidas } from './diario-transp-regras.js?v=5';
-import { Fonte } from './transparencia-origem.js?v=10';
+import { Fonte } from './transparencia-origem.js?v=11';
 
 const PRIMEIRAS = 5, DIARIO = 200, T = (t, tipo = 'texto') => ({ t, tipo });
 const FILA = [T('Credor'), T('O que é'), T('Empenho'), T('Liquidação'), T('Liquidado em', 'data'), T('Vencimento', 'data'), T('Pago em', 'data'), T('Pago', 'dinheiro'), T('A receber', 'dinheiro'), T('De onde vem o dinheiro'), T('Categoria'), T('Entidade')];
@@ -17,13 +17,13 @@ function arrumar(colunas) { const o = colunas.map((c, i) => [peso(c), i]).sort((
 /* Cada arquivo com resultado vira uma fonte da janela "De onde vem": as primeiras linhas já vieram, e "Mostrar mais" busca o resto. */
 async function procurar(busca) {
   const p_termos = termos(busca), pedir = (p_so, p_limite) => q(S.sb.rpc('transp_buscar', { p_termos, p_limite, p_so }));
-  const frase = busca.replace(/["“”]/g, ' ').trim(), [r, tabelas, diario] = await Promise.all([pedir(null, PRIMEIRAS), todas(), q(S.sb.rpc('listar_dom', { q: frase, limite: DIARIO + 1 })).catch(() => null)]);
+  const frase = busca.replace(/["“”]/g, ' ').trim(), [r, tabelas, diario] = await Promise.all([pedir(null, PRIMEIRAS), todas(), q(S.sb.rpc('listar_dom', { q: frase, limite: DIARIO + 1, tudo: true })).catch(() => null)]);
   const mais = (so, x, pegar) => async (lim) => (lim <= PRIMEIRAS ? x : { ...pegar(await pedir(so, lim)), n: x.n }), l = [];
   for (const x of r?.tabelas || []) { const t = tabelas.find((y) => y.id === x.tabela), c = t && consulta(t.consulta); if (!t) continue; // cópia repetida de outra planilha
     const a = arrumar(t.colunas); l.push({ id: t.id, curto: `${c?.nome || t.consulta} ${t.ano}`, n: x.n, nome: `${c?.nome || t.consulta}, ${t.ano}`, nota: `Portal da Transparência de Indaial, ${t.entidade}. Buscado ${quandoBR(t.criado_em)}.`, link: c?.link, colunas: a.colunas, ano: t.ano, porVez: PRIMEIRAS, pedir: mais(t.id, a.linhas(x), (y) => a.linhas(y.tabelas[0])) }); }
   l.sort((a, b) => b.n - a.n || b.ano - a.ano);
   if (r?.fila.n) l.unshift({ id: 'fila', curto: 'Fila de pagamentos', n: r.fila.n, nome: `Fila de pagamentos (${TIPOS.ordem})`, nota: 'Portal da Transparência de Indaial. Contas pagas e a pagar.', link: PORTAL + 'ordem-cronologica-para-pagamento', colunas: FILA, porVez: PRIMEIRAS, pedir: mais('fila', r.fila, (y) => y.fila) });
-  if (diario?.length) { const d = diario.slice(0, DIARIO); l.push({ id: 'dom', curto: 'Diário Oficial', n: d.length, demais: diario.length > DIARIO, nome: 'Diário Oficial dos Municípios', nota: `Publicações do último ano com estas palavras juntas, nesta ordem.${diario.length > DIARIO ? ` Só as ${DIARIO} mais novas.` : ''}`, link: 'https://www.diariomunicipal.sc.gov.br/', colunas: [T('Data', 'data'), T('Publicação'), T('Tipo')], porVez: PRIMEIRAS,
+  if (diario?.length) { const d = diario.slice(0, DIARIO); l.push({ id: 'dom', curto: 'Diário Oficial', n: d.length, demais: diario.length > DIARIO, nome: 'Diário Oficial dos Municípios', nota: `Publicações com estas palavras juntas, nesta ordem.${diario.length > DIARIO ? ` Só as ${DIARIO} mais novas.` : ''}`, link: 'https://www.diariomunicipal.sc.gov.br/', colunas: [T('Data', 'data'), T('Publicação'), T('Tipo')], porVez: PRIMEIRAS,
     pedir: async (lim) => ({ n: d.length, linhas: d.slice(0, lim).map((x) => [x.data, x.titulo, x.categoria]), links: d.slice(0, lim).map((x) => x.original_url || x.pdf_url) }) }); }
   return l;
 }

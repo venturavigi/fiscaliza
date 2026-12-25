@@ -9,7 +9,7 @@ export const CHEGADAS = {
 };
 /* caminho: por onde passa até a tela · quando: de quanto em quanto tempo muda. */
 export const ORIGENS = [
-  { id: 'dom', chega: 'sozinho', nome: 'Diário Oficial dos Municípios', curto: 'Atos de Indaial', caminho: ['Site do Diário', 'Função do servidor', 'Banco de dados', 'Tela'], quando: 'Todo dia, às 6h e às 18h. Ficam guardados os últimos 365 dias.' },
+  { id: 'dom', chega: 'sozinho', nome: 'Diário Oficial dos Municípios', curto: 'Atos de Indaial', caminho: ['Site do Diário', 'Função do servidor', 'Banco de dados', 'Tela'], quando: 'Todo dia, às 6h e às 18h. Ficam guardados os últimos 365 dias; o que a Transparência usa não é apagado.' },
   { id: 'doe', chega: 'sozinho', nome: 'Diário Oficial do Estado', curto: 'Atos de Santa Catarina', caminho: ['Site do Diário', 'Função do servidor', 'Banco de dados', 'Tela'], quando: 'Todo dia, às 6h. Ficam guardados os últimos 365 dias.' },
   { id: 'siconfi', chega: 'sozinho', nome: 'Tesouro Nacional (Siconfi)', curto: 'Contas que a Prefeitura entrega', caminho: ['Site do Tesouro', 'Tela'], quando: 'O app confere uma vez por dia. O número muda quando a Prefeitura entrega um relatório novo.' },
   { id: 'transferegov', chega: 'sozinho', nome: 'TransfereGov', curto: 'Emendas e convênios federais', caminho: ['Site do governo federal', 'Site do app', 'Tela'], quando: 'Uma vez por dia, ao abrir a parte Repasses.' },
