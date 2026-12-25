@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { situacao, ordenarRetornos, lerPlanilha, trechoHTML, sugerirUsuario, linkMapa, comCidade } from '../public/app/regras.js';
 import { lerNorma, htmlParaLinhas } from '../public/app/legis-texto.js';
-import { lerSenado, lerAlesc, lerAnvisa, lerDoe, pdfsDoe, textoDoe, enderecoPlanalto, enderecosVigencia, revogacaoCitada, doeBusca, ruasOverpass, lerDomRss, textoDom, domRss, domTextoUrl, termosAchados, lerDomEntidade, domEntidadeUrl, textoXmlWord, textoXmlOdt, textoDoc, textoLinhasPdf } from '../supabase/functions/legislacao/fontes.js';
+import { lerSenado, lerAlesc, lerAnvisa, lerDoe, pdfsDoe, textoDoe, enderecoPlanalto, enderecosVigencia, revogacaoCitada, doeBusca, ruasOverpass, lerDomRss, textoDom, domRss, domTextoUrl, termosAchados, lerDomEntidade, domEntidadeUrl, textoXmlWord, textoXmlOdt, textoDoc, textoRtf, textoPuro, textoLinhasPdf } from '../supabase/functions/legislacao/fontes.js';
 
 test('situação do retorno junta status e dias em atraso', () => {
   assert.equal(situacao({ data_retorno: '2026-12-11' }, '2026-12-16').texto, 'Atrasado há 5 dias');
@@ -290,4 +290,15 @@ test('previsão do tempo: agora, sensação térmica, 24 horas e 8 dias', () => 
   assert.equal(amanha.length, 24); assert.equal(amanha[0].hora, 0);
   assert.equal(tempoDe(0, false)[0], '🌙'); assert.equal(tempoDe(95)[1], 'Trovoadas');
   assert.equal(nomeDia('2026-12-19'), 'sábado'); assert.equal(diaCurto('2026-12-21'), 'seg.');
+});
+
+test('atos em RTF (com nome .doc) e em texto puro', () => {
+  const b = (t) => Uint8Array.from(t, (c) => c.charCodeAt(0));
+  const rtf = String.raw`{\rtf1\ansi{\fonttbl{\f0 Arial;}{\f1 Symbol{\*\falt Outra};}}{\*\generator X;}{\info{\title Nada}}{\stylesheet{\s0 Normal;}}
+\pard\b PORTARIA N\'ba 46\b0\par Concede f\'e9rias a \u233\'e9rica\tab {\i fulana}.\par{\pict\bin3 }}}}\par Fim \{ok\}.}`;
+  assert.equal(textoRtf(b(rtf)), 'PORTARIA Nº 46\nConcede férias a érica fulana.\nFim {ok}.');
+  assert.equal(textoPuro(new TextEncoder().encode('  EDITAL DE  NOTIFICAÇÃO\r\n\r\n\r\n  DE TRANSITO')), 'EDITAL DE NOTIFICAÇÃO\n\nDE TRANSITO');
+  assert.equal(textoPuro(b('N\xba 1 \xe9')), 'Nº 1 é');
+  assert.equal(textoPuro(b('<!DOCTYPE HTML><html></html>')), '');
+  assert.equal(textoPuro(Uint8Array.from([0x89, 0x50, 0, 1, 2])), '');
 });
