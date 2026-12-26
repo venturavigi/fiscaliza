@@ -1,7 +1,7 @@
 /* Estrutura do app: barra lateral com as abas, barra do topo e a aba aberta.
    O login fica no shell.js, que avisa com o evento "app-user" quando alguém entra. */
 import { html, render, useState, useEffect, S, avisar, useSessao, carregarBase, carregarRuas, NIVEIS, veTudo, podeModerar, q, hojeISO, Janela, Campo, tentar, toast, msgErro, funcao } from './base.js?v=10';
-import { VisaoGeral } from './visao.js?v=34';
+import { VisaoGeral } from './visao.js?v=35';
 import { Agenda } from './agenda.js?v=26';
 import { Retornos } from './retornos.js?v=26';
 import { Legislacao } from './legislacao.js?v=28';
@@ -22,7 +22,7 @@ import { BotaoModo, LigarModo, VigiaModo } from './modo.js?v=1';
 import { AvisoExclusoes } from './exclusoes.js?v=4';
 import { BackupAutomatico } from './backup.js?v=10';
 import { contarUso } from './uso.js?v=2';
-import { Manutencao } from './manutencao.js?v=26';
+import { Manutencao } from './manutencao.js?v=27';
 import { iniciarOrigens } from './origens.js?v=12';
 import { ajustes, carregarAjustes } from './ajustes.js?v=6';
 import { abasAjustadas, podeVer } from './ajustes-regras.js?v=4'; // a lista das abas (nome, ordem e quem vê) fica aqui

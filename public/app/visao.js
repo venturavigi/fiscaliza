@@ -3,7 +3,7 @@ import { html, useState, useEffect, useRef, S, q, tentar, confirmar, useDados, A
   hojeISO, dataBR, deISO, DIAS_SEMANA, nomePessoa, nomeEquipe, funcao, quandoBR, nomeAVista } from './base.js?v=10';
 import { Mensagens } from './mensagens.js?v=12';
 import { VoceSabia } from './empresas-fatos.js?v=8';
-import { URL_TEMPO, organizarPrevisao, horasDoGrafico, tempoDe, nomeDia, diaCurto } from './tempo.js?v=1';
+import { URL_TEMPO, organizarPrevisao, horasDoGrafico, tempoDe, nomeDia, diaCurto, alertaMaisAtual } from './tempo.js?v=2';
 
 const CORES = { amarelo: '#fde68a', verde: '#bbf7d0', azul: '#bfdbfe', rosa: '#fbcfe8', laranja: '#fed7aa', vermelho: '#fca5a5' };
 const podeMexer = (r) => souAutor(r) || podeModerar();
@@ -162,7 +162,7 @@ async function alertasInmet() {
 const quandoAviso = (s) => { const m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}:\d{2})/); return m ? `${m[3]}/${m[2]} ${m[4]}` : s || ''; };
 const corAlerta = (sev) => (/grande/i.test(sev || '') ? '#dc2626' : /potencial/i.test(sev || '') ? '#eab308' : '#f97316');
 
-/* Dentro da previsão, uma linha pequena por alerta; clicar abre os riscos e as instruções. Sem alerta, não aparece nada. */
+/* Dentro da previsão, uma linha pequena só com o alerta mais atual; clicar abre os riscos e as instruções. Sem alerta, não aparece nada. */
 function AlertasTempo() {
   const [alertas, setAlertas] = useState([]), [aberto, setAberto] = useState(null);
   useEffect(() => {
@@ -178,12 +178,13 @@ function AlertasTempo() {
     setAberto(null);
     await tentar(() => q(S.sb.from('informes_ocultos').insert({ chave: 'inmet:' + a.id })), 'Alerta apagado.');
   };
-  const lista = ocultos || erro ? alertas.filter((a) => !ocultos?.has('inmet:' + a.id)) : [];
-  if (!lista.length) return '';
+  // Se o mais atual foi apagado, não volta um mais antigo no lugar.
+  const agora = hojeISO() + ' ' + hhmm(new Date()), a = ocultos || erro ? alertaMaisAtual(alertas, agora) : null;
+  if (!a || ocultos?.has('inmet:' + a.id)) return '';
   const vale = (a) => `${a.quando === 'hoje' ? 'Agora' : 'Próximos dias'} · ${quandoAviso(a.inicio)} até ${quandoAviso(a.fim)}`;
   return html`<div class="vs-clima-alertas">
-    ${lista.map((a) => html`<button type="button" key=${a.id} class="vs-clima-alerta" style=${'--ac:' + corAlerta(a.severidade)} title="Alerta da Defesa Civil. Clique para ver os riscos e as instruções" onClick=${() => setAberto(a)}>
-      <i aria-hidden="true"></i><span><b>${a.descricao}</b>${a.severidade ? ' · ' + a.severidade : ''} · ${a.quando === 'hoje' ? 'até ' + quandoAviso(a.fim) : 'a partir de ' + quandoAviso(a.inicio)}</span></button>`)}
+    <button type="button" class="vs-clima-alerta" style=${'--ac:' + corAlerta(a.severidade)} title="Alerta da Defesa Civil. Clique para ver os riscos e as instruções" onClick=${() => setAberto(a)}>
+      <i aria-hidden="true"></i><span><b>${a.descricao}</b>${a.severidade ? ' · ' + a.severidade : ''} · ${a.quando === 'hoje' ? 'até ' + quandoAviso(a.fim) : 'a partir de ' + quandoAviso(a.inicio)}</span></button>
     ${aberto ? html`<${Janela} titulo=${`Alerta da Defesa Civil: ${aberto.descricao}${aberto.severidade ? ' (' + aberto.severidade + ')' : ''}`} onFechar=${() => setAberto(null)}>
       <div class="vs-informe-inteiro vs-alerta-inteiro" style=${'--ic:' + corAlerta(aberto.severidade)}>${[...(aberto.riscos || []), ...(aberto.instrucoes || []).map((i) => '• ' + i)].join('\n')}</div>
       <div class="vs-informe-rod"><span class="vs-autor">${vale(aberto)} · <a href="https://alertas2.inmet.gov.br/" target="_blank" rel="noopener noreferrer">ver no INMET ↗</a></span>

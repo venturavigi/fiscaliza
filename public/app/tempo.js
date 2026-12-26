@@ -45,6 +45,13 @@ export function organizarPrevisao(j) {
   return { atual, horas, dias };
 }
 
+/* Só o aviso mais atual da Defesa Civil: o último que o INMET emitiu (o número do aviso cresce a cada emissão) e que ainda não terminou.
+   agora = 'aaaa-mm-dd hh:mm' na hora de Brasília, como o INMET escreve. */
+export function alertaMaisAtual(alertas, agora) {
+  const valendo = (alertas || []).filter((a) => !a.fim || String(a.fim).slice(0, 16).replace('T', ' ') >= agora);
+  return valendo.sort((a, b) => Number(b.id) - Number(a.id))[0] || null;
+}
+
 /* As 24 horas mostradas no gráfico: hoje, a partir da hora de agora; outro dia, de 0h a 23h. */
 export function horasDoGrafico(p, dia) {
   if (!p?.horas?.length) return [];

@@ -2,7 +2,7 @@
    As contas ficam em saude-regras.js; os números vêm de saude_do_app() e uso_do_app() (supabase/uso-recursos.sql). */
 import { html, useState, useEffect, S, q, msgErro, funcao, hojeISO, quandoBR, dataBR, pessoasVisiveis } from './base.js?v=10';
 import { Ordem } from './ordenar.js?v=1';
-import { URL_TEMPO } from './tempo.js?v=1';
+import { URL_TEMPO } from './tempo.js?v=2';
 import { medidores, ocupacao, ritmo, diasDeAcesso, podeExcluir, contarEnvios, LIMITES, PAINEL, tamanho, num } from './saude-regras.js?v=1';
 
 const mesAno = (m) => m.slice(5, 7) + '/' + m.slice(0, 4);
