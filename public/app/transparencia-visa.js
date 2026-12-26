@@ -10,9 +10,9 @@ import { juntar } from './conferencia-regras.js?v=2';
 import { n, Quadro, Cartoes, Barras, Colunas, Legenda, fonteLista } from './transparencia-pecas.js?v=8';
 import { tabelasDe, useBusca } from './transparencia-anos.js?v=7';
 import { comLinhas, Falta } from './transparencia-listas.js?v=8';
-import { VisaFNS } from './transparencia-fns.js?v=2';
-import { pedir, useSiconfi, contasDoMunicipio } from './transparencia-contas.js?v=15';
-import { Lista, Ano, Espera, fonteLinhas, empresaDe, porMes } from './transparencia-novas.js?v=10';
+import { VisaFNS } from './transparencia-fns.js?v=3';
+import { pedir, useSiconfi, contasDoMunicipio } from './transparencia-contas.js?v=16';
+import { Lista, Ano, Espera, fonteLinhas, empresaDe, porMes } from './transparencia-novas.js?v=11';
 
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'], pc = (a, b) => (b > 0 ? Math.round((a / b) * 100) + '%' : '-');
 async function dados() {

@@ -6,8 +6,8 @@ import { resumir, orgaoBonito } from './visao-regras.js?v=3';
 import { endereco, mudou, mudouTexto, ateMes } from './siconfi-regras.js?v=3';
 import { n, Quadro, Cartoes, Barras, Colunas, Legenda, abrirOrigem, fonteLista } from './transparencia-pecas.js?v=8';
 import { useBusca } from './transparencia-anos.js?v=7';
-import { pedir, contasDoMunicipio, extrasDoMunicipio, dividasDoMunicipio, siconfi, Limites } from './transparencia-contas.js?v=15';
-import { fonteReceita, verCaixa } from './transparencia-visao.js?v=9';
+import { pedir, contasDoMunicipio, extrasDoMunicipio, dividasDoMunicipio, siconfi, Limites } from './transparencia-contas.js?v=16';
+import { fonteReceita, verCaixa } from './transparencia-visao.js?v=10';
 import { problemas, frase, iptuDoAno, iptuDoPortal, ehIPTU, emprestimosNovos, parcelasEObras, pesoDaDivida, mesesParaZerar, extenso, milhoes, CIDADES, NOTICIA, POR_MES } from './diagnostico-regras.js?v=1';
 
 const VERMELHO = '#dc2626', CINZA = 'var(--s-other)', AZUL = 'var(--s1)', PARCELAS = 'Empréstimos: parcelas e juros';
