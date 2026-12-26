@@ -275,7 +275,7 @@ test('Diário dos Municípios: texto dos arquivos originais (Word, LibreOffice, 
     'DECRETO Nº 1\nABRE CRÉDITO no orçamento vigente, destinados a atender\nArt. 2º - Fim.\nSilvio\nPrefeito');
 });
 
-import { organizarPrevisao, horasDoGrafico, tempoDe, nomeDia, diaCurto } from '../public/app/tempo.js';
+import { organizarPrevisao, horasDoGrafico, tempoDe, nomeDia, diaCurto, alertaMaisAtual } from '../public/app/tempo.js';
 test('previsão do tempo: agora, sensação térmica, 24 horas e 8 dias', () => {
   const time = [], temp = [], chuva = [], vento = [], cod = [], dia = [];
   for (let d = 19; d <= 20; d++) for (let h = 0; h < 24; h++) { time.push(`2026-12-${d}T${String(h).padStart(2, '0')}:00`); temp.push(20 + h / 2); chuva.push(h); vento.push(5); cod.push(3); dia.push(h >= 6 && h < 19 ? 1 : 0); }
@@ -303,4 +303,12 @@ test('atos em RTF (com nome .doc) e em texto puro', () => {
   assert.equal(textoPuro(b('N\xba 1 \xe9')), 'Nº 1 é');
   assert.equal(textoPuro(b('<!DOCTYPE HTML><html></html>')), '');
   assert.equal(textoPuro(Uint8Array.from([0x89, 0x50, 0, 1, 2])), '');
+});
+
+test('previsão: só o alerta mais atual da Defesa Civil, e nunca um que já terminou', () => {
+  const a = (id, fim) => ({ id, fim });
+  assert.equal(alertaMaisAtual([a(9, '2026-12-27 10:00:00'), a(10, '2026-12-28 10:00:00'), a(8, '2026-12-29 10:00:00')], '2026-12-26 14:00').id, 10);
+  assert.equal(alertaMaisAtual([a(9, '2026-12-27 10:00:00'), a(10, '2026-12-26 13:59:00')], '2026-12-26 14:00').id, 9);
+  assert.equal(alertaMaisAtual([a(10, '2026-12-26 13:00:00')], '2026-12-26 14:00'), null);
+  assert.equal(alertaMaisAtual(undefined, '2026-12-26 14:00'), null);
 });

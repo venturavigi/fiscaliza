@@ -5,7 +5,7 @@ import { Ordem } from './ordenar.js?v=1';
 import { ajustes, gravarParte } from './ajustes.js?v=6';
 import { abasAjustadas, QUEM, AGENDA, MEIAS_HORAS, problemaNaAgenda, COR, CORES, corLegivel, TIPOS_CAMPO, MAX_CAMPOS, problemaNosCampos, lerNumero, comDeducao, problemaNaTabela } from './ajustes-regras.js?v=4';
 import { TIPOS_DOC } from './ler-arquivo.js?v=4';
-import { Saude } from './saude.js?v=4';
+import { Saude } from './saude.js?v=5';
 import { IconeBaixar } from './icone-baixar.js?v=1';
 import { Organizacao } from './organizacao.js?v=18';
 
