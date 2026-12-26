@@ -38,7 +38,7 @@ export const REGRAS = {
   visao: [
     { n: 'Previsão do tempo', s: '.vs-clima', o: ['tempo'], d: 'Previsão para Indaial.' },
     { n: 'Mensagens', s: '.vs-msg-painel', o: ['equipe'], d: 'Escritas pelas pessoas. As confirmações de leitura são feitas pelo app.' },
-    { n: 'Alertas do tempo', s: '.vs-informe.alerta,.vs-informe-inteiro.alerta', o: ['inmet'], d: 'Avisos em vigor para Indaial.' },
+    { n: 'Alertas do tempo', s: '.vs-clima-alertas,.vs-alerta-inteiro', o: ['inmet'], d: 'Avisos em vigor para Indaial.' },
     { n: 'Você sabia?', s: '.vs-sabia', o: ['receita', 'conta'], d: 'Totais calculados com a base de empresas.' },
     { n: 'Post-its', s: '.vs-postit', o: ['equipe'], d: 'Escrito por quem criou o post-it.' },
     { n: 'Informes gerais', s: '.vs-informe,.vs-informe-inteiro', o: ['equipe', 'conta'], d: 'Escritos pela equipe. Os de aniversário e de feriado são postados pelo app.' },

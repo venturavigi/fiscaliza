@@ -320,15 +320,6 @@ button.vs-ag-hora:hover{color:var(--accent);background:color-mix(in srgb,var(--a
 .vs-ruas-busca{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:10px 0}
 .vs-ruas-busca input{flex:1;min-width:220px}
 .vs-atualizar{white-space:nowrap}
-/* Alertas do INMET no painel Hoje */
-.vs-inmet{margin-top:16px;padding-top:10px;border-top:1px solid var(--line);display:grid;gap:6px}
-.vs-inmet-cab{display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:600;color:var(--muted)}
-.vs-inmet-item{border-left:5px solid var(--ac);border-radius:8px;background:color-mix(in srgb,var(--ac) 14%,var(--surface))}
-.vs-inmet-tit{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:baseline;width:100%;text-align:left;background:none!important;border:0!important;box-shadow:none!important;padding:7px 10px!important;color:var(--text)}
-.vs-inmet-sev{font-size:11.5px;font-weight:700;padding:1px 7px;border-radius:999px;background:var(--ac);color:#1f2937}
-.vs-inmet-tit small{flex-basis:100%}
-.vs-inmet-det{padding:0 12px 10px;font-size:12.5px}
-.vs-inmet-det p{margin:0 0 6px}.vs-inmet-det ul{margin:0;padding-left:18px}
 /* Documentos RH: modelos enviados, histórico */
 .vs-rh-card-caixa{display:flex;flex-direction:column}
 .vs-rh-card-caixa .vs-rh-card{flex:1}
@@ -590,7 +581,6 @@ button.vs-ag-hora:hover{color:var(--accent);background:color-mix(in srgb,var(--a
 /* Painel "Hoje": não aumenta a linha; fica com a altura do quadro de informes (rola por dentro se precisar). */
 .vs-hoje{display:flex;flex-direction:column}
 .vs-hoje .vs-cab{margin-bottom:0}
-.vs-hoje .vs-inmet{margin-top:10px}
 .vs-visao{margin-bottom:16px}
 .vs-visao>.panel{margin-bottom:0}
 
@@ -617,6 +607,13 @@ button.vs-ag-hora:hover{color:var(--accent);background:color-mix(in srgb,var(--a
 .vs-clima-onde span:first-letter{text-transform:uppercase}
 .vs-clima-sensacao{align-self:flex-start;font-size:12.5px;padding:3px 10px;border-radius:999px;background:color-mix(in srgb,#f5b400 16%,var(--surface));color:var(--text);border:1px solid color-mix(in srgb,#f5b400 40%,var(--line))}
 .vs-clima-sensacao b{font-size:14px;margin-left:2px}
+/* Alertas da Defesa Civil: uma linha discreta por alerta, com um ponto na cor da gravidade. */
+.vs-clima-alertas{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0}
+.vs-clima-alerta{display:flex;align-items:center;gap:7px;max-width:100%;background:none!important;border:0!important;box-shadow:none!important;padding:2px 0!important;font-size:12px;font-weight:400;color:var(--muted);text-align:left}
+.vs-clima-alerta i{flex:none;width:8px;height:8px;border-radius:50%;background:var(--ac)}
+.vs-clima-alerta span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vs-clima-alerta b{font-weight:600;color:var(--text)}
+.vs-clima-alerta:hover span{text-decoration:underline}
 .vs-clima-abas{display:flex;gap:0;font-size:13px}
 .vs-clima-abas button{background:none!important;border:0!important;box-shadow:none!important;border-radius:0!important;padding:2px 10px 5px!important;color:var(--muted);border-left:1px solid var(--line)!important;font-weight:500}
 .vs-clima-abas button:first-child{border-left:0!important;padding-left:0!important}
@@ -773,8 +770,6 @@ button.vs-backup-permitir{background:#facc15;color:#3b2f00;border-color:#eab308;
 .vs-informe-corpo>p.sem-titulo{-webkit-line-clamp:3;line-clamp:3}
 .vs-informe-rod{margin-top:auto!important;padding-top:6px}
 .vs-informe a{color:var(--accent);text-decoration:underline;word-break:break-all}
-.vs-informe.alerta{background:color-mix(in srgb,#dc2626 10%,var(--surface))}
-.vs-informe.alerta h3{color:#dc2626}
 .vs-informe-inteiro{white-space:pre-line;line-height:1.55;padding:12px 14px;border-left:5px solid var(--ic);border-radius:10px;background:color-mix(in srgb,var(--ic) 8%,var(--surface));margin-bottom:12px;overflow-wrap:anywhere}
 .vs-informe-inteiro a{color:var(--accent);text-decoration:underline}
 .vs-clima-lida{font-size:11px;text-align:right}
