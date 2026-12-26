@@ -57,51 +57,23 @@ export function comLinks(texto) {
 
 /* Os informes têm sempre o mesmo tamanho e cabem 4 na tela; clicar abre o informe inteiro. */
 const POR_VEZ = 4;
-const VERMELHO = '#dc2626';
-const quandoAviso = (s) => { const m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}:\d{2})/); return m ? `${m[3]}/${m[2]} ${m[4]}` : s || ''; };
-/* Alertas da Defesa Civil para Indaial (avisos do INMET, lidos pela função do servidor; guardados 10 minutos nesta aba). */
-async function alertasInmet() {
-  try { const c = JSON.parse(sessionStorage.getItem('vs_inmet') || 'null'); if (c && Date.now() - c.t < 600000) return c.d; } catch (e) { /* sem cache */ }
-  const d = await funcao({ acao: 'inmet_alertas' });
-  try { sessionStorage.setItem('vs_inmet', JSON.stringify({ t: Date.now(), d })); } catch (e) { /* sem espaço */ }
-  return d;
-}
-/* Um alerta vira um informe vermelho: título, quando vale e os riscos e instruções no texto. */
-const alertaComoInforme = (a) => ({
-  id: 'alerta-' + a.id, chave: 'inmet:' + a.id, alerta: true,
-  titulo: `Alerta da Defesa Civil: ${a.descricao}${a.severidade ? ' (' + a.severidade + ')' : ''}`,
-  quando: `${a.quando === 'hoje' ? 'Agora' : 'Próximos dias'} · ${quandoAviso(a.inicio)} até ${quandoAviso(a.fim)}`,
-  texto: [...(a.riscos || []), ...(a.instrucoes || []).map((i) => '• ' + i)].join('\n'),
-});
 
 function Informes() {
   const [form, setForm] = useState(null), [aberto, setAberto] = useState(null);
   const [mostrar, setMostrar] = useState(POR_VEZ);
-  const [alertas, setAlertas] = useState([]);
-  useEffect(() => {
-    let vivo = true;
-    const ler = () => alertasInmet().then((d) => vivo && setAlertas((d?.alertas || []).map(alertaComoInforme))).catch(() => {});
-    ler(); const t = setInterval(ler, 600000);
-    return () => { vivo = false; clearInterval(t); };
-  }, []);
   const { dados } = useDados(async () => {
     // Os informes escritos por pessoas e os avisos de aniversário e de feriado (os únicos automáticos); os avisos antigos da coleta não aparecem.
     const lista = await q(S.sb.from('informes').select('*').or('criado_por.not.is.null,automatico.in.(aniversario,feriado)').order('criado_em', { ascending: false }).limit(200));
     const reacoes = lista.length ? await q(S.sb.from('informe_reacoes').select('*').in('informe_id', lista.map((i) => i.id))) : [];
-    const ocultos = await q(S.sb.from('informes_ocultos').select('chave').like('chave', 'inmet:%').order('ocultado_em', { ascending: false }).limit(500));
-    return { lista, reacoes, ocultos: new Set(ocultos.map((o) => o.chave)) };
-  }, ['informes', 'informe_reacoes', 'informes_ocultos']);
+    return { lista, reacoes };
+  }, ['informes', 'informe_reacoes']);
   const apagar = async (i) => { if (await confirmar('Apagar este informe?', { ok: 'Apagar', danger: true })) await tentar(() => q(S.sb.from('informes').delete().eq('id', i.id)), 'Informe apagado.'); };
-  // O alerta do INMET não é uma linha nossa: guarda o número dele para não mostrar mais a ninguém.
-  const apagarAlerta = async (i) => { if (await confirmar('Apagar este alerta da Defesa Civil para todos? Se sair um alerta novo, ele aparece normalmente.', { ok: 'Apagar', danger: true })) await tentar(() => q(S.sb.from('informes_ocultos').insert({ chave: i.chave })), 'Alerta apagado.'); };
   const reagir = async (i, tipo, minha) => {
     if (minha?.tipo === tipo) await tentar(() => q(S.sb.from('informe_reacoes').delete().eq('informe_id', i.id).eq('usuario_id', S.user.id)));
     else await tentar(() => q(S.sb.from('informe_reacoes').upsert({ informe_id: i.id, usuario_id: S.user.id, tipo }, { onConflict: 'informe_id,usuario_id' })));
   };
-  const todos = dados ? [...alertas.filter((a) => !dados.ocultos.has(a.chave)), ...dados.lista] : [];
+  const todos = dados?.lista || [];
   const rodape = (i) => {
-    if (i.alerta) return html`<span class="vs-autor">${i.quando} · <a href="https://alertas2.inmet.gov.br/" target="_blank" rel="noopener noreferrer" onClick=${(e) => e.stopPropagation()}>ver no INMET ↗</a></span>
-      ${podeModerar() ? html`<span onClick=${(e) => e.stopPropagation()}><button class="link-btn danger-btn" onClick=${() => { setAberto(null); apagarAlerta(i); }}>Apagar</button></span>` : ''}`;
     const rs = dados.reacoes.filter((r) => r.informe_id === i.id), minha = rs.find((r) => r.usuario_id === S.user.id);
     return html`${i.automatico ? html`<span class="vs-autor">Aviso automático, ${quandoBR(i.criado_em)}</span>` : html`<${Autor} r=${i} />`}
       <span class="vs-reacoes" onClick=${(e) => e.stopPropagation()}>
@@ -110,14 +82,14 @@ function Informes() {
       </span>
       ${podeMexer(i) ? html`<span onClick=${(e) => e.stopPropagation()}><button class="link-btn" onClick=${() => { setAberto(null); setForm(i); }}>Editar</button><button class="link-btn danger-btn" onClick=${() => { setAberto(null); apagar(i); }}>Apagar</button></span>` : ''}`;
   };
-  const corDe = (i) => (i.alerta ? VERMELHO : CORES_INFORME[i.cor] || CORES_INFORME.azul);
-  const emojiDe = (i) => (i.alerta ? '🚨' : EMOJI_INFORME[i.cor] || '📢');
+  const corDe = (i) => CORES_INFORME[i.cor] || CORES_INFORME.azul;
+  const emojiDe = (i) => EMOJI_INFORME[i.cor] || '📢';
   return html`<div class="panel vs-informes">
     <div class="vs-cab"><div><h2>Informes gerais</h2><p class="note">Todos veem. Clique num informe para ler inteiro.</p></div>
       <button class="primary" onClick=${() => setForm({})}>+ Criar informe</button></div>
     <div class="vs-informes-lista">
     ${!dados ? html`<p class="vs-vazio">Carregando…</p>` : !todos.length ? html`<p class="vs-vazio">Nenhum informe ainda. Que tal criar o primeiro?</p>`
-      : todos.slice(0, mostrar).map((i) => html`<article key=${i.id} class=${'vs-informe' + (i.alerta ? ' alerta' : '')} style=${'--ic:' + corDe(i)}
+      : todos.slice(0, mostrar).map((i) => html`<article key=${i.id} class="vs-informe" style=${'--ic:' + corDe(i)}
           role="button" tabindex="0" title="Clique para ler o informe inteiro" onClick=${() => setAberto(i)}
           onKeyDown=${(e) => { if (e.key === 'Enter' && e.target === e.currentTarget) setAberto(i); }}>
           <div class="vs-informe-emoji">${emojiDe(i)}</div>
@@ -132,8 +104,8 @@ function Informes() {
       ${mostrar < todos.length ? html`<button onClick=${() => setMostrar(mostrar + POR_VEZ)}>Mostrar mais (${todos.length - mostrar})</button>` : ''}
       ${mostrar > POR_VEZ ? html`<button class="link-btn" onClick=${() => setMostrar(POR_VEZ)}>Mostrar menos</button>` : ''}
     </div>` : ''}
-    ${aberto ? html`<${Janela} titulo=${aberto.titulo || (aberto.alerta ? 'Alerta da Defesa Civil' : 'Informe')} onFechar=${() => setAberto(null)}>
-      <div class=${'vs-informe-inteiro' + (aberto.alerta ? ' alerta' : '')} style=${'--ic:' + corDe(aberto)}>${comLinks(aberto.texto)}</div>
+    ${aberto ? html`<${Janela} titulo=${aberto.titulo || 'Informe'} onFechar=${() => setAberto(null)}>
+      <div class="vs-informe-inteiro" style=${'--ic:' + corDe(aberto)}>${comLinks(aberto.texto)}</div>
       <div class="vs-informe-rod">${rodape(aberto)}</div>
     <//>` : ''}
     ${form ? html`<${FormInforme} informe=${form.id ? form : null} onFechar=${() => setForm(null)} />` : ''}
@@ -180,6 +152,46 @@ function GraficoHoras({ horas, tipo }) {
   </div>`;
 }
 
+/* Alertas da Defesa Civil para Indaial (avisos do INMET, lidos pela função do servidor; guardados 10 minutos nesta aba). */
+async function alertasInmet() {
+  try { const c = JSON.parse(sessionStorage.getItem('vs_inmet') || 'null'); if (c && Date.now() - c.t < 600000) return c.d; } catch (e) { /* sem cache */ }
+  const d = await funcao({ acao: 'inmet_alertas' });
+  try { sessionStorage.setItem('vs_inmet', JSON.stringify({ t: Date.now(), d })); } catch (e) { /* sem espaço */ }
+  return d;
+}
+const quandoAviso = (s) => { const m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}:\d{2})/); return m ? `${m[3]}/${m[2]} ${m[4]}` : s || ''; };
+const corAlerta = (sev) => (/grande/i.test(sev || '') ? '#dc2626' : /potencial/i.test(sev || '') ? '#eab308' : '#f97316');
+
+/* Dentro da previsão, uma linha pequena por alerta; clicar abre os riscos e as instruções. Sem alerta, não aparece nada. */
+function AlertasTempo() {
+  const [alertas, setAlertas] = useState([]), [aberto, setAberto] = useState(null);
+  useEffect(() => {
+    let vivo = true;
+    const ler = () => alertasInmet().then((d) => vivo && setAlertas(d?.alertas || [])).catch(() => {});
+    ler(); const t = setInterval(ler, 600000);
+    return () => { vivo = false; clearInterval(t); };
+  }, []);
+  // Os que a Coordenação ou o Administrador apagaram: o alerta não é uma linha nossa, fica guardado só o número dele.
+  const { dados: ocultos, erro } = useDados(async () => new Set((await q(S.sb.from('informes_ocultos').select('chave').like('chave', 'inmet:%').order('ocultado_em', { ascending: false }).limit(500))).map((o) => o.chave)), ['informes_ocultos']);
+  const apagar = async (a) => {
+    if (!await confirmar('Apagar este alerta da Defesa Civil para todos? Se sair um alerta novo, ele aparece normalmente.', { ok: 'Apagar', danger: true })) return;
+    setAberto(null);
+    await tentar(() => q(S.sb.from('informes_ocultos').insert({ chave: 'inmet:' + a.id })), 'Alerta apagado.');
+  };
+  const lista = ocultos || erro ? alertas.filter((a) => !ocultos?.has('inmet:' + a.id)) : [];
+  if (!lista.length) return '';
+  const vale = (a) => `${a.quando === 'hoje' ? 'Agora' : 'Próximos dias'} · ${quandoAviso(a.inicio)} até ${quandoAviso(a.fim)}`;
+  return html`<div class="vs-clima-alertas">
+    ${lista.map((a) => html`<button type="button" key=${a.id} class="vs-clima-alerta" style=${'--ac:' + corAlerta(a.severidade)} title="Alerta da Defesa Civil. Clique para ver os riscos e as instruções" onClick=${() => setAberto(a)}>
+      <i aria-hidden="true"></i><span><b>${a.descricao}</b>${a.severidade ? ' · ' + a.severidade : ''} · ${a.quando === 'hoje' ? 'até ' + quandoAviso(a.fim) : 'a partir de ' + quandoAviso(a.inicio)}</span></button>`)}
+    ${aberto ? html`<${Janela} titulo=${`Alerta da Defesa Civil: ${aberto.descricao}${aberto.severidade ? ' (' + aberto.severidade + ')' : ''}`} onFechar=${() => setAberto(null)}>
+      <div class="vs-informe-inteiro vs-alerta-inteiro" style=${'--ic:' + corAlerta(aberto.severidade)}>${[...(aberto.riscos || []), ...(aberto.instrucoes || []).map((i) => '• ' + i)].join('\n')}</div>
+      <div class="vs-informe-rod"><span class="vs-autor">${vale(aberto)} · <a href="https://alertas2.inmet.gov.br/" target="_blank" rel="noopener noreferrer">ver no INMET ↗</a></span>
+        ${podeModerar() ? html`<button class="link-btn danger-btn" onClick=${() => apagar(aberto)}>Apagar</button>` : ''}</div>
+    <//>` : ''}
+  </div>`;
+}
+
 function Tempo() {
   const [p, setP] = useState(null), [lida, setLida] = useState(0), [erro, setErro] = useState(false), [tipo, setTipo] = useState('temp'), [dia, setDia] = useState(null);
   const [agora, setAgora] = useState(() => new Date());
@@ -195,7 +207,7 @@ function Tempo() {
     document.addEventListener('visibilitychange', voltar);
     return () => { vivo = false; clearTimeout(t); clearInterval(relogio); document.removeEventListener('visibilitychange', voltar); };
   }, []);
-  if (erro && !p) return html`<a class="vs-clima vs-clima-vazio" href=${CLIMATEMPO} target="_blank" rel="noopener noreferrer">Não consegui ler a previsão agora. Ver no Climatempo ↗</a>`;
+  if (erro && !p) return html`<div class="vs-clima"><a class="vs-clima-vazio" href=${CLIMATEMPO} target="_blank" rel="noopener noreferrer">Não consegui ler a previsão agora. Ver no Climatempo ↗</a><${AlertasTempo} /></div>`;
   if (!p?.atual) return html`<div class="vs-clima vs-clima-vazio"><small class="muted">Carregando a previsão…</small></div>`;
   const a = p.atual, hoje = a.quando.slice(0, 10), escolhido = dia && dia !== hoje ? p.dias.find((x) => x.dia === dia) : null;
   const [ic, txt] = escolhido ? tempoDe(escolhido.codigo) : tempoDe(a.codigo, a.deDia);
@@ -216,6 +228,7 @@ function Tempo() {
       </div>
     </div>
     ${!escolhido && a.sensacao != null ? html`<div class="vs-clima-sensacao" title="Como o corpo sente a temperatura, com a umidade e o vento">Sensação térmica <b>${a.sensacao}°</b></div>` : ''}
+    <${AlertasTempo} />
     <div class="vs-clima-abas" role="tablist">${GRAFICOS.map(([k, nome]) => html`<button type="button" role="tab" aria-selected=${tipo === k} class=${tipo === k ? 'ativo' : ''} onClick=${() => setTipo(k)}>${nome}</button>`)}</div>
     <${GraficoHoras} horas=${horas} tipo=${tipo} />
     <div class="vs-clima-dias">${p.dias.map((x) => {
@@ -291,7 +304,7 @@ function Postits() {
   </div>`;
 }
 
-/* Painel Hoje: a previsão do tempo (os alertas da Defesa Civil entram nos informes, em vermelho; (a agenda e os retornos ficam nas abas deles). */
+/* Painel Hoje: a previsão do tempo com os alertas da Defesa Civil, e as mensagens (a agenda e os retornos ficam nas abas deles). */
 function ResumoDia() {
   return html`<div class="panel vs-hoje">
     <div class="vs-cab"><h2>Hoje, ${dataBR(hojeISO())}</h2></div>
