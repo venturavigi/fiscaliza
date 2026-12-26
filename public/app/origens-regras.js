@@ -38,7 +38,7 @@ export const REGRAS = {
   visao: [
     { n: 'Previsão do tempo', s: '.vs-clima', o: ['tempo'], d: 'Previsão para Indaial.' },
     { n: 'Mensagens', s: '.vs-msg-painel', o: ['equipe'], d: 'Escritas pelas pessoas. As confirmações de leitura são feitas pelo app.' },
-    { n: 'Alertas do tempo', s: '.vs-informe.alerta,.vs-informe-inteiro.alerta', o: ['inmet'], d: 'Avisos em vigor para Indaial.' },
+    { n: 'Alertas do tempo', s: '.vs-clima-alertas,.vs-alerta-inteiro', o: ['inmet'], d: 'Avisos em vigor para Indaial.' },
     { n: 'Você sabia?', s: '.vs-sabia', o: ['receita', 'conta'], d: 'Totais calculados com a base de empresas.' },
     { n: 'Post-its', s: '.vs-postit', o: ['equipe'], d: 'Escrito por quem criou o post-it.' },
     { n: 'Informes gerais', s: '.vs-informe,.vs-informe-inteiro', o: ['equipe', 'conta'], d: 'Escritos pela equipe. Os de aniversário e de feriado são postados pelo app.' },
@@ -142,6 +142,7 @@ export const REGRAS = {
   usuarios: [
     { n: 'Último backup', s: 'td', c: /^Último backup/, o: ['medida'], d: 'Anotado pelo app quando cada backup termina.' },
     { n: 'Histórico', s: P, t: /^Histórico/, o: ['medida'], d: 'Anotado sozinho a cada gravação de uma pessoa.' },
+    { n: 'Modo administrador', s: P, t: /^Modo administrador/, o: ['equipe'], d: 'Escolhido pelo Administrador neste quadro. Só ele vê.' },
     { n: 'Pessoas, equipes e horários', o: ['equipe'], d: 'Cadastro feito nesta tela.' },
   ],
   manutencao: [

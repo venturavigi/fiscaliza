@@ -12,7 +12,7 @@ export const nomeArquivoWin = (t) => String(t || '').replace(/[\\/:*?"<>|\x00-\x
 
 export function planilhasDoBackup({ equipes = [], perfis = [], retornos = [], agendamentos = [], campos = {}, hoje }) {
   const pessoa = new Map(perfis.map((p) => [p.id, p]));
-  const nome = (id) => { if (!id) return ''; const p = pessoa.get(id); return !p ? 'Usuário removido' : p.nivel === 'administrador' ? 'Bot' : (p.nome || p.usuario || ''); };
+  const nome = (id) => { if (!id) return ''; const p = pessoa.get(id); return !p ? 'Bot' : p.nivel === 'administrador' ? 'Bot' : (p.nome || p.usuario || ''); };
   const nomeEq = new Map(equipes.map((e) => [e.id, e.nome]));
   // Campos extras (Manutenção → Ajustes): uma coluna para cada, no fim.
   const cR = campos.retornos || [], cA = campos.agendamentos || [], colExtra = (cs) => cs.map((c) => ({ t: c.rotulo, l: 22 }));

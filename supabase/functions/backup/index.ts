@@ -25,7 +25,7 @@ const admin = createClient(URL_SB, CHAVE_SERVIDOR, { auth: { persistSession: fal
 // deno-lint-ignore no-explicit-any
 const TABELAS: Record<string, { ordem: string[]; colunas?: string; filtro?: (q: any) => any; porPagina?: number }> = {
   equipes: { ordem: ['id'] },
-  perfis: { ordem: ['id'], colunas: 'id,nome,usuario,email,nivel,equipe_id,ativo,aniversario,backup,criado_em' },
+  perfis: { ordem: ['id'], colunas: 'id,nome,usuario,email,nivel,equipe_id,ativo,aniversario,backup,criado_em', filtro: (q) => q.neq('nivel', 'administrador') }, // o Administrador fica de fora: a planilha mostra "Bot"
   configuracoes: { ordem: ['chave'] },
   informes: { ordem: ['id'] },
   informe_reacoes: { ordem: ['informe_id', 'usuario_id'] },

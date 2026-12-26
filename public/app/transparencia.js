@@ -1,30 +1,30 @@
 /* Aba Transparência: quem tem dinheiro a receber da Prefeitura, o que está atrasado e o que já foi pago. Os dados vêm dos arquivos que o Administrador
    salva no Portal da Transparência e envia aqui: o portal pede uma verificação contra robôs a cada consulta, então o app não busca sozinho.
    As contas e a leitura do arquivo ficam em transparencia-regras.js; as somas vêm prontas do banco (supabase/transparencia.sql). */
-import { html, useState, useEffect, useRef, S, q, toast, msgErro, dataBR, difDias, hojeISO, comProgresso } from './base.js?v=9';
+import { html, useState, useEffect, useRef, S, q, toast, msgErro, dataBR, difDias, hojeISO, comProgresso } from './base.js?v=10';
 import { Ordem, useOrdem } from './ordenar.js?v=1';
 import { TIPOS, FAIXAS, semaforo, reais, mesesDoAno, vencimentos, mesCurto } from './transparencia-regras.js?v=4';
-import { n, administrador, cnpjBR, linhaAbre, abrirOrigem, Quadro, Cartoes, Barras, Legenda, Colunas, Sinal, baixarExcel } from './transparencia-pecas.js?v=8';
-import { Contas, Saude } from './transparencia-contas.js?v=16';
-import { Repasses } from './transparencia-repasses.js?v=14';
-import { Contratos } from './transparencia-contratos.js?v=12';
-import { ServidoresDoPortal } from './transparencia-consultas.js?v=18';
-import { Arquivos } from './transparencia-buscar.js?v=10';
-import { Orcamento, Pessoal, Licitacoes, Precos, SaudeNumero } from './transparencia-diario.js?v=11';
+import { n, administrador, cnpjBR, linhaAbre, abrirOrigem, Quadro, Cartoes, Barras, Legenda, Colunas, Sinal, baixarExcel } from './transparencia-pecas.js?v=9';
+import { Contas, Saude } from './transparencia-contas.js?v=17';
+import { Repasses } from './transparencia-repasses.js?v=15';
+import { Contratos } from './transparencia-contratos.js?v=13';
+import { ServidoresDoPortal } from './transparencia-consultas.js?v=19';
+import { Arquivos } from './transparencia-buscar.js?v=11';
+import { Orcamento, Pessoal, Licitacoes, Precos, SaudeNumero } from './transparencia-diario.js?v=12';
 import { foraDosTotais } from './diario-transp-regras.js?v=5';
 import { IconeBaixar } from './icone-baixar.js?v=1';
-import { veioDoPortal } from './transparencia-favorito.js?v=9';
-import { useBusca, CompararAnos, RecebidoPorEmpresa, PrecosQueMudaram } from './transparencia-anos.js?v=7';
-import { Parcerias, DocumentosPublicos } from './transparencia-listas.js?v=8';
-import { Impostos, Receitas, Programas, Restos, Compras, EmendasDoPortal, Obras } from './transparencia-novas.js?v=11';
-import { Resumo, Conferencia, Caminho } from './transparencia-conferencia.js?v=11';
-import { dadosTratados, VisaoGeral, Entradas, Saidas, Dividas, Empresas, EmpresaPagina } from './transparencia-visao.js?v=10';
-import { Diagnostico } from './transparencia-diagnostico.js?v=2';
+import { veioDoPortal } from './transparencia-favorito.js?v=10';
+import { useBusca, CompararAnos, RecebidoPorEmpresa, PrecosQueMudaram } from './transparencia-anos.js?v=8';
+import { Parcerias, DocumentosPublicos } from './transparencia-listas.js?v=9';
+import { Impostos, Receitas, Programas, Restos, Compras, EmendasDoPortal, Obras } from './transparencia-novas.js?v=12';
+import { Resumo, Conferencia, Caminho } from './transparencia-conferencia.js?v=12';
+import { dadosTratados, VisaoGeral, Entradas, Saidas, Dividas, Empresas, EmpresaPagina } from './transparencia-visao.js?v=11';
+import { Diagnostico } from './transparencia-diagnostico.js?v=3';
 import { resumir, orgaoBonito } from './visao-regras.js?v=3';
-import { VigilanciaSanitaria } from './transparencia-visa.js?v=9';
-import { Origem } from './transparencia-origem.js?v=11';
-import { ehDom } from './transparencia-ficha.js?v=7';
-import { BuscaDaAba, useBuscaAba } from './transparencia-filtro.js?v=2';
+import { VigilanciaSanitaria } from './transparencia-visa.js?v=10';
+import { Origem } from './transparencia-origem.js?v=12';
+import { ehDom } from './transparencia-ficha.js?v=8';
+import { BuscaDaAba, useBuscaAba } from './transparencia-filtro.js?v=3';
 
 /* ---------- A receber ---------- */
 const ORDENS = [['valor', 'Maior valor'], ['atrasado', 'Maior valor vencido'], ['atraso', 'Mais tempo de atraso'], ['notas', 'Mais contas'], ['nome', 'Nome, de A a Z']];

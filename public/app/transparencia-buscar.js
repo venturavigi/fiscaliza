@@ -1,15 +1,15 @@
 /* Aba Transparência, parte "Buscar no portal". Primeiro a busca com o favorito e o que já está guardado, ano por ano; o envio à mão fica fechado, no fim.
    Só o Administrador. A leitura dos arquivos está em transparencia-regras.js e consultas-regras.js; o favorito, em public/ipm/transparencia.js. */
-import { html, useState, useEffect, useRef, S, q, tentar, confirmar, toast, msgErro, quandoBR, dataBR, hojeISO, nomePessoa, Janela, Campo, comProgresso } from './base.js?v=9';
+import { html, useState, useEffect, useRef, S, q, tentar, confirmar, toast, msgErro, quandoBR, dataBR, hojeISO, nomePessoa, Janela, Campo, comProgresso } from './base.js?v=10';
 import { Ordem, useOrdem } from './ordenar.js?v=1';
 import { TIPOS, CATEGORIAS, nomeIgual, lerTabela, interpretar, reais } from './transparencia-regras.js?v=4';
-import { n, mb, administrador, marcaDe, Quadro } from './transparencia-pecas.js?v=8';
-import { Guia, Documentos, ConferirConsulta, Tabela } from './transparencia-consultas.js?v=18';
+import { n, mb, administrador, marcaDe, Quadro } from './transparencia-pecas.js?v=9';
+import { Guia, Documentos, ConferirConsulta, Tabela } from './transparencia-consultas.js?v=19';
 import { GUIA, reconhecer } from './consultas-regras.js?v=7';
 import { conferirDocumentos, linhaDoEnvio, envioRepetido } from './diario-transp-regras.js?v=5';
 import { guardadoPorAno } from './busca-regras.js?v=2';
-import { gravarEnvio, chaveEnvio } from './transparencia-gravar.js?v=3';
-import { ComoBuscar, DoFavorito } from './transparencia-favorito.js?v=9';
+import { gravarEnvio, chaveEnvio } from './transparencia-gravar.js?v=4';
+import { ComoBuscar, DoFavorito } from './transparencia-favorito.js?v=10';
 
 const POR_LINHA = 300; // bytes por registro no banco: 281 medidos com um PDF real de 3.375 linhas, com folga
 
