@@ -8,7 +8,7 @@ export const comProgresso = (p, texto) => (window.VS_PROGRESSO ? window.VS_PROGR
 export const NIVEIS = { pendente: 'Aguardando liberação', fiscal: 'Fiscal', administrativo: 'Administrativo', coordenacao: 'Coordenação', administrador: 'Administrador' };
 
 /* Estado da sessão: quem está logado, o perfil dele, equipes e pessoas. */
-export const S = { sb: null, user: null, perfil: null, equipes: [], pessoas: [], diasExtra: 1, ouvintes: new Set() };
+export const S = { sb: null, user: null, perfil: null, nivelReal: '', modo: null, equipes: [], pessoas: [], diasExtra: 1, ouvintes: new Set() };
 export const avisar = () => { for (const f of S.ouvintes) f(); };
 export function useSessao() {
   const [, set] = useState(0);
@@ -22,26 +22,30 @@ export const equipe = (id) => S.equipes.find((e) => e.id === id);
 export const nomeEquipe = (id) => equipe(id)?.nome || 'Sem equipe';
 export const pessoa = (id) => S.pessoas.find((p) => p.id === id);
 /* Quem criou ou mudou aparece só com o primeiro nome; quem é Administrador aparece só como "Bot" e some das listas de pessoas
-   para os outros (só ele mesmo se vê). */
+   para os outros (só ele mesmo se vê). O banco nem manda o perfil dele aos outros: autor que não está na lista é o "Bot"
+   (o de conta excluída fica vazio no banco). */
 export const pessoasVisiveis = () => (S.perfil?.nivel === 'administrador' ? S.pessoas : S.pessoas.filter((p) => p.nivel !== 'administrador'));
 export const primeiroNome = (n) => String(n || '').trim().split(/\s+/)[0] || '';
-export const nomeCompleto = (id) => { if (!id) return 'Coleta automática'; const p = pessoa(id); return !p ? 'Usuário removido' : p.nivel === 'administrador' ? 'Bot' : (p.nome || p.email); };
+export const nomeCompleto = (id) => { if (!id) return 'Coleta automática'; const p = pessoa(id); return !p || p.nivel === 'administrador' ? 'Bot' : (p.nome || p.email); };
 export const nomePessoa = (id) => { const p = pessoa(id); return p && p.nivel !== 'administrador' && p.nome ? primeiroNome(p.nome) : nomeCompleto(id); };
 /* Equipes em que a pessoa pode gravar: a própria (Fiscal) ou todas. */
 export const equipesGravaveis = () => (veTudo() ? S.equipes : S.equipes.filter((e) => e.id === S.perfil?.equipe_id));
 
 export async function carregarBase() {
   const sb = S.sb;
-  const [p, e, ps, cfg] = await Promise.all([
+  const [p, e, ps, cfg, modo] = await Promise.all([
     sb.from('perfis').select('*').eq('id', S.user.id).maybeSingle(),
     sb.from('equipes').select('*').order('nome'),
     sb.from('perfis').select('*').order('nome'),
     sb.from('configuracoes').select('chave,valor'),
+    sb.rpc('meu_modo'),
   ]);
   const extra = (cfg.data || []).find((c) => c.chave === 'retorno_dias_extra');
   S.diasExtra = extra ? Number(extra.valor) : 1;
   if (p.error) throw p.error;
-  S.perfil = p.data; S.equipes = e.data || []; S.pessoas = ps.data || [];
+  // Modo administrador (modo.js): vale o nível que o banco está usando agora; o do perfil continua o mesmo.
+  S.modo = modo.data || null; S.nivelReal = p.data?.nivel || '';
+  S.perfil = p.data && S.modo?.ativo ? { ...p.data, nivel: 'administrador' } : p.data; S.equipes = e.data || []; S.pessoas = ps.data || [];
   avisar();
 }
 
@@ -59,6 +63,11 @@ export function msgErro(e) {
   if (/duplicate key|unique/i.test(m)) return 'Já existe um registro igual.';
   if (/check constraint|violates check/i.test(m)) return 'Algum campo está vazio ou grande demais.';
   return m || 'Algo deu errado.';
+}
+/* No modo administrador a conta continua com o nome dela: avisa antes de gravar o que um Fiscal não conseguiria e que mostra quem fez. */
+export async function nomeAVista(...equipes) {
+  if (!S.modo?.ativo || (equipes.length && equipes.every((e) => e === S.perfil?.equipe_id))) return true;
+  return window.caConfirm(`Um ${NIVEIS[S.nivelReal] || 'Fiscal'} não faz isto, e os outros vão ver o nome ${primeiroNome(S.perfil?.nome)} nesta mudança. Gravar mesmo assim?`, { ok: 'Gravar' });
 }
 /* Abre (ou baixa) um arquivo do armazenamento. No aplicativo do celular, sem internet, usa a cópia guardada no aparelho. */
 export async function abrirDoArmazenamento(caminho, nome, { baixar = false } = {}) {

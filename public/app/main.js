@@ -1,33 +1,34 @@
 /* Estrutura do app: barra lateral com as abas, barra do topo e a aba aberta.
    O login fica no shell.js, que avisa com o evento "app-user" quando alguém entra. */
-import { html, render, useState, useEffect, S, avisar, useSessao, carregarBase, carregarRuas, NIVEIS, veTudo, podeModerar, q, hojeISO, Janela, Campo, tentar, toast, msgErro, funcao } from './base.js?v=9';
-import { VisaoGeral } from './visao.js?v=33';
-import { Agenda } from './agenda.js?v=25';
-import { Retornos } from './retornos.js?v=25';
-import { Legislacao } from './legislacao.js?v=27';
-import { DiarioOficial } from './diario.js?v=18';
+import { html, render, useState, useEffect, S, avisar, useSessao, carregarBase, carregarRuas, NIVEIS, veTudo, podeModerar, q, hojeISO, Janela, Campo, tentar, toast, msgErro, funcao } from './base.js?v=10';
+import { VisaoGeral } from './visao.js?v=34';
+import { Agenda } from './agenda.js?v=26';
+import { Retornos } from './retornos.js?v=26';
+import { Legislacao } from './legislacao.js?v=28';
+import { DiarioOficial } from './diario.js?v=19';
 import { IconeEquipe } from './icones-equipe.js?v=1';
-import { Usuarios, SENHA_PADRAO } from './usuarios.js?v=24';
-import { Arquivos } from './arquivos.js?v=17';
-import { Ruas, ehAdministrador } from './ruas.js?v=10';
-import { Empresas } from './empresas.js?v=13';
-import { Transparencia } from './transparencia.js?v=21';
-import { SaudeNumero } from './transparencia-diario.js?v=11';
-import { AvisoEmpresas } from './empresas-dados.js?v=7';
-import { DocumentosRH } from './rh.js?v=22';
-import { MensagensNumero } from './mensagens.js?v=11';
-import { Colinha } from './colinha.js?v=6';
-import { Perfil } from './perfil.js?v=7';
-import { AvisoExclusoes } from './exclusoes.js?v=3';
-import { BackupAutomatico } from './backup.js?v=9';
-import { contarUso } from './uso.js?v=1';
-import { Manutencao } from './manutencao.js?v=25';
-import { iniciarOrigens } from './origens.js?v=11';
-import { ajustes, carregarAjustes } from './ajustes.js?v=5';
+import { Usuarios, SENHA_PADRAO } from './usuarios.js?v=25';
+import { Arquivos } from './arquivos.js?v=18';
+import { Ruas, ehAdministrador } from './ruas.js?v=11';
+import { Empresas } from './empresas.js?v=14';
+import { Transparencia } from './transparencia.js?v=22';
+import { SaudeNumero } from './transparencia-diario.js?v=12';
+import { AvisoEmpresas } from './empresas-dados.js?v=8';
+import { DocumentosRH } from './rh.js?v=23';
+import { MensagensNumero } from './mensagens.js?v=12';
+import { Colinha } from './colinha.js?v=7';
+import { Perfil } from './perfil.js?v=8';
+import { BotaoModo, LigarModo, VigiaModo } from './modo.js?v=1';
+import { AvisoExclusoes } from './exclusoes.js?v=4';
+import { BackupAutomatico } from './backup.js?v=10';
+import { contarUso } from './uso.js?v=2';
+import { Manutencao } from './manutencao.js?v=26';
+import { iniciarOrigens } from './origens.js?v=12';
+import { ajustes, carregarAjustes } from './ajustes.js?v=6';
 import { abasAjustadas, podeVer } from './ajustes-regras.js?v=4'; // a lista das abas (nome, ordem e quem vê) fica aqui
-import { Sobreaviso, AvisoSobreaviso } from './sobreaviso.js?v=13';
-import { Calendario } from './calendario.js?v=11';
-import { BarraDeBaixo, EscolherAtalhos, AvisoRede, UsoSemInternet, BaixarApp, noApp, useCelular, atalhosEmUso } from './movel.js?v=3';
+import { Sobreaviso, AvisoSobreaviso } from './sobreaviso.js?v=14';
+import { Calendario } from './calendario.js?v=12';
+import { BarraDeBaixo, EscolherAtalhos, AvisoRede, UsoSemInternet, BaixarApp, noApp, useCelular, atalhosEmUso } from './movel.js?v=4';
 
 const I = (d) => html`<svg viewBox="0 0 24 24" aria-hidden="true"><path d=${d} /></svg>`;
 const ICONES = {
@@ -145,7 +146,7 @@ function NovaSenha({ obrigatoria, onFechar }) {
 }
 
 function Conta() {
-  const [aberto, setAberto] = useState(false);
+  const [aberto, setAberto] = useState(false), [ligar, setLigar] = useState(false);
   useEffect(() => {
     if (!aberto) return;
     const f = (e) => { if (!e.target.closest('.vs-conta')) setAberto(false); };
@@ -159,12 +160,14 @@ function Conta() {
     </button>
     ${aberto ? html`<div class="vs-conta-pop">
       <a href="#/perfil" onClick=${() => setAberto(false)}>Meu perfil</a>
+      <${BotaoModo} aoAbrir=${ir(() => setLigar(true))} />
       ${noApp ? html`<a href="#/offline" onClick=${() => setAberto(false)}>Uso sem internet</a>` : ''}
       <a href="/privacidade.html" target="_blank" rel="noopener">Privacidade e termos</a>
       <button type="button" onClick=${ir(() => window.APP_APAGAR_COPIA?.())}>Apagar cópia deste aparelho</button>
       <button type="button" onClick=${ir(() => window.APP_SAIR?.())}>Sair</button>
       <${BaixarApp} />
     </div>` : ''}
+    ${ligar ? html`<${LigarModo} onFechar=${() => setLigar(false)} />` : ''}<${VigiaModo} />
   </div>`;
 }
 
@@ -252,7 +255,7 @@ function App() {
         <a class="vs-marca-link" href="#/visao" title="Atualizar o app e ir para a Visão Geral" onClick=${inicio}>
         <img class="marca-logo claro" src="/marca/logo.png" alt="Vigilância Sanitária, Secretaria de Saúde de Indaial" width="800" height="297" />
         <img class="marca-logo escuro" src="/marca/logo-escuro.png" alt="" width="800" height="297" /></a>
-        ${NIVEIS[S.perfil?.nivel] ? html`<span class="vs-nivel">${NIVEIS[S.perfil.nivel]}</span>` : ''}</div>
+        ${NIVEIS[S.nivelReal] ? html`<span class="vs-nivel">${NIVEIS[S.nivelReal]}</span>` : ''}</div>
       <nav>${abas.map(item)}
         ${admin.length ? html`<div class="vs-nav-grupo">ADMINISTRAÇÃO</div>${admin.map(item)}` : ''}</nav>
       <button type="button" class="vs-tema vs-so-celular" onClick=${() => { setMenu(false); setAtalhos(true); }}>${I(ICONES.menu)} Escolher os atalhos de baixo</button>
@@ -288,4 +291,4 @@ async function entrar(u) {
 }
 document.addEventListener('app-user', (e) => entrar(e.detail));
 if (window.APP_USER) entrar(window.APP_USER); // login terminou antes deste arquivo carregar
-document.addEventListener('app-leave', () => { S.user = null; S.perfil = null; S.equipes = []; S.pessoas = []; avisar(); });
+document.addEventListener('app-leave', () => { S.user = null; S.perfil = null; S.modo = null; S.nivelReal = ''; S.equipes = []; S.pessoas = []; avisar(); });

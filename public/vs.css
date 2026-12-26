@@ -1414,3 +1414,6 @@ table.vs-tab:not(.vs-mn-abas, .vs-mn-faixas, .vs-emp-tab) thead th:not(:empty, :
   .vs-diag-item .partes { grid-template-columns: minmax(0, 1fr); gap: 12px; }
 }
 .vs-diag .note .link-btn { padding: 0; }
+
+/* Código do modo administrador: escondido como senha, mas sem o navegador oferecer para guardar. */
+.vs input.vs-codigo,.vs-codigo{-webkit-text-security:disc}

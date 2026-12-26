@@ -1,15 +1,15 @@
 /* Aba Transparência: seguir qualquer linha até a origem. Cada linha da janela "De onde vem" abre a ficha dela, com tudo o que a fonte traz e o que o app consegue ligar:
    o contrato (publicação no Diário, aditivos, licitação e empenhos), o empenho (pagamentos, contas em aberto, licitação e contrato), a receita (cada dia em que entrou)
    e a publicação do Diário Oficial, lida dentro do app. O que não dá para ligar aparece escrito, nunca adivinhado. */
-import { html, useState, useEffect, S, q, dataBR } from './base.js?v=9';
+import { html, useState, useEffect, S, q, dataBR } from './base.js?v=10';
 import { reais, nomeIgual, chaveTitulo, empenhoBase } from './transparencia-regras.js?v=4';
 import { colunaDe } from './anos-regras.js?v=2';
 import { consertar, mesmoNome, numero, modoDe, orgaoDe } from './conferencia-regras.js?v=2';
 import { orgaoBonito } from './visao-regras.js?v=3';
-import { fonteLista, mostrar, cnpjBR } from './transparencia-pecas.js?v=8';
-import { contratosDoDiario, publicacoesDoDiario } from './transparencia-contratos.js?v=12';
-import { contratosDoPortal, todosCaminhos, dom, doPortal, passosDa } from './transparencia-conferencia.js?v=11';
-import { useTexto } from './diario.js?v=18';
+import { fonteLista, mostrar, cnpjBR } from './transparencia-pecas.js?v=9';
+import { contratosDoDiario, publicacoesDoDiario } from './transparencia-contratos.js?v=13';
+import { contratosDoPortal, todosCaminhos, dom, doPortal, passosDa } from './transparencia-conferencia.js?v=12';
+import { useTexto } from './diario.js?v=19';
 
 /* ---------- a publicação do Diário, dentro do app ---------- */
 export const ehDom = (u) => /^https?:\/\/(www\.)?diariomunicipal\.sc\.gov\.br\/(.*[?&]id=\d+|arquivosbd\/|atos\/\d+)/.test(String(u || ''));

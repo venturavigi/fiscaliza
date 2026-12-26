@@ -2,13 +2,13 @@
    Clicar e arrastar nos horários de um dia marca o período inteiro. Cada agendamento é um bloco que ocupa todos os
    horários dele (como numa agenda de calendário); agendamentos no mesmo horário ficam lado a lado. */
 import { html, useState, useRef, useEffect, S, q, tentar, confirmar, useDados, Autor, Janela, Campo, SeletorEquipe, Etiqueta, equipe, veTudo, equipesGravaveis,
-  hojeISO, iso, deISO, somaDias, dataBR, DIAS_SEMANA, CampoEndereco, LinkMapa, BotoesEquipe, CampoData, nomePessoa } from './base.js?v=9';
-import { CampoEmpresa } from './empresas-dados.js?v=7';
+  hojeISO, iso, deISO, somaDias, dataBR, DIAS_SEMANA, CampoEndereco, LinkMapa, BotoesEquipe, CampoData, nomePessoa, nomeAVista } from './base.js?v=10';
+import { CampoEmpresa } from './empresas-dados.js?v=8';
 import { enderecoDe, extrasDaEmpresa } from './empresas-regras.js?v=6';
-import { ajustes, camposExtras, CamposExtras } from './ajustes.js?v=5';
+import { ajustes, camposExtras, CamposExtras } from './ajustes.js?v=6';
 import { horariosDaAgenda, textoDosCampos } from './ajustes-regras.js?v=4';
-import { useCelular } from './movel.js?v=3';
-import { feriadosDoPeriodo } from './feriados.js?v=4';
+import { useCelular } from './movel.js?v=4';
+import { feriadosDoPeriodo } from './feriados.js?v=5';
 
 // Horários da grade: 08:00–11:30 e 13:00–16:30, ou os escolhidos em Manutenção → Ajustes (lidos ao abrir a aba).
 let { manha, todos: HORARIOS } = horariosDaAgenda();
@@ -34,6 +34,7 @@ export function FormAgendamento({ ag, onFechar }) {
     if (!f.equipes.length) return setErro('Escolha pelo menos uma equipe.');
     if (!veTudo() && f.equipes.some((id) => id !== S.perfil?.equipe_id)) return setErro('Fiscal só agenda para a própria equipe.');
     if (!veTudo() && !f.equipes.includes(S.perfil?.equipe_id)) return setErro('Inclua a sua equipe no agendamento.');
+    if (!(await nomeAVista(...f.equipes, ...(ag.id ? ag.equipes || [ag.equipe_id] : [])))) return;
     const d = { ...f, titulo: f.titulo.trim(), endereco: f.endereco.trim(), duracao_min: Number(f.duracao_min), equipe_id: f.equipes[0] };
     if (!camposExtras('agendamentos').length) delete d.extras;
     await tentar(() => q(ag.id ? S.sb.from('agendamentos').update(d).eq('id', ag.id) : S.sb.from('agendamentos').insert(d)), 'Agendamento salvo.');

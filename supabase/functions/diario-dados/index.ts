@@ -16,9 +16,10 @@ async function podeChamar(req: Request) {
   const segredo = req.headers.get('x-coleta-segredo') || '';
   if (segredo.length >= 20) return (await db.rpc('coleta_segredo_confere', { s: segredo })).data === true;
   const token = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, ''); if (!token) return false;
-  const { data } = await db.auth.getUser(token); if (!data?.user) return false;
-  const { data: p } = await db.from('perfis').select('nivel,ativo').eq('id', data.user.id).maybeSingle();
-  return !!p?.ativo && p.nivel === 'administrador';
+  // O nível vem do banco com o login da pessoa (meu_nivel), que também confere se a conta está ativa.
+  const chave = req.headers.get('apikey') || Deno.env.get('SUPABASE_ANON_KEY') || ''; if (!chave) return false;
+  const pessoa = createClient(Deno.env.get('SUPABASE_URL')!, chave, { auth: { persistSession: false }, global: { headers: { Authorization: 'Bearer ' + token } } });
+  return (await pessoa.rpc('meu_nivel')).data === 'administrador';
 }
 async function original(url: string) {
   if (!oficial(url)) return '';

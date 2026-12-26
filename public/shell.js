@@ -65,7 +65,7 @@
   const sairPorInatividade = async () => {
     if (saindoInativo) return;
     saindoInativo = true; pararVigiaInativo();
-    try { await sb.auth.signOut(); } catch (e) { /* o app ainda volta à tela de entrada */ }
+    try { await window.APP_FECHAR_MODO?.(); await sb.auth.signOut(); } catch (e) { /* o app ainda volta à tela de entrada */ }
     leave(); status('Sessão encerrada após 2 horas sem uso. Entre novamente.'); saindoInativo = false;
   };
   const iniciarVigiaInativo = () => {
@@ -299,7 +299,7 @@
     clearTimeout(prefTimer); await savePrefs().catch(() => {});
     await window.VS_OFFLINE?.sair();
     ultimaAtividade = 0; atividadeSalva = 0; try { localStorage.removeItem(ATIVIDADE_KEY); } catch (e) { /* memória da aba */ }
-    await sb.auth.signOut(); leave();
+    await window.APP_FECHAR_MODO?.(); await sb.auth.signOut(); leave();
   };
   window.APP_APAGAR_COPIA = async () => {
     if (semRede()) return;
@@ -311,7 +311,7 @@
     await window.VS_OFFLINE?.sair();
     for (const k of prefKeys()) localStorage.removeItem(k);
     ultimaAtividade = 0; atividadeSalva = 0; try { localStorage.removeItem(ATIVIDADE_KEY); } catch (e) { /* memória da aba */ }
-    await sb.auth.signOut(); leave();
+    await window.APP_FECHAR_MODO?.(); await sb.auth.signOut(); leave();
   };
 
   sb.auth.onAuthStateChange((event, session) => {

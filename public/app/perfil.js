@@ -2,7 +2,7 @@
    todos opcionais, usados para preencher os Documentos. Os dados pessoais ficam na tabela dados_pessoais, que só a própria
    pessoa vê. A data de nascimento também serve ao aviso de aniversário (perfis.aniversario, marcado em Configurações):
    no dia, o banco posta um informe com o dia e o mês (supabase/aniversarios.sql). */
-import { html, useState, useEffect, S, q, tentar, Campo, useDados, carregarBase, NIVEIS, CampoData } from './base.js?v=9';
+import { html, useState, useEffect, S, q, tentar, Campo, useDados, carregarBase, NIVEIS, CampoData } from './base.js?v=10';
 import { CAMPOS_PERFIL } from './rh-modelos.js?v=3';
 
 const mascaraCPF = (v) => v.replace(/\D/g, '').slice(0, 11).replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d{1,2})$/, '$1-$2');
@@ -57,7 +57,7 @@ function MinhaConta({ onTrocarSenha }) {
   const equipe = S.equipes.find((x) => x.id === S.perfil?.equipe_id)?.nome || 'nenhuma';
   return html`<div class="panel">
     <div class="vs-cab"><div><h2>Minha conta</h2>
-      <p class="note">Usuário: <b>${S.perfil?.usuario || S.user?.email}</b> · Nível: <b>${NIVEIS[S.perfil?.nivel] || ''}</b> · Equipe: <b>${equipe}</b></p></div>
+      <p class="note">Usuário: <b>${S.perfil?.usuario || S.user?.email}</b> · Nível: <b>${NIVEIS[S.nivelReal] || ''}</b> · Equipe: <b>${equipe}</b></p></div>
       <button type="button" onClick=${onTrocarSenha}>Trocar minha senha</button></div>
     <form class="vs-form vs-perfil-nome" onSubmit=${salvar}>
       <${Campo} rotulo="Nome que aparece para a equipe"><input value=${nome} maxlength="80" required onInput=${(e) => setNome(e.target.value)} /><//>

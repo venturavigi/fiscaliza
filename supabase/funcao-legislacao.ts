@@ -651,7 +651,7 @@ async function baixar(url: string, segundos = 25) {
   }
 }
 
-type Perfil = { id: string; nivel: string; ativo: boolean };
+type Perfil = { id: string; nivel: string; ativo: boolean; modo?: boolean };
 async function quemChama(req: Request): Promise<{ perfil: Perfil | null; robo: boolean; db: DB | null; motivo: string }> {
   // Agendamento do banco: o segredo vem no cabeçalho e é conferido com o COLETA_SEGREDO ou com o guardado no Vault do banco
   // (supabase/coleta-agendada.sql; a função coleta_segredo_confere só roda com a chave do servidor).
@@ -672,7 +672,9 @@ async function quemChama(req: Request): Promise<{ perfil: Perfil | null; robo: b
   if (!data?.user) return { perfil: null, robo: false, db: null, motivo: 'login não reconhecido (' + (error?.message || 'sem usuário') + ')' };
   const { data: p, error: e2 } = await db.from('perfis').select('id,nivel,ativo').eq('id', data.user.id).maybeSingle();
   if (!p) return { perfil: null, robo: false, db, motivo: 'perfil não encontrado (' + (e2?.message || 'vazio') + ')' };
-  return { perfil: p as Perfil, robo: false, db, motivo: '' };
+  // O nível que vale agora é o do banco (supabase/modo-administrador.sql).
+  const { data: nivel } = await db.rpc('meu_nivel');
+  return { perfil: { ...p, nivel: nivel || p.nivel, modo: !!nivel && p.ativo && nivel !== p.nivel } as Perfil, robo: false, db, motivo: '' };
 }
 const liberado = (p: Perfil | null) => !!p && p.ativo && p.nivel !== 'pendente';
 const veTudo = (p: Perfil | null) => liberado(p) && ['administrativo', 'coordenacao', 'administrador'].includes(p!.nivel);
@@ -1126,7 +1128,7 @@ async function contaCriar(db: DB, perfil: Perfil, c: { nome?: string; usuario?: 
   if (!USUARIO_OK.test(usuario)) throw new Error('Usuário inválido: use letras minúsculas, números e ponto (ex.: guilherme.lv).');
   if (nivel === 'administrador' && perfil.nivel !== 'administrador') throw new Error('Só o Administrador cria outro Administrador.');
   if (nivel === 'fiscal' && !c.equipe_id) throw new Error('Escolha a equipe do Fiscal.');
-  const { data: ja } = await db.from('perfis').select('id').eq('usuario', usuario).maybeSingle();
+  const { data: ja } = await admin.from('perfis').select('id').eq('usuario', usuario).maybeSingle();
   if (ja) throw new Error('Já existe alguém com o usuário ' + usuario + '.');
   // O banco só aceita conta nova cujo e-mail o servidor liberou antes (cadastro fechado; ver supabase/contas-liberadas.sql).
   const { error: eLib } = await admin.from('contas_liberadas').upsert({ email: usuario + '@fiscaliza.local', criado_em: new Date().toISOString() });
@@ -1320,7 +1322,7 @@ Deno.serve(async (req) => {
     if (corpo.acao === 'coletar' || corpo.acao === 'testar') {
       if (!robo && !veTudo(perfil)) return negado();
       if (!db) return resp({ erro: 'Chave de servidor ausente para a coleta automática.' }, 500);
-      return resp(corpo.acao === 'coletar' ? await coletar(db, autor) : await testar(db));
+      return resp(corpo.acao === 'coletar' ? await coletar(db, perfil?.modo ? null : autor) : await testar(db));
     }
     if (corpo.acao === 'diarios_historico') {
       if (!robo) return negado();

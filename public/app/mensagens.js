@@ -1,7 +1,7 @@
 /* Mensagens entre usuários, todas num lugar só: na Visão Geral, abaixo da previsão do tempo (recebidas, enviadas e nova mensagem para uma
    pessoa, uma equipe ou todos). O menu mostra o número de novas. A resposta já vai para quem enviou e guarda o histórico da conversa
    (mensagens-regras.js); quem enviou recebe a confirmação de leitura na própria lista. */
-import { html, useState, useEffect, useMemo, useRef, S, pessoasVisiveis, q, useDados, Janela, Campo, nomePessoa, nomeCompleto, nomeEquipe, quandoBR, toast, msgErro, confirmar, tentar } from './base.js?v=9';
+import { html, useState, useEffect, useMemo, useRef, S, pessoasVisiveis, q, useDados, Janela, Campo, nomePessoa, nomeCompleto, nomeEquipe, quandoBR, toast, msgErro, confirmar, tentar } from './base.js?v=10';
 import { organizar } from './mensagens-regras.js?v=1';
 
 /* Cores do aviso que aparece na Visão Geral de quem recebe (as mesmas dos post-its). */

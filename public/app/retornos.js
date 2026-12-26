@@ -1,10 +1,10 @@
 /* Aba Retornos: a planilha de controle, com a Situação calculada todo dia. A linha fica vermelha só quando atrasa. */
 import { html, useState, S, q, carregarBase, tentar, confirmar, useDados, Autor, Janela, Campo, SeletorEquipe, Etiqueta, equipe, veTudo, equipesGravaveis,
-  hojeISO, somaDias, dataBR, nomePessoa, CampoEndereco, LinkMapa, BotoesEquipe, CampoData, pessoasVisiveis } from './base.js?v=9';
-import { CampoEmpresa, EmpresaDoRetorno } from './empresas-dados.js?v=7';
+  hojeISO, somaDias, dataBR, nomePessoa, CampoEndereco, LinkMapa, BotoesEquipe, CampoData, pessoasVisiveis, nomeAVista } from './base.js?v=10';
+import { CampoEmpresa, EmpresaDoRetorno } from './empresas-dados.js?v=8';
 import { Ordem } from './ordenar.js?v=1';
 import { enderecoDe, extrasDaEmpresa } from './empresas-regras.js?v=6';
-import { camposExtras, CamposExtras } from './ajustes.js?v=5';
+import { camposExtras, CamposExtras } from './ajustes.js?v=6';
 import { textoDosCampos } from './ajustes-regras.js?v=4';
 import { situacao, ordenarRetornos, lerPlanilha } from './regras.js?v=5';
 
@@ -23,7 +23,7 @@ const Cel = ({ t, children }) => html`<div class="vs-ret-cel" title=${t || null}
 
 /* O nome abre a ficha da empresa (o resto da linha abre o retorno). */
 const NomeEmpresa = ({ r, onVer }) => html`<${Cel} t=${r.estabelecimento}><button type="button" class="vs-ret-nome" title="Ver as informações da empresa" onClick=${() => onVer(r)}>${r.estabelecimento}</button><//>`;
-const ligarEmpresa = (r) => async (cnpj) => { await q(S.sb.from('retornos').update({ cnpj }).eq('id', r.id)); mudou(); };
+const ligarEmpresa = (r) => async (cnpj) => { if (!(await nomeAVista(r.equipe_id))) return; await q(S.sb.from('retornos').update({ cnpj }).eq('id', r.id)); mudou(); };
 
 /* X pequeno para apagar a linha: aparece ao passar o mouse nela; no celular, que não tem mouse, fica sempre visível. */
 const BotaoX = ({ rotulo, onClick }) => html`<button type="button" class="vs-ret-x" title=${rotulo} aria-label=${rotulo} onClick=${onClick}>✕</button>`;
@@ -43,6 +43,7 @@ function FormRetorno({ r, onFechar }) {
   const retorno = f.data_vistoria && f.dias_retorno !== '' ? somaDias(f.data_vistoria, Number(f.dias_retorno) + (r.id && r.dias_extra != null ? r.dias_extra : S.diasExtra)) : '';
   const salvar = async (e) => {
     e.preventDefault();
+    if (!(await nomeAVista(f.equipe_id, ...(r.id ? [r.equipe_id] : [])))) return;
     const d = { ...f, estabelecimento: f.estabelecimento.trim(), endereco: f.endereco.trim(), dias_retorno: Number(f.dias_retorno) };
     if (!camposExtras('retornos').length) delete d.extras;
     if (r.anterior_id && !r.id) d.anterior_id = r.anterior_id;
@@ -74,6 +75,7 @@ function Concluir({ r, onFechar }) {
   const [data, setData] = useState(hojeISO()), [novo, setNovo] = useState(false), [dias, setDias] = useState(30), [obs, setObs] = useState('');
   const salvar = async (e) => {
     e.preventDefault();
+    if (!(await nomeAVista(r.equipe_id))) return;
     await tentar(async () => {
       await q(S.sb.from('retornos').update({ concluido_em: data }).eq('id', r.id));
       if (novo) await q(S.sb.from('retornos').insert({ estabelecimento: r.estabelecimento, endereco: r.endereco, cnpj: r.cnpj || null, data_vistoria: data, dias_retorno: Number(dias),
@@ -98,6 +100,7 @@ function Importar({ onFechar }) {
   const [txt, setTxt] = useState(''), [eq, setEq] = useState(S.perfil?.equipe_id || minhas[0]?.id || '');
   const lido = lerPlanilha(txt, S.diasExtra);
   const importar = async () => {
+    if (!(await nomeAVista(eq))) return;
     const linhas = lido.itens.map((i) => ({ ...i, equipe_id: eq, fiscal_id: S.user.id }));
     await tentar(() => q(S.sb.from('retornos').insert(linhas)), linhas.length + ' retorno(s) importado(s).');
     mudou(); onFechar();
@@ -156,7 +159,7 @@ function Historico({ eq, busca, onAbrir, onVer: setVer }) {
       ids.length === 1 ? 'Retorno excluído.' : ids.length + ' retornos excluídos.').catch(() => {});
     setSel(new Set()); mudou();
   };
-  const reabrir = async (r) => { await tentar(() => q(S.sb.from('retornos').update({ concluido_em: null }).eq('id', r.id)), 'Retorno reaberto.'); mudou(); };
+  const reabrir = async (r) => { if (!(await nomeAVista(r.equipe_id))) return; await tentar(() => q(S.sb.from('retornos').update({ concluido_em: null }).eq('id', r.id)), 'Retorno reaberto.'); mudou(); };
   return html`<div class="panel vs-ret-hist">
     <div class="vs-cab"><div><h2>Histórico de retornos</h2><p class="note">Retornos já concluídos${dados ? ' · ' + lista.length : ''}. Clique numa linha para abrir.</p></div>
       ${sel.size ? html`<button type="button" class="danger-btn" onClick=${() => apagar([...sel])}>Excluir ${sel.size} selecionado(s)</button>` : ''}</div>
@@ -190,9 +193,10 @@ export function Retornos() {
   const atrasados = lista.filter((r) => situacao(r, hoje).atraso).length;
   const semana = lista.filter((r) => { const s = situacao(r, hoje); return !s.feito && !s.atraso && s.dias >= -7; }).length;
   const estado = async (r, contato) => {
+    if (!(await nomeAVista(r.equipe_id))) return;
     await tentar(() => q(S.sb.from('retornos').update({ em_contato: contato }).eq('id', r.id)), contato ? 'Marcado como Em contato.' : 'Voltou para Atrasado.'); mudou();
   };
-  const reabrir = async (r) => { await tentar(() => q(S.sb.from('retornos').update({ concluido_em: null }).eq('id', r.id)), 'Retorno reaberto.'); mudou(); };
+  const reabrir = async (r) => { if (!(await nomeAVista(r.equipe_id))) return; await tentar(() => q(S.sb.from('retornos').update({ concluido_em: null }).eq('id', r.id)), 'Retorno reaberto.'); mudou(); };
 
   return html`<div>
     <div class="vs-kpis discreto">

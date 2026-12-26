@@ -142,6 +142,7 @@ export const REGRAS = {
   usuarios: [
     { n: 'Último backup', s: 'td', c: /^Último backup/, o: ['medida'], d: 'Anotado pelo app quando cada backup termina.' },
     { n: 'Histórico', s: P, t: /^Histórico/, o: ['medida'], d: 'Anotado sozinho a cada gravação de uma pessoa.' },
+    { n: 'Modo administrador', s: P, t: /^Modo administrador/, o: ['equipe'], d: 'Escolhido pelo Administrador neste quadro. Só ele vê.' },
     { n: 'Pessoas, equipes e horários', o: ['equipe'], d: 'Cadastro feito nesta tela.' },
   ],
   manutencao: [

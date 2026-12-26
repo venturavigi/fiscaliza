@@ -1,16 +1,16 @@
 /* Aba Transparência: "Buscar no portal". O guia das consultas que o portal não deixa buscar sozinho (link de cada uma e o passo a passo), o envio da planilha e a tabela com gráfico
    de cada uma. Leitura e guia em consultas-regras.js; banco em supabase/transparencia-consultas.sql. */
-import { html, useState, useEffect, useMemo, S, q, tentar, confirmar, toast, msgErro, quandoBR, dataBR, hojeISO, Janela, Campo, comProgresso } from './base.js?v=9';
+import { html, useState, useEffect, useMemo, S, q, tentar, confirmar, toast, msgErro, quandoBR, dataBR, hojeISO, Janela, Campo, comProgresso } from './base.js?v=10';
 import { useOrdem } from './ordenar.js?v=1';
 import { reais, curto, nomeIgual } from './transparencia-regras.js?v=4';
 import { PORTAL, GUIA, consulta, lerConsulta, sugerirGrafico, agrupar, reconhecer, filtroDoArquivo } from './consultas-regras.js?v=7';
 import { conferirDocumentos, envioRepetido, repetidas } from './diario-transp-regras.js?v=5';
-import { doDiario } from './transparencia-diario.js?v=11';
-import { contasDoMunicipio } from './transparencia-contas.js?v=16';
-import { linhasDaTabela } from './transparencia-contratos.js?v=12';
-import { n, administrador, marcaDe, Quadro, Cartoes, Barras, baixarExcel } from './transparencia-pecas.js?v=8';
+import { doDiario } from './transparencia-diario.js?v=12';
+import { contasDoMunicipio } from './transparencia-contas.js?v=17';
+import { linhasDaTabela } from './transparencia-contratos.js?v=13';
+import { n, administrador, marcaDe, Quadro, Cartoes, Barras, baixarExcel } from './transparencia-pecas.js?v=9';
 import { IconeBaixar } from './icone-baixar.js?v=1';
-import { gravarTabela, chaveTabela } from './transparencia-gravar.js?v=3';
+import { gravarTabela, chaveTabela } from './transparencia-gravar.js?v=4';
 import { palavras, casaTexto } from './filtro-regras.js?v=1';
 
 const TODAS = 'TODAS AS ENTIDADES', ENTIDADES = ['MUNICIPIO DE INDAIAL', 'FUNDO MUNICIPAL DE SAUDE'];

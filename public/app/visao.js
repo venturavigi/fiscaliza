@@ -1,8 +1,8 @@
 /* Aba Visão Geral: previsão do tempo (tempo.js), informes gerais (com curtidas), o resumo do dia e os post-its (meus e da equipe). */
 import { html, useState, useEffect, useRef, S, q, tentar, confirmar, useDados, Autor, Janela, Campo, Etiqueta, equipesGravaveis, souAutor, podeModerar,
-  hojeISO, dataBR, deISO, DIAS_SEMANA, nomePessoa, nomeEquipe, funcao, quandoBR } from './base.js?v=9';
-import { Mensagens } from './mensagens.js?v=11';
-import { VoceSabia } from './empresas-fatos.js?v=7';
+  hojeISO, dataBR, deISO, DIAS_SEMANA, nomePessoa, nomeEquipe, funcao, quandoBR, nomeAVista } from './base.js?v=10';
+import { Mensagens } from './mensagens.js?v=12';
+import { VoceSabia } from './empresas-fatos.js?v=8';
 import { URL_TEMPO, organizarPrevisao, horasDoGrafico, tempoDe, nomeDia, diaCurto } from './tempo.js?v=1';
 
 const CORES = { amarelo: '#fde68a', verde: '#bbf7d0', azul: '#bfdbfe', rosa: '#fbcfe8', laranja: '#fed7aa', vermelho: '#fca5a5' };
@@ -15,6 +15,7 @@ function FormInforme({ informe, onFechar }) {
   const [f, set] = useState({ titulo: informe?.titulo || '', texto: informe?.texto || '', cor: informe?.cor || 'azul' });
   const salvar = async (e) => {
     e.preventDefault();
+    if (informe && !souAutor(informe) && !(await nomeAVista())) return;
     const d = { titulo: f.titulo.trim(), texto: f.texto.trim(), cor: f.cor };
     await tentar(() => q(informe ? S.sb.from('informes').update(d).eq('id', informe.id) : S.sb.from('informes').insert(d)), informe ? 'Informe salvo.' : 'Informe publicado.');
     onFechar();
