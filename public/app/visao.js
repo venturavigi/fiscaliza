@@ -1,8 +1,9 @@
 /* Aba Visão Geral: previsão do tempo (tempo.js), informes gerais (com curtidas), o resumo do dia e os post-its (meus e da equipe). */
 import { html, useState, useEffect, useRef, S, q, tentar, confirmar, useDados, Autor, Janela, Campo, Etiqueta, equipesGravaveis, souAutor, podeModerar,
-  hojeISO, dataBR, deISO, DIAS_SEMANA, nomePessoa, nomeEquipe, funcao, quandoBR, nomeAVista } from './base.js?v=10';
-import { Mensagens } from './mensagens.js?v=12';
-import { VoceSabia } from './empresas-fatos.js?v=8';
+  hojeISO, dataBR, deISO, DIAS_SEMANA, nomePessoa, nomeEquipe, funcao, quandoBR, nomeAVista, comLinks } from './base.js?v=11';
+import { Mensagens } from './mensagens.js?v=13';
+import { useCelular } from './movel.js?v=5';
+import { VoceSabia } from './empresas-fatos.js?v=9';
 import { URL_TEMPO, organizarPrevisao, horasDoGrafico, tempoDe, nomeDia, diaCurto, alertaMaisAtual } from './tempo.js?v=2';
 
 const CORES = { amarelo: '#fde68a', verde: '#bbf7d0', azul: '#bfdbfe', rosa: '#fbcfe8', laranja: '#fed7aa', vermelho: '#fca5a5' };
@@ -41,18 +42,6 @@ function Reacao({ tipo, lista, minha, onClick }) {
       ${tipo === 'gostei' ? '👍' : '👎'} <b>${lista.length}</b></button>
     <span class="vs-reacao-quem" role="tooltip">${nomes.length ? nomes.map((n) => html`<span>${n}</span>`) : html`<span class="muted">Ninguém ainda</span>`}</span>
   </span>`;
-}
-
-/* Texto com os endereços (http://, https:// e www.) virando links que abrem em outra aba. */
-const RE_LINK = /(https?:\/\/[^\s<>"']+|www\.[^\s<>"']+)/gi;
-export function comLinks(texto) {
-  const partes = String(texto || '').split(RE_LINK);
-  return partes.map((t, i) => {
-    if (i % 2 === 0) return t;
-    const fim = (t.match(/[.,;:!?)\]]+$/) || [''])[0], url = fim ? t.slice(0, -fim.length) : t; // pontuação no fim não faz parte do link
-    const href = /^www\./i.test(url) ? 'https://' + url : url;
-    return [html`<a href=${href} target="_blank" rel="noopener noreferrer" onClick=${(e) => e.stopPropagation()}>${url}</a>`, fim];
-  });
 }
 
 /* Os informes têm sempre o mesmo tamanho e cabem 4 na tela; clicar abre o informe inteiro. */
@@ -193,7 +182,11 @@ function AlertasTempo() {
   </div>`;
 }
 
+/* Depois das mensagens, a previsão vem numa linha que abre ao clicar. Aberta ou recolhida, a escolha fica guardada no aparelho. */
+const lerAberto = () => { try { return localStorage.getItem('vs_tempo_aberto') === '1'; } catch (e) { return false; } };
 function Tempo() {
+  const [aberto, setAberto] = useState(lerAberto);
+  const abrir = (sim) => { setAberto(sim); try { localStorage.setItem('vs_tempo_aberto', sim ? '1' : '0'); } catch (e) { /* vale só agora */ } };
   const [p, setP] = useState(null), [lida, setLida] = useState(0), [erro, setErro] = useState(false), [tipo, setTipo] = useState('temp'), [dia, setDia] = useState(null);
   const [agora, setAgora] = useState(() => new Date());
   useEffect(() => {
@@ -212,6 +205,12 @@ function Tempo() {
   if (!p?.atual) return html`<div class="vs-clima vs-clima-vazio"><small class="muted">Carregando a previsão…</small></div>`;
   const a = p.atual, hoje = a.quando.slice(0, 10), escolhido = dia && dia !== hoje ? p.dias.find((x) => x.dia === dia) : null;
   const [ic, txt] = escolhido ? tempoDe(escolhido.codigo) : tempoDe(a.codigo, a.deDia);
+  if (!aberto) {
+    const [icA, txtA] = tempoDe(a.codigo, a.deDia);
+    return html`<div class="vs-clima"><button type="button" class="vs-clima-linha" aria-expanded="false" title="Ver a previsão do tempo" onClick=${() => abrir(true)}>
+      <span class="vs-clima-linha-ic" aria-hidden="true">${icA}</span><b>${a.temp}°</b><span class="vs-clima-linha-txt">${txtA}${a.chuva != null ? `, chuva ${a.chuva}%` : ''}</span><span class="vs-clima-abrir">Ver previsão</span></button>
+      <${AlertasTempo} /></div>`;
+  }
   const horas = horasDoGrafico(p, escolhido?.dia);
   return html`<div class="vs-clima">
     <div class="vs-clima-topo">
@@ -236,7 +235,8 @@ function Tempo() {
       const [icD, txtD] = tempoDe(x.codigo), ativo = (escolhido?.dia || hoje) === x.dia;
       return html`<button type="button" class=${'vs-clima-dia' + (ativo ? ' ativo' : '')} title=${txtD + (x.chuva != null ? ' · chuva ' + x.chuva + '%' : '')} onClick=${() => setDia(x.dia === hoje ? null : x.dia)}>
         <span>${diaCurto(x.dia)}</span><span class="vs-clima-dia-ic">${icD}</span><span><b>${x.max}°</b> <span class="muted">${x.min}°</span></span></button>`; })}</div>
-    <small class="vs-clima-lida muted" title="A previsão é buscada de novo a cada hora">Previsão atualizada às ${hhmm(new Date(lida))}${erro ? ' · não consegui atualizar agora, tento de novo na próxima hora' : ''}</small>
+    <div class="vs-clima-pe"><button type="button" class="link-btn" aria-expanded="true" onClick=${() => abrir(false)}>Recolher</button>
+    <small class="vs-clima-lida muted" title="A previsão é buscada de novo a cada hora">Previsão atualizada às ${hhmm(new Date(lida))}${erro ? ' · não consegui atualizar agora, tento de novo na próxima hora' : ''}</small></div>
   </div>`;
 }
 
@@ -305,15 +305,17 @@ function Postits() {
   </div>`;
 }
 
-/* Painel Hoje: a previsão do tempo com os alertas da Defesa Civil, e as mensagens (a agenda e os retornos ficam nas abas deles). */
+/* Painel Hoje: as mensagens e, abaixo, a previsão do tempo com os alertas da Defesa Civil (a agenda e os retornos ficam nas abas deles). */
 function ResumoDia() {
   return html`<div class="panel vs-hoje">
     <div class="vs-cab"><h2>Hoje, ${dataBR(hojeISO())}</h2></div>
-    <${Tempo} />
     <${Mensagens} />
+    <${Tempo} />
   </div>`;
 }
 
+/* No celular, "Hoje" (com as mensagens) vem antes dos informes. */
 export function VisaoGeral() {
-  return html`<div class="vs-grade vs-visao"><${Informes} /><${ResumoDia} /></div><${VoceSabia} /><${Postits} />`;
+  const celular = useCelular(), informes = html`<${Informes} key="informes" />`, hoje = html`<${ResumoDia} key="hoje" />`;
+  return html`<div class="vs-grade vs-visao">${celular ? [hoje, informes] : [informes, hoje]}</div><${VoceSabia} /><${Postits} />`;
 }

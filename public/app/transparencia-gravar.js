@@ -1,5 +1,5 @@
 /* Grava no banco o que veio do Portal da Transparência: os pagamentos (transp_envios) e as outras consultas (transp_tabelas). Só o Administrador, conferido pelo banco. */
-import { S, q } from './base.js?v=10';
+import { S, q } from './base.js?v=11';
 import { nomeIgual } from './transparencia-regras.js?v=4';
 
 export const chaveEnvio = (e) => [e.tipo, nomeIgual(e.entidade), Number(e.ano), e.categoria || ''].join('|');

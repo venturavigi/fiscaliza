@@ -1,11 +1,11 @@
 /* Aba Configurações (só Administrativo, Coordenação e Administrador): pessoas, senhas, equipes e histórico (só Administrador). As ruas ficam na aba Ruas. */
-import { QuadroModo } from './modo.js?v=1';
-import { html, useState, useEffect, useRef, S, avisar, q, tentar, confirmar, useDados, carregarBase, Janela, Campo, NIVEIS, podeModerar, quandoBR, dataBR, toast, msgErro, funcao, pessoasVisiveis } from './base.js?v=10';
+import { QuadroModo } from './modo.js?v=2';
+import { html, useState, useEffect, useRef, S, avisar, q, tentar, confirmar, useDados, carregarBase, Janela, Campo, NIVEIS, podeModerar, quandoBR, dataBR, toast, msgErro, funcao, pessoasVisiveis } from './base.js?v=11';
 import { Ordem } from './ordenar.js?v=1';
-import { Ficha, linhaQueAbre } from './ficha.js?v=2';
+import { Ficha, linhaQueAbre } from './ficha.js?v=3';
 import { GRUPOS_ICONES, ICONES_EQUIPE, IconeEquipe, sugerirIcone } from './icones-equipe.js?v=1';
 import { sugerirUsuario } from './regras.js?v=5';
-import { useRegistrosBackup, Situacao, PastaDoBackup } from './backup.js?v=10';
+import { useRegistrosBackup, Situacao, PastaDoBackup } from './backup.js?v=11';
 
 export const SENHA_PADRAO = '12345678';
 

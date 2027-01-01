@@ -1,6 +1,6 @@
 /* Saúde do app (Manutenção, só o Administrador): o que está funcionando, quanto do plano grátis está em uso, os acessos e o que pode ser excluído.
    As contas ficam em saude-regras.js; os números vêm de saude_do_app() e uso_do_app() (supabase/uso-recursos.sql). */
-import { html, useState, useEffect, S, q, msgErro, funcao, hojeISO, quandoBR, dataBR, pessoasVisiveis } from './base.js?v=10';
+import { html, useState, useEffect, S, q, msgErro, funcao, hojeISO, quandoBR, dataBR, pessoasVisiveis } from './base.js?v=11';
 import { Ordem } from './ordenar.js?v=1';
 import { URL_TEMPO } from './tempo.js?v=2';
 import { medidores, ocupacao, ritmo, diasDeAcesso, podeExcluir, contarEnvios, LIMITES, PAINEL, tamanho, num } from './saude-regras.js?v=1';

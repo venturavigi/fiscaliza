@@ -1,34 +1,34 @@
 /* Estrutura do app: barra lateral com as abas, barra do topo e a aba aberta.
    O login fica no shell.js, que avisa com o evento "app-user" quando alguém entra. */
-import { html, render, useState, useEffect, S, avisar, useSessao, carregarBase, carregarRuas, NIVEIS, veTudo, podeModerar, q, hojeISO, Janela, Campo, tentar, toast, msgErro, funcao } from './base.js?v=10';
-import { VisaoGeral } from './visao.js?v=35';
-import { Agenda } from './agenda.js?v=26';
-import { Retornos } from './retornos.js?v=26';
-import { Legislacao } from './legislacao.js?v=28';
-import { DiarioOficial } from './diario.js?v=19';
+import { html, render, useState, useEffect, S, avisar, useSessao, carregarBase, carregarRuas, NIVEIS, veTudo, podeModerar, q, hojeISO, Janela, Campo, tentar, toast, msgErro, funcao, tituloDaAba } from './base.js?v=11';
+import { VisaoGeral } from './visao.js?v=36';
+import { Agenda } from './agenda.js?v=27';
+import { Retornos } from './retornos.js?v=27';
+import { Legislacao } from './legislacao.js?v=29';
+import { DiarioOficial } from './diario.js?v=20';
 import { IconeEquipe } from './icones-equipe.js?v=1';
-import { Usuarios, SENHA_PADRAO } from './usuarios.js?v=25';
-import { Arquivos } from './arquivos.js?v=18';
-import { Ruas, ehAdministrador } from './ruas.js?v=11';
-import { Empresas } from './empresas.js?v=14';
-import { Transparencia } from './transparencia.js?v=22';
-import { SaudeNumero } from './transparencia-diario.js?v=12';
-import { AvisoEmpresas } from './empresas-dados.js?v=8';
-import { DocumentosRH } from './rh.js?v=23';
-import { MensagensNumero } from './mensagens.js?v=12';
-import { Colinha } from './colinha.js?v=7';
-import { Perfil } from './perfil.js?v=8';
-import { BotaoModo, LigarModo, VigiaModo } from './modo.js?v=1';
-import { AvisoExclusoes } from './exclusoes.js?v=4';
-import { BackupAutomatico } from './backup.js?v=10';
-import { contarUso } from './uso.js?v=2';
-import { Manutencao } from './manutencao.js?v=27';
-import { iniciarOrigens } from './origens.js?v=12';
-import { ajustes, carregarAjustes } from './ajustes.js?v=6';
+import { Usuarios, SENHA_PADRAO } from './usuarios.js?v=26';
+import { Arquivos } from './arquivos.js?v=19';
+import { Ruas, ehAdministrador } from './ruas.js?v=12';
+import { Empresas } from './empresas.js?v=15';
+import { Transparencia } from './transparencia.js?v=23';
+import { SaudeNumero } from './transparencia-diario.js?v=13';
+import { AvisoEmpresas } from './empresas-dados.js?v=9';
+import { DocumentosRH } from './rh.js?v=24';
+import { MensagensNumero } from './mensagens.js?v=13';
+import { Colinha } from './colinha.js?v=8';
+import { Perfil } from './perfil.js?v=9';
+import { BotaoModo, LigarModo, VigiaModo } from './modo.js?v=2';
+import { AvisoExclusoes } from './exclusoes.js?v=5';
+import { BackupAutomatico } from './backup.js?v=11';
+import { contarUso } from './uso.js?v=3';
+import { Manutencao } from './manutencao.js?v=28';
+import { iniciarOrigens } from './origens.js?v=13';
+import { ajustes, carregarAjustes } from './ajustes.js?v=7';
 import { abasAjustadas, podeVer } from './ajustes-regras.js?v=4'; // a lista das abas (nome, ordem e quem vê) fica aqui
-import { Sobreaviso, AvisoSobreaviso } from './sobreaviso.js?v=14';
-import { Calendario } from './calendario.js?v=12';
-import { BarraDeBaixo, EscolherAtalhos, AvisoRede, UsoSemInternet, BaixarApp, noApp, useCelular, atalhosEmUso } from './movel.js?v=4';
+import { Sobreaviso, AvisoSobreaviso } from './sobreaviso.js?v=15';
+import { Calendario } from './calendario.js?v=13';
+import { BarraDeBaixo, EscolherAtalhos, AvisoRede, UsoSemInternet, BaixarApp, noApp, useCelular, atalhosEmUso } from './movel.js?v=5';
 
 const I = (d) => html`<svg viewBox="0 0 24 24" aria-hidden="true"><path d=${d} /></svg>`;
 const ICONES = {
@@ -219,7 +219,7 @@ function App() {
     f.classList.toggle('hidden', !naFolha);
     if (naFolha) window.CA_RENDER_FOLHA?.();
     setMenu(false);
-    document.title = atual.nome + ' · ' + (window.APP_CONFIG?.name || 'App');
+    tituloDaAba({ nome: atual.nome + ' · ' + (window.APP_CONFIG?.name || 'App') });
   }, [atual.id, S.perfil?.trocar_senha]);
 
   const naBarra = new Set(celular && !pend ? atalhosEmUso([...abas, ...admin]).map((a) => a.id) : []); // no celular, o número fica no atalho

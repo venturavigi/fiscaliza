@@ -1,12 +1,12 @@
 /* Aba Transparência: "Contratos". Do Diário Oficial dos Municípios, que a coleta do app já traz todo dia, e do PNCP. Nada é digitado nem enviado. */
-import { html, useState, useEffect, S, q, dataBR, hojeISO, msgErro, toast, comProgresso } from './base.js?v=10';
+import { html, useState, useEffect, S, q, dataBR, hojeISO, msgErro, toast, comProgresso } from './base.js?v=11';
 import { Ordem } from './ordenar.js?v=1';
 import { reais, curto, mesCurto, nomeIgual } from './transparencia-regras.js?v=4';
 import { lerPublicacoes, porEmpresa, contar, pedidosContratos, pedidosLicitacoes, lerContrato, lerLicitacao, vencendo } from './contratos-regras.js?v=4';
 import { juntarContratos, contratosDaPlanilha, repetidas } from './diario-transp-regras.js?v=5';
-import { n, cnpjBR, Quadro, Cartoes, Barras, Colunas, linhaAbre, fonteLista, baixarExcel } from './transparencia-pecas.js?v=9';
+import { n, cnpjBR, Quadro, Cartoes, Barras, Colunas, linhaAbre, fonteLista, baixarExcel } from './transparencia-pecas.js?v=10';
 import { IconeBaixar } from './icone-baixar.js?v=1';
-import { useBuscaAba } from './transparencia-filtro.js?v=3';
+import { useBuscaAba } from './transparencia-filtro.js?v=4';
 
 let guardado = null;
 addEventListener('vs-mudou', () => { guardado = null; publicado = null; });

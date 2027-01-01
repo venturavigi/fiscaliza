@@ -1,6 +1,6 @@
 /* Balão "de onde vem": ao parar o mouse em cima de um dado, em qualquer aba, o Administrador vê a origem dele.
    Um ouvinte só para o app inteiro; as abas não precisam saber dele. As regras ficam em origens-regras.js. */
-import { S } from './base.js?v=10';
+import { S } from './base.js?v=11';
 import { CHEGADAS, origem, regraDe } from './origens-regras.js?v=12';
 
 const CHAVE = 'vs_origens', ESPERA = 500, ANDOU = 30;

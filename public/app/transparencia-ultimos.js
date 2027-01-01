@@ -1,15 +1,15 @@
 /* Aba Transparência: "Últimos lançamentos", na Visão geral. Tudo o que tem o dia, de qualquer tipo, em uma lista só: portal, fila de fornecedores e Diário Oficial dos Municípios.
    As linhas vêm do banco (transp_ultimos, supabase/transparencia-ultimos.sql); a lista é montada em ultimos-regras.js. */
-import { html, useState, S, q, dataBR, hojeISO } from './base.js?v=10';
+import { html, useState, S, q, dataBR, hojeISO } from './base.js?v=11';
 import { reais } from './transparencia-regras.js?v=4';
 import { colunaDe } from './anos-regras.js?v=2';
 import { orgaoBonito } from './visao-regras.js?v=3';
 import { consertar } from './conferencia-regras.js?v=2';
 import { COM_DIA, tabelasComDia, juntarUltimos } from './ultimos-regras.js?v=1';
-import { Quadro } from './transparencia-pecas.js?v=9';
-import { tabelasDe, useBusca } from './transparencia-anos.js?v=8';
-import { contratosDoDiario } from './transparencia-contratos.js?v=13';
-import { Lista } from './transparencia-novas.js?v=12';
+import { Quadro } from './transparencia-pecas.js?v=10';
+import { tabelasDe, useBusca } from './transparencia-anos.js?v=9';
+import { contratosDoDiario } from './transparencia-contratos.js?v=14';
+import { Lista } from './transparencia-novas.js?v=13';
 
 const DIAS = [7, 15, 30], PREFEITURA = /^municipio de indaial/i;
 async function buscar(dias) {

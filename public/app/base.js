@@ -136,15 +136,42 @@ export function Autor({ r, curto }) {
     ? html` · mudado por <b>${nomePessoa(r.atualizado_por)}</b>, ${quandoBR(r.atualizado_em)}` : ''}</span>`;
 }
 
-/* Janela de formulário (dialog nativo). */
+/* Janela de formulário (dialog nativo). Clicar fora, Esc ou ✕ com algo escrito num formulário pergunta antes de fechar. */
 export function Janela({ titulo, onFechar, children, larga }) {
-  const ref = useRef(null);
-  useEffect(() => { const d = ref.current; if (d && !d.open) d.showModal(); }, []);
-  return html`<dialog ref=${ref} class=${'vs-dlg' + (larga ? ' larga' : '')} onCancel=${(e) => { e.preventDefault(); onFechar(); }}
-    onClick=${(e) => { if (e.target === ref.current) onFechar(); }}>
-    <div class="vs-dlg-top"><h3>${titulo}</h3><button type="button" class="link-btn" aria-label="Fechar" onClick=${onFechar}>✕</button></div>
+  const ref = useRef(null), antes = useRef(new Map()), fora = useRef(false); // antes: o que cada campo tinha quando a pessoa entrou nele
+  useEffect(() => {
+    const d = ref.current; if (!d) return undefined;
+    const entrou = ({ target: c }) => { if (c.matches('form :is(textarea,input):not([type=search],[type=checkbox],[type=radio],[type=file])') && !antes.current.has(c)) antes.current.set(c, c.value); };
+    d.addEventListener('focusin', entrou);
+    if (!d.open) d.showModal();
+    return () => d.removeEventListener('focusin', entrou);
+  }, []);
+  const fechar = async () => {
+    const escrito = [...antes.current].some(([c, v]) => c.isConnected && c.value.trim() && c.value !== v);
+    if (escrito && !(await window.caConfirm('Fechar sem salvar? O que você escreveu será perdido.', { ok: 'Fechar sem salvar', cancel: 'Continuar escrevendo', danger: true }))) return;
+    onFechar();
+  };
+  return html`<dialog ref=${ref} class=${'vs-dlg' + (larga ? ' larga' : '')} onCancel=${(e) => { if (e.target !== ref.current) return; e.preventDefault(); fechar(); }}
+    onPointerDown=${(e) => { fora.current = e.target === ref.current; }} onClick=${(e) => { if (e.target === ref.current && fora.current) fechar(); }}>
+    <div class="vs-dlg-top"><h3>${titulo}</h3><button type="button" class="link-btn" aria-label="Fechar" onClick=${fechar}>✕</button></div>
     ${children}
   </dialog>`;
+}
+
+/* Título da aba do navegador: a tela aberta e, na frente, quantas mensagens falta ler. */
+const aba = { nome: '', novas: 0 };
+export function tituloDaAba(muda) { Object.assign(aba, muda); if (aba.nome) document.title = (aba.novas ? `(${aba.novas > 99 ? '99+' : aba.novas}) ` : '') + aba.nome; }
+
+/* Texto com os endereços (http://, https:// e www.) virando links que abrem em outra aba. */
+const RE_LINK = /(https?:\/\/[^\s<>"']+|www\.[^\s<>"']+)/gi;
+export function comLinks(texto) {
+  const partes = String(texto || '').split(RE_LINK);
+  return partes.map((t, i) => {
+    if (i % 2 === 0) return t;
+    const fim = (t.match(/[.,;:!?)\]]+$/) || [''])[0], url = fim ? t.slice(0, -fim.length) : t; // pontuação no fim não faz parte do link
+    const href = /^www\./i.test(url) ? 'https://' + url : url;
+    return [html`<a href=${href} target="_blank" rel="noopener noreferrer" onClick=${(e) => e.stopPropagation()}>${url}</a>`, fim];
+  });
 }
 
 /* Campo de formulário com rótulo. */

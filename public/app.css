@@ -6,7 +6,7 @@
 html,body{margin:0}
 body{background:var(--page);color:var(--text);font:14px/1.45 var(--font);-webkit-font-smoothing:antialiased}
 button,input,select{font:inherit;color:inherit}
-a{color:var(--accent)}
+a{color:var(--accent-txt)}
 code{font-size:12px;background:var(--surface-2);padding:1px 5px;border-radius:5px}
 .hidden{display:none!important}
 /* Logo da Vigilância Sanitária: versão clara e versão para o tema escuro */
@@ -35,7 +35,9 @@ input:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--a
 input.edit{border-color:color-mix(in srgb,var(--accent) 45%,var(--line-strong))}
 input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
 input[type=number]{-moz-appearance:textfield}
-:root{--gap:16px}
+:root{--gap:16px;--accent-txt:color-mix(in srgb,var(--accent) 80%,#000)} /* a cor principal quando é letra: mais escura no tema claro, para dar para ler */
+:root[data-theme="dark"]{--accent-txt:var(--accent)}
+@media (prefers-color-scheme:dark){:root:where(:not([data-theme="light"])){--accent-txt:var(--accent)}}
 .panel>.section:first-child{margin-top:0}
 .note{font-size:12.5px;color:var(--muted);line-height:1.5}
 .field label{display:block;color:var(--muted);font-size:12px;font-weight:550;margin-bottom:5px}
@@ -59,13 +61,13 @@ table.comp-assets th:nth-child(-n+2),table.comp-assets td:nth-child(-n+2){text-a
 .comp-checks label:has(input:checked){border-color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,var(--surface))}
 .comp-checks input{margin:0;accent-color:var(--accent);width:15px;height:15px}
 details.comp-data{margin-top:12px}
-details.comp-data summary{cursor:pointer;color:var(--accent);font-weight:650;font-size:13px;margin-bottom:8px}
+details.comp-data summary{cursor:pointer;color:var(--accent-txt);font-weight:650;font-size:13px;margin-bottom:8px}
 .ca-confirm{border:1px solid var(--line-strong);border-radius:14px;padding:20px 22px;background:var(--surface);color:var(--text);max-width:400px;box-shadow:0 20px 50px rgba(2,6,23,.35)}
 .ca-confirm::backdrop{background:rgba(2,6,23,.55)}
 .ca-confirm p{margin:0 0 18px;font-size:14px;line-height:1.5;white-space:pre-line}
 .ca-confirm.wide{max-width:520px}
 body.is-admin [data-src]:not(button):not(a):not([role=button]):not(th){cursor:help}
-.link-btn{background:none;border:0;box-shadow:none;color:var(--accent);padding:5px 8px;font-weight:650;font-size:12.5px;border-radius:8px}
+.link-btn{background:none;border:0;box-shadow:none;color:var(--accent-txt);padding:5px 8px;font-weight:650;font-size:12.5px;border-radius:8px}
 .link-btn:hover{background:var(--accent-soft)}
 .inline-controls select{width:auto;padding:6px 9px;font-size:12.5px}
 .ws-actions button{font-size:12px;padding:6px 10px;box-shadow:none}
@@ -117,7 +119,7 @@ body:has(dialog[open]) .ca-busy{display:none}
 main thead th{font-size:10.5px;font-weight:650;text-transform:uppercase;letter-spacing:.04em;line-height:1.25;color:var(--muted)}
 main thead th:is(.sortable,[role=button],[data-sort],[data-gp-sort],[data-as-sort]){cursor:pointer}
 main thead th:is(.sortable,[role=button],[data-sort],[data-gp-sort],[data-as-sort]):hover{background:color-mix(in srgb,var(--accent) 10%,var(--surface-2));color:var(--text)}
-main thead th:is([data-direction=asc],[data-direction=desc],[aria-sort=ascending],[aria-sort=descending]){color:var(--accent);background:color-mix(in srgb,var(--accent) 14%,var(--surface-2));box-shadow:inset 0 -2px 0 var(--accent)}
+main thead th:is([data-direction=asc],[data-direction=desc],[aria-sort=ascending],[aria-sort=descending]){color:var(--accent-txt);background:color-mix(in srgb,var(--accent) 14%,var(--surface-2));box-shadow:inset 0 -2px 0 var(--accent)}
 main .scroll>table>tbody>tr>td:first-child,main .scroll>table>tfoot>tr>td:first-child{position:sticky;left:0;z-index:1;background:var(--surface)}
 main .scroll>table>thead>tr>th:first-child{left:0;z-index:3}
 main .scroll>table>tbody>tr:nth-child(even)>td:first-child{background:var(--zebra)}
