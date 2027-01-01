@@ -1,17 +1,17 @@
 /* Aba Transparência: as telas que usam as consultas do portal que antes só apareciam como tabela: Impostos, Receitas, Programas, Restos a pagar, Compras, Emendas e Obras.
    As contas estão em conferencia-regras.js; clicar em qualquer número abre os lançamentos (transparencia-origem.js). */
-import { html, useState, dataBR, quandoBR, hojeISO, msgErro, toast, q, S } from './base.js?v=10';
+import { html, useState, dataBR, quandoBR, hojeISO, msgErro, toast, q, S } from './base.js?v=11';
 import { Ordem } from './ordenar.js?v=1';
 import { reais, curto, mesCurto, nomeIgual } from './transparencia-regras.js?v=4';
 import { consulta } from './consultas-regras.js?v=7';
 import { colunaDe, cortarEm, variacao, pctBR } from './anos-regras.js?v=2';
 import { tributo, porTributo, ritmo, grupoDaReceita, lerLinhas, somar, juntar, consertar, situacaoDaObra, OBRAS } from './conferencia-regras.js?v=2';
-import { n, Quadro, Cartoes, Barras, Colunas, Legenda, linhaAbre, baixarExcel } from './transparencia-pecas.js?v=9';
-import { tabelasDe, useBusca, agrupar } from './transparencia-anos.js?v=8';
-import { comLinhas, Falta } from './transparencia-listas.js?v=9';
-import { empenhosDe } from './transparencia-origem.js?v=12';
+import { n, Quadro, Cartoes, Barras, Colunas, Legenda, linhaAbre, baixarExcel } from './transparencia-pecas.js?v=10';
+import { tabelasDe, useBusca, agrupar } from './transparencia-anos.js?v=9';
+import { comLinhas, Falta } from './transparencia-listas.js?v=10';
+import { empenhosDe } from './transparencia-origem.js?v=13';
 import { IconeBaixar } from './icone-baixar.js?v=1';
-import { useBuscaAba } from './transparencia-filtro.js?v=3';
+import { useBuscaAba } from './transparencia-filtro.js?v=4';
 
 const COR2 = ['var(--s1)', 'var(--s-other)'], pc = (v) => (v == null || !isFinite(v) ? '-' : v.toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + '%'), parte = (v, t) => (t > 0 ? (v / t) * 100 : null), diaMes = (ate) => (ate ? `${ate.slice(3)}/${ate.slice(0, 2)}` : '');
 export const Espera = ({ erro }) => (erro ? html`<p class="red">${erro}</p>` : html`<p class="vs-vazio">Carregando…</p>`);

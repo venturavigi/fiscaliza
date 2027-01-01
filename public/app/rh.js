@@ -3,16 +3,16 @@
    O que a pessoa escrever num documento e ainda não estava nos dados dela é guardado para os próximos.
    Cada PDF gerado fica em "Meus documentos" (tabela rh_documentos, só a pessoa vê): baixar de novo, editar ou excluir.
    Administrativo, Coordenação e Administrador incluem modelos novos a partir de um arquivo Word/LibreOffice (rh_modelos). */
-import { html, useState, useEffect, useMemo, useRef, S, q, tentar, confirmar, Campo, Janela, hojeISO, useDados, toast, msgErro, veTudo, quandoBR, CampoData } from './base.js?v=10';
+import { html, useState, useEffect, useMemo, useRef, S, q, tentar, confirmar, Campo, Janela, hojeISO, useDados, toast, msgErro, veTudo, quandoBR, CampoData } from './base.js?v=11';
 import { Ordem } from './ordenar.js?v=1';
-import { linhaQueAbre } from './ficha.js?v=2';
-import { gravarParte } from './ajustes.js?v=6';
+import { linhaQueAbre } from './ficha.js?v=3';
+import { gravarParte } from './ajustes.js?v=7';
 import { MODELOS, ajustarModelo, camposComPadrao, problemaNoTexto, CAMPOS_PERFIL, valoresIniciais, partes } from './rh-modelos.js?v=3';
 import { IMAGENS, baixarPDF } from './rh-pdf.js?v=4';
 import { baixarDOCX } from './rh-docx.js?v=3';
 import { textoDoModelo, modeloDeTexto } from './rh-importar.js?v=3';
 import { lerArquivo, extensao } from './ler-arquivo.js?v=4';
-import { useMeusDados, guardarDados, mascara } from './perfil.js?v=8';
+import { useMeusDados, guardarDados, mascara } from './perfil.js?v=9';
 import { IconeBaixar } from './icone-baixar.js?v=1';
 
 const tipoInput = (c) => (c.tipo === 'data' ? 'date' : c.tipo === 'hora' ? 'time' : c.tipo === 'numero' ? 'number' : 'text');

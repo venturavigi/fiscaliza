@@ -48,7 +48,7 @@
   /* barra de atalhos; o menu inteiro abre em "Mais" */
   .vs-baixo{position:fixed;left:0;right:0;bottom:0;z-index:24;display:flex;height:calc(60px + env(safe-area-inset-bottom));padding-bottom:env(safe-area-inset-bottom);background:var(--surface);border-top:1px solid var(--line-strong)}
   .vs .vs-baixo>*{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;padding:0 2px;border:0;border-radius:0;background:none;box-shadow:none;color:var(--muted);text-decoration:none;font-size:11px;font-weight:600}
-  .vs .vs-baixo .ativo{color:var(--accent)}
+  .vs .vs-baixo .ativo{color:var(--accent-txt)}
   .vs-baixo i{position:relative;display:block;line-height:0}
   .vs-baixo svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
   .vs-baixo span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -66,7 +66,7 @@
 
   /* Visão Geral */
   .vs-visao,.vs-visao>*,.vs-informes-lista{min-width:0;grid-template-columns:minmax(0,1fr)}
-  .vs-informes-lista{max-height:none;padding:0}
+  .vs .vs-msg-vista{min-height:42px}.vs-msg-resp button{min-height:42px}.vs-ret-barra>input[type=search]{flex-basis:100%;max-width:none}
   .vs-informe{height:auto;min-height:0;gap:10px;padding:12px}
   .vs-informe:hover{transform:none}
   .vs-informe-emoji{width:36px;height:36px;font-size:22px}
@@ -86,7 +86,7 @@
   .vs .vs-dias button{display:grid;justify-items:center;gap:1px;padding:7px 0 5px;border-radius:12px;box-shadow:none;min-width:0}
   .vs-dias small{font-size:10.5px;color:var(--muted)}
   .vs-dias b{font-size:17px}
-  .vs-dias i{font-style:normal;font-size:11px;font-weight:700;height:14px;line-height:14px;color:var(--accent)}
+  .vs-dias i{font-style:normal;font-size:11px;font-weight:700;height:14px;line-height:14px;color:var(--accent-txt)}
   .vs .vs-dias .hoje{border-color:var(--accent)}
   .vs .vs-dias .ativo{background:var(--accent);border-color:var(--accent);color:#fff}
   .vs-dias .ativo :is(small,i){color:#fff}

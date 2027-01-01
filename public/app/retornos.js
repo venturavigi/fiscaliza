@@ -1,10 +1,10 @@
 /* Aba Retornos: a planilha de controle, com a Situação calculada todo dia. A linha fica vermelha só quando atrasa. */
 import { html, useState, S, q, carregarBase, tentar, confirmar, useDados, Autor, Janela, Campo, SeletorEquipe, Etiqueta, equipe, veTudo, equipesGravaveis,
-  hojeISO, somaDias, dataBR, nomePessoa, CampoEndereco, LinkMapa, BotoesEquipe, CampoData, pessoasVisiveis, nomeAVista } from './base.js?v=10';
-import { CampoEmpresa, EmpresaDoRetorno } from './empresas-dados.js?v=8';
+  hojeISO, somaDias, dataBR, nomePessoa, CampoEndereco, LinkMapa, BotoesEquipe, CampoData, pessoasVisiveis, nomeAVista } from './base.js?v=11';
+import { CampoEmpresa, EmpresaDoRetorno } from './empresas-dados.js?v=9';
 import { Ordem } from './ordenar.js?v=1';
 import { enderecoDe, extrasDaEmpresa } from './empresas-regras.js?v=6';
-import { camposExtras, CamposExtras } from './ajustes.js?v=6';
+import { camposExtras, CamposExtras } from './ajustes.js?v=7';
 import { textoDosCampos } from './ajustes-regras.js?v=4';
 import { situacao, ordenarRetornos, lerPlanilha } from './regras.js?v=5';
 
@@ -207,8 +207,8 @@ export function Retornos() {
     <div class="panel">
       <div class="vs-cab">
         <div><h2>Controle de retornos</h2><p class="note">A situação se atualiza sozinha todo dia. A linha fica vermelha quando o retorno atrasa e amarela quando está "Em contato". Clique no nome para ver a empresa e no resto da linha para abrir o retorno.</p></div>
-        <div class="vs-linha">
-          <input type="search" placeholder="Buscar estabelecimento, endereço…" value=${busca} onInput=${(e) => setBusca(e.target.value)} style="width:240px" />
+        <div class="vs-linha vs-ret-barra">
+          <input type="search" placeholder="Buscar estabelecimento, endereço…" value=${busca} onInput=${(e) => setBusca(e.target.value)} />
           <button onClick=${() => setImp(true)}>Importar planilha</button>
           <button class="primary" onClick=${() => setForm({})}>+ Novo retorno</button>
         </div>

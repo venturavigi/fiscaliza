@@ -1,13 +1,13 @@
 /* Aba Manutenção (só o Administrador): mudar o app sem código. Partes, cada uma com endereço próprio:
    #/manutencao (ajustes), /tabelas (INSS e IRRF da Folha), /saude (o que está funcionando e o uso do plano grátis, em saude.js), /organizacao (organograma, acessos e mapa do app, em organizacao.js) e /manual (o manual do dono, em public/manual/). */
-import { html, useState, useEffect, S, q, tentar, confirmar, msgErro, Campo, Janela, hojeISO } from './base.js?v=10';
+import { html, useState, useEffect, S, q, tentar, confirmar, msgErro, Campo, Janela, hojeISO } from './base.js?v=11';
 import { Ordem } from './ordenar.js?v=1';
-import { ajustes, gravarParte } from './ajustes.js?v=6';
+import { ajustes, gravarParte } from './ajustes.js?v=7';
 import { abasAjustadas, QUEM, AGENDA, MEIAS_HORAS, problemaNaAgenda, COR, CORES, corLegivel, TIPOS_CAMPO, MAX_CAMPOS, problemaNosCampos, lerNumero, comDeducao, problemaNaTabela } from './ajustes-regras.js?v=4';
 import { TIPOS_DOC } from './ler-arquivo.js?v=4';
-import { Saude } from './saude.js?v=5';
+import { Saude } from './saude.js?v=6';
 import { IconeBaixar } from './icone-baixar.js?v=1';
-import { Organizacao } from './organizacao.js?v=18';
+import { Organizacao } from './organizacao.js?v=19';
 
 const PARTES = [['ajustes', 'Ajustes do app'], ['tabelas', 'Tabelas da Folha'], ['saude', 'Saúde do app'], ['organizacao', 'Organização'], ['manual', 'Manual do dono']];
 const Opcoes = ({ lista, valor }) => lista.map(([k, t]) => html`<option value=${k} selected=${k === valor}>${t}</option>`);
