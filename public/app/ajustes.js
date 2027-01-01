@@ -1,8 +1,8 @@
 /* Ajustes do app em uso (configuracoes: "ajustes" e "folha_tabelas"): lê ao entrar, aplica e grava. As contas ficam em ajustes-regras.js. */
-import { html, S, q, avisar, Campo, CampoData } from './base.js?v=11';
-import { camposDe, corLegivel, COR } from './ajustes-regras.js?v=4';
+import { html, S, q, avisar, Campo, CampoData } from './base.js?v=70645680';
+import { camposDe, corLegivel, COR } from './ajustes-regras.js?v=e35f7f6d';
 
-let atual = {};
+let atual = {}, tabelas = {};
 export const ajustes = () => atual;
 
 function aplicarCor(cor) {
@@ -10,13 +10,15 @@ function aplicarCor(cor) {
   window.VS_COR?.(c);
   try { if (c) localStorage.setItem('vs_cor', c); else localStorage.removeItem('vs_cor'); } catch (e) { /* sem espaço */ }
 }
+/* As tabelas guardadas valem na Folha, que pode ser carregada depois dos ajustes (carregar-tela.js). */
+export const aplicarTabelasDaFolha = () => window.CA_FOLHA?.usarTabelas?.(tabelas);
 /* Sem conexão ou sem a configuração no banco, o app segue com o que veio de fábrica. */
 export async function carregarAjustes() {
   const { data, error } = await S.sb.from('configuracoes').select('chave,valor').in('chave', ['ajustes', 'folha_tabelas']);
   if (error) return;
   const v = (k) => (data || []).find((c) => c.chave === k)?.valor || {};
   atual = v('ajustes'); aplicarCor(atual.cor);
-  window.CA_FOLHA?.usarTabelas?.(v('folha_tabelas'));
+  tabelas = v('folha_tabelas'); aplicarTabelasDaFolha();
   if (!document.getElementById('folha')?.classList.contains('hidden')) window.CA_RENDER_FOLHA?.();
 }
 /* Muda uma parte da configuração (lê a versão mais nova antes, para não apagar o que outra tela mudou). valor vazio = volta ao de fábrica. */

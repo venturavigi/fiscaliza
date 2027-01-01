@@ -1,10 +1,10 @@
 /* Aba Visão Geral: previsão do tempo (tempo.js), informes gerais (com curtidas), o resumo do dia e os post-its (meus e da equipe). */
-import { html, useState, useEffect, useRef, S, q, tentar, confirmar, useDados, Autor, Janela, Campo, Etiqueta, equipesGravaveis, souAutor, podeModerar,
-  hojeISO, dataBR, deISO, DIAS_SEMANA, nomePessoa, nomeEquipe, funcao, quandoBR, nomeAVista, comLinks } from './base.js?v=11';
-import { Mensagens } from './mensagens.js?v=13';
-import { useCelular } from './movel.js?v=5';
-import { VoceSabia } from './empresas-fatos.js?v=9';
-import { URL_TEMPO, organizarPrevisao, horasDoGrafico, tempoDe, nomeDia, diaCurto, alertaMaisAtual } from './tempo.js?v=2';
+import { html, useState, useEffect, useRef, S, q, tentar, confirmar, useDados, Autor, Janela, Campo, souAutor, podeModerar,
+  hojeISO, dataBR, nomePessoa, nomeEquipe, funcao, quandoBR, nomeAVista, comLinks } from './base.js?v=70645680';
+import { Mensagens } from './mensagens.js?v=978702a6';
+import { useCelular } from './movel.js?v=98223a2e';
+import { Tela } from './carregar-tela.js?v=9a1242d3';
+import { URL_TEMPO, organizarPrevisao, horasDoGrafico, tempoDe, nomeDia, diaCurto, alertaMaisAtual } from './tempo.js?v=9da5d76e';
 
 const CORES = { amarelo: '#fde68a', verde: '#bbf7d0', azul: '#bfdbfe', rosa: '#fbcfe8', laranja: '#fed7aa', vermelho: '#fca5a5' };
 const podeMexer = (r) => souAutor(r) || podeModerar();
@@ -317,5 +317,5 @@ function ResumoDia() {
 /* No celular, "Hoje" (com as mensagens) vem antes dos informes. */
 export function VisaoGeral() {
   const celular = useCelular(), informes = html`<${Informes} key="informes" />`, hoje = html`<${ResumoDia} key="hoje" />`;
-  return html`<div class="vs-grade vs-visao">${celular ? [hoje, informes] : [informes, hoje]}</div><${VoceSabia} /><${Postits} />`;
+  return html`<div class="vs-grade vs-visao">${celular ? [hoje, informes] : [informes, hoje]}</div><${Tela} id="voceSabia" discreta /><${Postits} />`;
 }

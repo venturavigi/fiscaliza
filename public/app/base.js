@@ -1,6 +1,6 @@
 /* Peças comuns das abas: componentes (Preact + htm), acesso ao Supabase, datas e nomes. */
-import { html, render, useState, useEffect, useRef, useMemo, useCallback } from '../vendor/preact-htm.mjs?v=1';
-import { linkMapa, comCidade } from './regras.js?v=5';
+import { html, render, useState, useEffect, useRef, useMemo, useCallback } from '../vendor/preact-htm.mjs?v=9ba34bb6';
+import { linkMapa, comCidade } from './regras.js?v=c8b541b7';
 export { html, render, useState, useEffect, useRef, useMemo, useCallback };
 /* Barra de progresso do canto inferior (progresso.js): await comProgresso(trabalho, 'Gerando o PDF…'). */
 export const comProgresso = (p, texto) => (window.VS_PROGRESSO ? window.VS_PROGRESSO.comProgresso(p, texto) : (typeof p === 'function' ? p() : p));
@@ -17,6 +17,8 @@ export function useSessao() {
 }
 export const veTudo = () => ['administrativo', 'coordenacao', 'administrador'].includes(S.perfil?.nivel);
 export const podeModerar = () => ['coordenacao', 'administrador'].includes(S.perfil?.nivel);
+export const ehAdministrador = () => S.perfil?.nivel === 'administrador';
+export const SENHA_PADRAO = '12345678'; // de toda conta nova e de todo reset; a pessoa troca ao entrar
 export const souAutor = (r) => r?.criado_por && r.criado_por === S.user?.id;
 export const equipe = (id) => S.equipes.find((e) => e.id === id);
 export const nomeEquipe = (id) => equipe(id)?.nome || 'Sem equipe';

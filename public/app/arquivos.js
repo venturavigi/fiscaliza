@@ -2,12 +2,12 @@
    em pastas. Ao enviar, o app lê o texto do arquivo no navegador (PDF, Word, Excel, LibreOffice, PowerPoint, texto) e guarda junto,
    para procurar dentro dele e para a busca de vários itens no visualizador (busca-itens.js). Nome e descrição: só quem não é Fiscal muda.
    Os arquivos de legislação ficam na aba Legislação (aba = 'legislacao'). */
-import { html, abrirDoArmazenamento, useState, useRef, useEffect, useMemo, S, q, tentar, confirmar, useDados, toast, msgErro, quandoBR, nomePessoa, souAutor, podeModerar, veTudo, Janela, Campo } from './base.js?v=11';
-import { lerArquivo, extensao } from './ler-arquivo.js?v=4';
-import { itensDaBusca, buscarItens, destacar, riscoDasLinhas, sugestoesDoItem, cnaeDaLinha, linkIBGE } from './busca-itens.js?v=4';
-import { Colinha } from './colinha.js?v=8';
-import { IconeBaixar } from './icone-baixar.js?v=1';
-import { separarPorTamanho, limiteTexto } from './arquivo-limite.js?v=1';
+import { html, abrirDoArmazenamento, useState, useRef, useEffect, useMemo, S, q, tentar, confirmar, useDados, toast, msgErro, quandoBR, nomePessoa, souAutor, podeModerar, veTudo, Janela, Campo } from './base.js?v=70645680';
+import { lerArquivo, extensao } from './ler-arquivo.js?v=1936c664';
+import { itensDaBusca, buscarItens, destacar, riscoDasLinhas, sugestoesDoItem, cnaeDaLinha, linkIBGE } from './busca-itens.js?v=fdfa1cf9';
+import { Colinha } from './colinha.js?v=e4d02249';
+import { IconeBaixar } from './icone-baixar.js?v=80e004cb';
+import { separarPorTamanho, limiteTexto } from './arquivo-limite.js?v=40f5d993';
 
 const MAX_TEXTO = 200000;
 const tamanho = (b) => (b < 1024 ? b + ' B' : b < 1048576 ? Math.round(b / 1024) + ' KB' : (b / 1048576).toFixed(1).replace('.', ',') + ' MB');

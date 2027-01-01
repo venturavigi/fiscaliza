@@ -4,7 +4,6 @@
    - camposMudados / conflitos: mandam só o que a pessoa mudou e percebem quando outra pessoa mexeu no mesmo campo.
    - buscarNormas / buscarArquivos / termosDaBusca: a busca da Legislação e dos Arquivos feita no aparelho. */
 
-export const GRAVAVEIS = ['agendamentos', 'retornos']; // o que dá para incluir, mudar e apagar sem internet
 export const semAcento = (t) => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
 /* ---------- consultas ---------- */

@@ -1,7 +1,7 @@
 /* Manutenção > Organização: o que os três desenhos mostram (contas sem tela, testadas em tests/organizacao.test.mjs).
    As pessoas, as equipes, os nomes das abas e quem vê cada uma vêm do que está valendo no app.
    ESCRITO À MÃO, para mudar junto com o app: REGRAS (o que cada nível faz em cada aba, igual às regras RLS do banco), MAPA (as peças) e TAREFAS. */
-import { ABAS, abasAjustadas, podeVer } from './ajustes-regras.js?v=4';
+import { ABAS, abasAjustadas, podeVer } from './ajustes-regras.js?v=e35f7f6d';
 
 /* Do maior para o menor: cada nível faz tudo o que o de baixo faz. */
 export const NIVEIS_ORG = [

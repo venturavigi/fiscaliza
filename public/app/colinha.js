@@ -1,10 +1,10 @@
 /* Aba Colinha: colinhas de legislação (resumo dos artigos mais usados na fiscalização) separadas por categoria.
    Qualquer pessoa liberada edita; o PDF sai sempre da versão que está na tela (colinha-pdf.js).
    O editor é um contenteditable com poucos botões; o que entra (digitado ou colado do Word) é limpo por colinha-texto.js. */
-import { html, useState, useRef, useEffect, S, q, tentar, confirmar, useDados, toast, msgErro, quandoBR, dataBR, nomePessoa, souAutor, veTudo, semAcento, hojeISO } from './base.js?v=11';
-import { CORES, lerDOM, limpar, paraHTML, iguais } from './colinha-texto.js?v=1';
-import { baixarColinhaPDF, nomeArquivo } from './colinha-pdf.js?v=2';
-import { IconeBaixar } from './icone-baixar.js?v=1';
+import { html, useState, useRef, useEffect, S, q, tentar, confirmar, useDados, toast, msgErro, quandoBR, dataBR, nomePessoa, souAutor, veTudo, semAcento, hojeISO } from './base.js?v=70645680';
+import { CORES, lerDOM, limpar, paraHTML, iguais } from './colinha-texto.js?v=dc28effc';
+import { baixarColinhaPDF, nomeArquivo } from './colinha-pdf.js?v=daab2b5f';
+import { IconeBaixar } from './icone-baixar.js?v=80e004cb';
 
 const PALETA = ['#0ea5e9', '#16a34a', '#f59e0b', '#a855f7', '#ef4444', '#14b8a6', '#64748b'];
 const corCategoria = (c) => {

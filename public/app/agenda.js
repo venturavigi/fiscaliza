@@ -1,14 +1,14 @@
 /* Aba Agenda: semana de segunda a domingo, de 30 em 30 minutos (08:00–11:30 e 13:00–16:30, ou os horários dos Ajustes do app).
    Clicar e arrastar nos horários de um dia marca o período inteiro. Cada agendamento é um bloco que ocupa todos os
    horários dele (como numa agenda de calendário); agendamentos no mesmo horário ficam lado a lado. */
-import { html, useState, useRef, useEffect, S, q, tentar, confirmar, useDados, Autor, Janela, Campo, SeletorEquipe, Etiqueta, equipe, veTudo, equipesGravaveis,
-  hojeISO, iso, deISO, somaDias, dataBR, DIAS_SEMANA, CampoEndereco, LinkMapa, BotoesEquipe, CampoData, nomePessoa, nomeAVista } from './base.js?v=11';
-import { CampoEmpresa } from './empresas-dados.js?v=9';
-import { enderecoDe, extrasDaEmpresa } from './empresas-regras.js?v=6';
-import { ajustes, camposExtras, CamposExtras } from './ajustes.js?v=7';
-import { horariosDaAgenda, textoDosCampos } from './ajustes-regras.js?v=4';
-import { useCelular } from './movel.js?v=5';
-import { feriadosDoPeriodo } from './feriados.js?v=6';
+import { html, useState, useRef, useEffect, S, q, tentar, confirmar, useDados, Autor, Janela, Campo, Etiqueta, equipe, veTudo, equipesGravaveis,
+  hojeISO, iso, deISO, somaDias, dataBR, DIAS_SEMANA, CampoEndereco, LinkMapa, BotoesEquipe, CampoData, nomePessoa, nomeAVista } from './base.js?v=70645680';
+import { CampoEmpresa } from './empresas-dados.js?v=8af2d3fd';
+import { enderecoDe, extrasDaEmpresa } from './empresas-regras.js?v=76086188';
+import { ajustes, camposExtras, CamposExtras } from './ajustes.js?v=983c8e9e';
+import { horariosDaAgenda, textoDosCampos } from './ajustes-regras.js?v=e35f7f6d';
+import { useCelular } from './movel.js?v=98223a2e';
+import { feriadosDoPeriodo } from './feriados.js?v=bc65f0a9';
 
 // Horários da grade: 08:00–11:30 e 13:00–16:30, ou os escolhidos em Manutenção → Ajustes (lidos ao abrir a aba).
 let { manha, todos: HORARIOS } = horariosDaAgenda();

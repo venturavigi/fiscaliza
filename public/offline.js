@@ -14,7 +14,7 @@ let noApp = instalado;
 try { if (instalado) sessionStorage.setItem('vs_no_app', '1'); else noApp = sessionStorage.getItem('vs_no_app') === '1'; } catch (e) { /* sem armazenamento */ }
 if (noApp) document.documentElement.classList.add('no-app');
 
-const REGRAS = import('/app/offline-regras.js?v=2');
+const REGRAS = import('/app/offline-regras.js?v=2cc84566');
 REGRAS.catch(() => {});
 const ESPERA_REDE = 9000, CADA = 5 * 60000;
 /* Tabelas guardadas inteiras (as grandes, com texto, têm cuidado próprio em copiarTudo). */
@@ -409,8 +409,9 @@ if (noApp && 'serviceWorker' in navigator) {
     try {
       await navigator.serviceWorker.register('/sw.js');
       const reg = await navigator.serviceWorker.ready;
+      await window.VS_TELAS; // main.js: todas as telas
       const usados = performance.getEntriesByType('resource').map((e) => e.name).filter((u) => (u.startsWith(location.origin) || u.startsWith('https://cdn.jsdelivr.net/')) && !/\/sw\.js|\.apk/.test(u));
-      const extras = ['/', '/vendor/pdf-lib.min.js?v=1', CDN + 'pdf.min.mjs', CDN + 'pdf.worker.min.mjs', '/marca/logo.png', '/marca/logo-escuro.png', '/marca/padrao.svg'].map((u) => new URL(u, location.origin).href);
+      const extras = ['/', '/vendor/pdf-lib.min.js?v=0f9a5cad', CDN + 'pdf.min.mjs', CDN + 'pdf.worker.min.mjs', '/marca/logo.png', '/marca/logo-escuro.png', '/marca/padrao.svg'].map((u) => new URL(u, location.origin).href);
       reg.active.postMessage({ guardar: [...new Set([...usados, ...extras])] });
     } catch (e) { console.warn('App sem internet', e); }
   }, 3000));

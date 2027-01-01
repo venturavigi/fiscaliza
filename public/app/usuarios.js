@@ -1,13 +1,11 @@
 /* Aba Configurações (só Administrativo, Coordenação e Administrador): pessoas, senhas, equipes e histórico (só Administrador). As ruas ficam na aba Ruas. */
-import { QuadroModo } from './modo.js?v=2';
-import { html, useState, useEffect, useRef, S, avisar, q, tentar, confirmar, useDados, carregarBase, Janela, Campo, NIVEIS, podeModerar, quandoBR, dataBR, toast, msgErro, funcao, pessoasVisiveis } from './base.js?v=11';
-import { Ordem } from './ordenar.js?v=1';
-import { Ficha, linhaQueAbre } from './ficha.js?v=3';
-import { GRUPOS_ICONES, ICONES_EQUIPE, IconeEquipe, sugerirIcone } from './icones-equipe.js?v=1';
-import { sugerirUsuario } from './regras.js?v=5';
-import { useRegistrosBackup, Situacao, PastaDoBackup } from './backup.js?v=11';
-
-export const SENHA_PADRAO = '12345678';
+import { QuadroModo } from './modo.js?v=5139f904';
+import { html, useState, useEffect, useRef, S, SENHA_PADRAO, avisar, q, tentar, confirmar, useDados, carregarBase, Janela, Campo, NIVEIS, podeModerar, quandoBR, dataBR, toast, msgErro, funcao, pessoasVisiveis } from './base.js?v=70645680';
+import { Ordem } from './ordenar.js?v=1ef02d99';
+import { Ficha, linhaQueAbre } from './ficha.js?v=108a66ac';
+import { GRUPOS_ICONES, ICONES_EQUIPE, IconeEquipe, sugerirIcone } from './icones-equipe.js?v=948d88ad';
+import { sugerirUsuario } from './regras.js?v=c8b541b7';
+import { useRegistrosBackup, Situacao, PastaDoBackup } from './backup.js?v=114ab531';
 
 function NovaPessoa({ onFechar }) {
   const souAdmin = S.perfil?.nivel === 'administrador';
@@ -49,7 +47,7 @@ async function resetarSenha(p) {
   catch (err) { toast(msgErro(err)); }
 }
 
-const TABELAS = { rh_modelos: 'Modelo RH', arquivos: 'Arquivo', informes: 'Informe', avisos: 'Aviso', postits: 'Post-it', agendamentos: 'Agenda', retornos: 'Retorno', normas: 'Norma',
+const TABELAS = { rh_modelos: 'Modelo RH', informes: 'Informe', avisos: 'Aviso', postits: 'Post-it', agendamentos: 'Agenda', retornos: 'Retorno', normas: 'Norma',
   norma_eventos: 'Linha do tempo', sinonimos: 'Sinônimos', legis_fontes: 'Fonte da coleta', doe_alertas: 'Alerta do Diário Oficial', arquivos: 'Arquivo', equipes: 'Equipe', perfis: 'Usuário', modo_acesso: 'Modo administrador' };
 
 /* Aviso de aniversário: quem preencheu a data de nascimento no Meu perfil e, com o aviso marcado, o dia e o mês. */

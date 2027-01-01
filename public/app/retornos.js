@@ -1,12 +1,12 @@
 /* Aba Retornos: a planilha de controle, com a Situação calculada todo dia. A linha fica vermelha só quando atrasa. */
 import { html, useState, S, q, carregarBase, tentar, confirmar, useDados, Autor, Janela, Campo, SeletorEquipe, Etiqueta, equipe, veTudo, equipesGravaveis,
-  hojeISO, somaDias, dataBR, nomePessoa, CampoEndereco, LinkMapa, BotoesEquipe, CampoData, pessoasVisiveis, nomeAVista } from './base.js?v=11';
-import { CampoEmpresa, EmpresaDoRetorno } from './empresas-dados.js?v=9';
-import { Ordem } from './ordenar.js?v=1';
-import { enderecoDe, extrasDaEmpresa } from './empresas-regras.js?v=6';
-import { camposExtras, CamposExtras } from './ajustes.js?v=7';
-import { textoDosCampos } from './ajustes-regras.js?v=4';
-import { situacao, ordenarRetornos, lerPlanilha } from './regras.js?v=5';
+  hojeISO, somaDias, dataBR, nomePessoa, CampoEndereco, LinkMapa, BotoesEquipe, CampoData, pessoasVisiveis, nomeAVista } from './base.js?v=70645680';
+import { CampoEmpresa, EmpresaDoRetorno } from './empresas-dados.js?v=8af2d3fd';
+import { Ordem } from './ordenar.js?v=1ef02d99';
+import { enderecoDe, extrasDaEmpresa } from './empresas-regras.js?v=76086188';
+import { camposExtras, CamposExtras } from './ajustes.js?v=983c8e9e';
+import { textoDosCampos } from './ajustes-regras.js?v=e35f7f6d';
+import { situacao, ordenarRetornos, lerPlanilha } from './regras.js?v=c8b541b7';
 
 /* Observação da tabela, com os campos extras na frente; e o texto em que a busca procura. */
 const comExtras = (r) => [textoDosCampos(camposExtras('retornos'), r.extras), r.observacao].filter(Boolean).join(' · ');

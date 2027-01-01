@@ -1,17 +1,17 @@
 /* Aba Transparência: "Buscar no portal". O guia das consultas que o portal não deixa buscar sozinho (link de cada uma e o passo a passo), o envio da planilha e a tabela com gráfico
    de cada uma. Leitura e guia em consultas-regras.js; banco em supabase/transparencia-consultas.sql. */
-import { html, useState, useEffect, useMemo, S, q, tentar, confirmar, toast, msgErro, quandoBR, dataBR, hojeISO, Janela, Campo, comProgresso } from './base.js?v=11';
-import { useOrdem } from './ordenar.js?v=1';
-import { reais, curto, nomeIgual } from './transparencia-regras.js?v=4';
-import { PORTAL, GUIA, consulta, lerConsulta, sugerirGrafico, agrupar, reconhecer, filtroDoArquivo } from './consultas-regras.js?v=7';
-import { conferirDocumentos, envioRepetido, repetidas } from './diario-transp-regras.js?v=5';
-import { doDiario } from './transparencia-diario.js?v=13';
-import { contasDoMunicipio } from './transparencia-contas.js?v=18';
-import { linhasDaTabela } from './transparencia-contratos.js?v=14';
-import { n, administrador, marcaDe, Quadro, Cartoes, Barras, baixarExcel } from './transparencia-pecas.js?v=10';
-import { IconeBaixar } from './icone-baixar.js?v=1';
-import { gravarTabela, chaveTabela } from './transparencia-gravar.js?v=5';
-import { palavras, casaTexto } from './filtro-regras.js?v=1';
+import { html, useState, useEffect, useMemo, S, q, tentar, confirmar, toast, msgErro, quandoBR, dataBR, hojeISO, Janela, Campo, comProgresso } from './base.js?v=70645680';
+import { useOrdem } from './ordenar.js?v=1ef02d99';
+import { reais, curto } from './transparencia-regras.js?v=6abe74c9';
+import { PORTAL, GUIA, consulta, lerConsulta, sugerirGrafico, agrupar, reconhecer, filtroDoArquivo } from './consultas-regras.js?v=0b942ad2';
+import { conferirDocumentos, envioRepetido, repetidas } from './diario-transp-regras.js?v=64deaa70';
+import { doDiario } from './transparencia-diario.js?v=4e32d88d';
+import { contasDoMunicipio } from './transparencia-contas.js?v=db71d183';
+import { linhasDaTabela } from './transparencia-contratos.js?v=1faf093b';
+import { n, administrador, marcaDe, Quadro, Cartoes, Barras, baixarExcel } from './transparencia-pecas.js?v=b21fcdfd';
+import { IconeBaixar } from './icone-baixar.js?v=80e004cb';
+import { gravarTabela, chaveTabela } from './transparencia-gravar.js?v=5f4013db';
+import { palavras, casaTexto } from './filtro-regras.js?v=7a55444a';
 
 const TODAS = 'TODAS AS ENTIDADES', ENTIDADES = ['MUNICIPIO DE INDAIAL', 'FUNDO MUNICIPAL DE SAUDE'];
 const mostrar = (v, tipo) => (v == null ? '-' : tipo === 'dinheiro' ? reais(v) : tipo === 'data' ? dataBR(v) : tipo === 'numero' ? n(v) : v);

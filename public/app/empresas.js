@@ -2,11 +2,11 @@
    A busca roda no computador dele (empresas-busca.js, em segundo plano) e continua se ele trocar de aba do app. No fim o app mostra o tamanho e pergunta
    se salva no banco (compactado, supabase/empresas.sql) ou em .txt no computador. Durante a busca, o andamento vai para um .txt que a pessoa escolhe:
    se algo parar, a busca continua por ele. O campo "Inserir por arquivo" lê os dois tipos de .txt. Cada aparelho guarda uma cópia e só baixa de novo quando a base muda. */
-import { html, useState, useEffect, useMemo, useRef, S, q, toast, confirmar, msgErro, quandoBR, nomePessoa, comProgresso, CampoData } from './base.js?v=11';
-import { procurar, procurarFino, sugerir, bonito, CAMPOS_FINOS, NOME_RISCO, NIVEIS_RISCO, COLUNAS, ORDEM_PADRAO, temFiltro, filtrarColunas, ordenar, data, emTexto, soAtivas, contaAtivas, tamanho, mesBR, TODOS_ARQUIVOS, textoDoAndamento, lerAndamento, baseDoAndamento, conferirBase, MARCA_DADOS } from './empresas-regras.js?v=6';
-import { empresas, comprimir, abrir, base64, deBase64, copia, Ficha, mesDaReceita } from './empresas-dados.js?v=9';
-import { Fatos } from './empresas-fatos.js?v=9';
-import { IconeBaixar } from './icone-baixar.js?v=1';
+import { html, useState, useEffect, useMemo, useRef, S, q, toast, confirmar, msgErro, quandoBR, nomePessoa, comProgresso, CampoData } from './base.js?v=70645680';
+import { procurar, procurarFino, sugerir, bonito, CAMPOS_FINOS, NOME_RISCO, NIVEIS_RISCO, COLUNAS, ORDEM_PADRAO, temFiltro, filtrarColunas, ordenar, data, emTexto, soAtivas, contaAtivas, tamanho, mesBR, TODOS_ARQUIVOS, textoDoAndamento, lerAndamento, baseDoAndamento, conferirBase, MARCA_DADOS } from './empresas-regras.js?v=76086188';
+import { empresas, comprimir, abrir, base64, deBase64, copia, Ficha, mesDaReceita } from './empresas-dados.js?v=8af2d3fd';
+import { Fatos } from './empresas-fatos.js?v=39ebf078';
+import { IconeBaixar } from './icone-baixar.js?v=80e004cb';
 
 const LIMITE_BANCO = 500 * 1048576, PARTE = 524288;
 const administrador = () => S.perfil?.nivel === 'administrador';
@@ -80,7 +80,7 @@ async function mostrarResultado(base) {
 /* Começa do zero (andamento vazio) ou continua: as partes que já estão no andamento não são baixadas de novo. */
 function comecar(andamento = null, arquivo = null) {
   descartar();
-  const w = new Worker(new URL('./empresas-busca.js?v=6', import.meta.url), { type: 'module' });
+  const w = new Worker(new URL('./empresas-busca.js?v=0707817f', import.meta.url), { type: 'module' });
   addEventListener('beforeunload', segurar); document.addEventListener('visibilitychange', acordado); acordado(); emUso(); relogio = setInterval(emUso, 60000);
   const falhou = (erro) => { parar(); removeEventListener('beforeunload', segurar); mudar({ fase: 'erro', erro, w: null }); };
   w.onerror = () => falhou('A busca parou por um erro no navegador.');

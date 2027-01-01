@@ -2,9 +2,9 @@
    balão com a ementa ao parar o mouse no nome da lei; ficha da norma com o texto, o índice e a busca dentro do texto
    (anterior / próxima e caixa para mudar a busca). As normas entram pelos arquivos de legislação (legis-arquivos.js). */
 import { html, abrirDoArmazenamento, useState, useEffect, useRef, S, q, tentar, confirmar, useDados, Autor, Janela, Campo, veTudo, podeModerar, souAutor,
-  CampoData, dataBR, msgErro, toast, nomeAVista } from './base.js?v=11';
-import { trechoHTML } from './regras.js?v=5';
-import { ArquivosLegislacao, SeletorArea, useAreas, areaDe, useBalao, resumoNorma, resumoDe, marcarTrecho } from './legis-arquivos.js?v=21';
+  CampoData, dataBR, msgErro, toast, nomeAVista } from './base.js?v=70645680';
+import { trechoHTML } from './regras.js?v=c8b541b7';
+import { ArquivosLegislacao, SeletorArea, useAreas, areaDe, useBalao, resumoNorma, resumoDe, marcarTrecho } from './legis-arquivos.js?v=ab2e483b';
 
 const ESFERAS = { federal: 'Federal', sc: 'Santa Catarina', municipal: 'Municipal' };
 const TIPOS = ['Lei', 'Lei Complementar', 'Decreto', 'Decreto-Lei', 'RDC', 'Resolução', 'Portaria', 'Instrução Normativa', 'Medida Provisória', 'Nota Técnica', 'Outro'];
@@ -167,19 +167,6 @@ function Resultado({ n, arquivo, hits, texto, exata }) {
       <b>${h.rotulo || 'Texto'}</b> · <span dangerouslySetInnerHTML=${{ __html: h.sem ? marcarTrecho(h.trecho || '', texto) : trechoHTML(h.trecho) }}></span></button>`)}
     ${hits.length > 4 ? html`<p class="note" style="margin:6px 0 0"><a href=${link}>Mais ${hits.length - 4} trecho(s) nesta norma</a></p>` : ''}
   </div>`;
-}
-
-export async function gravarNorma(meta, lido, extra = {}) {
-  const n = await q(S.sb.from('normas').insert({ ...meta, texto_hash: lido.hash, texto_conferido_em: new Date().toISOString(), ...extra }).select('id').single());
-  await gravarTexto(n.id, lido);
-  return n.id;
-}
-async function gravarTexto(id, lido) {
-  await q(S.sb.from('norma_dispositivos').delete().eq('norma_id', id));
-  for (let i = 0; i < lido.dispositivos.length; i += 400) {
-    await q(S.sb.from('norma_dispositivos').insert(lido.dispositivos.slice(i, i + 400).map((d) => ({ norma_id: id, ordem: d.ordem, tipo: d.tipo, rotulo: d.rotulo, texto: d.texto, revogado: d.revogado }))));
-  }
-  if (lido.eventos.length) await q(S.sb.from('norma_eventos').insert(lido.eventos.map((e) => ({ norma_id: id, ...e }))));
 }
 
 /* ------------------------------------------------------------------ ficha da norma */

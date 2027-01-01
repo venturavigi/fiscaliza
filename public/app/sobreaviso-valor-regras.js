@@ -1,6 +1,6 @@
 /* Quanto vale o sobreaviso da escala, pelos recibos da própria pessoa (contas sem tela, testadas em tests/sobreaviso-valor.test.mjs).
    O sobreaviso de um mês é pago no recibo do mês seguinte. O valor da hora sai do último recibo com sobreaviso: valor ÷ referência. */
-import { moverMes, horasDe, limparDias } from './sobreaviso-regras.js?v=3';
+import { moverMes, horasDe, limparDias } from './sobreaviso-regras.js?v=dc6dec99';
 
 const r2 = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
 const semAcento = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
