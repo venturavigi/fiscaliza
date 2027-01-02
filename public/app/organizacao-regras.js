@@ -32,7 +32,7 @@ export const ALCANCES = { tudo: 'Completo', parte: 'Com limites', equipe: 'Só d
 const REGRAS = {
   visao: { fiscal: ['parte', 'Escreve informes e mensagens. Apaga só os informes que escreveu.'], coordenacao: ['tudo', 'Também apaga qualquer informe ou alerta.'] },
   agenda: { fiscal: ['equipe', 'Vê e agenda só para a própria equipe.'], administrativo: ['tudo', 'Vê e agenda para todas as equipes.'] },
-  calendario: { fiscal: ['parte', 'Vê os feriados e os agendamentos da própria equipe.'], administrativo: ['parte', 'Vê os feriados e os agendamentos de todas as equipes.'], coordenacao: ['tudo', 'Também inclui e tira feriados.'] },
+  calendario: { fiscal: ['parte', 'Vê os feriados e os agendamentos da própria equipe, e agenda para ela.'], administrativo: ['parte', 'Vê os feriados e os agendamentos de todas as equipes, e agenda para elas.'], coordenacao: ['tudo', 'Também inclui e tira feriados.'] },
   retornos: { fiscal: ['equipe', 'Vê e inclui só os da própria equipe.'], administrativo: ['tudo', 'Vê e inclui os de todas as equipes.'] },
   sobreaviso: { fiscal: ['parte', 'Vê a escala, se estiver marcado em Configurações.'], coordenacao: ['tudo', 'Monta a escala do mês.'] },
   rh: { fiscal: ['proprio', 'Gera os próprios documentos.'], administrativo: ['tudo', 'Também inclui e muda os modelos. Os documentos gerados continuam só de cada pessoa.'] },

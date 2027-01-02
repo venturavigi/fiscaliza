@@ -6,7 +6,7 @@ import { abasAjustadas, podeVer } from './ajustes-regras.js?v=e35f7f6d';
 
 const TELAS = {
   agenda: () => import('./agenda.js?v=957a8a87').then((m) => m.Agenda),
-  calendario: () => import('./calendario.js?v=76ad1892').then((m) => m.Calendario),
+  calendario: () => import('./calendario.js?v=ad3f0256').then((m) => m.Calendario),
   retornos: () => import('./retornos.js?v=1bd681b0').then((m) => m.Retornos),
   sobreaviso: () => import('./sobreaviso.js?v=67679895').then((m) => m.Sobreaviso),
   legislacao: () => import('./legislacao.js?v=505e12dd').then((m) => m.Legislacao),
@@ -15,7 +15,7 @@ const TELAS = {
   arquivos: () => import('./arquivos.js?v=73ac0d87').then((m) => m.Arquivos),
   rh: () => import('./rh.js?v=7eff9876').then((m) => m.DocumentosRH),
   perfil: () => import('./perfil.js?v=f37b19ab').then((m) => m.Perfil),
-  manutencao: () => comFolha(import('./manutencao.js?v=1deb916d').then((m) => m.Manutencao)),
+  manutencao: () => comFolha(import('./manutencao.js?v=a34446bb').then((m) => m.Manutencao)),
   empresas: () => import('./empresas.js?v=8fa59ddc').then((m) => m.Empresas),
   transparencia: () => comFolha(import('./transparencia.js?v=2bba1cbf').then((m) => m.Transparencia)),
   ruas: () => import('./ruas.js?v=efa31490').then((m) => m.Ruas),

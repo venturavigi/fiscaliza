@@ -42,14 +42,14 @@ function MiniMes({ mes, porDia, agPorDia, hoje, onDia, onTitulo }) {
 const Agendado = ({ a, onAbrir }) => html`<button type="button" class="vs-gc-ag" style=${'--tag:' + (equipe(equipesDe(a)[0])?.cor || '#2563eb')}
   title=${a.hora.slice(0, 5) + ' ' + a.titulo + (a.endereco ? '\n' + a.endereco : '')} onClick=${(e) => { e.stopPropagation(); onAbrir(a); }}><b>${a.hora.slice(0, 5)}</b> ${a.titulo}</button>`;
 
-/* Janela do dia: o feriado e todos os agendamentos. */
-function DiaAberto({ dia, feriado, lista, onFechar, onFeriado, onAgendamento, onNovo }) {
+/* Janela do dia: o feriado e todos os agendamentos; quem monta os feriados também inclui um por aqui. */
+function DiaAberto({ dia, feriado, lista, onFechar, onFeriado, onAgendamento, onNovo, onNovoFeriado }) {
   return html`<${Janela} titulo=${porExtenso(dia)} onFechar=${onFechar}>
     ${feriado ? html`<button type="button" class=${'vs-gc-ev t-' + feriado.tipo} onClick=${onFeriado}>${feriado.nome}</button>` : ''}
     <div class="vs-gc-dodia">${lista.map((a) => html`<div key=${a.id}><${Agendado} a=${a} onAbrir=${onAgendamento} />
       <small class="muted">${[equipesDe(a).map((id) => equipe(id)?.nome).filter(Boolean).join(' + '), a.endereco].filter(Boolean).join(' · ')}</small></div>`)}
       ${!lista.length ? html`<p class="muted">Nenhum agendamento neste dia.</p>` : ''}</div>
-    <div class="vs-linha vs-gc-botoes"><button type="button" onClick=${onFechar}>Fechar</button><button type="button" class="primary" onClick=${onNovo}>+ Agendar neste dia</button></div>
+    <div class="vs-linha vs-gc-botoes"><button type="button" onClick=${onFechar}>Fechar</button>${onNovoFeriado ? html`<button type="button" onClick=${onNovoFeriado}>Incluir feriado neste dia</button>` : ''}<button type="button" class="primary" onClick=${onNovo}>+ Agendar neste dia</button></div>
   <//>`;
 }
 
@@ -95,7 +95,12 @@ export function Calendario() {
 
   const vistos = feriados.filter((f) => f.ativo && !ocultos.includes(f.tipo)), porDia = new Map(vistos.map((f) => [f.dia, f]));
   const irPara = (n) => setMes((d) => new Date(d.getFullYear() + (modo === 'ano' ? n : 0), d.getMonth() + (modo === 'ano' ? 0 : n), 1));
-  const clicarDia = (s) => { if (!pode || !matchMedia('(min-width:901px)').matches) return setDiaAberto(s); setDia(s); campoNome.current?.focus({ preventScroll: true }); };
+  // Agendamento novo, na janela da Agenda. Se a caixa "Agendamentos" estava desmarcada, volta, para o novo aparecer.
+  const agendar = (s) => { setOcultos((l) => l.filter((x) => x !== 'agenda')); setDiaAberto(''); setForm({ dia: s }); };
+  // Clicar no dia agenda nele; em tela estreita, onde só cabe a quantidade, abre o dia (com o botão de agendar).
+  const clicarDia = (s) => (matchMedia('(min-width:901px)').matches ? agendar(s) : setDiaAberto(s));
+  const feriadoNoDia = (s) => { setDiaAberto(''); setDia(s); setTimeout(() => campoNome.current?.focus()); }; // depois que a janela devolve o foco
+  const diaDoBotao = hoje.slice(0, modo === 'ano' ? 4 : 7) === iso(mes).slice(0, modo === 'ano' ? 4 : 7) ? hoje : iso(modo === 'ano' ? new Date(ano, 0, 1) : mes);
   const proximos = vistos.filter((f) => f.dia >= hoje).slice(0, 5);
   const falta = (s) => { const n = difDias(s, hoje); return n === 0 ? 'hoje' : n === 1 ? 'amanhã' : `em ${n} dias`; };
 
@@ -137,6 +142,7 @@ export function Calendario() {
       <button type="button" class="vs-gc-seta" aria-label=${modo === 'ano' ? 'Próximo ano' : 'Próximo mês'} onClick=${() => irPara(1)}>›</button>
       <h2>${modo === 'ano' ? ano : `${nomeMes(mes)} de ${ano}`}</h2>
       <div class="vs-gc-modo" role="group" aria-label="Exibir">${[['mes', 'Mês'], ['ano', 'Ano']].map(([id, n]) => html`<button type="button" aria-pressed=${modo === id} onClick=${() => setModo(id)}>${n}</button>`)}</div>
+      <button type="button" class="primary vs-gc-agendar" onClick=${() => agendar(diaDoBotao)}>+ Agendar</button>
     </div>
     ${erroAgenda ? html`<${Falha} erro=${erroAgenda} tentar=${lerAgenda} />` : ''}
     <div class="vs-gc-corpo">
@@ -159,7 +165,7 @@ export function Calendario() {
         : html`<div class="vs-gc-mes" style=${`--semanas:${grade.length / 7}`}>
           ${grade.map((d, i) => {
             const s = iso(d), f = porDia.get(s), ags = agPorDia.get(s) || [], corte = ags.length > MAX_NO_DIA ? MAX_NO_DIA - 1 : MAX_NO_DIA, fora = d.getMonth() !== mes.getMonth();
-            return html`<div key=${s} class=${'vs-gc-dia' + (fora ? ' fora' : '') + (s === hoje ? ' hoje' : '') + (s === dia ? ' escolhido' : '') + ' pode'} onClick=${() => clicarDia(s)}>
+            return html`<div key=${s} class=${'vs-gc-dia' + (fora ? ' fora' : '') + (s === hoje ? ' hoje' : '') + (s === dia ? ' escolhido' : '') + ' pode'} title=${'Agendar em ' + dataBR(s)} onClick=${() => clicarDia(s)}>
               ${i < 7 ? html`<span class="vs-gc-sem">${CURTOS[i]}</span>` : ''}<button type="button" class="vs-gc-num" title="Ver o dia" onClick=${(e) => { e.stopPropagation(); setDiaAberto(s); }}>${d.getDate() === 1 ? `1 ${nomeMes(d).slice(0, 3).toLowerCase()}.` : d.getDate()}</button>
               ${f ? html`<button type="button" class=${'vs-gc-ev t-' + f.tipo} title=${f.nome} onClick=${(e) => { e.stopPropagation(); setAberto(f); }}>${f.nome}</button>` : ''}
               ${ags.slice(0, corte).map((a) => html`<${Agendado} key=${a.id} a=${a} onAbrir=${setForm} />`)}
@@ -168,7 +174,7 @@ export function Calendario() {
           })}</div>`}
     </div>
     ${diaAberto ? html`<${DiaAberto} dia=${diaAberto} feriado=${porDia.get(diaAberto)} lista=${agPorDia.get(diaAberto) || []} onFechar=${() => setDiaAberto('')}
-      onFeriado=${() => { setAberto(porDia.get(diaAberto)); setDiaAberto(''); }} onAgendamento=${(a) => { setDiaAberto(''); setForm(a); }} onNovo=${() => { setForm({ dia: diaAberto }); setDiaAberto(''); }} />` : ''}
+      onFeriado=${() => { setAberto(porDia.get(diaAberto)); setDiaAberto(''); }} onAgendamento=${(a) => { setDiaAberto(''); setForm(a); }} onNovo=${() => agendar(diaAberto)} onNovoFeriado=${pode ? () => feriadoNoDia(diaAberto) : null} />` : ''}
     ${form ? html`<${FormAgendamento} ag=${form} onFechar=${() => setForm(null)} />` : ''}
     ${aberto ? html`<${Janela} titulo=${aberto.nome} onFechar=${() => setAberto(null)}>
       <p class="vs-gc-det"><i class=${'vs-gc-cor t-' + aberto.tipo}></i>${TIPO[aberto.tipo]}</p><p>${porExtenso(aberto.dia)}</p>
