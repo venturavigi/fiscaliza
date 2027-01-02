@@ -6,7 +6,7 @@ import { consulta, PORTAL } from './consultas-regras.js?v=f61e8db6';
 import { termos } from './busca-transp-regras.js?v=8056ad92';
 import { n } from './transparencia-pecas.js?v=e0c6429f';
 import { repetidas } from './diario-transp-regras.js?v=77fa1da4';
-import { Fonte } from './transparencia-origem.js?v=4a1d536f';
+import { Fonte } from './transparencia-origem.js?v=5159105e';
 
 const PRIMEIRAS = 5, DIARIO = 200, T = (t, tipo = 'texto') => ({ t, tipo });
 const FILA = [T('Credor'), T('O que é'), T('Empenho'), T('Liquidação'), T('Liquidado em', 'data'), T('Vencimento', 'data'), T('Pago em', 'data'), T('Pago', 'dinheiro'), T('A receber', 'dinheiro'), T('De onde vem o dinheiro'), T('Categoria'), T('Entidade')];

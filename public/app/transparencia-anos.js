@@ -11,11 +11,11 @@ import { useBuscaAba } from './transparencia-filtro.js?v=f30e58d7';
 
 /* As consultas guardadas, sem as cópias. → [{ id, consulta, entidade, ano, colunas, criado_em }] */
 export async function tabelasDe(slugs) { const l = await q(S.sb.from('transp_tabelas').select('*').eq('publicado', true).in('consulta', slugs)), fora = repetidas(l); return l.filter((t) => !fora.has(t.id)).sort((a, b) => b.ano - a.ano); }
-/* Carrega e guarda no estado: [valor, erro]. Recarrega quando entra arquivo novo. */
+/* Carrega e guarda no estado: [valor, erro, tentar de novo]. Recarrega quando entra arquivo novo. */
 export function useBusca(f, chave = '') {
-  const [v, setV] = useState(null), [erro, setErro] = useState('');
-  useEffect(() => { let vivo = true; const ir = () => f().then((x) => { if (vivo) { setV(x); setErro(''); } }, (e) => vivo && setErro(msgErro(e))); setV(null); ir(); addEventListener('vs-mudou', ir); return () => { vivo = false; removeEventListener('vs-mudou', ir); }; }, [chave]);
-  return [v, erro];
+  const [v, setV] = useState(null), [erro, setErro] = useState(''), [vez, setVez] = useState(0);
+  useEffect(() => { let vivo = true; const ir = () => f().then((x) => { if (vivo) { setV(x); setErro(''); } }, (e) => vivo && setErro(msgErro(e))); setV(null); setErro(''); ir(); addEventListener('vs-mudou', ir); return () => { vivo = false; removeEventListener('vs-mudou', ir); }; }, [chave, vez]);
+  return [v, erro, () => setVez((x) => x + 1)];
 }
 /* As somas de uma tabela já guardada não mudam: cada envio novo tem outro id. */
 const somas = new Map();

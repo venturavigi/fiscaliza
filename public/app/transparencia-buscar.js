@@ -4,7 +4,7 @@ import { html, useState, useEffect, useRef, S, q, tentar, confirmar, toast, msgE
 import { Ordem, useOrdem } from './ordenar.js?v=1ef02d99';
 import { TIPOS, CATEGORIAS, nomeIgual, lerTabela, interpretar, reais } from './transparencia-regras.js?v=1bb4eb46';
 import { n, mb, administrador, marcaDe, Quadro } from './transparencia-pecas.js?v=e0c6429f';
-import { Guia, Documentos, ConferirConsulta, Tabela } from './transparencia-consultas.js?v=e037c3c0';
+import { Guia, Documentos, ConferirConsulta, Tabela } from './transparencia-consultas.js?v=5de6b1f8';
 import { GUIA, reconhecer } from './consultas-regras.js?v=f61e8db6';
 import { conferirDocumentos, linhaDoEnvio, envioRepetido } from './diario-transp-regras.js?v=77fa1da4';
 import { guardadoPorAno } from './busca-regras.js?v=bdf55d3f';

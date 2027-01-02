@@ -7,9 +7,9 @@ import { consulta } from './consultas-regras.js?v=f61e8db6';
 import { colunaDe, cortarEm, variacao, pctBR } from './anos-regras.js?v=75ad046a';
 import { tributo, porTributo, ritmo, grupoDaReceita, lerLinhas, somar, juntar, consertar, situacaoDaObra, OBRAS } from './conferencia-regras.js?v=d1e4545e';
 import { n, Quadro, Cartoes, Barras, Colunas, Legenda, linhaAbre, baixarExcel } from './transparencia-pecas.js?v=e0c6429f';
-import { tabelasDe, useBusca, agrupar } from './transparencia-anos.js?v=9af2d51c';
-import { comLinhas, Falta } from './transparencia-listas.js?v=0d81a67b';
-import { empenhosDe } from './transparencia-origem.js?v=4a1d536f';
+import { tabelasDe, useBusca, agrupar } from './transparencia-anos.js?v=edbad226';
+import { comLinhas, Falta } from './transparencia-listas.js?v=83397385';
+import { empenhosDe } from './transparencia-origem.js?v=5159105e';
 import { IconeBaixar } from './icone-baixar.js?v=80e004cb';
 import { useBuscaAba } from './transparencia-filtro.js?v=f30e58d7';
 
