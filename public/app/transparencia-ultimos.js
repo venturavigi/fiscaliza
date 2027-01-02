@@ -1,15 +1,15 @@
 /* Aba Transparência: "Últimos lançamentos", na Visão geral. Tudo o que tem o dia, de qualquer tipo, em uma lista só: portal, fila de fornecedores e Diário Oficial dos Municípios.
    As linhas vêm do banco (transp_ultimos, supabase/transparencia-ultimos.sql); a lista é montada em ultimos-regras.js. */
-import { html, useState, S, q, dataBR, hojeISO } from './base.js?v=11';
-import { reais } from './transparencia-regras.js?v=4';
-import { colunaDe } from './anos-regras.js?v=2';
-import { orgaoBonito } from './visao-regras.js?v=3';
-import { consertar } from './conferencia-regras.js?v=2';
-import { COM_DIA, tabelasComDia, juntarUltimos } from './ultimos-regras.js?v=1';
-import { Quadro } from './transparencia-pecas.js?v=10';
-import { tabelasDe, useBusca } from './transparencia-anos.js?v=9';
-import { contratosDoDiario } from './transparencia-contratos.js?v=14';
-import { Lista } from './transparencia-novas.js?v=13';
+import { html, useState, S, q, dataBR, hojeISO } from './base.js?v=b4540978';
+import { reais } from './transparencia-regras.js?v=1bb4eb46';
+import { colunaDe } from './anos-regras.js?v=75ad046a';
+import { orgaoBonito } from './visao-regras.js?v=c72371fd';
+import { consertar } from './conferencia-regras.js?v=d1e4545e';
+import { COM_DIA, tabelasComDia, juntarUltimos } from './ultimos-regras.js?v=077ee383';
+import { Quadro } from './transparencia-pecas.js?v=e0c6429f';
+import { tabelasDe, useBusca } from './transparencia-anos.js?v=9af2d51c';
+import { contratosDoDiario } from './transparencia-contratos.js?v=2cb476f9';
+import { Lista } from './transparencia-novas.js?v=4a1d536f';
 
 const DIAS = [7, 15, 30], PREFEITURA = /^municipio de indaial/i;
 async function buscar(dias) {

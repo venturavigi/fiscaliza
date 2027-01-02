@@ -1,6 +1,6 @@
 /* Peças que as partes da aba Transparência dividem: quadros, cartões, gráficos em HTML e o Excel. */
-import { html, S, dataBR } from './base.js?v=11';
-import { semaforo, reais, curto } from './transparencia-regras.js?v=4';
+import { html, S, dataBR } from './base.js?v=b4540978';
+import { semaforo, reais, curto } from './transparencia-regras.js?v=1bb4eb46';
 
 export const n = (x) => Number(x || 0).toLocaleString('pt-BR'), mb = (b) => (b / 1048576).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' MB';
 export const administrador = () => S.perfil?.nivel === 'administrador';
@@ -47,7 +47,7 @@ export const Sinal = ({ r }) => { const [c, t] = semaforo(r); return html`<span 
 export async function marcaDe(conteudo) { const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(JSON.stringify(conteudo))); return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join(''); }
 
 export async function baixarExcel(nome, abas) {
-  const { montarXLSX } = await import('./planilha.js?v=2');
+  const { montarXLSX } = await import('./planilha.js?v=74e0d585');
   const l = document.createElement('a'); l.href = URL.createObjectURL(new Blob([montarXLSX(abas)], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
   l.download = nome; document.body.appendChild(l); l.click(); l.remove(); setTimeout(() => URL.revokeObjectURL(l.href), 60000);
 }

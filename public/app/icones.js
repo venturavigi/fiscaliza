@@ -1,7 +1,7 @@
 /* Desenhos de traço fino, no mesmo estilo do menu, para botões, pastas, arquivos e documentos (sem emojis).
    <${Icone} n="editar" /> antes de um texto, ou <${Icone} n="editar" so /> sozinho no botão (que precisa de title e aria-label).
    Baixar tem o desenho próprio, em icone-baixar.js. Estilo em vs.css (.vs-ic). */
-import { html } from '../vendor/preact-htm.mjs?v=1';
+import { html } from '../vendor/preact-htm.mjs?v=9ba34bb6';
 
 const FOLHA = 'M6 3h8l4 4v14H6zM14 3v4h4';
 export const ICONES = {

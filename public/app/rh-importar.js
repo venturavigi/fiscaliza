@@ -11,7 +11,7 @@
      # TÍTULO   ## TÍTULO CENTRALIZADO   >> texto à direita   [assinatura: Chefia Imediata]   [tabela: Data | Horário | Motivo]
      [nota: texto pequeno no fim]   {{Campo}}  {{Campo:data}}  {{Campo:hora}}  {{Campo:numero}}  {{Campo:extenso}}  {{hoje}}
    Sem dependência da tela: testado em tests/rh.test.mjs. */
-import { CAMPOS_PERFIL, dataBR, dataLonga, extenso } from './rh-modelos.js?v=3';
+import { CAMPOS_PERFIL, dataBR, dataLonga, extenso } from './rh-modelos.js?v=730e0829';
 
 const BRANCO = '__________________';
 const semAc = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -252,7 +252,7 @@ export function modeloDeTexto(r) {
     return '**' + (c.tipo === 'data' ? dataBR(x) : x).replace(/\*/g, '\\*') + '**';
   });
   return {
-    id: r.id, nome: r.nome, icone: r.icone || '📝', cabecalho: r.cabecalho || 'saude', descricao: r.descricao || '', personalizado: true, texto: r.texto,
+    id: r.id, nome: r.nome, icone: r.icone || 'texto', cabecalho: r.cabecalho || 'saude', descricao: r.descricao || '', personalizado: true, texto: r.texto,
     campos,
     montar: (d) => blocos.map((b) => {
       if (b.t === 'tabela') {

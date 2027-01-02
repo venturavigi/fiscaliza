@@ -8,9 +8,9 @@
    No quadro de cima das duas: a hora da última atualização ao lado do botão do site, a busca exata (a frase digitada) com os
    filtros na mesma linha e, embaixo, os alertas de palavras. */
 export const PRIMEIRA_EDICAO = '2011-10-03';
-import { html, useState, useEffect, useRef, S, q, useDados, veTudo, toast, msgErro, dataBR, hojeISO, somaDias, Janela, quandoBR, nomePessoa, esc, souAutor, confirmar, tentar, CampoData } from './base.js?v=11';
-import { DIAS_GUARDADOS, marcarFrases, separarParte, juntarPrimeira } from './diario-regras.js?v=1';
-import { IconeBaixar } from './icone-baixar.js?v=1';
+import { html, useState, useEffect, useRef, S, q, useDados, veTudo, toast, msgErro, dataBR, hojeISO, somaDias, Janela, esc, souAutor, confirmar, tentar, CampoData, qtd } from './base.js?v=b4540978';
+import { DIAS_GUARDADOS, marcarFrases, separarParte, juntarPrimeira } from './diario-regras.js?v=fed2d0b8';
+import { IconeBaixar } from './icone-baixar.js?v=80e004cb';
 
 export const PADRAO = 'Indaial';
 const SITE_DOE = 'https://portal.doe.sea.sc.gov.br/';
@@ -124,11 +124,11 @@ function Alertas({ onVer, contagem }) {
     try {
       await tentar(() => q(S.sb.from('doe_alertas').insert({ termo: t })), 'Alerta criado. Procurando no último ano…');
       const r = await funcao({ acao: 'doe_buscar', termo: t, de: inicioGuardado(), ate: hojeISO() });
-      toast(`"${t}": ${r.achadas} publicação(ões) no Diário do Estado no último ano.`); setTermo(''); dispatchEvent(new Event('vs-mudou')); onVer(t);
+      toast(`"${t}": ${qtd(r.achadas, 'publicação', 'publicações')} no Diário do Estado no último ano.`); setTermo(''); dispatchEvent(new Event('vs-mudou')); onVer(t);
     } catch (err) { /* tentar já avisou */ } finally { setOcupado(false); }
   };
   const apagar = async (a) => { if (await confirmar(`Apagar o alerta "${a.termo}"?`, { ok: 'Apagar', danger: true })) await tentar(() => q(S.sb.from('doe_alertas').delete().eq('id', a.id)), 'Alerta apagado.'); };
-  return html`<div class="vs-dio-alertas"><span class="vs-doe-rot" title="A cada coleta o app procura estas palavras no Diário Oficial inteiro. Só você vê os seus alertas.">🔔 Meus alertas <small class="muted">(só você vê)</small></span>
+  return html`<div class="vs-dio-alertas"><span class="vs-doe-rot" title="A cada coleta o app procura estas palavras no Diário Oficial inteiro. Só você vê os seus alertas.">Meus alertas <small class="muted">(só você vê)</small></span>
     <div class="vs-linha">
       ${(dados || []).map((a) => html`<span class="vs-doe-alerta">
         <a href="#" onClick=${(e) => { e.preventDefault(); onVer(a.termo); }}>${a.termo}${contagem?.[a.termo.toLowerCase()] ? html` <b class="vs-doe-num">${contagem[a.termo.toLowerCase()]}</b>` : ''}</a>
@@ -152,7 +152,7 @@ function DiarioEstado() {
   }, ['doe_publicacoes', 'legis_coletas', 'doe_edicoes', 'doe_alertas']).dados;
   const coletar = async () => {
     setOcupado(true);
-    try { const r = await funcao({ acao: 'coletar' }); toast(`Coleta feita: ${r.doe || 0} publicação(ões) nova(s) no Diário Oficial.`); dispatchEvent(new Event('vs-mudou')); }
+    try { const r = await funcao({ acao: 'coletar' }); toast(`Coleta feita: ${qtd(r.doe, 'publicação nova', 'publicações novas')} no Diário Oficial.`); dispatchEvent(new Event('vs-mudou')); }
     catch (e) { toast(msgErro(e)); } finally { setOcupado(false); }
   };
   const palavras = [termo, busca];
@@ -177,7 +177,7 @@ function DiarioEstado() {
       <${Alertas} onVer=${setTermo} contagem=${extra?.alertas} />
     </div>
     <div class="panel">
-      <p class="note">${dados ? `${lista.length}${partes.haMais ? '+' : ''} publicação(ões)${termo ? ' com "' + termo + '"' : ''}${busca ? ' e "' + busca + '"' : ''}.` : 'Carregando…'} ${erro ? ' ' + erro : ''}</p>
+      <p class="note">${dados ? `${partes.haMais ? `Mais de ${lista.length} publicações` : qtd(lista.length, 'publicação', 'publicações')}${termo ? ' com "' + termo + '"' : ''}${busca ? ' e "' + busca + '"' : ''}.` : 'Carregando…'} ${erro ? ' ' + erro : ''}</p>
       ${dados && !lista.length ? html`<p class="vs-vazio">Nada guardado neste filtro. ${veTudo() ? 'Use "Coletar agora".' : 'Aguarde a próxima coleta.'}</p>` : ''}
       ${lista.map((p, i) => html`<article class=${'vs-doe-item' + (i > 0 && lista[i - 1].data !== p.data ? ' outro-dia' : '')} key=${p.id}>
         <div class="vs-doe-meta"><b>${dataBR(p.data)}</b><span>Edição ${p.edicao}</span>${p.assunto ? html`<span class="vs-tag" style="--tag:#64748b">${p.assunto}</span>` : ''}<span class="muted">${p.categoria}</span></div>
@@ -245,7 +245,7 @@ function DiarioMunicipal() {
     try {
       const r = await funcao({ acao: 'dom_coletar' });
       toast(r.recente ? 'O Diário dos Municípios foi conferido agora há pouco. Tente de novo em 2 minutos.'
-        : `Pronto: ${r.novas || 0} publicação(ões) nova(s) de Indaial${r.textos ? `, texto inteiro de ${r.textos}` : ''}.`);
+        : `Pronto: ${qtd(r.novas, 'publicação nova', 'publicações novas')} de Indaial${r.textos ? `, texto inteiro de ${r.textos}` : ''}.`);
       dispatchEvent(new Event('vs-mudou'));
     } catch (e) { toast(msgErro(e)); } finally { setOcupado(false); }
   };
@@ -280,7 +280,7 @@ function DiarioMunicipal() {
       <${Alertas} onVer=${(t) => { setEscrito(t); setBusca(t); }} contagem=${extra?.alertas} />
     </div>
     <div class="panel">
-      <p class="note">${dados ? `${lista.length}${haMais ? '+' : ''} publicação(ões)${busca ? ' com "' + busca + '"' : ''}${filtrando ? ' nos tipos marcados' : ''}. Clique numa publicação para ler inteira.` : 'Carregando…'} ${erro ? ' ' + erro : ''}</p>
+      <p class="note">${dados ? `${haMais ? `Mais de ${lista.length} publicações` : qtd(lista.length, 'publicação', 'publicações')}${busca ? ' com "' + busca + '"' : ''}${filtrando ? ' nos tipos marcados' : ''}. Clique numa publicação para ler inteira.` : 'Carregando…'} ${erro ? ' ' + erro : ''}</p>
       ${dados && !lista.length ? html`<p class="vs-vazio">${filtrando && !visiveis.length ? 'Nenhum tipo marcado: marque pelo menos um em "Tipos de publicação".'
         : 'Nada guardado neste filtro. Use "Buscar" para procurar agora no site.'}</p>` : ''}
       ${lista.map((p, i) => html`<${LinhaDom} key=${p.id} p=${p} outroDia=${i > 0 && lista[i - 1].data !== p.data} palavras=${palavras} onAbrir=${setAberta} />`)}

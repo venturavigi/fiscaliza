@@ -2,11 +2,11 @@
    A busca roda no computador dele (empresas-busca.js, em segundo plano) e continua se ele trocar de aba do app. No fim o app mostra o tamanho e pergunta
    se salva no banco (compactado, supabase/empresas.sql) ou em .txt no computador. Durante a busca, o andamento vai para um .txt que a pessoa escolhe:
    se algo parar, a busca continua por ele. O campo "Inserir por arquivo" lê os dois tipos de .txt. Cada aparelho guarda uma cópia e só baixa de novo quando a base muda. */
-import { html, useState, useEffect, useMemo, useRef, S, q, toast, confirmar, msgErro, quandoBR, nomePessoa, comProgresso, CampoData } from './base.js?v=11';
-import { procurar, procurarFino, sugerir, bonito, CAMPOS_FINOS, NOME_RISCO, NIVEIS_RISCO, COLUNAS, ORDEM_PADRAO, temFiltro, filtrarColunas, ordenar, data, emTexto, soAtivas, contaAtivas, tamanho, mesBR, TODOS_ARQUIVOS, textoDoAndamento, lerAndamento, baseDoAndamento, conferirBase, MARCA_DADOS } from './empresas-regras.js?v=6';
-import { empresas, comprimir, abrir, base64, deBase64, copia, Ficha, mesDaReceita } from './empresas-dados.js?v=9';
-import { Fatos } from './empresas-fatos.js?v=9';
-import { IconeBaixar } from './icone-baixar.js?v=1';
+import { html, useState, useEffect, useMemo, useRef, S, q, toast, confirmar, msgErro, quandoBR, nomePessoa, comProgresso, CampoData, qtd } from './base.js?v=b4540978';
+import { procurar, procurarFino, sugerir, CAMPOS_FINOS, NOME_RISCO, NIVEIS_RISCO, COLUNAS, ORDEM_PADRAO, temFiltro, filtrarColunas, ordenar, data, emTexto, soAtivas, contaAtivas, tamanho, mesBR, TODOS_ARQUIVOS, textoDoAndamento, lerAndamento, baseDoAndamento, conferirBase, MARCA_DADOS } from './empresas-regras.js?v=f8c70863';
+import { empresas, comprimir, abrir, base64, deBase64, copia, Ficha, EmpresaAchada, mesDaReceita } from './empresas-dados.js?v=d99268b2';
+import { Fatos } from './empresas-fatos.js?v=f2cf3175';
+import { IconeBaixar } from './icone-baixar.js?v=80e004cb';
 
 const LIMITE_BANCO = 500 * 1048576, PARTE = 524288;
 const administrador = () => S.perfil?.nivel === 'administrador';
@@ -80,7 +80,7 @@ async function mostrarResultado(base) {
 /* Começa do zero (andamento vazio) ou continua: as partes que já estão no andamento não são baixadas de novo. */
 function comecar(andamento = null, arquivo = null) {
   descartar();
-  const w = new Worker(new URL('./empresas-busca.js?v=6', import.meta.url), { type: 'module' });
+  const w = new Worker(new URL('./empresas-busca.js?v=d8f5a66c', import.meta.url), { type: 'module' });
   addEventListener('beforeunload', segurar); document.addEventListener('visibilitychange', acordado); acordado(); emUso(); relogio = setInterval(emUso, 60000);
   const falhou = (erro) => { parar(); removeEventListener('beforeunload', segurar); mudar({ fase: 'erro', erro, w: null }); };
   w.onerror = () => falhou('A busca parou por um erro no navegador.');
@@ -246,7 +246,7 @@ function SoBusca() {
       <input type="search" autocomplete="off" role="combobox" aria-label="Procurar empresa" aria-expanded=${mostra && itens.length > 0} placeholder="Nome, CNPJ, rua, atividade…" value=${busca}
         onInput=${(e) => { setBusca(e.target.value); setSel(-1); mostrar(); }} onFocus=${mostrar} onClick=${mostrar} onBlur=${() => { fechar.current = setTimeout(() => setAberto(false), 150); }} onKeyDown=${tecla} />
       ${mostra ? html`<ul class="vs-sug vs-sug-emp" role="listbox">${itens.map((r, i) => html`<li key=${r.id} role="option" aria-selected=${i === sel} class=${i === sel ? 'sel' : ''} ref=${(el) => { if (el && i === sel) el.scrollIntoView({ block: 'nearest' }); }} onMouseDown=${(e) => e.preventDefault()} onClick=${() => abrirFicha(r)}>
-          <b>${r.nome}</b><small>${r.cnpj}${r.endereco ? ' · ' + bonito(r.endereco) : ''}${r.ativa ? '' : ' · ' + r.situacao}</small></li>`)}
+          <${EmpresaAchada} r=${r} busca=${busca} codigos=${st.base.codigos} /></li>`)}
         ${!itens.length ? html`<li class="vs-sug-dica">Nenhuma empresa com essa busca.</li>` : achadas.length > SUGESTOES ? html`<li class="vs-sug-dica">Há mais empresas. Escreva mais um pouco para achar a certa.</li>` : ''}</ul>` : ''}</div>
       <p class="note">${st.carregando && busca.trim() ? 'Carregando as empresas…' : 'Escreva pelo menos 3 letras e clique na empresa para abrir os dados dela.'}</p>`}
     ${aberta ? html`<${Ficha} r=${aberta} codigos=${st.base.codigos} risco=${st.risco} onFechar=${() => setAberta(null)} />` : ''}
@@ -259,7 +259,7 @@ function TelaCompleta() {
   const b = useBusca();
   const [st, setSt] = useState({ carregando: true }), [busca, setBusca] = useState(''), [sit, setSit] = useState('ativas'), [limite, setLimite] = useState(PRIMEIRAS), [aberta, setAberta] = useState(null), campo = useRef(null);
   const [fina, setFina] = useState(false), [cond, setCond] = useState([{ campo: 'numero', valor: '' }]), [mesNovo, setMesNovo] = useState('');
-  const [ordem, setOrdem] = useState(ORDEM_PADRAO), [filtros, setFiltros] = useState({}), [menu, setMenu] = useState(null), quadro = useRef(null);
+  const [ordem, setOrdem] = useState(ORDEM_PADRAO), [filtros, setFiltros] = useState({}), [menu, setMenu] = useState(null), quadro = useRef(null), [base, setBase] = useState(false);
   useEffect(() => {
     let vivo = true;
     const f = () => empresas().then((d) => vivo && setSt(d), (e) => vivo && setSt((a) => ({ ...a, carregando: false, erro: msgErro(e) })));
@@ -289,19 +289,22 @@ function TelaCompleta() {
     }
   };
   return html`<div class="panel vs-emp">
-    <div class="vs-cab"><div><h2>Empresas de Indaial</h2><p class="note">${m ? `${n(m.total)} empresas${m.so_ativas ? ' ativas' : ` (${n(m.ativas)} ativas)`}, dados da Receita Federal de ${mesBR(m.mes)}. Salvo por ${nomePessoa(m.criado_por)}, ${quandoBR(m.criado_em)}, ocupando ${tamanho(m.bytes)} no banco.` : 'Dados abertos do CNPJ, da Receita Federal.'}</p></div>
-      ${administrador() && !b.fase ? html`<div class="vs-acoes">${m ? html`<button type="button" class="danger-btn" onClick=${apagar}>Apagar do banco</button>` : ''}
-        <button type="button" class="primary vs-emp-buscar" onClick=${comecarBusca}>${m ? 'Buscar de novo na Receita' : 'Buscar na Receita'}</button></div>` : ''}</div>
-    ${mesNovo && !b.fase ? html`<p class="vs-emp-novo"><b>Há dados novos da Receita: ${mesBR(mesNovo)}.</b> A lista daqui é de ${mesBR(m.mes)}. Para atualizar, clique em "Buscar de novo na Receita", num computador.</p>` : ''}
-    ${administrador() && !b.fase ? html`<div class="vs-emp-arquivo"><span><b>Inserir por arquivo</b> <small class="muted">O .txt do andamento de uma busca, para continuar, ou o .txt de uma lista pronta.</small></span>
+    <div class="vs-cab"><div><h2>Empresas de Indaial</h2><p class="note">${m ? `${n(m.total)} empresas${m.so_ativas ? ' ativas' : ` (${n(m.ativas)} ativas)`}, dados da Receita Federal de ${mesBR(m.mes)}.` : 'Dados abertos do CNPJ, da Receita Federal.'}</p></div>
+      ${m && !b.fase ? html`<button type="button" class="vs-emp-buscar" aria-expanded=${base} onClick=${() => setBase(!base)}>${base ? 'Fechar a atualização' : 'Atualizar a base'}</button>` : ''}</div>
+    ${mesNovo && !b.fase ? html`<p class="vs-emp-novo"><b>Há dados novos da Receita: ${mesBR(mesNovo)}.</b> A lista daqui é de ${mesBR(m.mes)}. Para atualizar, clique em "Atualizar a base".</p>` : ''}
+    ${!b.fase && !st.carregando && (base || !m) ? html`<div class="vs-emp-quadro vs-emp-base">
+      <div class="vs-emp-base-l"><span><b>${m ? 'Buscar de novo na Receita' : 'Buscar na Receita'}</b> <small class="muted">${m ? `A lista de agora foi salva por ${nomePessoa(m.criado_por)}, ${quandoBR(m.criado_em)}, e ocupa ${tamanho(m.bytes)} no banco. ` : ''}A busca lê cerca de 8 GB pela internet e pode levar horas.</small></span>
+        <button type="button" class="primary" onClick=${comecarBusca}>${m ? 'Buscar de novo' : 'Buscar na Receita'}</button></div>
+      <div class="vs-emp-base-l"><span><b>Inserir por arquivo</b> <small class="muted">O .txt do andamento de uma busca, para continuar, ou o .txt de uma lista pronta.</small></span>
       <button type="button" onClick=${() => escolherArquivo(campo.current)}>Escolher arquivo .txt</button>
-      <input ref=${campo} type="file" accept=".txt,text/plain" hidden onChange=${(e) => { const f = e.target.files[0]; e.target.value = ''; if (f) abrirArquivo(f); }} /></div>` : ''}
+      <input ref=${campo} type="file" accept=".txt,text/plain" hidden onChange=${(e) => { const f = e.target.files[0]; e.target.value = ''; if (f) abrirArquivo(f); }} /></div>
+      ${m ? html`<div class="vs-emp-base-l"><span><b>Apagar do banco</b> <small class="muted">Tira a lista para todos. Para ter de novo, é preciso repetir a busca.</small></span><button type="button" class="danger-btn" onClick=${apagar}>Apagar do banco</button></div>` : ''}</div>` : ''}
     ${b.fase === 'buscando' ? html`<${Andamento} ...${b} />` : b.fase === 'pronto' ? html`<${Resultado} p=${b.pronto} meta=${m} />` : b.fase === 'erro' || b.fase === 'parada' ? html`<${Parada} b=${b} />` : ''}
     ${st.erro ? html`<p class="red">${st.erro}</p>` : st.carregando ? html`<p class="vs-vazio">Carregando…</p>` : !st.base ? html`<p class="vs-vazio">${administrador() ? 'Ainda não há empresas salvas. Clique em "Buscar na Receita".' : 'Ainda não há empresas salvas. O Administrador precisa fazer a busca.'}</p>` : html`
       <div class="vs-ruas-busca" ref=${topo}><input type="search" placeholder="Nome, CNPJ, rua, atividade…" aria-label="Procurar empresa" value=${busca} onInput=${(e) => { setBusca(e.target.value); setLimite(PRIMEIRAS); }} />
         <button type="button" class=${fina ? 'ativo' : ''} aria-expanded=${fina} onClick=${() => setFina(!fina)} title="Procurar só num campo: número do endereço, CEP, sócio…">Busca fina</button>
         ${m?.so_ativas ? '' : html`<select aria-label="Situação" value=${sit} onChange=${(e) => { setSit(e.target.value); setLimite(PRIMEIRAS); }}>${SITUACOES_TELA.map(([id, nome]) => html`<option value=${id} selected=${id === sit}>${nome}</option>`)}</select>`}
-        <small class="muted">${n(achadas.length)} encontrada(s)</small>${temFiltros ? html`<button type="button" class="link-btn" onClick=${() => { setFiltros({}); setMenu(null); setLimite(PRIMEIRAS); }}>Limpar filtros das colunas</button>` : ''}</div>
+        <small class="muted">${qtd(achadas.length, 'encontrada', 'encontradas')}</small>${temFiltros ? html`<button type="button" class="link-btn" onClick=${() => { setFiltros({}); setMenu(null); setLimite(PRIMEIRAS); }}>Limpar filtros das colunas</button>` : ''}</div>
       ${fina ? html`<${BuscaFina} cond=${cond} onTroca=${(c) => { setCond(c); setLimite(PRIMEIRAS); }} />` : ''}
       ${st.risco && !Object.keys(st.risco).length ? html`<p class="note">A tabela de grau de risco não foi achada na aba Arquivos. O nome do arquivo precisa ter a palavra "risco".</p>` : ''}
       <div class="vs-emp-lista" ref=${quadro}><div class="scroll" style="max-height:none"><table class="vs-tab vs-emp-tab"><thead><tr>${COLUNAS.map((c) => { const filtrada = c.id === 'situacao' ? !m?.so_ativas && sit !== 'ativas' : temFiltro(filtros[c.id]), sim = ordem.coluna === c.id;

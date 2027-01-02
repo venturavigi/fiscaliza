@@ -85,7 +85,7 @@ reset role; select set_config('request.jwt.claim.sub', '', false), set_config('r
 update perfis set trocar_senha = true where id::text like '%2';
 set role authenticated;
 select teste.como(2);
-select teste.igual(meu_nivel(), 'fiscal', 'reset desliga na hora');
+select teste.igual(meu_nivel(), 'pendente', 'reset desliga na hora, e falta criar a senha');
 select teste.igual(meu_modo(), '{"pode":false,"ativo":false}'::jsonb, 'e tira o botão');
 select teste.igual((modo_ligar('segredo1') ->> 'ok')::boolean, false, 'o código não basta');
 select teste.como(1);

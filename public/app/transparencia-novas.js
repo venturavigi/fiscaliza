@@ -1,17 +1,17 @@
 /* Aba Transparência: as telas que usam as consultas do portal que antes só apareciam como tabela: Impostos, Receitas, Programas, Restos a pagar, Compras, Emendas e Obras.
    As contas estão em conferencia-regras.js; clicar em qualquer número abre os lançamentos (transparencia-origem.js). */
-import { html, useState, dataBR, quandoBR, hojeISO, msgErro, toast, q, S } from './base.js?v=11';
-import { Ordem } from './ordenar.js?v=1';
-import { reais, curto, mesCurto, nomeIgual } from './transparencia-regras.js?v=4';
-import { consulta } from './consultas-regras.js?v=7';
-import { colunaDe, cortarEm, variacao, pctBR } from './anos-regras.js?v=2';
-import { tributo, porTributo, ritmo, grupoDaReceita, lerLinhas, somar, juntar, consertar, situacaoDaObra, OBRAS } from './conferencia-regras.js?v=2';
-import { n, Quadro, Cartoes, Barras, Colunas, Legenda, linhaAbre, baixarExcel } from './transparencia-pecas.js?v=10';
-import { tabelasDe, useBusca, agrupar } from './transparencia-anos.js?v=9';
-import { comLinhas, Falta } from './transparencia-listas.js?v=10';
-import { empenhosDe } from './transparencia-origem.js?v=13';
-import { IconeBaixar } from './icone-baixar.js?v=1';
-import { useBuscaAba } from './transparencia-filtro.js?v=4';
+import { html, useState, dataBR, quandoBR, hojeISO, msgErro, toast, q, S, qtd } from './base.js?v=b4540978';
+import { Ordem } from './ordenar.js?v=1ef02d99';
+import { reais, curto, mesCurto, nomeIgual } from './transparencia-regras.js?v=1bb4eb46';
+import { consulta } from './consultas-regras.js?v=f61e8db6';
+import { colunaDe, cortarEm, variacao, pctBR } from './anos-regras.js?v=75ad046a';
+import { tributo, porTributo, ritmo, grupoDaReceita, lerLinhas, somar, juntar, consertar, situacaoDaObra, OBRAS } from './conferencia-regras.js?v=d1e4545e';
+import { n, Quadro, Cartoes, Barras, Colunas, Legenda, linhaAbre, baixarExcel } from './transparencia-pecas.js?v=e0c6429f';
+import { tabelasDe, useBusca, agrupar } from './transparencia-anos.js?v=9af2d51c';
+import { comLinhas, Falta } from './transparencia-listas.js?v=0d81a67b';
+import { empenhosDe } from './transparencia-origem.js?v=4a1d536f';
+import { IconeBaixar } from './icone-baixar.js?v=80e004cb';
+import { useBuscaAba } from './transparencia-filtro.js?v=f30e58d7';
 
 const COR2 = ['var(--s1)', 'var(--s-other)'], pc = (v) => (v == null || !isFinite(v) ? '-' : v.toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + '%'), parte = (v, t) => (t > 0 ? (v / t) * 100 : null), diaMes = (ate) => (ate ? `${ate.slice(3)}/${ate.slice(0, 2)}` : '');
 export const Espera = ({ erro }) => (erro ? html`<p class="red">${erro}</p>` : html`<p class="vs-vazio">Carregando…</p>`);
@@ -188,5 +188,5 @@ export function Obras() {
     <div class="vs-fatos-grade"><${Quadro} num=${1803} titulo="Valor por situação"><${Barras} itens=${juntar(l, (x) => OBRAS[x.s][0], 'v').map((x) => ({ nome: x.nome, v: x.v, rotulo: `${curto(x.v)} em ${n(x.n)}`, ver: abre(x.linhas) }))} /><//><${Quadro} num=${1804} titulo="Empresas com mais obras"><${Barras} itens=${juntar(l, (x) => x.empresa, 'v').slice(0, 12).map((x) => ({ nome: x.nome, v: x.v, rotulo: `${curto(x.v)} em ${n(x.n)}`, dica: reais(x.v), ver: () => ({ empresa: empresaDe(x.nome), fontes: fonteLinhas(x.linhas, 'v') }) }))} /><//><${Quadro} num=${1805} titulo="Por órgão"><${Barras} itens=${juntar(l, (x) => maiuscula(x.entidade), 'v').map((x) => ({ nome: x.nome, v: x.v, rotulo: `${curto(x.v)} em ${n(x.n)}`, ver: abre(x.linhas) }))} /><//></div>
     <${Quadro} num=${1806} largo titulo="Andamento de cada obra"><div class="vs-ruas-busca"><select aria-label="Situação" value=${so} onChange=${(e) => setSo(e.target.value)}><option value="">Todas as situações</option>${Object.entries(OBRAS).filter(([k]) => conta(k).length).map(([k, [t]]) => html`<option value=${k}>${t} (${conta(k).length})</option>`)}</select></div>
       <ul class="vs-tr-obras">${lista.map((x) => html`<li ...${linhaAbre(() => um(x))}><div class="topo"><b>${x.desc}</b><${Selo} s=${x.s} mapa=${OBRAS} /></div><p class="note">${x.empresa} · ${reais(x.v)} · obra ${x.numero}${x.inicio ? ` · início ${dataBR(x.inicio)}` : ''}${x.fim ? ` · prazo ${dataBR(x.fim)}` : ''}</p><div class="barra"><span class="trilho"><i style=${`width:${Math.min(100, x.pc)}%;background:${/parada|atrasada/.test(x.s) ? '#dc2626' : 'var(--s1)'}`}></i></span><b>${pc(x.pc)}</b></div></li>`)}</ul><//>
-    ${todas.length > l.length ? html`<p class="note">${n(todas.length - l.length)} obra(s) marcada(s) no portal como "Cadastro Indevido" ficaram fora das contas.</p>` : ''}`;
+    ${todas.length > l.length ? html`<p class="note">${qtd(todas.length - l.length, 'obra marcada', 'obras marcadas')} no portal como "Cadastro Indevido" ${todas.length - l.length === 1 ? 'ficou' : 'ficaram'} fora das contas.</p>` : ''}`;
 }

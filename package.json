@@ -7,10 +7,15 @@
   },
   "scripts": {
     "test": "node --test \"tests/**/*.test.mjs\"",
+    "versoes": "node ferramentas/versoes.mjs",
+    "verificar": "eslint .",
     "dev": "wrangler pages dev public",
     "deploy": "npm test && wrangler pages deploy public --project-name fiscaliza-app"
   },
   "devDependencies": {
+    "@eslint/js": "9.39.5",
+    "eslint": "9.39.5",
+    "globals": "17.15.1",
     "wrangler": "4.170.0"
   }
 }

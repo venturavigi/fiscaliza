@@ -1,14 +1,16 @@
 /* Aba Agenda: semana de segunda a domingo, de 30 em 30 minutos (08:00–11:30 e 13:00–16:30, ou os horários dos Ajustes do app).
    Clicar e arrastar nos horários de um dia marca o período inteiro. Cada agendamento é um bloco que ocupa todos os
    horários dele (como numa agenda de calendário); agendamentos no mesmo horário ficam lado a lado. */
-import { html, useState, useRef, useEffect, S, q, tentar, confirmar, useDados, Autor, Janela, Campo, SeletorEquipe, Etiqueta, equipe, veTudo, equipesGravaveis,
-  hojeISO, iso, deISO, somaDias, dataBR, DIAS_SEMANA, CampoEndereco, LinkMapa, BotoesEquipe, CampoData, nomePessoa, nomeAVista } from './base.js?v=11';
-import { CampoEmpresa } from './empresas-dados.js?v=9';
-import { enderecoDe, extrasDaEmpresa } from './empresas-regras.js?v=6';
-import { ajustes, camposExtras, CamposExtras } from './ajustes.js?v=7';
-import { horariosDaAgenda, textoDosCampos } from './ajustes-regras.js?v=4';
-import { useCelular } from './movel.js?v=5';
-import { feriadosDoPeriodo } from './feriados.js?v=6';
+import { html, useState, useRef, useEffect, S, q, tentar, confirmar, useDados, Autor, Janela, Campo, Etiqueta, equipe, veTudo, equipesGravaveis,
+  hojeISO, iso, deISO, somaDias, dataBR, DIAS_SEMANA, CampoEndereco, LinkMapa, BotoesEquipe, CampoData, nomePessoa, nomeAVista, useSalvar, BotaoSalvar, Falha, qtd, Ajuda, useAlvo, linkDoRegistro } from './base.js?v=b4540978';
+import { Icone } from './icones.js?v=43575855';
+import { NovaMensagem } from './mensagens.js?v=bc82c4fe';
+import { CampoEmpresa } from './empresas-dados.js?v=d99268b2';
+import { enderecoDe, extrasDaEmpresa } from './empresas-regras.js?v=f8c70863';
+import { ajustes, camposExtras, CamposExtras } from './ajustes.js?v=137ece7a';
+import { horariosDaAgenda, textoDosCampos } from './ajustes-regras.js?v=e35f7f6d';
+import { useCelular } from './movel.js?v=380fdc16';
+import { feriadosDoPeriodo } from './feriados.js?v=e93e07d3';
 
 // Horários da grade: 08:00–11:30 e 13:00–16:30, ou os escolhidos em Manutenção → Ajustes (lidos ao abrir a aba).
 let { manha, todos: HORARIOS } = horariosDaAgenda();
@@ -27,19 +29,20 @@ export function FormAgendamento({ ag, onFechar }) {
     equipes: !veTudo() ? [minhas[0]?.id].filter(Boolean) : ag.equipes?.length ? ag.equipes : ag.equipe_id ? [ag.equipe_id] : [S.perfil?.equipe_id || minhas[0]?.id].filter(Boolean),
     endereco: ag.endereco || '', observacao: ag.observacao || '', extras: ag.extras || {}, cnpj: ag.cnpj || null,
   });
-  const [erro, setErro] = useState('');
+  const [erro, setErro] = useState(''), [avisar, setAvisar] = useState(false);
   const marcar = (id, sim) => set({ ...f, equipes: sim ? [...f.equipes, id] : f.equipes.filter((x) => x !== id) });
-  const salvar = async (e) => {
-    e.preventDefault(); setErro('');
+  const [salvar, salvando] = useSalvar(async () => {
+    setErro('');
     if (!f.equipes.length) return setErro('Escolha pelo menos uma equipe.');
     if (!veTudo() && f.equipes.some((id) => id !== S.perfil?.equipe_id)) return setErro('Fiscal só agenda para a própria equipe.');
     if (!veTudo() && !f.equipes.includes(S.perfil?.equipe_id)) return setErro('Inclua a sua equipe no agendamento.');
+    if (f.dia < hojeISO() && f.dia !== (ag.id && ag.dia) && !(await confirmar('O dia ' + dataBR(f.dia) + ' já passou. Agendar mesmo assim?', { ok: 'Agendar' }))) return;
     if (!(await nomeAVista(...f.equipes, ...(ag.id ? ag.equipes || [ag.equipe_id] : [])))) return;
     const d = { ...f, titulo: f.titulo.trim(), endereco: f.endereco.trim(), duracao_min: Number(f.duracao_min), equipe_id: f.equipes[0] };
     if (!camposExtras('agendamentos').length) delete d.extras;
     await tentar(() => q(ag.id ? S.sb.from('agendamentos').update(d).eq('id', ag.id) : S.sb.from('agendamentos').insert(d)), 'Agendamento salvo.');
     onFechar();
-  };
+  });
   const apagar = async () => {
     if (!(await confirmar('Apagar o agendamento "' + ag.titulo + '"?', { ok: 'Apagar', danger: true }))) return;
     await tentar(() => q(S.sb.from('agendamentos').delete().eq('id', ag.id)), 'Agendamento apagado.'); onFechar();
@@ -49,7 +52,7 @@ export function FormAgendamento({ ag, onFechar }) {
       <${CampoEmpresa} rotulo="O quê" dica="Ex.: Vistoria Padaria Central, LT Valmir, Hospital, Retornos. Ao digitar o nome ou o CNPJ de uma empresa, clique nela para preencher o endereço." valor=${f.titulo} cnpj=${f.cnpj} max=${160} comPrefixo
         onTroca=${(titulo, cnpj) => set({ ...f, titulo, cnpj })} onEscolher=${(r, titulo) => set({ ...f, titulo, cnpj: r.id, endereco: enderecoDe(r.item) || f.endereco, extras: extrasDaEmpresa(r, camposExtras('agendamentos'), f.extras) })} />
       <div class="vs-2c">
-        <${Campo} rotulo="Dia"><${CampoData} required valor=${f.dia} onTroca=${(v) => set({ ...f, dia: v })} /><//>
+        <${Campo} rotulo="Dia"><${CampoData} required min="2000-01-01" max=${somaDias(hojeISO(), 5 * 366)} valor=${f.dia} onTroca=${(v) => set({ ...f, dia: v })} /><//>
         <${Campo} rotulo="Horário"><select value=${f.hora} onChange=${(e) => set({ ...f, hora: e.target.value })}>${HORARIOS.map((h) => html`<option value=${h} selected=${h === f.hora}>${h}</option>`)}</select><//>
         <${Campo} rotulo="Duração"><select value=${f.duracao_min} onChange=${(e) => set({ ...f, duracao_min: e.target.value })}>
           ${[...new Set([30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330, 360, 390, 420, 450, 480, 510, 540, Number(f.duracao_min)])].sort((a, b) => a - b).map((m) => html`<option value=${m}>${m < 60 ? m + ' min' : (m / 60).toString().replace('.', ',') + ' h'}</option>`)}</select><//>
@@ -63,12 +66,14 @@ export function FormAgendamento({ ag, onFechar }) {
       <${CamposExtras} tabela="agendamentos" valor=${f.extras} onTroca=${(v) => set({ ...f, extras: v })} />
       ${erro ? html`<p class="red">${erro}</p>` : ''}
       ${ag.id ? html`<p class="note"><${Autor} r=${ag} /></p>` : ''}
-      <div class="vs-acoes">${ag.id ? html`<button type="button" class="danger-btn esq" onClick=${apagar}>Apagar</button>` : ''}
-        <button type="button" onClick=${onFechar}>Cancelar</button><button class="primary" disabled=${!minhas.length}>Salvar</button></div>
+      <div class="vs-acoes">${ag.id ? html`<button type="button" class="danger-btn esq" onClick=${apagar}>Apagar</button><button type="button" onClick=${() => setAvisar(true)}><${Icone} n="mensagem" />Enviar mensagem</button>` : ''}
+        <button type="button" onClick=${onFechar}>Cancelar</button><${BotaoSalvar} salvando=${salvando} disabled=${!minhas.length} /></div>
       ${!minhas.length ? html`<p class="note red">Você ainda não está em nenhuma equipe. Peça para colocarem você numa equipe.</p>` : ''}
     </form>
-  <//>`;
+  <//>${avisar ? html`<${NovaMensagem} assunto=${`${ag.titulo}, ${dataBR(ag.dia)} às ${ag.hora.slice(0, 5)}`} anexo=${{ link: linkDoRegistro('agenda', ag.id), nome: 'o agendamento', equipes: ag.equipes?.length ? ag.equipes : [ag.equipe_id] }} onFechar=${() => setAvisar(false)} />` : ''}`;
 }
+
+const AbreTudo = ({ a }) => html`<button type="button" class="vs-abre-tudo" aria-label=${`${a.titulo}, ${dataBR(a.dia)} às ${a.hora.slice(0, 5)}. Abrir o agendamento`}></button>`;
 
 /* No celular: os dias da semana em cima e, embaixo, os agendamentos do dia escolhido, um cartão para cada. */
 function DiaNoCelular({ dias, dia, onDia, lista, feriados, cores, onAbrir, onNovo }) {
@@ -77,7 +82,7 @@ function DiaNoCelular({ dias, dia, onDia, lista, feriados, cores, onAbrir, onNov
   return html`<div class="vs-dia-cel">
     <div class="vs-dias" role="tablist">${dias.map((d) => { const n = lista.filter((a) => a.dia === d).length;
       return html`<button type="button" role="tab" key=${d} aria-selected=${d === dia} class=${(d === dia ? 'ativo' : '') + (d === hoje ? ' hoje' : '')} onClick=${() => onDia(d)}
-        aria-label=${dataBR(d) + ', ' + n + ' agendamento(s)'}><small>${DIAS_SEMANA[deISO(d).getDay()].slice(0, 3)}</small><b>${d.slice(8)}</b><i>${n || ''}</i></button>`; })}</div>
+        aria-label=${dataBR(d) + ', ' + qtd(n, 'agendamento', 'agendamentos')}><small>${DIAS_SEMANA[deISO(d).getDay()].slice(0, 3)}</small><b>${d.slice(8)}</b><i>${n || ''}</i></button>`; })}</div>
     <h3>${DIAS_SEMANA[deISO(dia).getDay()]}, ${dataBR(dia)}${feriado ? html` <small class="red">${feriado.nome}</small>` : ''}</h3>
     ${doDia.map((a) => html`<article key=${a.id} class="vs-ag-cartao" style=${'--tag:' + cores(a)[0]} onClick=${() => onAbrir(a)}>
       <div class="vs-ag-quando"><b>${a.hora.slice(0, 5)}</b><small>${hm(min(a.hora.slice(0, 5)) + Number(a.duracao_min || 30))}</small></div>
@@ -96,7 +101,8 @@ export function Agenda() {
   const [ini, setIni] = useState(segunda(hojeISO()));
   const [filtro, setFiltro] = useState(''), [form, setForm] = useState(null);
   const fim = somaDias(ini, 6), hoje = hojeISO();
-  const { dados, erro } = useDados(() => q(S.sb.from('agendamentos').select('*').gte('dia', ini).lte('dia', fim).order('hora')), ['agendamentos'], [ini]);
+  useAlvo('agenda', 'agendamentos', (a) => { setIni(segunda(a.dia)); setDiaCel(a.dia); setForm(a); }); // link vindo de uma mensagem
+  const { dados, erro, recarregar } = useDados(() => q(S.sb.from('agendamentos').select('*').gte('dia', ini).lte('dia', fim).order('hora')), ['agendamentos'], [ini]);
   const dias = Array.from({ length: 7 }, (_, i) => somaDias(ini, i));
   const diaNaTela = dias.includes(diaCel) ? diaCel : ini; // no celular, um dia por vez
   const [feriados, setFeriados] = useState([]);
@@ -146,15 +152,21 @@ export function Agenda() {
       onPointerDown=${(e) => { if (e.button !== 0) return; e.preventDefault(); setArrasto({ dia, de: h, ate: h }); }}
       onPointerEnter=${() => { const g = arrastoRef.current; if (g && g.dia === dia && g.ate !== h) setArrasto({ ...g, ate: h }); }}></div>`;
   // Dia com agendamentos ao mesmo tempo fica mais largo (a grade rola para o lado), para dar para ler cada um.
-  const porDia = dias.map(blocos), colunas = '62px ' + porDia.map((bs) => `minmax(${Math.max(130, 100 * Math.min(6, Math.max(1, ...bs.map((b) => b.cols))))}px,1fr)`).join(' ');
+  // Fim de semana vazio fica estreito, e assim a semana inteira cabe na tela comum do trabalho (1366 px).
+  const porDia = dias.map(blocos), colunas = '62px ' + porDia.map((bs, i) => {
+    const n = Math.min(6, Math.max(1, ...bs.map((b) => b.cols)));
+    return !bs.length && i >= 5 ? 'minmax(84px,.8fr)' : `minmax(${Math.max(112, 78 * n)}px,${n > 1 ? n : 1.3}fr)`;
+  }).join(' ');
+  // O botão invisível cobre o bloco: abre pelo mouse e pelo teclado; o link do mapa fica por cima dele.
   const bloco = (b, i) => {
     const a = b.a, cs = cores(a);
     return html`<div class=${'vs-ag-item' + (b.r1 - b.r0 > 1 ? ' longo' : '') + (b.cols > 1 ? ' junto' : '')} key=${a.id}
       style=${`grid-column:${i + 2};grid-row:${b.r0}/${b.r1};--tag:${cs[0]}${cs.length > 1 ? ';--tag2:' + cs[1] : ''};width:calc(${100 / b.cols}% - 4px);margin-left:calc(${(100 * b.col) / b.cols}% + 2px)`}
       onPointerDown=${(e) => e.stopPropagation()} onClick=${() => setForm(a)}
       title=${a.titulo + '\n' + a.hora.slice(0, 5) + '–' + hm(b.m0 + Number(a.duracao_min || 30)) + (a.endereco ? '\n' + a.endereco : '') + (textoDosCampos(extras, a.extras) ? '\n' + textoDosCampos(extras, a.extras) : '') + (a.observacao ? '\n' + a.observacao : '')}>
+      <${AbreTudo} a=${a} />
       <b>${a.titulo}</b>
-      ${a.endereco ? html`<small class="vs-ag-end"><${LinkMapa} endereco=${a.endereco}>📍 ${a.endereco}<//></small>` : ''}
+      ${a.endereco ? html`<small class="vs-ag-end"><${LinkMapa} endereco=${a.endereco}><${Icone} n="lugar" tam=${13} />${a.endereco}<//></small>` : ''}
       <small>${a.hora.slice(0, 5)}–${hm(b.m0 + Number(a.duracao_min || 30))}${(a.equipes || []).length > 1 ? ' · ' + a.equipes.map((id) => equipe(id)?.nome).filter(Boolean).join(' + ') : ''}</small>
       <small>por ${nomePessoa(a.criado_por)}</small>
     </div>`;
@@ -163,8 +175,8 @@ export function Agenda() {
   const horas = HORARIOS.map((h) => html`<button type="button" class="vs-ag-hora" style=${`grid-column:1;grid-row:${linhaDe(h)}`} title=${'Agendar às ' + h} onClick=${() => novo(dias.includes(hoje) ? hoje : ini, h)}>${h}</button>`);
   return html`<div class="panel">
     <div class="vs-cab">
-      <div><h2><button type="button" class="vs-semana-btn" onClick=${escolherDia} title="Escolher um dia">Semana de ${dataBR(ini)} a ${dataBR(fim)} ▾</button></h2>
-        <p class="note">Clique na data para escolher um dia e ver a semana dele. Clique num horário para agendar, ou clique e arraste para marcar vários horários de uma vez. ${veTudo() ? 'Você vê todas as equipes.' : 'Você vê a agenda da sua equipe.'}</p></div>
+      <div><h2><button type="button" class="vs-semana-btn" onClick=${escolherDia} title="Escolher um dia">Semana de ${dataBR(ini)} a ${dataBR(fim)} ▾</button><${Ajuda} sobre="a Agenda"><ul><li>Clique num horário vazio para agendar.</li><li>Clique e arraste para marcar vários horários de uma vez.</li><li>Clique num agendamento para abrir.</li><li>Clique na data, no alto, para ir a outra semana.</li></ul><//></h2>
+        <p class="note">${veTudo() ? 'Você vê todas as equipes.' : 'Você vê a agenda da sua equipe.'}</p></div>
       <div class="vs-linha">
         <button onClick=${() => setIni(somaDias(ini, -7))} aria-label="Semana anterior">◀</button>
         <button onClick=${() => { setIni(segunda(hoje)); setDiaCel(hoje); }}>Hoje</button>
@@ -174,7 +186,7 @@ export function Agenda() {
       </div>
     </div>
     ${veTudo() ? html`<${BotoesEquipe} valor=${filtro} onTroca=${setFiltro} />` : ''}
-    ${erro ? html`<p class="red">${erro}</p>` : ''}
+    ${erro ? html`<${Falha} erro=${erro} tentar=${recarregar} />` : ''}
     ${celular ? html`<${DiaNoCelular} dias=${dias} dia=${diaNaTela} onDia=${setDiaCel} lista=${lista} feriados=${feriados} cores=${cores} onAbrir=${setForm}
       onNovo=${() => novo(diaNaTela, HORARIOS[0])} />` : html`<div class="vs-ag-wrap"><div class="vs-ag" style=${`grid-template-columns:${colunas};grid-template-rows:auto repeat(${manha.length},minmax(36px,auto)) ${HORARIOS.length > manha.length ? `8px repeat(${HORARIOS.length - manha.length},minmax(36px,auto))` : ''}`}>
       <div class="vs-ag-cab" style="grid-column:1;grid-row:1"></div>

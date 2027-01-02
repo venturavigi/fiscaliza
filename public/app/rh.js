@@ -3,17 +3,18 @@
    O que a pessoa escrever num documento e ainda não estava nos dados dela é guardado para os próximos.
    Cada PDF gerado fica em "Meus documentos" (tabela rh_documentos, só a pessoa vê): baixar de novo, editar ou excluir.
    Administrativo, Coordenação e Administrador incluem modelos novos a partir de um arquivo Word/LibreOffice (rh_modelos). */
-import { html, useState, useEffect, useMemo, useRef, S, q, tentar, confirmar, Campo, Janela, hojeISO, useDados, toast, msgErro, veTudo, quandoBR, CampoData } from './base.js?v=11';
-import { Ordem } from './ordenar.js?v=1';
-import { linhaQueAbre } from './ficha.js?v=3';
-import { gravarParte } from './ajustes.js?v=7';
-import { MODELOS, ajustarModelo, camposComPadrao, problemaNoTexto, CAMPOS_PERFIL, valoresIniciais, partes } from './rh-modelos.js?v=3';
-import { IMAGENS, baixarPDF } from './rh-pdf.js?v=4';
-import { baixarDOCX } from './rh-docx.js?v=3';
-import { textoDoModelo, modeloDeTexto } from './rh-importar.js?v=3';
-import { lerArquivo, extensao } from './ler-arquivo.js?v=4';
-import { useMeusDados, guardarDados, mascara } from './perfil.js?v=9';
-import { IconeBaixar } from './icone-baixar.js?v=1';
+import { html, useState, useEffect, useMemo, useRef, S, q, tentar, confirmar, Campo, Janela, hojeISO, useDados, toast, msgErro, veTudo, quandoBR, CampoData, Falha, qtd } from './base.js?v=b4540978';
+import { Ordem } from './ordenar.js?v=1ef02d99';
+import { linhaQueAbre } from './ficha.js?v=2e035e53';
+import { gravarParte } from './ajustes.js?v=137ece7a';
+import { MODELOS, ajustarModelo, camposComPadrao, problemaNoTexto, CAMPOS_PERFIL, valoresIniciais, partes } from './rh-modelos.js?v=730e0829';
+import { IMAGENS, baixarPDF } from './rh-pdf.js?v=845ca475';
+import { baixarDOCX } from './rh-docx.js?v=209f30cd';
+import { textoDoModelo, modeloDeTexto } from './rh-importar.js?v=3dae8dd5';
+import { lerArquivo, extensao } from './ler-arquivo.js?v=1936c664';
+import { useMeusDados, guardarDados, mascara } from './perfil.js?v=fa9979df';
+import { Icone, iconeDoModelo, DE_DOCUMENTO } from './icones.js?v=43575855';
+import { IconeBaixar } from './icone-baixar.js?v=80e004cb';
 
 const tipoInput = (c) => (c.tipo === 'data' ? 'date' : c.tipo === 'hora' ? 'time' : c.tipo === 'numero' ? 'number' : 'text');
 const CABECALHOS = { saude: 'Secretaria de Saúde (com rodapé da Vigilância)', prefeitura: 'Prefeitura de Indaial (brasão)', nenhum: 'Sem cabeçalho' };
@@ -80,7 +81,7 @@ function Formulario({ modelo, v, set }) {
   const campos = modelo.campos.filter((c) => !c.se || c.se(v));
   return html`<div class="vs-form">
     ${campos.map((c) => c.tipo === 'linhas' ? html`<${Linhas} campo=${c} valor=${v[c.k]} onTroca=${(x) => set({ ...v, [c.k]: x })} />`
-      : html`<${Campo} rotulo=${(c.perfil ? '👤 ' : '') + c.rotulo} dica=${c.dica}>${c.opcoes
+      : html`<${Campo} rotulo=${c.perfil ? html`<${Icone} n="pessoa" />${c.rotulo}` : c.rotulo} dica=${c.dica}>${c.opcoes
         ? html`<select value=${v[c.k] || ''} onChange=${(e) => set({ ...v, [c.k]: e.target.value })}>${c.opcoes.map((o) => html`<option value=${o} selected=${v[c.k] === o}>${o || '—'}</option>`)}</select>`
         : c.tipo === 'data' ? html`<${CampoData} valor=${v[c.k] || ''} aria=${c.rotulo} onTroca=${(x) => set({ ...v, [c.k]: x })} />`
         : html`<input type=${tipoInput(c)} min=${c.tipo === 'numero' ? 0 : undefined} value=${v[c.k] || ''} onInput=${(e) => set({ ...v, [c.k]: mascara(c.k, e.target.value) })} />`}<//>`)}
@@ -111,8 +112,8 @@ function Documento({ modelo, dados, salvo, onVoltar, onDadosMudaram }) {
   };
   return html`<div class="vs-grade vs-rh-doc">
     <div class="panel">
-      <div class="vs-cab"><h2>${modelo.icone} ${modelo.nome}</h2><button class="link-btn" onClick=${onVoltar}>← Outros documentos</button></div>
-      <p class="note">${docId ? 'Editando um documento de Meus documentos. ' : ''}Os campos com 👤 vêm dos seus dados. Confira, complete e clique em Gerar PDF. Para mudar o texto à mão, baixe em Word (.docx), que abre no Word, no LibreOffice e no Google Docs.</p>
+      <div class="vs-cab"><h2><${Icone} n=${iconeDoModelo(modelo)} tam=${22} />${modelo.nome}</h2><button class="link-btn" onClick=${onVoltar}>← Outros documentos</button></div>
+      <p class="note">${docId ? 'Editando um documento de Meus documentos. ' : ''}Os campos com <${Icone} n="pessoa" so /> vêm dos seus dados. Confira, complete e clique em Gerar PDF. Para mudar o texto à mão, baixe em Word (.docx), que abre no Word, no LibreOffice e no Google Docs.</p>
       <${Formulario} modelo=${modelo} v=${v} set=${set} />
       <div class="vs-acoes"><button disabled=${!!ocupado} onClick=${() => gerar('word')} title="Baixa o documento em Word (.docx) para editar">${ocupado === 'word' ? 'Gerando…' : html`<${IconeBaixar} />Baixar em Word (editável)`}</button>
         <button class="primary" disabled=${!!ocupado} onClick=${() => gerar('pdf')}>${ocupado === 'pdf' ? 'Gerando…' : html`<${IconeBaixar} />${docId ? 'Gerar PDF de novo' : 'Gerar PDF'}`}</button></div>
@@ -132,8 +133,8 @@ function ParagrafosDeTexto(t) { return String(t || '').split('\n').map((texto) =
 const CAMPOS_MARCAR = [...CAMPOS_PERFIL.map(([, l]) => l), 'Data:data', 'Início:data', 'Término:data', 'Horário:hora', 'Dias:numero', 'Motivo'];
 
 function ImportarModelo({ registro, dados, onFechar }) {
-  const [f, set] = useState(() => (registro ? { nome: registro.nome, icone: registro.icone, descricao: registro.descricao, cabecalho: registro.cabecalho, texto: registro.texto, arquivo_nome: registro.arquivo_nome }
-    : { nome: '', icone: '📝', descricao: '', cabecalho: 'saude', texto: '', arquivo_nome: '' }));
+  const [f, set] = useState(() => (registro ? { nome: registro.nome, icone: iconeDoModelo(registro), descricao: registro.descricao, cabecalho: registro.cabecalho, texto: registro.texto, arquivo_nome: registro.arquivo_nome }
+    : { nome: '', icone: 'texto', descricao: '', cabecalho: 'saude', texto: '', arquivo_nome: '' }));
   const [lendo, setLendo] = useState(''), [ocupado, setOcupado] = useState(false);
   const modelo = useMemo(() => { try { return modeloDeTexto({ id: 'previa', ...f }); } catch (e) { return null; } }, [f.texto, f.cabecalho, f.nome]);
   const [v, setV] = useState({});
@@ -156,7 +157,7 @@ function ImportarModelo({ registro, dados, onFechar }) {
   const salvar = async (e) => {
     e.preventDefault(); setOcupado(true);
     try {
-      const reg = { nome: f.nome.trim(), icone: (f.icone || '📝').slice(0, 8), descricao: f.descricao.trim().slice(0, 300), cabecalho: f.cabecalho, texto: f.texto.trim(), arquivo_nome: f.arquivo_nome || '' };
+      const reg = { nome: f.nome.trim(), icone: f.icone, descricao: f.descricao.trim().slice(0, 300), cabecalho: f.cabecalho, texto: f.texto.trim(), arquivo_nome: f.arquivo_nome || '' };
       await q(registro ? S.sb.from('rh_modelos').update(reg).eq('id', registro.id) : S.sb.from('rh_modelos').insert(reg));
       toast(registro ? 'Modelo salvo.' : 'Modelo incluído. Todos já podem usar.'); dispatchEvent(new Event('vs-mudou')); onFechar();
     } catch (err) { toast(/rh_modelos/.test(msgErro(err)) ? 'Falta rodar o arquivo supabase/rh-arquivos-areas.sql no SQL Editor do Supabase.' : msgErro(err)); } finally { setOcupado(false); }
@@ -185,11 +186,11 @@ function ImportarModelo({ registro, dados, onFechar }) {
         <${Campo} rotulo="Nome do documento"><input required minlength="2" maxlength="120" value=${f.nome} onInput=${(e) => set({ ...f, nome: e.target.value })} /><//>
         <${Campo} rotulo="Cabeçalho do PDF"><select value=${f.cabecalho} onChange=${(e) => set({ ...f, cabecalho: e.target.value })}>
           ${Object.entries(CABECALHOS).map(([k, t]) => html`<option value=${k} selected=${f.cabecalho === k}>${t}</option>`)}</select><//>
-        <${Campo} rotulo="Ícone"><input maxlength="8" value=${f.icone} onInput=${(e) => set({ ...f, icone: e.target.value })} style="width:80px" /><//>
+        <div class="vs-campo"><span>Desenho</span><div class="vs-escolha vs-rh-icones" role="radiogroup" aria-label="Desenho do documento">${DE_DOCUMENTO.map(([k, nome]) => html`<button type="button" role="radio" aria-checked=${f.icone === k} title=${nome} aria-label=${nome} class=${f.icone === k ? 'ativo' : ''} onClick=${() => set({ ...f, icone: k })}><${Icone} n=${k} so tam=${20} /></button>`)}</div></div>
         <${Campo} rotulo="Descrição curta (opcional)"><input maxlength="300" value=${f.descricao} onInput=${(e) => set({ ...f, descricao: e.target.value })} /><//>
       </div>
       ${campos.length ? html`<div class="vs-campo"><span>Campos achados (${campos.length})</span><div class="vs-rh-chips">
-        ${campos.map((c) => html`<span class=${'vs-rh-chip' + (c.perfil ? ' perfil' : '')} title=${c.perfil ? 'Vem sozinho dos dados de cada pessoa (Meu perfil)' : 'A pessoa preenche na hora'}>${c.perfil ? '👤 ' : ''}${c.rotulo}${c.tipo && c.tipo !== 'linhas' ? ' · ' + c.tipo : ''}</span>`)}
+        ${campos.map((c) => html`<span class=${'vs-rh-chip' + (c.perfil ? ' perfil' : '')} title=${c.perfil ? 'Vem sozinho dos dados de cada pessoa (Meu perfil)' : 'A pessoa preenche na hora'}>${c.perfil ? html`<${Icone} n="pessoa" />` : ''}${c.rotulo}${c.tipo && c.tipo !== 'linhas' ? ' · ' + c.tipo : ''}</span>`)}
       </div></div>` : ''}
       <div class="vs-grade vs-rh-imp">
         <${Campo} rotulo="Texto do modelo" dica=${AJUDA}><textarea ref=${caixa} rows="22" required value=${f.texto} onInput=${(e) => set({ ...f, texto: e.target.value })} class="vs-rh-texto"></textarea>
@@ -239,9 +240,9 @@ function EditarOriginal({ modelo, mudado, dados, onFechar }) {
 
 /* Histórico: documentos que a pessoa gerou. */
 function MeusDocumentos({ modelos, onEditar }) {
-  const { dados, erro } = useDados(() => q(S.sb.from('rh_documentos').select('*').order('atualizado_em', { ascending: false }).limit(300)), ['rh_documentos']);
+  const { dados, erro, recarregar } = useDados(() => q(S.sb.from('rh_documentos').select('*').order('atualizado_em', { ascending: false }).limit(300)), ['rh_documentos']);
   const [filtro, setFiltro] = useState('');
-  if (erro) return html`<p class="note">${/rh_documentos/.test(erro) ? 'O histórico aparece depois que o arquivo supabase/rh-arquivos-areas.sql for rodado no Supabase.' : erro}</p>`;
+  if (erro && !dados) return html`<${Falha} erro=${erro} tentar=${recarregar} />`;
   if (!dados) return html`<p class="vs-vazio">Carregando…</p>`;
   if (!dados.length) return html`<p class="vs-vazio">Nenhum documento gerado ainda. Os PDFs que você gerar ficam aqui.</p>`;
   const lista = dados.filter((d) => !filtro || d.modelo === filtro);
@@ -255,20 +256,20 @@ function MeusDocumentos({ modelos, onEditar }) {
       ${usados.map((m) => html`<button type="button" class=${filtro === m ? 'ativo' : ''} onClick=${() => setFiltro(m)}>${dados.find((d) => d.modelo === m).modelo_nome}</button>`)}</div>` : ''}
     <${Ordem} itens=${lista} por=${[(d) => d.modelo_nome, resumo, (d) => d.criado_em, null]}>${(ord, clicar) => html`<table class="vs-tab vs-rh-hist"><thead onClick=${clicar}><tr><th>Documento</th><th>Detalhes</th><th>Gerado</th><th></th></tr></thead>
     <tbody>${ord.map((d) => { const m = modelos.find((x) => String(x.id) === d.modelo);
-      return html`<tr ...${m ? linhaQueAbre(() => onEditar(m, d), 'Abrir o documento') : {}}><td><b>${m?.icone || '📄'} ${d.modelo_nome}</b></td><td class="muted">${resumo(d) || '—'}</td>
+      return html`<tr ...${m ? linhaQueAbre(() => onEditar(m, d), 'Abrir o documento') : {}}><td><b><${Icone} n=${iconeDoModelo(m)} />${d.modelo_nome}</b></td><td class="muted">${resumo(d) || '—'}</td>
         <td>${quandoBR(d.criado_em)}${d.atualizado_em && d.atualizado_em.slice(0, 16) !== d.criado_em.slice(0, 16) ? html`<br /><small class="muted">mudado ${quandoBR(d.atualizado_em)}</small>` : ''}</td>
         <td class="acoes"><button onClick=${() => baixar(d)} title="Baixar o PDF"><${IconeBaixar} />PDF</button>
           <button onClick=${() => baixarWord(d)} title="Baixar em Word (.docx), para editar"><${IconeBaixar} />Word</button>
-          <button disabled=${!m} title=${m ? 'Abrir para mudar e gerar de novo' : 'O modelo deste documento foi apagado'} onClick=${() => onEditar(m, d)}>✏️ Editar</button>
+          <button disabled=${!m} title=${m ? 'Abrir para mudar e gerar de novo' : 'O modelo deste documento foi apagado'} onClick=${() => onEditar(m, d)}><${Icone} n="editar" />Editar</button>
           <button class="danger-btn" onClick=${() => apagar(d)}>Excluir</button></td></tr>`; })}</tbody></table>`}<//>
   </div>`;
 }
 
 export function DocumentosRH() {
-  const { dados, recarregar } = useMeusDados();
+  const { dados, erro, recarregar } = useMeusDados();
   const { modelos, extras, mudados } = useModelos();
   const [aberto, setAberto] = useState(null), [importar, setImportar] = useState(null), [original, setOriginal] = useState(null);
-  if (!dados) return html`<div class="panel"><p class="vs-vazio">Carregando…</p></div>`;
+  if (!dados) return html`<div class="panel">${erro ? html`<${Falha} erro=${erro} tentar=${recarregar} />` : html`<p class="vs-vazio">Carregando…</p>`}</div>`;
   if (aberto) return html`<${Documento} key=${aberto.salvo?.id || aberto.modelo.id} modelo=${aberto.modelo} salvo=${aberto.salvo} dados=${dados} onVoltar=${() => setAberto(null)} onDadosMudaram=${recarregar} />`;
   const faltam = CAMPOS_PERFIL.filter(([k]) => !dados[k]).length;
   const apagarModelo = async (m) => { if (await confirmar(`Apagar o modelo "${m.nome}"? Os documentos já gerados continuam em Meus documentos de cada pessoa.`, { ok: 'Apagar', danger: true })) await tentar(() => q(S.sb.from('rh_modelos').delete().eq('id', m.id)), 'Modelo apagado.').catch(() => {}); };
@@ -278,7 +279,7 @@ export function DocumentosRH() {
         ${veTudo() ? html`<button class="primary" onClick=${() => setImportar({})}>+ Novo modelo a partir de arquivo</button>` : ''}</div>
       <div class="vs-rh-lista">${modelos.map((m) => html`<div class="vs-rh-card-caixa">
         <button type="button" class="vs-rh-card" onClick=${() => setAberto({ modelo: m })}>
-          <span class="vs-rh-ic">${m.icone}</span><b>${m.nome}</b><small class="muted">${m.descricao || (m.personalizado ? 'Modelo enviado pela equipe.' : '')}</small></button>
+          <span class="vs-rh-ic"><${Icone} n=${iconeDoModelo(m)} so /></span><b>${m.nome}</b><small class="muted">${m.descricao || (m.personalizado ? 'Modelo enviado pela equipe.' : '')}</small></button>
         ${m.personalizado && veTudo() ? html`<div class="vs-rh-card-acoes"><button type="button" class="link-btn" onClick=${() => setImportar({ registro: m.registro })}>Editar</button>
           <button type="button" class="link-btn danger-btn" onClick=${() => apagarModelo(m)}>Apagar</button></div>`
           : veTudo() ? html`<div class="vs-rh-card-acoes"><button type="button" class="link-btn" onClick=${() => setOriginal(m)}>Editar${m.ajustado ? ' (mudado)' : ''}</button></div>` : ''}
@@ -286,12 +287,12 @@ export function DocumentosRH() {
       ${extras.length ? '' : veTudo() ? html`<p class="note">Para incluir outro documento que hoje é feito no Word, clique em "+ Novo modelo a partir de arquivo" e escolha o arquivo.</p>` : ''}
     </div>
     <div class="panel">
-      <div class="vs-cab"><div><h2>Meus documentos</h2><p class="note">🔒 Só você vê. Baixe de novo, edite ou exclua os documentos que já gerou.</p></div></div>
+      <div class="vs-cab"><div><h2>Meus documentos</h2><p class="note"><${Icone} n="cadeado" />Só você vê. Baixe de novo, edite ou exclua os documentos que já gerou.</p></div></div>
       <${MeusDocumentos} modelos=${modelos} onEditar=${(m, d) => setAberto({ modelo: m, salvo: d })} />
     </div>
     <div class="panel">
       <div class="vs-cab"><div><h2>Meus dados para documentos</h2>
-        <p class="note">🔒 Só você vê estes dados. ${faltam ? faltam + ' campo(s) em branco.' : 'Tudo preenchido.'} O que você escrever num documento também fica guardado no seu perfil.</p></div>
+        <p class="note"><${Icone} n="cadeado" />Só você vê estes dados. ${faltam ? qtd(faltam, 'campo em branco.', 'campos em branco.') : 'Tudo preenchido.'} O que você escrever num documento também fica guardado no seu perfil.</p></div>
         <a class="vs-btn" href="#/perfil">Preencher no Meu perfil</a></div>
     </div>
     ${original ? html`<${EditarOriginal} modelo=${original} mudado=${mudados[original.id]} dados=${dados} onFechar=${() => setOriginal(null)} />` : ''}

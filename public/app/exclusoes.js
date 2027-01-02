@@ -1,6 +1,6 @@
 /* Exclusões que esperam o Administrador: o que alguém apaga some para todos na hora, mas fica guardado
    (tabela exclusoes, gravada pelo banco) até o Administrador confirmar (apaga de vez) ou restaurar. */
-import { html, useState, useMemo, S, q, useDados, Janela, nomePessoa, quandoBR, toast, msgErro, confirmar, comProgresso } from './base.js?v=11';
+import { html, useState, useMemo, S, q, useDados, Janela, nomePessoa, quandoBR, toast, msgErro, confirmar, comProgresso, qtd } from './base.js?v=b4540978';
 
 const NOMES = { informes: 'Informe', avisos: 'Aviso', postits: 'Post-it', agendamentos: 'Agendamento', retornos: 'Retorno', arquivos: 'Arquivo',
   colinhas: 'Colinha', rh_modelos: 'Modelo de Documento RH', normas: 'Norma', norma_dispositivos: 'Artigo da norma', norma_eventos: 'Fato da linha do tempo',
@@ -50,7 +50,7 @@ function Lista({ grupos, recarregar }) {
       ${grupos.map((g) => html`<div class="vs-excl">
         <div class="vs-excl-txt">
           ${g.principais.map((x) => html`<div><small class="muted">${NOMES[x.tabela] || x.tabela}${ondeFica(x) ? ' · ' + ondeFica(x) : ''}</small><br /><b>${x.resumo || '(sem título)'}</b></div>`)}
-          ${g.junto ? html`<small class="muted">e mais ${g.junto} item(ns) ligado(s) que saíram junto</small><br />` : ''}
+          ${g.junto ? html`<small class="muted">e mais ${qtd(g.junto, 'item ligado que saiu', 'itens ligados que saíram')} junto</small><br />` : ''}
           <small>Apagado por <b>${nomePessoa(g.quem)}</b>, ${quandoBR(g.quando)}</small>
         </div>
         <div class="vs-linha"><button type="button" disabled=${ocupado} onClick=${() => restaurar(g)}>Restaurar</button>
@@ -66,7 +66,7 @@ export function AvisoExclusoes() {
   const { grupos, recarregar } = useExclusoes();
   const [aberto, setAberto] = useState(false);
   const n = grupos.length;
-  return html`<button type="button" class="vs-lixo-btn" aria-label=${n ? n + ' exclusão(ões) para confirmar' : 'Exclusões'} title=${n ? n + ' exclusão(ões) esperando você confirmar ou restaurar' : 'Nenhuma exclusão esperando'}
+  return html`<button type="button" class="vs-lixo-btn" aria-label=${n ? qtd(n, 'exclusão', 'exclusões') + ' para confirmar' : 'Exclusões'} title=${n ? qtd(n, 'exclusão', 'exclusões') + ' esperando você confirmar ou restaurar' : 'Nenhuma exclusão esperando'}
       onClick=${() => setAberto(true)}>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></svg>
       ${n ? html`<span class="vs-badge">${n}</span>` : ''}</button>

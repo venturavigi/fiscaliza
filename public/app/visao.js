@@ -1,10 +1,11 @@
 /* Aba Visão Geral: previsão do tempo (tempo.js), informes gerais (com curtidas), o resumo do dia e os post-its (meus e da equipe). */
-import { html, useState, useEffect, useRef, S, q, tentar, confirmar, useDados, Autor, Janela, Campo, Etiqueta, equipesGravaveis, souAutor, podeModerar,
-  hojeISO, dataBR, deISO, DIAS_SEMANA, nomePessoa, nomeEquipe, funcao, quandoBR, nomeAVista, comLinks } from './base.js?v=11';
-import { Mensagens } from './mensagens.js?v=13';
-import { useCelular } from './movel.js?v=5';
-import { VoceSabia } from './empresas-fatos.js?v=9';
-import { URL_TEMPO, organizarPrevisao, horasDoGrafico, tempoDe, nomeDia, diaCurto, alertaMaisAtual } from './tempo.js?v=2';
+import { html, useState, useEffect, useRef, S, q, tentar, confirmar, useDados, Autor, Janela, Campo, souAutor, podeModerar,
+  hojeISO, dataBR, nomePessoa, nomeEquipe, funcao, quandoBR, nomeAVista, comLinks, useSalvar, BotaoSalvar, Falha } from './base.js?v=b4540978';
+import { Icone } from './icones.js?v=43575855';
+import { Mensagens } from './mensagens.js?v=bc82c4fe';
+import { useCelular } from './movel.js?v=380fdc16';
+import { Tela } from './carregar-tela.js?v=c8651dbe';
+import { URL_TEMPO, organizarPrevisao, horasDoGrafico, tempoDe, nomeDia, diaCurto, alertaMaisAtual } from './tempo.js?v=9da5d76e';
 
 const CORES = { amarelo: '#fde68a', verde: '#bbf7d0', azul: '#bfdbfe', rosa: '#fbcfe8', laranja: '#fed7aa', vermelho: '#fca5a5' };
 const podeMexer = (r) => souAutor(r) || podeModerar();
@@ -14,13 +15,12 @@ const EMOJI_INFORME = { azul: '📢', verde: '✅', amarelo: '💡', laranja: '�
 
 function FormInforme({ informe, onFechar }) {
   const [f, set] = useState({ titulo: informe?.titulo || '', texto: informe?.texto || '', cor: informe?.cor || 'azul' });
-  const salvar = async (e) => {
-    e.preventDefault();
+  const [salvar, salvando] = useSalvar(async () => {
     if (informe && !souAutor(informe) && !(await nomeAVista())) return;
     const d = { titulo: f.titulo.trim(), texto: f.texto.trim(), cor: f.cor };
     await tentar(() => q(informe ? S.sb.from('informes').update(d).eq('id', informe.id) : S.sb.from('informes').insert(d)), informe ? 'Informe salvo.' : 'Informe publicado.');
     onFechar();
-  };
+  });
   return html`<${Janela} titulo=${informe ? 'Editar informe' : 'Criar informe'} onFechar=${onFechar}>
     <form class="vs-form" onSubmit=${salvar}>
       <${Campo} rotulo="Título (opcional)"><input value=${f.titulo} maxlength="120" autofocus placeholder="Ex.: Reunião geral" onInput=${(e) => set({ ...f, titulo: e.target.value })} /><//>
@@ -29,7 +29,7 @@ function FormInforme({ informe, onFechar }) {
         ${Object.entries(CORES_INFORME).map(([k, c]) => html`<label class=${'vs-estilo' + (f.cor === k ? ' ativo' : '')} style=${'--ic:' + c}>
           <input type="radio" name="cor" checked=${f.cor === k} onChange=${() => set({ ...f, cor: k })} />${EMOJI_INFORME[k]}</label>`)}
       </div></div>
-      <div class="vs-acoes"><button type="button" onClick=${onFechar}>Cancelar</button><button class="primary">${informe ? 'Salvar' : 'Publicar'}</button></div>
+      <div class="vs-acoes"><button type="button" onClick=${onFechar}>Cancelar</button><${BotaoSalvar} salvando=${salvando} fazendo=${informe ? 'Salvando…' : 'Publicando…'}>${informe ? 'Salvar' : 'Publicar'}<//></div>
     </form>
   <//>`;
 }
@@ -50,7 +50,7 @@ const POR_VEZ = 4;
 function Informes() {
   const [form, setForm] = useState(null), [aberto, setAberto] = useState(null);
   const [mostrar, setMostrar] = useState(POR_VEZ);
-  const { dados } = useDados(async () => {
+  const { dados, erro, recarregar } = useDados(async () => {
     // Os informes escritos por pessoas e os avisos de aniversário e de feriado (os únicos automáticos); os avisos antigos da coleta não aparecem.
     const lista = await q(S.sb.from('informes').select('*').or('criado_por.not.is.null,automatico.in.(aniversario,feriado)').order('criado_em', { ascending: false }).limit(200));
     const reacoes = lista.length ? await q(S.sb.from('informe_reacoes').select('*').in('informe_id', lista.map((i) => i.id))) : [];
@@ -77,13 +77,12 @@ function Informes() {
     <div class="vs-cab"><div><h2>Informes gerais</h2><p class="note">Todos veem. Clique num informe para ler inteiro.</p></div>
       <button class="primary" onClick=${() => setForm({})}>+ Criar informe</button></div>
     <div class="vs-informes-lista">
-    ${!dados ? html`<p class="vs-vazio">Carregando…</p>` : !todos.length ? html`<p class="vs-vazio">Nenhum informe ainda. Que tal criar o primeiro?</p>`
+    ${!dados && erro ? html`<${Falha} erro=${erro} tentar=${recarregar} />` : !dados ? html`<p class="vs-vazio">Carregando…</p>` : !todos.length ? html`<p class="vs-vazio">Nenhum informe ainda. Que tal criar o primeiro?</p>`
       : todos.slice(0, mostrar).map((i) => html`<article key=${i.id} class="vs-informe" style=${'--ic:' + corDe(i)}
-          role="button" tabindex="0" title="Clique para ler o informe inteiro" onClick=${() => setAberto(i)}
-          onKeyDown=${(e) => { if (e.key === 'Enter' && e.target === e.currentTarget) setAberto(i); }}>
+          title="Clique para ler o informe inteiro" onClick=${(e) => { if (!e.target.closest('a,button')) setAberto(i); }}>
           <div class="vs-informe-emoji">${emojiDe(i)}</div>
           <div class="vs-informe-corpo">
-            ${i.titulo ? html`<h3>${i.titulo}</h3>` : ''}
+            ${i.titulo ? html`<h3><button type="button" class="vs-informe-abre" onClick=${() => setAberto(i)}>${i.titulo}</button></h3>` : html`<button type="button" class="vs-informe-abre so-tab" onClick=${() => setAberto(i)}>Ler o informe inteiro</button>`}
             <p class=${i.titulo ? '' : 'sem-titulo'}>${comLinks(i.texto)}</p>
             <div class="vs-informe-rod">${rodape(i)}</div>
           </div>
@@ -244,12 +243,11 @@ function FormPostit({ postit, equipePadrao, onFechar }) {
   const [f, set] = useState({ texto: postit?.texto || '', cor: postit?.cor || 'amarelo' });
   const f0 = (postit?.texto || '').length > 160 || (postit?.texto || '').split('\n').length > 5; // texto longo abre num campo maior, para ler inteiro
   const equipeId = postit?.id ? postit.equipe_id : (equipePadrao ?? null); // Meus post-its: sem equipe; da equipe: a minha equipe
-  const salvar = async (e) => {
-    e.preventDefault();
+  const [salvar, salvando] = useSalvar(async () => {
     const dados = { texto: f.texto.trim(), cor: f.cor };
     await tentar(() => q(postit ? S.sb.from('postits').update(dados).eq('id', postit.id) : S.sb.from('postits').insert({ ...dados, equipe_id: equipeId })), 'Post-it salvo.');
     onFechar();
-  };
+  });
   return html`<${Janela} titulo=${(postit ? 'Editar post-it' : 'Novo post-it') + (equipeId ? ' da equipe ' + nomeEquipe(equipeId) : ' (só você vê)')} onFechar=${onFechar}>
     <form class="vs-form" onSubmit=${salvar}>
       <textarea rows=${f0 ? 14 : 5} maxlength="1000" required autofocus placeholder="Anotação…" value=${f.texto} onInput=${(e) => set({ ...f, texto: e.target.value })}
@@ -257,8 +255,8 @@ function FormPostit({ postit, equipePadrao, onFechar }) {
       <div class="vs-campo"><span>Cor</span><div class="vs-cores">
         ${Object.entries(CORES).map(([k, c]) => html`<label style=${'--pc:' + c} title=${k}><input type="radio" name="cor" checked=${f.cor === k} onChange=${() => set({ ...f, cor: k })} /></label>`)}
       </div></div>
-      <p class="note">${equipeId ? '👥 Só quem é da equipe ' + nomeEquipe(equipeId) + ' vê.' : '🔒 Só você vê.'}</p>
-      <div class="vs-acoes"><button type="button" onClick=${onFechar}>Cancelar</button><button class="primary">Salvar</button></div>
+      <p class="note"><${Icone} n=${equipeId ? 'grupo' : 'cadeado'} />${equipeId ? 'Só quem é da equipe ' + nomeEquipe(equipeId) + ' vê.' : 'Só você vê.'}</p>
+      <div class="vs-acoes"><button type="button" onClick=${onFechar}>Cancelar</button><${BotaoSalvar} salvando=${salvando} /></div>
     </form>
   <//>`;
 }
@@ -274,32 +272,33 @@ function Postit({ p, onEditar }) {
   const arquivar = async () => { if (await confirmar('Arquivar este post-it? Ele some da lista.', { ok: 'Arquivar' })) await tentar(() => q(S.sb.from('postits').update({ arquivado: true }).eq('id', p.id)), 'Post-it arquivado.'); };
   let h = 0; for (const c of p.id) h = (h * 31 + c.charCodeAt(0)) | 0;
   return html`<div class="vs-postit" style=${'--pc:' + CORES[p.cor] + ';--rot:' + ((h % 5) - 2) * 0.6 + 'deg'}>
-    <span class="vs-pi-eq" title="Quem vê este post-it">${p.equipe_id ? '👥 Equipe ' + nomeEquipe(p.equipe_id) : '🔒 Só você'}</span>
+    <span class="vs-pi-eq" title="Quem vê este post-it"><${Icone} n=${p.equipe_id ? 'grupo' : 'cadeado'} tam=${13} />${p.equipe_id ? 'Equipe ' + nomeEquipe(p.equipe_id) : 'Só você'}</span>
     <p ref=${texto} role="button" tabindex="0" title="Clique para ler inteiro ou editar" onClick=${() => onEditar(p)}
       onKeyDown=${(e) => { if (e.key === 'Enter') { e.preventDefault(); onEditar(p); } }}>${p.texto}</p>
     <div class="vs-pi-rod"><span class="vs-pi-quem">${nomePessoa(p.criado_por)}${p.atualizado_por && p.atualizado_por !== p.criado_por ? ' · mudado por ' + nomePessoa(p.atualizado_por) : ''}</span>
       ${cortado ? html`<button class="vs-pi-ler" onClick=${() => onEditar(p)}>Ler tudo</button>` : ''}
-      <button onClick=${arquivar} title="Arquivar" aria-label="Arquivar">✓</button></div>
+      <button onClick=${arquivar} title="Arquivar" aria-label="Arquivar"><${Icone} n="certo" so tam=${15} /></button></div>
   </div>`;
 }
 
 /* Post-its em duas colunas: os meus (só eu vejo) e os da minha equipe (só quem é da equipe vê). */
 function Postits() {
   const [form, setForm] = useState(null);
-  const { dados } = useDados(() => q(S.sb.from('postits').select('*').eq('arquivado', false).order('criado_em', { ascending: false })), ['postits']);
+  const { dados, erro, recarregar } = useDados(() => q(S.sb.from('postits').select('*').eq('arquivado', false).order('criado_em', { ascending: false })), ['postits']);
   const minhaEquipe = S.perfil?.equipe_id || null;
   const meus = (dados || []).filter((p) => !p.equipe_id && p.criado_por === S.user.id);
   const daEquipe = (dados || []).filter((p) => p.equipe_id && p.equipe_id === minhaEquipe);
-  const novo = (equipe) => html`<div class="vs-postit novo" role="button" tabindex="0" onClick=${() => setForm({ equipePadrao: equipe })}
-    onKeyDown=${(e) => e.key === 'Enter' && setForm({ equipePadrao: equipe })}>+ Novo post-it</div>`;
+  const novo = (equipe) => html`<button type="button" class="primary" onClick=${() => setForm({ equipePadrao: equipe })}>+ Novo post-it</button>`;
+  const nenhum = (l) => (dados && !l.length ? html`<p class="vs-vazio">Nenhum post-it por aqui.</p>` : '');
   return html`<div class="vs-grade vs-2 vs-postits-col">
     <div class="panel">
-      <h2>Meus post-its</h2><p class="note">🔒 Privados: só você vê. Clique num post-it para editar.</p>
-      <div class="vs-postits">${novo(null)}${meus.map((p) => html`<${Postit} key=${p.id} p=${p} onEditar=${setForm} />`)}</div>
+      <div class="vs-cab"><div><h2>Meus post-its</h2><p class="note">Só você vê. Clique num post-it para editar.</p></div>${novo(null)}</div>
+      ${!dados && erro ? html`<${Falha} erro=${erro} tentar=${recarregar} />` : ''}
+      <div class="vs-postits">${meus.map((p) => html`<${Postit} key=${p.id} p=${p} onEditar=${setForm} />`)}</div>${nenhum(meus)}
     </div>
     <div class="panel">
-      <h2>Post-its da equipe</h2><p class="note">👥 ${minhaEquipe ? 'Só quem é da equipe ' + nomeEquipe(minhaEquipe) + ' vê.' : 'Você não está em nenhuma equipe, por isso não há post-its de equipe.'}</p>
-      <div class="vs-postits">${minhaEquipe ? novo(minhaEquipe) : ''}${daEquipe.map((p) => html`<${Postit} key=${p.id} p=${p} onEditar=${setForm} />`)}</div>
+      <div class="vs-cab"><div><h2>Post-its da equipe</h2><p class="note">${minhaEquipe ? 'Só quem é da equipe ' + nomeEquipe(minhaEquipe) + ' vê.' : 'Você não está em nenhuma equipe, por isso não há post-its de equipe.'}</p></div>${minhaEquipe ? novo(minhaEquipe) : ''}</div>
+      <div class="vs-postits">${daEquipe.map((p) => html`<${Postit} key=${p.id} p=${p} onEditar=${setForm} />`)}</div>${minhaEquipe ? nenhum(daEquipe) : ''}
     </div>
     ${form ? html`<${FormPostit} postit=${form.id ? form : null} equipePadrao=${form.equipePadrao} onFechar=${() => setForm(null)} />` : ''}
   </div>`;
@@ -317,5 +316,5 @@ function ResumoDia() {
 /* No celular, "Hoje" (com as mensagens) vem antes dos informes. */
 export function VisaoGeral() {
   const celular = useCelular(), informes = html`<${Informes} key="informes" />`, hoje = html`<${ResumoDia} key="hoje" />`;
-  return html`<div class="vs-grade vs-visao">${celular ? [hoje, informes] : [informes, hoje]}</div><${VoceSabia} /><${Postits} />`;
+  return html`<div class="vs-grade vs-visao">${celular ? [hoje, informes] : [informes, hoje]}</div><${Tela} id="voceSabia" discreta /><${Postits} />`;
 }

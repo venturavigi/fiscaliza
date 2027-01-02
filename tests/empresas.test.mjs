@@ -158,3 +158,11 @@ test('banco: só o Administrador grava, a versão nova apaga a antiga e o envio 
   como(adm, `select public.empresas_apagar();`);
   assert.equal(psql([...db, '-At', '-c', 'select count(*) from public.empresas_partes']).trim(), '0');
 });
+
+test('sugestões: marca o pedaço procurado, com acento, e diz por que a empresa apareceu', () => {
+  assert.deepEqual(E.realce('Padaria São João', 'sao pad'), [['Pad', true], ['aria ', false], ['São', true], [' João', false]]);
+  assert.deepEqual(E.realce('Rua 15, 415', '15'), [['Rua ', false], ['15', true], [', 415', false]]); // número só no começo da palavra
+  const r = { nome: 'PÃO QUENTE', razao: 'SILVA ALIMENTOS LTDA', cnpj: '11.222.333/0001-44', id: '11222333000144', endereco: 'RUA DAS FLORES, 10', atividade: 'Padaria', bairro: 'CENTRO', item: [[], 0, 0, []] };
+  assert.equal(E.porque(r, 'pao', { cnaes: {} }), null);
+  assert.deepEqual(E.porque(r, 'silva', { cnaes: {} }), ['Razão social', 'SILVA ALIMENTOS LTDA']);
+});

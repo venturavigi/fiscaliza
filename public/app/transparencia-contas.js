@@ -1,15 +1,15 @@
 /* Aba Transparência: "Contas do município" e "Saúde". Tudo vem sozinho do Siconfi (Tesouro Nacional), direto no navegador e sem usar o banco; contas em siconfi-regras.js. */
-import { html, useState, useEffect, toast, msgErro, hojeISO, comProgresso } from './base.js?v=11';
-import { Ordem } from './ordenar.js?v=1';
-import { reais, curto, mesCurto } from './transparencia-regras.js?v=4';
-import { ultimoBimestre, endereco, ateMes, resumir, mudou, mudouTexto, enderecoGestao, ultimoQuadrimestre, limites, mesAMes, dividaLonga, caixaDosImpostos } from './siconfi-regras.js?v=3';
-import { Quadro, Cartoes, Barras, Legenda, Colunas, linhaAbre, fonteLista, baixarExcel } from './transparencia-pecas.js?v=10';
-import { porEmpresa } from './contratos-regras.js?v=4';
-import { contratosDoDiario, fontePublicacoes } from './transparencia-contratos.js?v=14';
-import { NovidadesSaude } from './transparencia-diario.js?v=13';
-import { RepassesDaSaude } from './transparencia-repasses.js?v=16';
-import { GUIA } from './consultas-regras.js?v=7';
-import { IconeBaixar } from './icone-baixar.js?v=1';
+import { html, useState, useEffect, toast, msgErro, hojeISO, comProgresso } from './base.js?v=b4540978';
+import { Ordem } from './ordenar.js?v=1ef02d99';
+import { reais, curto, mesCurto } from './transparencia-regras.js?v=1bb4eb46';
+import { ultimoBimestre, endereco, ateMes, resumir, mudou, mudouTexto, enderecoGestao, ultimoQuadrimestre, limites, mesAMes, dividaLonga, caixaDosImpostos } from './siconfi-regras.js?v=65e9034a';
+import { Quadro, Cartoes, Barras, Legenda, Colunas, linhaAbre, fonteLista, baixarExcel } from './transparencia-pecas.js?v=e0c6429f';
+import { porEmpresa } from './contratos-regras.js?v=84f8955a';
+import { contratosDoDiario, fontePublicacoes } from './transparencia-contratos.js?v=2cb476f9';
+import { NovidadesSaude } from './transparencia-diario.js?v=86994364';
+import { RepassesDaSaude } from './transparencia-repasses.js?v=5d448f99';
+import { GUIA } from './consultas-regras.js?v=f61e8db6';
+import { IconeBaixar } from './icone-baixar.js?v=80e004cb';
 
 const GUARDA = 'vs_siconfi_1', ANOS = 6;
 /* Os anos fechados quase não mudam: o resumo fica no aparelho por 30 dias, e o do ano corrente por 1 dia. */

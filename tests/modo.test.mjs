@@ -11,7 +11,7 @@ test('modo administrador: código, só neste navegador, reset desliga e nada apa
     'contas-liberadas', 'arquivos-legislacao', 'permissoes-servidor', 'busca-arquivos', 'agenda-so-equipe', 'mensagens-cor-alertas', 'arquivos-descricao-vermelho',
     'areas-arquivos-iguais', 'diario-municipal', 'colinhas', 'arquivo-pastas', 'aniversarios', 'usuarios-backup-exclusoes', 'bot-administrador', 'sobreaviso', 'sobreaviso-acesso-feriados',
     'calendario-feriados-manuais', 'feriados-tipo', 'mensagens-conversa-informes', 'manutencao', 'empresas', 'restaurar-exclusao',
-    'modo-administrador', 'modo-administrador'].map((x) => 'supabase/' + x), 'tests/sql/regras-modo']) {
+    'modo-administrador', 'modo-administrador', 'seguranca', 'seguranca', 'ajustes-banco', 'ajustes-banco'].map((x) => 'supabase/' + x), 'tests/sql/regras-modo']) {
     const saida = psql([...banco, '-f', f + '.sql']);
     if (f.endsWith('regras-modo')) assert.match(saida, /regras do modo ok/);
   }

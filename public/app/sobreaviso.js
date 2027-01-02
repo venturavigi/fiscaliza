@@ -1,11 +1,11 @@
 /* Aba Sobreaviso: escala do mês numa grade, uma linha por fiscal e uma coluna por dia. A Coordenação e o Administrador montam
    (clicar ou arrastar marca os dias); quem tem acesso consulta o mês atual e os outros. No celular, cada fiscal vira um cartão
    com o mês em forma de calendário. As contas ficam em sobreaviso-regras.js. */
-import { html, useState, useEffect, useRef, S, q, tentar, confirmar, podeModerar, toast, msgErro, Etiqueta, pessoa, quandoBR, nomePessoa, hojeISO } from './base.js?v=11';
-import { feriadosDoPeriodo } from './feriados.js?v=6';
-import { inicioMes, moverMes, diasNoMes, diaSemana, fimDeSemana, horasDia, horasDe, limparDias, diasEmTexto, escalados, pintar, sobreavisoAgora } from './sobreaviso-regras.js?v=3';
-import { ValorSobreaviso } from './folha-escala.js?v=3';
-import { IconeBaixar } from './icone-baixar.js?v=1';
+import { html, useState, useEffect, useRef, S, q, tentar, confirmar, podeModerar, toast, msgErro, Etiqueta, pessoa, quandoBR, nomePessoa, hojeISO, useNaoSalvo, Falha } from './base.js?v=b4540978';
+import { feriadosDoPeriodo } from './feriados.js?v=e93e07d3';
+import { inicioMes, moverMes, diasNoMes, diaSemana, fimDeSemana, horasDia, horasDe, limparDias, diasEmTexto, escalados, pintar, sobreavisoAgora } from './sobreaviso-regras.js?v=dc6dec99';
+import { ValorSobreaviso } from './folha-escala.js?v=9188ee09';
+import { IconeBaixar } from './icone-baixar.js?v=80e004cb';
 
 const LETRAS = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
 const NOMES = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
@@ -63,7 +63,7 @@ const Legenda = ({ editando }) => html`<div class="vs-sob-legenda">
   ${editando ? html`<span class="muted">Clique num dia ou arraste para marcar vários.</span>` : ''}</div>`;
 
 async function baixarExcel(mes, linhas, feriados) {
-  const { montarXLSX } = await import('./planilha.js?v=2');
+  const { montarXLSX } = await import('./planilha.js?v=74e0d585');
   const bytes = montarXLSX([{ nome: 'Sobreaviso ' + mes.slice(5, 7) + '-' + mes.slice(0, 4),
     colunas: [{ t: 'Servidor', l: 28 }, { t: 'Dias de sobreaviso', l: 50 }, { t: 'Horas no mês', l: 16 }],
     linhas: linhas.map((i) => [nomeDe(i), i.dias.map(dois).join(', '), horasDe(i.dias, mes, feriados) + ' h']) }]);
@@ -85,11 +85,7 @@ export function Sobreaviso() {
     feriadosDoPeriodo(mes, mes.slice(0, 8) + dois(diasNoMes(mes))).then((l) => vivo && setCalendario(l.filter((f) => f.ativo))).catch(() => {});
     return () => { vivo = false; };
   }, [mes, vez]);
-  useEffect(() => {
-    if (!ed?.mudou) return;
-    const f = (e) => { e.preventDefault(); e.returnValue = ''; };
-    addEventListener('beforeunload', f); return () => removeEventListener('beforeunload', f);
-  }, [ed?.mudou]);
+  useNaoSalvo(ed?.mudou); // pergunta antes de trocar de aba ou fechar a página
 
   const pronto = st.mes === mes, escala = pronto ? st.escala : null;
   const todas = (escala?.itens || []).map((i) => ({ ...i, dias: limparDias(i.dias, mes) }));
@@ -132,7 +128,7 @@ export function Sobreaviso() {
         ${comDias.length ? html`<button type="button" onClick=${() => baixarExcel(mes, linhas, feriados).catch((e) => toast(msgErro(e)))}><${IconeBaixar} />Baixar em Excel</button>` : ''}
         ${podeEditar && pronto && !st.erro ? html`<button type="button" class="primary" onClick=${editar}>${escala ? 'Editar escala' : 'Montar escala'}</button>` : ''}</div>` : ''}
     </div>
-    ${!pronto ? html`<p class="vs-vazio">Carregando…</p>` : st.erro ? html`<p class="red">${st.erro}</p>`
+    ${!pronto ? html`<p class="vs-vazio">Carregando…</p>` : st.erro ? html`<${Falha} erro=${st.erro} tentar=${() => setVez(vez + 1)} />`
       : ed ? html`
         ${ed.linhas.length ? html`<${Grade} mes=${mes} linhas=${ed.linhas} feriados=${ed.feriados} nomesFeriados=${nomesFeriados} hoje=${hoje} editando
             onPintar=${mudarDias} onFeriado=${trocarFeriado} />`

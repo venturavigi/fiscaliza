@@ -2,9 +2,9 @@
    balão com a ementa ao parar o mouse no nome da lei; ficha da norma com o texto, o índice e a busca dentro do texto
    (anterior / próxima e caixa para mudar a busca). As normas entram pelos arquivos de legislação (legis-arquivos.js). */
 import { html, abrirDoArmazenamento, useState, useEffect, useRef, S, q, tentar, confirmar, useDados, Autor, Janela, Campo, veTudo, podeModerar, souAutor,
-  CampoData, dataBR, msgErro, toast, nomeAVista } from './base.js?v=11';
-import { trechoHTML } from './regras.js?v=5';
-import { ArquivosLegislacao, SeletorArea, useAreas, areaDe, useBalao, resumoNorma, resumoDe, marcarTrecho } from './legis-arquivos.js?v=21';
+  CampoData, dataBR, msgErro, toast, nomeAVista, useSalvar, BotaoSalvar, Falha, qtd } from './base.js?v=b4540978';
+import { trechoHTML } from './regras.js?v=4475add1';
+import { ArquivosLegislacao, SeletorArea, useAreas, areaDe, useBalao, resumoNorma, resumoDe, marcarTrecho } from './legis-arquivos.js?v=a065f3fb';
 
 const ESFERAS = { federal: 'Federal', sc: 'Santa Catarina', municipal: 'Municipal' };
 const TIPOS = ['Lei', 'Lei Complementar', 'Decreto', 'Decreto-Lei', 'RDC', 'Resolução', 'Portaria', 'Instrução Normativa', 'Medida Provisória', 'Nota Técnica', 'Outro'];
@@ -140,7 +140,7 @@ function Busca({ texto, setTexto, area, setArea, areas, contar, exata, setExata 
       <button class="primary" disabled=${carregando}>${carregando ? 'Buscando…' : 'Buscar'}</button>
     </form>
     <div class="vs-linha vs-modo-linha"><span class="muted">Mostrar:</span><${ModoBusca} exata=${exata} onTroca=${setExata} />
-      ${res && lista.length ? html`<small class="muted">${lista.length} resultado(s)${exata ? ' com a palavra exata' : ' com sinônimos'}</small>` : ''}</div>
+      ${res && lista.length ? html`<small class="muted">${qtd(lista.length, 'resultado', 'resultados')}${exata ? ' com a palavra exata' : ' com sinônimos'}</small>` : ''}</div>
     ${outros.length ? html`<p class="vs-sin">Também procurei por: ${outros.slice(0, 18).map((t) => html`<span>${t}</span>`)}</p>` : ''}
     ${res && !lista.length ? html`<p class="vs-vazio" style="margin-top:12px">Nada encontrado${area ? ' nesta área' : ''}${exata ? ' com a palavra exata. Experimente "Com sinônimos"' : '. Tente outras palavras ou inclua um sinônimo no fim da página'}.</p>` : ''}
     ${lista.map((g) => html`<${Resultado} key=${g.n ? g.n.id : g.arquivo.id} n=${g.n} arquivo=${g.arquivo} hits=${g.hits} texto=${texto} exata=${exata} />`)}
@@ -158,40 +158,26 @@ function Resultado({ n, arquivo, hits, texto, exata }) {
   const nArt = hits.filter((h) => h.dispositivo_id).length;
   return html`<div class="vs-res">
     <div class="vs-linha">${n ? html`<span class="vs-esf">${ESFERAS[n.esfera]}</span>` : html`<span class="vs-esf">${arquivo.tipo_doc || 'Arquivo'}</span>`}${area ? html`<span class="vs-esf">${area}</span>` : ''}
-      <small class="muted">${nArt ? nArt + ' trecho(s)' : 'achado no arquivo'}</small>
+      <small class="muted">${nArt ? qtd(nArt, 'trecho', 'trechos') : 'achado no arquivo'}</small>
       ${n ? html`<a class="vs-ver-norma esq" href=${link}>Ver norma</a>` : html`<button type="button" class="vs-ver-norma esq" onClick=${() => abrirArquivo(arquivo)}>Abrir arquivo</button>`}</div>
     <h4 style="margin-top:6px">${n ? html`<a href=${link} onMouseEnter=${balao.entrar} onMouseLeave=${balao.sair} onClick=${balao.sair}>${tituloNorma(n)}</a>`
       : html`<a href="#" onClick=${(e) => { e.preventDefault(); abrirArquivo(arquivo); }}>${arquivo.titulo || arquivo.nome}</a>`}${balao.el}</h4>
     ${n ? html`<p class="ementa">${n.ementa}</p>` : arquivo.titulo ? html`<p class="ementa">${arquivo.nome}</p>` : ''}
     ${hits.slice(0, 4).map((h) => html`<button type="button" class="vs-trecho" onClick=${() => abrir(h)}>
       <b>${h.rotulo || 'Texto'}</b> · <span dangerouslySetInnerHTML=${{ __html: h.sem ? marcarTrecho(h.trecho || '', texto) : trechoHTML(h.trecho) }}></span></button>`)}
-    ${hits.length > 4 ? html`<p class="note" style="margin:6px 0 0"><a href=${link}>Mais ${hits.length - 4} trecho(s) nesta norma</a></p>` : ''}
+    ${hits.length > 4 ? html`<p class="note" style="margin:6px 0 0"><a href=${link}>Mais ${qtd(hits.length - 4, 'trecho', 'trechos')} nesta norma</a></p>` : ''}
   </div>`;
-}
-
-export async function gravarNorma(meta, lido, extra = {}) {
-  const n = await q(S.sb.from('normas').insert({ ...meta, texto_hash: lido.hash, texto_conferido_em: new Date().toISOString(), ...extra }).select('id').single());
-  await gravarTexto(n.id, lido);
-  return n.id;
-}
-async function gravarTexto(id, lido) {
-  await q(S.sb.from('norma_dispositivos').delete().eq('norma_id', id));
-  for (let i = 0; i < lido.dispositivos.length; i += 400) {
-    await q(S.sb.from('norma_dispositivos').insert(lido.dispositivos.slice(i, i + 400).map((d) => ({ norma_id: id, ordem: d.ordem, tipo: d.tipo, rotulo: d.rotulo, texto: d.texto, revogado: d.revogado }))));
-  }
-  if (lido.eventos.length) await q(S.sb.from('norma_eventos').insert(lido.eventos.map((e) => ({ norma_id: id, ...e }))));
 }
 
 /* ------------------------------------------------------------------ ficha da norma */
 function EditarNorma({ n, onFechar }) {
   const [f, set] = useState({ tipo: n.tipo, numero: n.numero, ano: n.ano || '', data: n.data || '', esfera: n.esfera, orgao: n.orgao, ementa: n.ementa, url: n.url || '', assuntos: (n.assuntos || []).join(', ') });
   const M = (k) => (e) => set({ ...f, [k]: e.target.value });
-  const salvar = async (e) => {
-    e.preventDefault();
+  const [salvar, salvando] = useSalvar(async () => {
     if (!souAutor(n) && !(await nomeAVista())) return;
     await tentar(() => q(S.sb.from('normas').update({ ...f, ano: f.ano ? Number(f.ano) : null, data: f.data || null, url: f.url.trim() || null, assuntos: f.assuntos.split(',').map((x) => x.trim()).filter(Boolean) }).eq('id', n.id)), 'Dados salvos.');
     onFechar();
-  };
+  });
   const apagar = async () => {
     if (!(await confirmar('Apagar a norma ' + tituloNorma(n) + ' e todo o texto dela?', { ok: 'Apagar', danger: true }))) return;
     await tentar(() => q(S.sb.from('normas').delete().eq('id', n.id)), 'Norma apagada.'); onFechar(); ir('');
@@ -209,7 +195,7 @@ function EditarNorma({ n, onFechar }) {
       </div>
       <${Campo} rotulo="Ementa"><textarea rows="3" maxlength="4000" value=${f.ementa} onInput=${M('ementa')}></textarea><//>
       <${Campo} rotulo="Assuntos (separados por vírgula)"><input value=${f.assuntos} placeholder="Ex.: alimentos, boas práticas" onInput=${M('assuntos')} /><//>
-      <div class="vs-acoes">${podeModerar() ? html`<button type="button" class="danger-btn esq" onClick=${apagar}>Apagar norma</button>` : ''}<button type="button" onClick=${onFechar}>Cancelar</button><button class="primary">Salvar</button></div>
+      <div class="vs-acoes">${podeModerar() ? html`<button type="button" class="danger-btn esq" onClick=${apagar}>Apagar norma</button>` : ''}<button type="button" onClick=${onFechar}>Cancelar</button><${BotaoSalvar} salvando=${salvando} /></div>
     </form>
   <//>`;
 }
@@ -287,7 +273,7 @@ function Ficha({ id, disp, busca, exata: exata0 }) {
   // Clicar num artigo do índice depois de abrir.
   useEffect(() => { if (dados && disp && disp !== ancora.current) { ancora.current = disp; document.getElementById('d-' + disp)?.scrollIntoView({ block: 'center', behavior: 'smooth' }); } }, [disp]);
 
-  if (erro) return html`<div class="panel"><p class="red">${erro}</p></div>`;
+  if (erro && !dados) return html`<div class="panel"><${Falha} erro=${erro} tentar=${recarregar} /></div>`;
   if (!dados) return html`<div class="panel"><p class="vs-vazio">Carregando a norma…</p></div>`;
   if (!dados.n) return html`<div class="panel"><p>Norma não encontrada.</p><a href="#/legislacao">Voltar</a></div>`;
   const n = dados.n, ds = dados.ds;
@@ -315,7 +301,7 @@ function Ficha({ id, disp, busca, exata: exata0 }) {
             ${(n.assuntos || []).map((a) => html`<span class="vs-esf">${a}</span>`)}</div>
           <h2 style="margin-top:8px">${tituloNorma(n)}</h2>
           <p class="ementa">${n.ementa}</p>
-          <p class="note" style="margin-top:8px">${nArt} artigo(s) ou item(ns) · incluída <${Autor} r=${n} /></p>
+          <p class="note" style="margin-top:8px">${qtd(nArt, 'artigo ou item', 'artigos ou itens')} · incluída <${Autor} r=${n} /></p>
         </div>
         <div class="vs-linha" style="flex-direction:column;align-items:stretch">
           ${n.url ? html`<a class="link-btn" href=${n.url} target="_blank" rel="noopener noreferrer">Abrir original ↗</a>` : ''}
@@ -357,17 +343,16 @@ function Ficha({ id, disp, busca, exata: exata0 }) {
 function Sinonimos() {
   const [aberto, setAberto] = useState(false), [novo, setNovo] = useState('');
   const { dados, recarregar } = useDados(() => q(S.sb.from('sinonimos').select('*').order('criado_em')), []);
-  const incluir = async (e) => {
-    e.preventDefault();
+  const [incluir, incluindo] = useSalvar(async () => {
     const termos = novo.split(/[,;\n]/).map((t) => t.trim()).filter(Boolean);
     if (termos.length < 2) { toast('Escreva pelo menos duas palavras separadas por vírgula.'); return; }
     await tentar(() => q(S.sb.from('sinonimos').insert({ termos })), 'Sinônimos incluídos.'); setNovo(''); recarregar();
-  };
+  });
   const apagar = async (s) => { if (await confirmar('Apagar o grupo "' + s.termos.join(', ') + '"?', { ok: 'Apagar', danger: true })) await tentar(() => q(S.sb.from('sinonimos').delete().eq('id', s.id)), 'Grupo apagado.'); recarregar(); };
   return html`<div class="panel">
     <div class="vs-cab"><div><h3>Palavras de mesmo sentido</h3><p class="note">A busca troca uma pela outra. ${dados ? dados.length + ' grupos.' : ''}</p></div>
       <button onClick=${() => setAberto(!aberto)}>${aberto ? 'Esconder' : 'Ver e incluir'}</button></div>
-    ${aberto ? html`<form class="vs-linha" onSubmit=${incluir} style="margin-bottom:10px"><input style="flex:1" placeholder="Ex.: pia, lavatório, cuba" value=${novo} onInput=${(e) => setNovo(e.target.value)} /><button class="primary">Incluir grupo</button></form>
+    ${aberto ? html`<form class="vs-linha" onSubmit=${incluir} style="margin-bottom:10px"><input style="flex:1" placeholder="Ex.: pia, lavatório, cuba" value=${novo} onInput=${(e) => setNovo(e.target.value)} /><${BotaoSalvar} salvando=${incluindo} fazendo="Incluindo…">Incluir grupo<//></form>
       ${(dados || []).map((s) => html`<div class="vs-dia"><span style="flex:1">${s.termos.join(' · ')}</span>${souAutor(s) || veTudo() ? html`<button class="link-btn danger-btn" onClick=${() => apagar(s)}>Apagar</button>` : ''}</div>`)}` : ''}
   </div>`;
 }

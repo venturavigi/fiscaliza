@@ -1,10 +1,11 @@
 /* Aba Colinha: colinhas de legislação (resumo dos artigos mais usados na fiscalização) separadas por categoria.
    Qualquer pessoa liberada edita; o PDF sai sempre da versão que está na tela (colinha-pdf.js).
    O editor é um contenteditable com poucos botões; o que entra (digitado ou colado do Word) é limpo por colinha-texto.js. */
-import { html, useState, useRef, useEffect, S, q, tentar, confirmar, useDados, toast, msgErro, quandoBR, dataBR, nomePessoa, souAutor, veTudo, semAcento, hojeISO } from './base.js?v=11';
-import { CORES, lerDOM, limpar, paraHTML, iguais } from './colinha-texto.js?v=1';
-import { baixarColinhaPDF, nomeArquivo } from './colinha-pdf.js?v=2';
-import { IconeBaixar } from './icone-baixar.js?v=1';
+import { Icone } from './icones.js?v=43575855';
+import { html, useState, useRef, useEffect, S, q, tentar, confirmar, useDados, toast, msgErro, quandoBR, dataBR, nomePessoa, souAutor, veTudo, semAcento, hojeISO, useNaoSalvo, Falha } from './base.js?v=b4540978';
+import { CORES, lerDOM, limpar, paraHTML, iguais } from './colinha-texto.js?v=dc28effc';
+import { baixarColinhaPDF, nomeArquivo } from './colinha-pdf.js?v=daab2b5f';
+import { IconeBaixar } from './icone-baixar.js?v=80e004cb';
 
 const PALETA = ['#0ea5e9', '#16a34a', '#f59e0b', '#a855f7', '#ef4444', '#14b8a6', '#64748b'];
 const corCategoria = (c) => {
@@ -25,7 +26,7 @@ async function baixar(c, linhas) {
 
 export function Colinha() {
   const [cat, setCat] = useState(''), [busca, setBusca] = useState(''), [aberta, setAberta] = useState(null);
-  const { dados, erro } = useDados(() => q(S.sb.from('colinhas').select(CAMPOS).order('categoria').order('titulo')), ['colinhas']);
+  const { dados, erro, recarregar } = useDados(() => q(S.sb.from('colinhas').select(CAMPOS).order('categoria').order('titulo')), ['colinhas']);
   const todas = dados || [];
   const categorias = [...new Set([...S.equipes.map((e) => e.nome), ...todas.map((c) => c.categoria)])].sort((a, b) => a.localeCompare(b, 'pt-BR'));
   const usadas = categorias.filter((c) => todas.some((x) => x.categoria === c));
@@ -48,7 +49,7 @@ export function Colinha() {
     try { const r = await q(S.sb.from('colinhas').select('linhas').eq('id', c.id).single()); await baixar(c, r.linhas); } catch (e) { toast(msgErro(e)); }
   };
 
-  return html`<div class="panel vs-col">
+  return html`<div class="panel vs-colinha">
     <div class="vs-cab"><div><h2>Colinhas</h2>
       <p class="muted vs-col-sub">Resumo da legislação para consultar na fiscalização. Qualquer pessoa da equipe pode editar e gerar o PDF.</p></div>
       <button type="button" class="primary" onClick=${() => setAberta({ categoria: cat || categorias[0] || '', chave: Math.random() })}>+ Nova colinha</button></div>
@@ -59,8 +60,8 @@ export function Colinha() {
         ${usadas.map((c) => html`<button type="button" class=${cat === c ? 'ativo' : ''} style=${'--tag:' + corCategoria(c)} onClick=${() => setCat(cat === c ? '' : c)}>${c}</button>`)}
       </div>` : ''}
     </div>
-    ${erro ? html`<p class="red">${erro}</p>` : ''}
-    ${!dados ? html`<p class="muted">Carregando…</p>` : !lista.length ? html`<div class="vs-arq-nada"><div>📝</div>
+    ${erro ? html`<${Falha} erro=${erro} tentar=${recarregar} />` : ''}
+    ${!dados && erro ? '' : !dados ? html`<p class="muted">Carregando…</p>` : !lista.length ? html`<div class="vs-arq-nada"><div><${Icone} n="livro" so tam=${34} /></div>
       <p>${todas.length ? 'Nenhuma colinha com esse filtro.' : 'Ainda não há colinhas. Clique em "+ Nova colinha" para criar a primeira.'}</p></div>`
     : html`<div class="vs-col-grade">${lista.map((c) => html`<article class="vs-col-card" key=${c.id} style=${'--tc:' + corCategoria(c.categoria)}>
         <button type="button" class="vs-col-abrir" onClick=${() => setAberta({ id: c.id, chave: c.id })}>
@@ -91,12 +92,7 @@ function Editor({ inicial, atual, categorias, onAbrir, onFechar }) {
     if (inicial.id) carregar().catch((e) => { toast(msgErro(e)); onFechar(); });
     else { mostrar(inicial.linhas || []); if (inicial.linhas) setSujo(true); }
   }, []);
-  // Aviso ao fechar a página com mudanças não salvas.
-  useEffect(() => {
-    if (!sujo) return;
-    const f = (e) => { e.preventDefault(); e.returnValue = ''; };
-    addEventListener('beforeunload', f); return () => removeEventListener('beforeunload', f);
-  }, [sujo]);
+  useNaoSalvo(sujo); // pergunta antes de trocar de aba ou fechar a página
 
   const linhasDaTela = () => limpar(area.current ? lerDOM(area.current) : []);
   const marcar = () => setSujo(!iguais(linhasDaTela(), base) || titulo !== (reg?.titulo ?? inicial.titulo ?? '') || categoria !== (reg?.categoria ?? inicial.categoria ?? ''));
@@ -161,11 +157,11 @@ function Editor({ inicial, atual, categorias, onAbrir, onFechar }) {
   const outraVersao = reg && atual && atual.atualizado_em !== reg.atualizado_em;
   const podeExcluir = reg && (souAutor(reg) || veTudo());
 
-  return html`<div class="panel vs-col">
+  return html`<div class="panel vs-colinha">
     <div class="vs-cab"><button type="button" onClick=${voltar}>← Voltar às colinhas</button>
       ${reg ? html`<span class="muted vs-col-quem">Criada por <b>${autor(reg.criado_por)}</b>, ${quandoBR(reg.criado_em)}${reg.atualizado_em !== reg.criado_em
         ? html` · última mudança por <b>${autor(reg.atualizado_por)}</b>, ${quandoBR(reg.atualizado_em)}` : ''}</span>` : html`<span class="muted">Colinha nova</span>`}</div>
-    ${outraVersao ? html`<div class="vs-col-aviso">✏️ <b>${autor(atual.atualizado_por)}</b> salvou uma versão nova ${quandoBR(atual.atualizado_em)}.
+    ${outraVersao ? html`<div class="vs-col-aviso"><${Icone} n="editar" /><b>${autor(atual.atualizado_por)}</b> salvou uma versão nova ${quandoBR(atual.atualizado_em)}.
       <button type="button" onClick=${async () => { if (!sujo || await confirmar('Trocar o que está na tela pela versão nova? O que você mudou e não salvou se perde.', { ok: 'Carregar' })) carregar().catch((e) => toast(msgErro(e))); }}>Carregar a versão nova</button></div>` : ''}
     <div class="vs-col-campos">
       <label class="vs-campo vs-col-tit"><span>Título</span><input value=${titulo} maxlength="200" placeholder="Ex.: Legislação sobre alimentos e outros"

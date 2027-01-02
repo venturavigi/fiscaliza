@@ -13,3 +13,31 @@
   Cache-Control: no-cache
 /sw.js
   Cache-Control: no-cache
+# Arquivos do app com ?v= (a versão muda com o conteúdo, npm run versoes): o navegador usa a cópia por 1 dia sem perguntar de novo.
+# A página (index.html) continua sendo conferida sempre, então uma publicação nova aparece na hora.
+/app/*
+  Cache-Control: public, max-age=86400
+/vendor/*
+  Cache-Control: public, max-age=86400
+/app.css
+  Cache-Control: public, max-age=86400
+/shell.css
+  Cache-Control: public, max-age=86400
+/vs.css
+  Cache-Control: public, max-age=86400
+/movel.css
+  Cache-Control: public, max-age=86400
+/tema.js
+  Cache-Control: public, max-age=86400
+/config.js
+  Cache-Control: public, max-age=86400
+/progresso.js
+  Cache-Control: public, max-age=86400
+/offline.js
+  Cache-Control: public, max-age=86400
+/shell.js
+  Cache-Control: public, max-age=86400
+/folha.js
+  Cache-Control: public, max-age=86400
+/folha-recibo.js
+  Cache-Control: public, max-age=86400

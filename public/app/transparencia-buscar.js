@@ -1,15 +1,15 @@
 /* Aba Transparência, parte "Buscar no portal". Primeiro a busca com o favorito e o que já está guardado, ano por ano; o envio à mão fica fechado, no fim.
    Só o Administrador. A leitura dos arquivos está em transparencia-regras.js e consultas-regras.js; o favorito, em public/ipm/transparencia.js. */
-import { html, useState, useEffect, useRef, S, q, tentar, confirmar, toast, msgErro, quandoBR, dataBR, hojeISO, nomePessoa, Janela, Campo, comProgresso } from './base.js?v=11';
-import { Ordem, useOrdem } from './ordenar.js?v=1';
-import { TIPOS, CATEGORIAS, nomeIgual, lerTabela, interpretar, reais } from './transparencia-regras.js?v=4';
-import { n, mb, administrador, marcaDe, Quadro } from './transparencia-pecas.js?v=10';
-import { Guia, Documentos, ConferirConsulta, Tabela } from './transparencia-consultas.js?v=20';
-import { GUIA, reconhecer } from './consultas-regras.js?v=7';
-import { conferirDocumentos, linhaDoEnvio, envioRepetido } from './diario-transp-regras.js?v=5';
-import { guardadoPorAno } from './busca-regras.js?v=2';
-import { gravarEnvio, chaveEnvio } from './transparencia-gravar.js?v=5';
-import { ComoBuscar, DoFavorito } from './transparencia-favorito.js?v=11';
+import { html, useState, useEffect, useRef, S, q, tentar, confirmar, toast, msgErro, quandoBR, dataBR, hojeISO, nomePessoa, Janela, Campo, comProgresso, qtd } from './base.js?v=b4540978';
+import { Ordem, useOrdem } from './ordenar.js?v=1ef02d99';
+import { TIPOS, CATEGORIAS, nomeIgual, lerTabela, interpretar, reais } from './transparencia-regras.js?v=1bb4eb46';
+import { n, mb, administrador, marcaDe, Quadro } from './transparencia-pecas.js?v=e0c6429f';
+import { Guia, Documentos, ConferirConsulta, Tabela } from './transparencia-consultas.js?v=e037c3c0';
+import { GUIA, reconhecer } from './consultas-regras.js?v=f61e8db6';
+import { conferirDocumentos, linhaDoEnvio, envioRepetido } from './diario-transp-regras.js?v=77fa1da4';
+import { guardadoPorAno } from './busca-regras.js?v=bdf55d3f';
+import { gravarEnvio, chaveEnvio } from './transparencia-gravar.js?v=494b5da2';
+import { ComoBuscar, DoFavorito } from './transparencia-favorito.js?v=e9d5cc0b';
 
 const POR_LINHA = 300; // bytes por registro no banco: 281 medidos com um PDF real de 3.375 linhas, com folga
 
@@ -37,7 +37,7 @@ const palpite = (nome) => { const t = nomeIgual(nome.replace(/\.\w+$/, '')), k =
 /* tabelas: as outras consultas guardadas. esperado: a linha da lista em que a pessoa clicou, ou nada. */
 function Conferir({ lidos, envios, tabelas, esperado, uso, onFechar }) {
   const [l, setL] = useState(() => lidos.map(({ arquivo, r, erro, marca }) => ({ arquivo, r, erro, marca, tipo: r?.tipo, entidade: r?.entidades.length === 1 ? r.entidades[0] : r && !r.entidades.length ? palpite(arquivo.name).entidade : '', ano: String(r?.anos[0] || new Date().getFullYear()), categoria: r?.categoria || palpite(arquivo.name).categoria, fixo: !!r?.conferido }))), [ocupado, setOcupado] = useState(false);
-  const guardados = envios.map((e) => ({ ...e, chave: chaveEnvio(e) })), repetido = (x) => envioRepetido({ chave: chaveEnvio(x), marca: x.marca }, guardados), mudar = (i, o) => setL(l.map((x, k) => (k === i ? { ...x, ...o } : x))), bons = l.filter((x) => x.r), chaves = bons.map(chaveEnvio);
+  const guardados = envios.map((e) => ({ ...e, chave: chaveEnvio(e) })), repetido = (x) => envioRepetido({ chave: chaveEnvio(x), marca: x.marca }, guardados), mudar = (i, o) => setL(l.map((x, k) => (k === i ? { ...x, ...o } : x))), bons = l.filter((x) => x.r);
   const hoje = hojeISO(), docs = conferirDocumentos({ envios, tabelas, hoje }).arquivos, linhaDe = (x) => linhaDoEnvio(docs, x, hoje), faltam = docs.filter((d) => d.situacao !== 'tem');
   const jaTem = (x, e) => { const d = linhaDe(x), quando = quandoBR(e.criado_em); return d && d.situacao !== 'tem' ? `Já está guardado, igual, desde ${quando}. Para atualizar "${d.nome}", faça a consulta de novo no portal e salve um PDF novo.`
     : `Já está guardado, igual, desde ${quando}. ${d ? `Ele é o de "${d.nome}", que está em dia.` : 'Não precisa enviar de novo.'}${faltam.length ? ` Ainda ${faltam.length > 1 ? 'faltam' : 'falta'}: ${faltam.map((f) => f.nome).join('; ')}.` : ''}`; };
@@ -60,7 +60,7 @@ function Conferir({ lidos, envios, tabelas, esperado, uso, onFechar }) {
         }
       }, 'Salvando os dados do portal…');
       toast(feitos === 1 ? 'Dados do portal salvos.' : feitos + ' arquivos do portal salvos.'); onFechar();
-    } catch (e) { toast(msgErro(e) + (feitos ? ` ${feitos} arquivo(s) já tinham sido salvos.` : '')); setOcupado(false); setL(l.filter((x) => !salvaveis.slice(0, feitos).includes(x))); }
+    } catch (e) { toast(msgErro(e) + (feitos ? ` ${qtd(feitos, 'arquivo já tinha sido salvo', 'arquivos já tinham sido salvos')}.` : '')); setOcupado(false); setL(l.filter((x) => !salvaveis.slice(0, feitos).includes(x))); }
     dispatchEvent(new Event('vs-mudou'));
   };
   return html`<${Janela} titulo="Conferir antes de salvar" larga onFechar=${onFechar}><form class="vs-form" onSubmit=${salvar}>${trocado || ''}
@@ -70,7 +70,7 @@ function Conferir({ lidos, envios, tabelas, esperado, uso, onFechar }) {
           <${Campo} rotulo="Ano escolhido no portal"><input type="number" required min="2013" max="2099" value=${x.ano} onInput=${(e) => mudar(i, { ano: e.target.value })} /><//></div>
           ${x.tipo === 'ordem' ? html`<${Campo} rotulo="Categoria escolhida no portal"><select required value=${x.categoria} onChange=${(e) => mudar(i, { categoria: e.target.value })}><option value="">Escolha…</option>${CATEGORIAS.map((c) => html`<option value=${c}>${c}</option>`)}</select><//>` : ''}`}
         <span>${n(x.r.itens.length)} linhas, <b>${reais(x.r.soma)}</b> ${pagos ? 'pagos' : 'a pagar'}. ${x.r.conferido ? html`<span class="green">✓ Bate com os totais do portal.</span>` : 'Confira se este total é o mesmo do portal.'}</span>
-        <small class="muted">${x.arquivo.name}${x.r.ignoradas ? ` · ${n(x.r.ignoradas)} linha(s) sem credor ou valor ficaram de fora` : ''}${x.r.semVencimento ? ` · ${n(x.r.semVencimento)} em aberto sem vencimento` : ''}${antes ? ` · entra no lugar do enviado ${quandoBR(antes.criado_em)} (${n(antes.linhas)} linhas)` : ''}</small>`}
+        <small class="muted">${x.arquivo.name}${x.r.ignoradas ? ` · ${qtd(x.r.ignoradas, 'linha sem credor ou valor ficou', 'linhas sem credor ou valor ficaram')} de fora` : ''}${x.r.semVencimento ? ` · ${n(x.r.semVencimento)} em aberto sem vencimento` : ''}${antes ? ` · entra no lugar do enviado ${quandoBR(antes.criado_em)} (${n(antes.linhas)} linhas)` : ''}</small>`}
       ${p ? html`<span class=${/^Já está/.test(p) ? 'green' : 'red'}>${p}${l.length > 1 && !/^Já está/.test(p) ? ' Este arquivo não será salvo.' : ''}</span>` : ''}</section>`; })}
     <datalist id="vs-tr-ent">${nomes.map((x) => html`<option value=${x} />`)}</datalist>
     ${salvaveis.length ? html`<p class="note">Vai ocupar cerca de ${mb(linhas * POR_LINHA)} no banco. CPF de pessoa física não é guardado.</p>` : ''}

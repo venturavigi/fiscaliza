@@ -1,6 +1,6 @@
 /* Transparência: os últimos lançamentos de todos os tipos em uma lista só, para a Visão geral. Sem tela, testado em tests/ultimos.test.mjs.
    Só entra o que tem o dia: compras, contratos do portal e receitas que não são imposto ou taxa saem no portal sem a data do lançamento. */
-import { colunaDe } from './anos-regras.js?v=2';
+import { colunaDe } from './anos-regras.js?v=75ad046a';
 
 /* Cada consulta do portal que traz o dia: o tipo que aparece na lista e as colunas (nome: quem recebeu ou pagou). */
 export const COM_DIA = {

@@ -1,8 +1,8 @@
 /* Dados da aba Empresas para todo o app: a lista guardada (uma cópia por aparelho), o grau de risco das atividades (a tabela da aba Arquivos),
    a ficha da empresa e o campo que sugere empresas na Agenda e nos Retornos. A busca na Receita fica em empresas.js. */
-import { html, useState, useEffect, useRef, S, q, tentar, msgErro, Janela, LinkMapa } from './base.js?v=11';
-import { DaPrefeitura } from './transparencia-dados.js?v=6';
-import { preparar, procurar, ficha, enderecoDe, atividadesDe, bonito, lerRisco, sugerir, candidatas, mesBR, NOME_RISCO } from './empresas-regras.js?v=6';
+import { html, useState, useEffect, useRef, S, q, tentar, msgErro, Janela, LinkMapa } from './base.js?v=b4540978';
+import { DaPrefeitura } from './transparencia-dados.js?v=d58379f7';
+import { preparar, procurar, ficha, enderecoDe, atividadesDe, bonito, lerRisco, sugerir, candidatas, mesBR, NOME_RISCO, realce, porque } from './empresas-regras.js?v=f8c70863';
 
 /* ---------- compactar e guardar ---------- */
 export const comprimir = async (base) => new Uint8Array(await new Response(new Blob([JSON.stringify(base)]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer());
@@ -69,16 +69,26 @@ export function empresas() {
   return pedido;
 }
 
+/* Uma empresa sugerida: o que combina com a busca em negrito e, se não foi no nome, em que dado foi achado. */
+export const EmpresaAchada = ({ r, busca, codigos }) => {
+  const forte = (t) => realce(t, busca).map(([x, sim]) => (sim ? html`<mark>${x}</mark>` : x)), p = porque(r, busca, codigos);
+  return html`<b>${forte(r.nome)}</b>${p ? html`<small class="vs-sug-porque">${p[0]}: ${forte(p[1])}</small>` : ''}<small>${forte(r.cnpj)}${r.endereco ? html` · ${forte(bonito(r.endereco))}` : ''}${r.ativa ? '' : ' · ' + r.situacao}</small>`;
+};
+
 /* ---------- a ficha ---------- */
+/* Primeiro o que o fiscal precisa na rua: risco, situação, onde fica e como falar. O resto vem depois. */
+const ligar = (v) => { const n = v.replace(/\D/g, ''); return n.length >= 10 ? html`<a href=${'tel:+55' + n}>${v}</a>` : v; };
+const primeiro = (l) => [...l.filter(([g]) => g === 'Endereço e contato'), ...l.filter(([g]) => g !== 'Endereço e contato')];
 export function Ficha({ r, codigos, risco = {}, onFechar, children }) {
   const at = atividadesDe(r.item, codigos, risco), temTabela = Object.keys(risco).length > 0;
   const linha = (a) => html`<li class=${'risco-' + (a.nivel || 'nada')}><span>${a.codigo} ${a.nome}</span>${temTabela ? html` <span class=${'vs-risco ' + (a.nivel || 'nada')}>${!a.nivel ? 'Não consta na tabela' : a.nivel === 'depende' ? 'Depende' : 'Risco ' + NOME_RISCO[a.nivel].toLowerCase()}</span>` : ''}
     ${a.nivel === 'depende' ? html`<ul>${a.opcoes.map((o) => html`<li><b>${NOME_RISCO[o.nivel]}:</b> ${o.texto}</li>`)}</ul>` : ''}</li>`;
-  const grupo = (g, l) => (g !== 'Atividades' ? l.map(([k, v]) => html`<div><dt>${k}</dt><dd>${k === 'Endereço' ? html`<${LinkMapa} endereco=${enderecoDe(r.item)}>${v}<//>` : v}</dd></div>`)
+  const grupo = (g, l) => (g !== 'Atividades' ? l.map(([k, v]) => html`<div><dt>${k}</dt><dd>${k === 'Endereço' ? html`${v} <${LinkMapa} endereco=${enderecoDe(r.item)}>Abrir no mapa<//>` : /^Telefone/.test(k) ? ligar(v) : k === 'E-mail' ? html`<a href=${'mailto:' + v}>${v}</a>` : v}</dd></div>`)
     : [['Principal', at.filter((a) => a.principal)], ['Secundárias', at.filter((a) => !a.principal)]].filter(([, x]) => x.length).map(([k, x]) => html`<div><dt>${k}</dt><dd><ul class="vs-emp-atividades">${x.map(linha)}</ul></dd></div>`));
   return html`<${Janela} titulo=${r.nome} larga onFechar=${onFechar}>${children}
-    ${temTabela ? html`<p class="vs-emp-risco">Grau de risco: <span class=${'vs-risco ' + (r.risco || 'nada')}>${NOME_RISCO[r.risco]}</span> <small class="muted">${r.risco ? 'O mais importante entre as atividades da empresa.' : 'Nenhuma atividade está na tabela de grau de risco.'}</small></p>` : ''}
-    ${ficha(r.item, codigos).map(([g, l]) => html`<section class="vs-emp-ficha"><h4>${g}</h4><dl>${grupo(g, l)}</dl></section>`)}
+    <p class="vs-emp-risco"><span class=${'vs-emp-sit ' + (r.ativa ? 'ativa' : 'outra')}>${r.ativa ? 'Ativa na Receita' : r.situacao + ' na Receita'}</span>
+      ${temTabela ? html`<span>Grau de risco: <span class=${'vs-risco ' + (r.risco || 'nada')}>${NOME_RISCO[r.risco]}</span></span> <small class="muted">${r.risco ? 'O mais importante entre as atividades da empresa.' : 'Nenhuma atividade está na tabela de grau de risco.'}</small>` : ''}</p>
+    ${primeiro(ficha(r.item, codigos)).map(([g, l]) => html`<section class="vs-emp-ficha"><h4>${g}</h4><dl>${grupo(g, l)}</dl></section>`)}
     <${DaPrefeitura} r=${r} />
   <//>`;
 }
@@ -126,7 +136,7 @@ export function CampoEmpresa({ rotulo, dica, valor, cnpj, max, comPrefixo, onTro
     <div class="vs-sug-caixa"><input value=${v} maxlength=${max} required autofocus autocomplete="off" role="combobox" aria-label=${rotulo} aria-expanded=${sug.itens.length > 0} placeholder="Digite o nome ou o CNPJ da empresa"
       onFocus=${pedir} onInput=${(e) => digitar(e.target.value)} onBlur=${() => setTimeout(() => setAberto(false), 150)} onKeyDown=${tecla} />
       ${sug.itens.length ? html`<ul class="vs-sug vs-sug-emp" role="listbox">${sug.itens.map((x, i) => html`<li role="option" aria-selected=${i === sel} class=${i === sel ? 'sel' : ''} onMouseDown=${(e) => { e.preventDefault(); escolher(x); }}>
-        <b>${x.nome}</b><small>${x.cnpj}${x.endereco ? ' · ' + bonito(x.endereco) : ''}${x.ativa ? '' : ' · ' + x.situacao}</small></li>`)}</ul>` : ''}</div>
+        <${EmpresaAchada} r=${x} busca=${v.slice(sug.prefixo.length)} codigos=${st.base.codigos} /></li>`)}</ul>` : ''}</div>
     ${r ? html`<small class="vs-emp-ligada">Empresa: ${r.cnpj}${r.risco ? html` · <span class=${'vs-risco ' + r.risco}>${r.risco === 'depende' ? 'risco: depende' : 'risco ' + NOME_RISCO[r.risco].toLowerCase()}</span>` : ''} <button type="button" class="link-btn" onClick=${() => setVer(true)}>Ver dados</button><button type="button" class="link-btn" onClick=${() => onTroca(v, null)}>Desligar</button></small>`
       : dica ? html`<small class="muted">${dica}</small>` : ''}
     ${ver && r ? html`<${Ficha} r=${r} codigos=${st.base.codigos} risco=${st.risco} onFechar=${() => setVer(false)} />` : ''}</div>`;

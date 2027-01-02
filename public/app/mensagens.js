@@ -1,8 +1,9 @@
 /* Mensagens entre usuários, no alto do painel "Hoje" da Visão Geral: as novas como post-it e, abaixo, uma lista só de conversas (recebidas e
    enviadas juntas, a mais recente em cima), com a resposta escrita ali mesmo. Quem enviou vê "Lida" na linha da conversa. O número do menu
    e o da aba do navegador contam só o que falta ler (contas em mensagens-regras.js). */
-import { html, useState, useEffect, useMemo, useRef, S, pessoasVisiveis, q, useDados, Janela, Campo, nomePessoa, nomeCompleto, nomeEquipe, quandoBR, comLinks, tituloDaAba, toast, msgErro, confirmar, tentar } from './base.js?v=11';
-import { organizar } from './mensagens-regras.js?v=2';
+import { html, useState, useEffect, useMemo, useRef, S, pessoasVisiveis, q, useDados, Janela, Campo, nomePessoa, nomeCompleto, nomeEquipe, quandoBR, comLinks, tituloDaAba, toast, msgErro, confirmar, tentar, Falha, useSalvar, BotaoSalvar } from './base.js?v=b4540978';
+import { Icone } from './icones.js?v=43575855';
+import { organizar, resumoDe } from './mensagens-regras.js?v=d23fd384';
 
 /* Cores do aviso que aparece na Visão Geral de quem recebe (as mesmas dos post-its). */
 const CORES_MSG = { amarelo: '#fde68a', verde: '#bbf7d0', azul: '#bfdbfe', rosa: '#fbcfe8', laranja: '#fed7aa', vermelho: '#fca5a5' };
@@ -104,7 +105,7 @@ export function Mensagens() {
 
   return html`<section class="vs-msg-painel" aria-label="Mensagens">
     <div class="vs-msg-painel-cab"><h3>Mensagens</h3><button type="button" class="primary" onClick=${() => setNova(true)}>+ Nova</button></div>
-    ${erro ? html`<p class="red">${erro}</p>` : !dados ? html`<p class="muted">Carregando mensagens…</p>`
+    ${erro ? html`<${Falha} erro=${erro} tentar=${recarregar} />` : !dados ? html`<p class="muted">Carregando mensagens…</p>`
       : !novas.length && !conversas.length ? html`<p class="muted">Nenhuma mensagem ainda. Use “+ Nova” para escrever a uma pessoa, a uma equipe ou a todos.</p>` : ''}
     ${novas.length || conversas.length ? html`<div class="vs-msg-lista">
       ${novas.map((m) => html`<article key=${m.id} class="vs-msg-nova" style=${'--pc:' + (CORES_MSG[m.cor] || CORES_MSG.amarelo)}>
@@ -123,7 +124,7 @@ export function Mensagens() {
         return html`<article key=${m.chave} class=${'vs-msg-linha' + (sim ? ' aberta' : '')}>
           <button type="button" class="vs-msg-abre" aria-expanded=${sim} onClick=${() => setAberta(sim ? null : m.chave)}>
             <span><span class="vs-msg-quem"><b>${m.outro ? nomePessoa(m.outro) : m.destino === 'todos' ? 'Todos' : 'Equipe ' + nomeEquipe(m.para_equipe)}</b>${assunto ? ' ' + assunto : ''}</span><small>${quandoBR(m.criado_em)}</small></span>
-            <span><span class="vs-msg-resumo">${m.minha ? 'Você: ' : ''}${m.texto.slice(0, 120)}</span>
+            <span><span class="vs-msg-resumo">${m.minha ? 'Você: ' : ''}${resumoDe(m.texto)}</span>
               ${situacao ? html`<small class=${leram.size ? 'vs-msg-ok' : ''}>${situacao}</small>` : ''}</span>
           </button>
           ${sim ? html`<div class="vs-msg-dentro">
@@ -140,40 +141,61 @@ export function Mensagens() {
   </section>`;
 }
 
-/* Mensagem nova: para uma pessoa, uma equipe ou todos, com assunto e cor. */
-function NovaMensagem({ onFechar, onEnviada }) {
-  const [destino, setDestino] = useState('pessoa');
-  const [pessoaId, setPessoaId] = useState(''), [equipeId, setEquipeId] = useState(S.perfil?.equipe_id || S.equipes[0]?.id || '');
-  const [assunto, setAssunto] = useState(''), [texto, setTexto] = useState(''), [enviando, setEnviando] = useState(false), [cor, setCor] = useState('amarelo');
+/* "Para": um campo só. Uma ou mais pessoas, uma equipe ou todos, cada escolha vira uma etiqueta. para = { tipo: 'pessoas', ids } | { tipo: 'equipe', id } | { tipo: 'todos' }. */
+const limpar = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+function CampoPara({ para, onTroca }) {
+  const [txt, setTxt] = useState(''), [aberto, setAberto] = useState(false), [sel, setSel] = useState(0), campo = useRef(null);
   const pessoas = useMemo(() => ativos().filter((p) => p.id !== S.user?.id).sort((a, b) => nomeCompleto(a.id).localeCompare(nomeCompleto(b.id), 'pt-BR')), []);
-  const enviar = async (e) => {
-    e.preventDefault();
-    if (!texto.trim()) return toast('Escreva a mensagem.');
-    if (destino === 'pessoa' && !pessoaId) return toast('Escolha a pessoa.');
-    if (destino === 'equipe' && !equipeId) return toast('Escolha a equipe.');
-    setEnviando(true);
-    try {
-      await q(S.sb.from('mensagens').insert({ destino, para_pessoa: destino === 'pessoa' ? pessoaId : null, para_equipe: destino === 'equipe' ? equipeId : null, assunto: assunto.trim(), texto: texto.trim(), cor }));
-      toast('Mensagem enviada.'); onEnviada();
-    } catch (err) { toast(msgErro(err)); } finally { setEnviando(false); }
+  const ids = para.tipo === 'pessoas' ? para.ids : [], t = limpar(txt.trim()), casa = (...xs) => !t || xs.some((x) => limpar(x).includes(t));
+  const opcoes = [
+    ...pessoas.filter((p) => !ids.includes(p.id) && casa(nomeCompleto(p.id), nomeEquipe(p.equipe_id))).map((p) => ({ k: p.id, nome: nomeCompleto(p.id), nota: p.equipe_id ? nomeEquipe(p.equipe_id) : '', v: { tipo: 'pessoas', ids: [...ids, p.id] } })),
+    ...(ids.length ? [] : [...S.equipes.filter((e) => casa('Equipe ' + e.nome)).map((e) => ({ k: e.id, nome: 'Equipe ' + e.nome, nota: 'todos da equipe', v: { tipo: 'equipe', id: e.id } })), ...(casa('Todos') ? [{ k: 'todos', nome: 'Todos', nota: 'todas as pessoas do app', v: { tipo: 'todos' } }] : [])]),
+  ];
+  const escolher = (o) => { onTroca(o.v); setTxt(''); setSel(0); setAberto(false); campo.current?.focus(); };
+  const etiquetas = para.tipo === 'todos' ? [['todos', 'Todos']] : para.tipo === 'equipe' ? [[para.id, 'Equipe ' + nomeEquipe(para.id)]] : ids.map((id) => [id, nomeCompleto(id)]);
+  const tirar = (id) => { onTroca({ tipo: 'pessoas', ids: ids.filter((x) => x !== id) }); campo.current?.focus(); };
+  const geral = para.tipo !== 'pessoas', mostra = aberto && !geral;
+  const tecla = (e) => {
+    if (e.key === 'Backspace' && !txt && etiquetas.length) { e.preventDefault(); tirar(etiquetas.at(-1)[0]); return; }
+    if (e.key === 'Escape' && mostra) { e.preventDefault(); e.stopPropagation(); setAberto(false); return; }
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (!mostra) setAberto(true); else if (opcoes.length) setSel((sel + (e.key === 'ArrowDown' ? 1 : -1) + opcoes.length) % opcoes.length); }
+    else if (e.key === 'Enter') { e.preventDefault(); if (mostra && opcoes[sel]) escolher(opcoes[sel]); } // Enter aqui nunca envia a mensagem
   };
+  return html`<div class="vs-campo"><span>Para</span>
+    <div class="vs-sug-caixa vs-para" onClick=${(e) => { if (e.target === e.currentTarget) campo.current?.focus(); }}>
+      ${etiquetas.map(([id, nome]) => html`<span class="vs-rh-chip" key=${id}>${nome}<button type="button" class="link-btn" aria-label=${'Tirar ' + nome} onClick=${() => tirar(id)}>✕</button></span>`)}
+      <input ref=${campo} data-solto type="text" role="combobox" aria-label="Para quem" aria-expanded=${mostra} autocomplete="off" autofocus=${!etiquetas.length} readonly=${geral} placeholder=${geral ? '' : ids.length ? 'Mais alguém?' : 'Nome da pessoa, equipe ou Todos'} value=${txt}
+        onInput=${(e) => { setTxt(e.target.value); setSel(0); setAberto(true); }} onFocus=${() => setAberto(true)} onClick=${() => setAberto(true)} onBlur=${() => setTimeout(() => setAberto(false), 150)} onKeyDown=${tecla} />
+      ${mostra ? html`<ul class="vs-sug" role="listbox">${opcoes.map((o, i) => html`<li key=${o.k} role="option" aria-selected=${i === sel} class=${i === sel ? 'sel' : ''} ref=${(el) => { if (el && i === sel) el.scrollIntoView({ block: 'nearest' }); }} onMouseDown=${(e) => { e.preventDefault(); escolher(o); }}><b>${o.nome}</b><small>${o.nota}</small></li>`)}
+        ${!opcoes.length ? html`<li class="vs-sug-dica">Ninguém com esse nome.</li>` : ''}</ul>` : ''}
+    </div>
+    ${ids.length > 1 ? html`<small class="muted">Cada pessoa recebe a mensagem separada e não vê quem mais recebeu.</small>` : ''}</div>`;
+}
+
+/* Mensagem nova, com assunto e cor. Num retorno ou agendamento, leva junto o endereço dele (anexo = { link, nome, equipes }), que quem recebe abre com um clique. */
+export function NovaMensagem({ onFechar, onEnviada, assunto: inicial = '', anexo }) {
+  const [para, setPara] = useState({ tipo: 'pessoas', ids: [] }), [assunto, setAssunto] = useState(inicial.slice(0, 150)), [texto, setTexto] = useState(''), [cor, setCor] = useState('amarelo');
+  const [enviar, enviando] = useSalvar(async () => {
+    const corpo = [texto.trim(), anexo?.link].filter(Boolean).join('\n\n');
+    if (para.tipo === 'pessoas' && !para.ids.length) return toast('Escolha para quem é a mensagem.');
+    if (!corpo) return toast('Escreva a mensagem.');
+    const base = { para_pessoa: null, para_equipe: null, assunto: assunto.trim(), texto: corpo, cor };
+    const linhas = para.tipo === 'pessoas' ? para.ids.map((id) => ({ ...base, destino: 'pessoa', para_pessoa: id })) : [{ ...base, destino: para.tipo, para_equipe: para.tipo === 'equipe' ? para.id : null }];
+    await tentar(() => q(S.sb.from('mensagens').insert(linhas)), linhas.length > 1 ? `Mensagem enviada para ${linhas.length} pessoas.` : 'Mensagem enviada.');
+    (onEnviada || onFechar)(); return null;
+  });
+  // Fiscal de outra equipe recebe a mensagem, mas o banco não deixa abrir o registro.
+  const naoAbrem = !anexo ? [] : (para.tipo === 'pessoas' ? para.ids.map((id) => S.pessoas.find((p) => p.id === id)).filter(Boolean) : para.tipo === 'equipe' ? ativos().filter((p) => p.equipe_id === para.id) : ativos()).filter((p) => p.nivel === 'fiscal' && !anexo.equipes.includes(p.equipe_id));
   return html`<${Janela} titulo="Nova mensagem" onFechar=${onFechar}>
     <form class="vs-form" onSubmit=${enviar}>
-      <div class="vs-campo"><span>Para</span>
-        <div class="vs-botoes-eq" role="radiogroup">
-          ${[['pessoa', 'Uma pessoa'], ['equipe', 'Uma equipe'], ['todos', 'Todos']].map(([v, n]) => html`<button type="button" role="radio" aria-checked=${destino === v} class=${destino === v ? 'ativo' : ''} onClick=${() => setDestino(v)}>${n}</button>`)}
-        </div></div>
-      ${destino === 'pessoa' ? html`<${Campo} rotulo="Pessoa"><select value=${pessoaId} onChange=${(e) => setPessoaId(e.target.value)}>
-          <option value="">Escolha…</option>${pessoas.map((p) => html`<option value=${p.id}>${nomeCompleto(p.id)}${p.equipe_id ? ' · ' + nomeEquipe(p.equipe_id) : ''}</option>`)}</select></${Campo}>` : ''}
-      ${destino === 'equipe' ? html`<${Campo} rotulo="Equipe"><select value=${equipeId} onChange=${(e) => setEquipeId(e.target.value)}>
-          ${S.equipes.map((x) => html`<option value=${x.id}>${x.nome}</option>`)}</select></${Campo}>` : ''}
-      ${destino === 'todos' ? html`<p class="muted">Vai para todas as pessoas do app.</p>` : ''}
-      <${Campo} rotulo="Assunto (opcional)"><input value=${assunto} maxlength="150" onInput=${(e) => setAssunto(e.target.value)} /></${Campo}>
-      <${Campo} rotulo="Mensagem"><textarea rows="6" maxlength="5000" value=${texto} onInput=${(e) => setTexto(e.target.value)} required style=${'background:' + CORES_MSG[cor] + ';color:#1f2937'}></textarea></${Campo}>
+      <${CampoPara} para=${para} onTroca=${setPara} />
+      <${Campo} rotulo="Assunto (opcional)"><input value=${assunto} maxlength="150" onInput=${(e) => setAssunto(e.target.value)} /><//>
+      <${Campo} rotulo=${anexo ? 'Mensagem (opcional)' : 'Mensagem'}><textarea rows="6" maxlength="4800" value=${texto} onInput=${(e) => setTexto(e.target.value)} required=${!anexo} style=${'background:' + CORES_MSG[cor] + ';color:#1f2937'}></textarea><//>
+      ${anexo ? html`<p class="note"><${Icone} n="abrir" />Vai junto um botão para abrir ${anexo.nome}.${naoAbrem.length ? html` <b class="red">${naoAbrem.length > 3 ? naoAbrem.length + ' pessoas são' : naoAbrem.map((p) => nomePessoa(p.id)).join(', ') + (naoAbrem.length > 1 ? ' são' : ' é')} de outra equipe e não ${naoAbrem.length > 1 ? 'conseguem' : 'consegue'} abrir.</b>` : ''}</p>` : ''}
       <div class="vs-campo"><span>Cor do aviso na Visão Geral de quem recebe</span><div class="vs-cores">
         ${Object.entries(CORES_MSG).map(([k, c]) => html`<label style=${'--pc:' + c} title=${k}><input type="radio" name="cor-msg" checked=${cor === k} onChange=${() => setCor(k)} /></label>`)}
       </div></div>
-      <div class="vs-linha"><button type="submit" class="primary" disabled=${enviando}>${enviando ? 'Enviando…' : 'Enviar'}</button><button type="button" onClick=${onFechar}>Cancelar</button></div>
+      <div class="vs-acoes"><button type="button" onClick=${onFechar}>Cancelar</button><${BotaoSalvar} salvando=${enviando} fazendo="Enviando…">Enviar<//></div>
     </form>
-  </${Janela}>`;
+  <//>`;
 }

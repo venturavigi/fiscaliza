@@ -600,7 +600,7 @@
   #folha .fp-n i{flex:none;min-width:66px;text-align:center;font-style:normal;font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:999px}
   #folha .fp-n.erro i{background:var(--red-bg);color:var(--red)}
   #folha .fp-n.aviso i{background:var(--warn-bg);color:var(--warn)}
-  #folha .fp-n.info i{background:var(--accent-soft);color:var(--accent)}
+  #folha .fp-n.info i{background:var(--accent-soft);color:var(--accent-txt)}
   #folha .fp-n.seen p,#folha .fp-n.seen i{opacity:.55}
   #folha .fp-n button{flex:none;height:28px;min-height:0!important;padding:0 10px;font-size:12px;box-shadow:none}
   #folha .fp-ok{color:var(--green);font-size:13.5px;margin:4px 0}
@@ -891,7 +891,7 @@
     const anos = new Map(); for (const f of st.files) { const y = comp(f).slice(0, 4) || 'Sem mês'; if (!anos.has(y)) anos.set(y, []); anos.get(y).push(f); }
     const ultimo = [...anos.keys()].filter((y) => y !== 'Sem mês').sort().at(-1);
     return { html: faltaHTML(slips) + bloco(`Recibos enviados <small>${st.files.length} ${st.files.length === 1 ? 'arquivo' : 'arquivos'}</small>`, envioHTML() + dupHTML() + [...anos.keys()].sort().reverse().map((y) => `<details class="fp-fy"${y === 'Sem mês' || y === ultimo ? ' open' : ''}><summary>${y} <small class="muted">· ${anos.get(y).length}</small></summary><div class="fp-files">${anos.get(y).sort((a, b) => comp(b).localeCompare(comp(a))).map(fileRow).join('')}</div></details>`).join('')
-      + '<p class="fp-note">🔒 Só você vê os seus recibos. As conferências são automáticas e ajudam a achar erros; na dúvida, fale com o RH.</p>') };
+      + '<p class="fp-note">Só você vê os seus recibos. As conferências são automáticas e ajudam a achar erros; na dúvida, fale com o RH.</p>') };
   }
 
   /* ---------- O recibo dentro do app ---------- */
@@ -902,7 +902,7 @@
     if (!j) { j = document.createElement('dialog'); j.id = 'fpRecibo'; $('folha').append(j); j.addEventListener('click', (e) => { if (e.target === j) j.close(); }); j.addEventListener('close', () => { j.innerHTML = ''; }); }
     const seta = (x, t, txt) => `<button type="button" class="fp-seta" ${x ? `data-fp-ver="${esc(x.uid)}"` : 'disabled'} aria-label="${txt}" title="${txt}">${t}</button>`;
     j.innerHTML = `<div class="fp-rcab">${n >= 0 ? seta(lista[n - 1], '‹', 'Recibo anterior') + seta(lista[n + 1], '›', 'Próximo recibo') : ''}<h3>${esc(s ? nomeFolha(s) : f.name)}</h3><button type="button" class="fp-liga" data-fp-pdf="${f.id}">Baixar o PDF</button><button type="button" data-fp-fechar>Fechar</button></div><div class="fp-papel"><p class="fp-note">Abrindo o recibo…</p></div>`;
-    if (!j.open) j.showModal();
+    j.setAttribute('aria-label', s ? nomeFolha(s) : f.name); if (!j.open) j.showModal();
     const papel = j.querySelector('.fp-papel');
     try { const l = await leituraDe(f); if (papel.isConnected) papel.innerHTML = l.paginas.map(window.CA_RECIBO.paginaSVG).join(''); }
     catch (e) { console.warn('Recibo', e?.message); if (papel.isConnected) papel.innerHTML = '<p class="fp-note">Não foi possível montar este recibo agora. Use "Baixar o PDF" para ver o arquivo original.</p>'; }
@@ -925,7 +925,7 @@
     if (!st.files.length) {
       host.innerHTML = `<div class="fp-card fp-empty"><h2>Folha de pagamento</h2><p>Envie os recibos de pagamento (PDF) de cada mês. O app mostra:</p><ul>
         <li>se as contas, o imposto de renda, a previdência e o FGTS estão certos;</li><li>o que entrou, o que foi descontado e o que mudou de um mês para o outro;</li><li>gráficos, tabelas e o resumo do ano para o Imposto de Renda.</li></ul>
-        ${envioHTML()}${busy}<p class="fp-note">🔒 Só você vê os seus recibos.</p></div>`;
+        ${envioHTML()}${busy}<p class="fp-note">Só você vê os seus recibos.</p></div>`;
       return;
     }
     const slips = st.slips.slice().sort((a, b) => (a.comp || '').localeCompare(b.comp || '') || Number(isMensal(b)) - Number(isMensal(a)) || (a.tipo || '').localeCompare(b.tipo || ''));
@@ -955,7 +955,7 @@
       <p><a class="fp-favorito" href="${esc(favoritoJS())}" draggable="true" data-fp-favorito>Enviar ao Fiscaliza</a> <button type="button" data-fp-copiar>Copiar o endereço do botão</button></p>
       <p class="fp-note">No celular ou se não der para arrastar: copie o endereço, crie um favorito qualquer e troque o endereço dele pelo que foi copiado.</p>
       <p><b>2. Sempre que quiser buscar:</b> abra o portal (indaial.atende.net), entre com o seu login, e clique no favorito <b>Enviar ao Fiscaliza</b>. Ele procura todos os seus recibos, mostra quantos achou e, no botão <b>Enviar</b>, abre o Fiscaliza com eles. Os meses que já estão aqui não entram de novo.</p>
-      <p class="fp-note">🔒 O Fiscaliza não vê nem guarda a sua senha do portal: o botão só usa a página que você já abriu.</p></div>`;
+      <p class="fp-note">O Fiscaliza não vê nem guarda a sua senha do portal: o botão só usa a página que você já abriu.</p></div>`;
   }
   const IPM_ORIGEM = /^https:\/\/([a-z0-9-]+\.)*atende\.net$/;
   let ipmRecebendo = false;

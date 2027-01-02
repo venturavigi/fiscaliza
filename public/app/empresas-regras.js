@@ -118,6 +118,29 @@ export function procurar(lista, busca, situacao = '') {
   return lista.filter((r) => (!situacao || (situacao === 'ativas' ? r.ativa : !r.ativa)) && palavras.every((p) => r.texto.includes(p)));
 }
 
+/* ---------- por que esta empresa apareceu ---------- */
+/* O texto em pedaços [trecho, achado], para pôr em negrito o que combina com a busca (sem contar acentos nem maiúsculas). */
+export function realce(texto, busca) {
+  const t = String(texto || ''), onde = []; let limpo = '';
+  for (let i = 0; i < t.length; i++) for (const c of semAcento(t[i])) { limpo += c; onde.push(i); }
+  const marca = new Array(t.length).fill(false);
+  for (const p of semAcento(busca).split(/\s+/).filter(Boolean)) {
+    const so = /^\d+$/.test(p); // número só no começo da palavra, como na busca
+    for (let i = limpo.indexOf(p); i >= 0; i = limpo.indexOf(p, i + 1)) if (!so || !i || limpo[i - 1] === ' ') for (let k = onde[i]; k <= onde[i + p.length - 1]; k++) marca[k] = true;
+  }
+  const out = [];
+  for (let i = 0; i < t.length; i++) { const u = out[out.length - 1]; if (u && u[1] === marca[i]) u[0] += t[i]; else out.push([t[i], marca[i]]); }
+  return out;
+}
+/* Quando a palavra não está no nome, no CNPJ nem no endereço (que já aparecem), diz em que outro dado ela foi achada: [rótulo, texto] ou null. */
+export function porque(r, busca, codigos) {
+  const tem = (t, p) => realce(t, p).some(([, sim]) => sim), falta = semAcento(busca).split(/\s+/).filter(Boolean).find((p) => ![r.nome, r.cnpj, r.id, bonito(r.endereco)].some((t) => tem(t, p)));
+  if (!falta) return null;
+  const [e, , , s] = r.item, outras = String(e[12] || '').split(',').map((c) => codigos.cnaes[c.trim()] || '').filter(Boolean);
+  return [['Razão social', r.razao], ['Atividade', r.atividade], ['Bairro', bonito(r.bairro)], ...s.map((x) => ['Sócio', bonito(x[1])]), ...outras.map((t) => ['Atividade', t]), ['E-mail', String(e[25] || '').toLowerCase()], ['Telefone', [fone(e[19], e[20]), fone(e[21], e[22])].filter(Boolean).join(' ')]]
+    .find(([, t]) => t && tem(t, falta)) || null;
+}
+
 /* ---------- endereço numa linha só ---------- */
 /* A Receita escreve tudo em maiúsculas: "RUA DAS FLORES" vira "Rua das Flores". Siglas e números romanos ficam como estão. */
 const MINUSCULAS = new Set(['da', 'de', 'do', 'das', 'dos', 'e', 'a', 'o', 'em', 'no', 'na', 'com', 'para']);

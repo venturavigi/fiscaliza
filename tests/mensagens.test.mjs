@@ -1,7 +1,7 @@
 // Novas e lista única de conversas (public/app/mensagens-regras.js).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { organizar } from '../public/app/mensagens-regras.js';
+import { organizar, resumoDe } from '../public/app/mensagens-regras.js';
 
 const em = (n) => `2026-12-22T10:${String(n).padStart(2, '0')}:00+00:00`;
 const msg = (id, remetente, para, n, extra = {}) => ({ id, remetente, destino: para ? 'pessoa' : 'todos', para_pessoa: para, texto: id, conversa: id, criado_em: em(n), ...extra });
@@ -44,4 +44,12 @@ test('mensagens: conta nova não recebe como novos os avisos gerais antigos', ()
   assert.deepEqual(ids(o.novas), ['h', 'p'], 'o que foi enviado só para a pessoa sempre aparece');
   assert.deepEqual(ids(o.conversas), []);
   assert.deepEqual(ids(organizar(msgs, [], 'eu').novas), ['h', 'p', 'g']);
+});
+
+test('mensagens: na lista, o endereço do retorno anexado não aparece', () => {
+  const link = 'https://exemplo.test/#/retornos/00000000-0000-4000-8000-000000000001';
+  assert.equal(resumoDe('Veja isto.\n\n' + link), 'Veja isto.');
+  assert.equal(resumoDe(link), 'Um retorno');
+  assert.equal(resumoDe(link.replace('retornos', 'agenda')), 'Um agendamento');
+  assert.equal(resumoDe('x'.repeat(300)).length, 120);
 });

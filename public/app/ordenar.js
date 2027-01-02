@@ -1,7 +1,7 @@
 /* Ordem das tabelas: clicar no título de uma coluna ordena por ela, e clicar de novo inverte. Nada na tela indica isso, a pedido do dono.
    A ordem vale para a lista inteira, nunca só para as linhas que já aparecem: quem mostra em partes corta depois de ordenar, e quem busca do banco em
    partes traz todas as linhas antes. Testado em tests/ordenar.test.mjs. */
-import { useState } from '../vendor/preact-htm.mjs?v=1';
+import { useState } from '../vendor/preact-htm.mjs?v=9ba34bb6';
 
 const textos = new Intl.Collator('pt-BR', { numeric: true, sensitivity: 'base' });
 const vazio = (v) => v == null || v === '' || v === '-' || v === '—' || (typeof v === 'number' && Number.isNaN(v));

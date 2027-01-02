@@ -1,12 +1,12 @@
 /* Aba Transparência: "Contratos". Do Diário Oficial dos Municípios, que a coleta do app já traz todo dia, e do PNCP. Nada é digitado nem enviado. */
-import { html, useState, useEffect, S, q, dataBR, hojeISO, msgErro, toast, comProgresso } from './base.js?v=11';
-import { Ordem } from './ordenar.js?v=1';
-import { reais, curto, mesCurto, nomeIgual } from './transparencia-regras.js?v=4';
-import { lerPublicacoes, porEmpresa, contar, pedidosContratos, pedidosLicitacoes, lerContrato, lerLicitacao, vencendo } from './contratos-regras.js?v=4';
-import { juntarContratos, contratosDaPlanilha, repetidas } from './diario-transp-regras.js?v=5';
-import { n, cnpjBR, Quadro, Cartoes, Barras, Colunas, linhaAbre, fonteLista, baixarExcel } from './transparencia-pecas.js?v=10';
-import { IconeBaixar } from './icone-baixar.js?v=1';
-import { useBuscaAba } from './transparencia-filtro.js?v=4';
+import { html, useState, useEffect, S, q, dataBR, hojeISO, msgErro, toast, comProgresso, qtd } from './base.js?v=b4540978';
+import { Ordem } from './ordenar.js?v=1ef02d99';
+import { reais, curto, mesCurto, nomeIgual } from './transparencia-regras.js?v=1bb4eb46';
+import { lerPublicacoes, porEmpresa, contar, pedidosContratos, pedidosLicitacoes, lerContrato, lerLicitacao, vencendo } from './contratos-regras.js?v=84f8955a';
+import { juntarContratos, contratosDaPlanilha, repetidas } from './diario-transp-regras.js?v=77fa1da4';
+import { n, cnpjBR, Quadro, Cartoes, Barras, Colunas, linhaAbre, fonteLista, baixarExcel } from './transparencia-pecas.js?v=e0c6429f';
+import { IconeBaixar } from './icone-baixar.js?v=80e004cb';
+import { useBuscaAba } from './transparencia-filtro.js?v=f30e58d7';
 
 let guardado = null;
 addEventListener('vs-mudou', () => { guardado = null; publicado = null; });
@@ -89,5 +89,5 @@ export function Contratos({ onAbrir }) {
     <${Quadro} num=${1608} largo titulo="Publicações"><div class="vs-ruas-busca"><input type="search" placeholder="Empresa, CNPJ ou assunto" aria-label="Procurar nas publicações" value=${busca} onInput=${(e) => setBusca(e.target.value)} />
         <select aria-label="Tipo" value=${tipo} onChange=${(e) => setTipo(e.target.value)}><option value="">Todos os tipos</option>${contar(l, (x) => x.tipo).map((x) => html`<option value=${x.nome}>${x.nome}</option>`)}</select>
         <select aria-label="Secretaria" value=${sec} onChange=${(e) => setSec(e.target.value)}><option value="">Todas as secretarias</option>${contar(l, (x) => x.secretaria).map((x) => html`<option value=${x.nome} selected=${x.nome === sec}>${x.nome}</option>`)}</select>
-        <button type="button" onClick=${excel}><${IconeBaixar} />Excel</button><small class="muted">${n(vistos.length)} publicação(ões)</small></div><${ListaPublicacoes} itens=${vistos} onAbrir=${onAbrir} /><//>`;
+        <button type="button" onClick=${excel}><${IconeBaixar} />Excel</button><small class="muted">${qtd(vistos.length, 'publicação', 'publicações')}</small></div><${ListaPublicacoes} itens=${vistos} onAbrir=${onAbrir} /><//>`;
 }

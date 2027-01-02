@@ -1,7 +1,7 @@
 /* Contratos e licitações, sem tela. Duas fontes públicas, nenhuma precisa de arquivo:
    - Diário Oficial dos Municípios, que a coleta do app já guarda (extratos de contratos, atas de registro de preços e avisos de licitação);
    - PNCP, o portal nacional de contratações (contratos com valor e vigência, licitações com prazo). */
-import { nomeIgual } from './transparencia-regras.js?v=4';
+import { nomeIgual } from './transparencia-regras.js?v=1bb4eb46';
 const limpo = (s) => String(s ?? '').replace(/\s+/g, ' ').trim();
 const iso = (s) => { const m = String(s ?? '').match(/(\d{2})\/(\d{2})\/(\d{4})/); return m ? `${m[3]}-${m[2]}-${m[1]}` : null; };
 /* O texto do extrato é sempre "RÓTULO: valor"; o valor vai até o próximo rótulo. */
@@ -46,7 +46,6 @@ export const contar = (l, de) => { const o = {}; for (const x of l) { const k = 
 
 /* ---------- PNCP ---------- */
 export const CNPJ_PREFEITURA = '83102798000100';
-export const MODALIDADES = { 1: 'Leilão eletrônico', 4: 'Concorrência eletrônica', 5: 'Concorrência presencial', 6: 'Pregão eletrônico', 7: 'Pregão presencial', 8: 'Dispensa', 9: 'Inexigibilidade', 12: 'Credenciamento' };
 const semTraco = (d) => d.replace(/-/g, '');
 /* Os pedidos: contratos publicados em cada um dos últimos 4 anos (o PNCP aceita até 365 dias por vez) e as licitações com proposta aberta. */
 export function pedidosContratos(hoje, cnpj = CNPJ_PREFEITURA) {

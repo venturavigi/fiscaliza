@@ -1,10 +1,9 @@
 /* Celular: barra de atalhos de baixo (cada pessoa escolhe as abas dela), aviso de internet, tela "Uso sem internet" (#/offline)
    e o quadro com o QR code do aplicativo no menu do nome. A cópia e o envio ficam em ../offline.js. */
-import { html, useState, useEffect, S, Janela, nomePessoa, quandoBR, dataBR, toast, confirmar, equipe } from './base.js?v=11';
+import { html, useState, useEffect, S, Janela, nomePessoa, quandoBR, dataBR, toast, confirmar, equipe, qtd } from './base.js?v=b4540978';
 
 const O = window.VS_OFFLINE;
 export const noApp = !!O?.noApp;
-export const LINK_APP = 'https://fiscaliza-app.pages.dev/instalar/';
 
 const CELULAR = matchMedia('(max-width:700px)');
 export function useCelular() {
@@ -121,7 +120,7 @@ export function UsoSemInternet() {
       <h2>${s.rede ? 'Com internet' : 'Sem internet'}</h2>
       <p>${s.baixando ? 'Guardando a cópia no aparelho…' : s.quando ? `Última cópia: ${quandoBR(s.quando)}.` : 'O aparelho ainda não tem a cópia. Fique com internet por um instante.'}
         ${s.faltou ? ' Alguns itens não foram baixados; o app tenta de novo sozinho.' : ''}</p>
-      <ul class="vs-lista-simples"><li>${s.normas} norma(s) com o texto inteiro</li><li>${s.baixados} de ${s.arquivos} arquivo(s), com a lista de atividades</li><li>Agenda, Retornos, Colinhas, informes, post-its e mensagens</li><li>Ruas, bairros e CEPs de Indaial</li></ul>
+      <ul class="vs-lista-simples"><li>${qtd(s.normas, 'norma', 'normas')} com o texto inteiro</li><li>${s.baixados} de ${qtd(s.arquivos, 'arquivo', 'arquivos')}, com a lista de atividades</li><li>Agenda, Retornos, Colinhas, informes, post-its e mensagens</li><li>Ruas, bairros e CEPs de Indaial</li></ul>
       <button type="button" class="primary" disabled=${ocupado || s.baixando} onClick=${agora}>${ocupado || s.baixando ? 'Atualizando…' : 'Atualizar agora'}</button>
       <p class="note" style="margin-top:12px">Sem internet dá para ler tudo isso e incluir, mudar e apagar na Agenda e nos Retornos. O resto pode ser lido, mas só muda com internet.</p>
     </div>

@@ -76,7 +76,7 @@
   const fazer = () => LISTA.filter((x) => marcados.has(x.id)).flatMap(tarefasDe).filter((t) => !$('novos').checked || !(recente(t) || arquivos.some((a) => a.id === t.id)));
   raiz.querySelector('.x').onclick = () => {
     const falta = arquivos.filter((a) => !a.entregue).length;
-    if (correndo || falta) { msg(falta ? `H\u00e1 ${falta} arquivo(s) que ainda n\u00e3o foram para o Fiscaliza. Clique em "Enviar ao Fiscaliza" ou recarregue a p\u00e1gina para desistir.` : 'Clique em Parar antes de fechar.', true); return; }
+    if (correndo || falta) { msg(falta ? `${falta === 1 ? 'H\u00e1 1 arquivo que ainda n\u00e3o foi' : `H\u00e1 ${falta} arquivos que ainda n\u00e3o foram`} para o Fiscaliza. Clique em "Enviar ao Fiscaliza" ou recarregue a p\u00e1gina para desistir.` : 'Clique em Parar antes de fechar.', true); return; }
     host.remove(); delete window.__fiscalizaTransp;
   };
 
@@ -93,7 +93,7 @@
       const ts = tarefasDe(x), d = document.createElement('label'); d.className = 'l' + (atual && atual.x === x ? ' vez' : '');
       const c = document.createElement('input'); c.type = 'checkbox'; c.checked = marcados.has(x.id); c.disabled = correndo; c.onchange = () => { c.checked ? marcados.add(x.id) : marcados.delete(x.id); desenhar(); };
       const n = document.createElement('span'); n.className = 'n'; n.textContent = x.nome; const s = document.createElement('span'); s.className = 's';
-      for (const t of ts) { const e = estado[t.id] || (recente(t) ? ['', dias(t.id) ? `enviado h\u00e1 ${dias(t.id)} dia(s)` : 'enviado hoje'] : null); if (!e) continue; const m = document.createElement('small'); m.className = e[0]; m.textContent = (ts.length > 1 ? `${t.ano}: ` : '') + e[1]; s.append(m); }
+      for (const t of ts) { const e = estado[t.id] || (recente(t) ? ['', dias(t.id) ? `enviado h\u00e1 ${dias(t.id) === 1 ? '1 dia' : dias(t.id) + ' dias'}` : 'enviado hoje'] : null); if (!e) continue; const m = document.createElement('small'); m.className = e[0]; m.textContent = (ts.length > 1 ? `${t.ano}: ` : '') + e[1]; s.append(m); }
       d.append(c, n, s); l.append(d); if (atual && atual.x === x) d.scrollIntoView({ block: 'nearest' });
     }
     if (!atual) l.scrollTop = rolagem;
@@ -281,7 +281,7 @@
       else if (e.data.fiscaliza === 'salvos-transparencia' && Array.isArray(e.data.nomes)) {
         for (const a of lote) if (e.data.nomes.includes(a.nome)) { a.entregue = true; a.bytes = null; entregues[a.id] = Date.now(); estado[a.id] = ['ok', '\u2713 no Fiscaliza']; }
         try { localStorage.setItem(GUARDA, JSON.stringify(entregues)); } catch (x) { /* ignora */ }
-        const sobra = lote.filter((a) => !a.entregue).length; msg(sobra ? `${lote.length - sobra} salvo(s). ${sobra} n\u00e3o foram salvos no Fiscaliza.` : 'Tudo salvo no Fiscaliza.'); desenhar();
+        const sobra = lote.filter((a) => !a.entregue).length; msg(sobra ? `Salvos no Fiscaliza: ${lote.length - sobra}. Ficaram de fora: ${sobra}.` : 'Tudo salvo no Fiscaliza.'); desenhar();
       }
     };
     window.addEventListener('message', ouvinte);
