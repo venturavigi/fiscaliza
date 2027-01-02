@@ -1,34 +1,17 @@
 /* Estrutura do app: barra lateral com as abas, barra do topo e a aba aberta.
    O login fica no shell.js, que avisa com o evento "app-user" quando alguém entra. */
-import { html, render, useState, useEffect, S, avisar, useSessao, carregarBase, carregarRuas, NIVEIS, veTudo, podeModerar, q, hojeISO, Janela, Campo, tentar, toast, msgErro, funcao } from './base.js?v=10';
-import { VisaoGeral } from './visao.js?v=35';
-import { Agenda } from './agenda.js?v=26';
-import { Retornos } from './retornos.js?v=26';
-import { Legislacao } from './legislacao.js?v=28';
-import { DiarioOficial } from './diario.js?v=19';
-import { IconeEquipe } from './icones-equipe.js?v=1';
-import { Usuarios, SENHA_PADRAO } from './usuarios.js?v=25';
-import { Arquivos } from './arquivos.js?v=18';
-import { Ruas, ehAdministrador } from './ruas.js?v=11';
-import { Empresas } from './empresas.js?v=14';
-import { Transparencia } from './transparencia.js?v=22';
-import { SaudeNumero } from './transparencia-diario.js?v=12';
-import { AvisoEmpresas } from './empresas-dados.js?v=8';
-import { DocumentosRH } from './rh.js?v=23';
-import { MensagensNumero } from './mensagens.js?v=12';
-import { Colinha } from './colinha.js?v=7';
-import { Perfil } from './perfil.js?v=8';
-import { BotaoModo, LigarModo, VigiaModo } from './modo.js?v=1';
-import { AvisoExclusoes } from './exclusoes.js?v=4';
-import { BackupAutomatico } from './backup.js?v=10';
-import { contarUso } from './uso.js?v=2';
-import { Manutencao } from './manutencao.js?v=27';
-import { iniciarOrigens } from './origens.js?v=12';
-import { ajustes, carregarAjustes } from './ajustes.js?v=6';
-import { abasAjustadas, podeVer } from './ajustes-regras.js?v=4'; // a lista das abas (nome, ordem e quem vê) fica aqui
-import { Sobreaviso, AvisoSobreaviso } from './sobreaviso.js?v=14';
-import { Calendario } from './calendario.js?v=12';
-import { BarraDeBaixo, EscolherAtalhos, AvisoRede, UsoSemInternet, BaixarApp, noApp, useCelular, atalhosEmUso } from './movel.js?v=4';
+import { html, render, useState, useEffect, S, avisar, useSessao, carregarBase, carregarRuas, NIVEIS, veTudo, podeModerar, hojeISO, Janela, Campo, toast, msgErro, funcao, tituloDaAba, ehAdministrador } from './base.js?v=054eff1e';
+import { VisaoGeral } from './visao.js?v=06e145cb';
+import { IconeEquipe } from './icones-equipe.js?v=948d88ad';
+import { MensagensNumero } from './mensagens.js?v=63d3f8d4';
+import { BotaoModo, LigarModo, VigiaModo } from './modo.js?v=0ab03663';
+import { AvisoExclusoes } from './exclusoes.js?v=dd86f552';
+import { contarUso } from './uso.js?v=84a680c0';
+import { ajustes, carregarAjustes } from './ajustes.js?v=71ef0250';
+import { abasAjustadas, podeVer } from './ajustes-regras.js?v=e35f7f6d'; // a lista das abas (nome, ordem e quem vê) fica aqui
+import { senhaRuim } from './regras.js?v=c08c7780';
+import { Tela, adiantar, carregarFolha, carregarTudo } from './carregar-tela.js?v=a295b833';
+import { BarraDeBaixo, EscolherAtalhos, AvisoRede, UsoSemInternet, BaixarApp, noApp, useCelular, atalhosEmUso } from './movel.js?v=75abefe6';
 
 const I = (d) => html`<svg viewBox="0 0 24 24" aria-hidden="true"><path d=${d} /></svg>`;
 const ICONES = {
@@ -55,7 +38,6 @@ const ICONES = {
 const ADMIN = [{ id: 'usuarios', nome: 'Configurações' }];
 const SO_ADMINISTRADOR = [{ id: 'manutencao', nome: 'Manutenção' }];
 const FORA_DO_MENU = [{ id: 'perfil', nome: 'Meu perfil' }, { id: 'offline', nome: 'Uso sem internet' }]; // aberto pelo menu do nome, no topo
-const senhaFraca = (s) => s.length < 8;
 
 /* Clicar no logo recarrega o app e abre a Visão Geral (a aba é trocada só depois de recarregar, para o navegador ainda perguntar se há algo sem salvar). */
 const inicio = (e) => { if (e.ctrlKey || e.metaKey || e.shiftKey) return; e.preventDefault(); try { sessionStorage.setItem('vs_inicio', '1'); } catch (err) { location.hash = '#/visao'; } location.reload(); };
@@ -73,9 +55,11 @@ function useRota() {
   return r;
 }
 
+/* Atalho para quem usa o teclado: pula o menu. Na Folha, o conteúdo fica em #folha. */
+const irAoConteudo = () => (document.querySelector('#conteudo:not(.vazio)') || document.getElementById('folha'))?.focus();
+
 function tema() {
-  const atual = document.documentElement.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
-  const novo = atual === 'dark' ? 'light' : 'dark';
+  const novo = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
   document.documentElement.dataset.theme = novo;
   try { localStorage.setItem('vs_tema', novo); } catch (e) { /* ignora */ }
 }
@@ -85,7 +69,7 @@ function Atrasados() {
   useEffect(() => {
     let vivo = true;
     const f = () => S.sb.from('retornos').select('id', { count: 'exact', head: true }).is('concluido_em', null).lt('data_retorno', hojeISO())
-      .then(({ count }) => { if (vivo) set(count || 0); });
+      .then(({ count, error }) => { if (vivo && !error) set(count || 0); });
     f(); const t = setInterval(f, 120000); addEventListener('vs-retornos-mudou', f);
     return () => { vivo = false; clearInterval(t); removeEventListener('vs-retornos-mudou', f); };
   }, []);
@@ -103,9 +87,7 @@ function AgendaNovos({ aberta }) {
       let visto = null; try { visto = localStorage.getItem(chaveVisto()); } catch (e) { /* ignora */ }
       if (!visto) { visto = new Date().toISOString(); try { localStorage.setItem(chaveVisto(), visto); } catch (e) { /* ignora */ } }
       S.sb.from('agendamentos').select('id', { count: 'exact', head: true }).gt('criado_em', visto).neq('criado_por', S.user.id)
-        .then(({ count }) => {
-          if (vivo) set(count || 0);
-        });
+        .then(({ count, error }) => { if (vivo && !error) set(count || 0); });
     };
     f(); const t = setInterval(f, 60000);
     try { canal = S.sb.channel('vs-agenda-novos-' + Math.random().toString(36).slice(2)).on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'agendamentos' }, f).subscribe(); } catch (e) { /* sem tempo real: fica o intervalo */ }
@@ -119,14 +101,13 @@ function NovaSenha({ obrigatoria, onFechar }) {
   const [s1, set1] = useState(''), [s2, set2] = useState(''), [erro, setErro] = useState(''), [ocupado, setOcupado] = useState(false);
   const salvar = async (e) => {
     e.preventDefault(); setErro('');
-    if (senhaFraca(s1)) return setErro('Use pelo menos 8 caracteres.');
-    if (s1 === SENHA_PADRAO || /^(\d)\1+$/.test(s1) || '1234567890'.includes(s1)) return setErro('Essa senha é fácil de adivinhar. Escolha outra, diferente da senha padrão.');
+    const ruim = senhaRuim(s1, { usuario: S.perfil?.usuario, nome: S.perfil?.nome, email: S.user?.email }); if (ruim) return setErro(ruim);
     if (s1 !== s2) return setErro('As duas senhas não são iguais.');
     setOcupado(true);
     try {
       const { error } = await S.sb.auth.updateUser({ password: s1 });
       if (error) throw error;
-      await q(S.sb.from('perfis').update({ trocar_senha: false }).eq('id', S.user.id));
+      // Quem tira a exigência de trocar a senha é o banco, ao ver a senha nova gravada (supabase/seguranca.sql).
       window.APP_OFERECER_SENHA?.(S.perfil?.usuario || S.user?.email, s1);
       toast('Senha nova salva.'); await carregarBase(); onFechar?.();
     } catch (err) { setErro(/different from the old|same/i.test(String(err?.message)) ? 'A senha nova precisa ser diferente da atual.' : msgErro(err)); }
@@ -134,7 +115,7 @@ function NovaSenha({ obrigatoria, onFechar }) {
   };
   const form = html`<form class="vs-form" onSubmit=${salvar}>
     <input type="text" autocomplete="username" value=${S.perfil?.usuario || S.user?.email || ''} readonly hidden />
-    <${Campo} rotulo="Senha nova" dica="Pelo menos 8 caracteres. Misturar letras e números deixa a senha mais segura."><input type="password" autocomplete="new-password" required minlength="8" autofocus value=${s1} onInput=${(e) => set1(e.target.value)} /><//>
+    <${Campo} rotulo="Senha nova" dica="Pelo menos 8 caracteres, sem o seu nome nem o seu usuário. Misturar letras e números deixa a senha mais segura."><input type="password" autocomplete="new-password" required minlength="8" autofocus value=${s1} onInput=${(e) => set1(e.target.value)} /><//>
     <${Campo} rotulo="Repita a senha nova"><input type="password" autocomplete="new-password" required minlength="8" value=${s2} onInput=${(e) => set2(e.target.value)} /><//>
     ${erro ? html`<p class="red">${erro}</p>` : ''}
     <div class="vs-acoes">${obrigatoria ? html`<button type="button" onClick=${() => window.APP_SAIR?.()}>Sair</button>` : html`<button type="button" onClick=${onFechar}>Cancelar</button>`}
@@ -195,12 +176,24 @@ function Pendente() {
   return html`<div class="panel vs-pendente">
     <h2>Conta aguardando liberação</h2>
     <p>Sua conta foi criada. Peça a alguém da Coordenação, do Administrativo ou ao Administrador para liberar o seu acesso e colocar você na sua equipe.</p>
-    <p><button type="button" onClick=${() => carregarBase().catch(() => {})}>Já fui liberado</button></p>
+    <p><button type="button" onClick=${() => carregarBase().catch((e) => toast(msgErro(e)))}>Já fui liberado</button></p>
+  </div>`;
+}
+
+/* O perfil não pôde ser lido: nada a ver com a liberação da conta. Tenta de novo sozinho quando a internet volta e a cada 15 segundos. */
+function SemResposta() {
+  const [lendo, setLendo] = useState(false);
+  const tentarDeNovo = async () => { setLendo(true); await lerConta(); setLendo(false); };
+  useEffect(() => { const t = setInterval(lerConta, 15000); addEventListener('online', lerConta); return () => { clearInterval(t); removeEventListener('online', lerConta); }; }, []);
+  return html`<div class="panel vs-pendente" role="alert">
+    <h2>Não consegui falar com o servidor</h2>
+    <p>Você entrou, mas os seus dados não chegaram. A sua conta continua liberada do mesmo jeito. Confira a internet: o app tenta de novo sozinho a cada 15 segundos.</p>
+    <p><button type="button" class="primary" disabled=${lendo} onClick=${tentarDeNovo}>${lendo ? 'Tentando…' : 'Tentar de novo'}</button></p>
   </div>`;
 }
 
 function App() {
-  useSessao();
+  useSessao(); ligarOrigens();
   const r = useRota();
   const [menu, setMenu] = useState(false);
   const pend = !S.perfil || S.perfil.nivel === 'pendente' || !S.perfil.ativo;
@@ -217,46 +210,37 @@ function App() {
     const f = document.getElementById('folha'); if (!f) return;
     const naFolha = atual.id === 'folha' && !S.perfil?.trocar_senha;
     f.classList.toggle('hidden', !naFolha);
-    if (naFolha) window.CA_RENDER_FOLHA?.();
+    if (naFolha) abrirFolha();
     setMenu(false);
-    document.title = atual.nome + ' · ' + (window.APP_CONFIG?.name || 'App');
+    tituloDaAba({ nome: atual.nome + ' · ' + (window.APP_CONFIG?.name || 'App') });
   }, [atual.id, S.perfil?.trocar_senha]);
 
   const naBarra = new Set(celular && !pend ? atalhosEmUso([...abas, ...admin]).map((a) => a.id) : []); // no celular, o número fica no atalho
   // Número ao lado da aba: mensagens novas, retornos em atraso e agendamentos novos.
-  const numero = (id) => (pend ? '' : id === 'visao' && !S.perfil?.trocar_senha ? html`<${MensagensNumero} />` : id === 'retornos' ? html`<${Atrasados} />` : id === 'agenda' ? html`<${AgendaNovos} aberta=${atual.id === 'agenda'} />` : id === 'transparencia' ? html`<${SaudeNumero} />` : '');
-  const item = (a) => html`<a href=${'#/' + a.id} class=${'vs-nav-item' + (a.id === atual.id ? ' ativo' : '')} aria-current=${a.id === atual.id ? 'page' : null}>
+  const numero = (id) => (pend ? '' : id === 'visao' && !S.perfil?.trocar_senha ? html`<${MensagensNumero} />` : id === 'retornos' ? html`<${Atrasados} />` : id === 'agenda' ? html`<${AgendaNovos} aberta=${atual.id === 'agenda'} />` : id === 'transparencia' ? html`<${Tela} id="saudeNumero" discreta />` : '');
+  const item = (a) => html`<a href=${'#/' + a.id} class=${'vs-nav-item' + (a.id === atual.id ? ' ativo' : '')} aria-current=${a.id === atual.id ? 'page' : null}
+    onPointerEnter=${() => adiantar(a.id)} onFocus=${() => adiantar(a.id)}>
     ${I(ICONES[a.id])}<span>${a.nome}</span>${naBarra.has(a.id) ? '' : numero(a.id)}</a>`;
 
   let corpo = null;
   if (S.perfil?.trocar_senha) corpo = html`<${NovaSenha} obrigatoria />`;
   else if (atual.id === 'folha') corpo = null;
   else if (atual.id === 'offline') corpo = html`<${UsoSemInternet} />`;
-  else if (atual.id === 'perfil') corpo = html`<${Perfil} onTrocarSenha=${() => setTrocarSenha(true)} />`;
+  else if (atual.id === 'perfil') corpo = html`<${Tela} id="perfil" onTrocarSenha=${() => setTrocarSenha(true)} />`;
+  else if (S.semResposta) corpo = html`<${SemResposta} />`;
   else if (pend) corpo = html`<${Pendente} />`;
   else if (atual.id === 'visao') corpo = html`<${VisaoGeral} />`;
-  else if (atual.id === 'agenda') corpo = html`<${Agenda} />`;
-  else if (atual.id === 'calendario') corpo = html`<${Calendario} />`;
-  else if (atual.id === 'retornos') corpo = html`<${Retornos} />`;
-  else if (atual.id === 'sobreaviso') corpo = html`<${Sobreaviso} />`;
-  else if (atual.id === 'legislacao') corpo = html`<${Legislacao} />`;
-  else if (atual.id === 'diario') corpo = html`<${DiarioOficial} />`;
-  else if (atual.id === 'usuarios') corpo = html`<${Usuarios} />`;
-  else if (atual.id === 'arquivos') corpo = html`<${Arquivos} />`;
-  else if (atual.id === 'rh') corpo = html`<${DocumentosRH} />`;
-  else if (atual.id === 'manutencao') corpo = html`<${Manutencao} />`;
-  else if (atual.id === 'empresas') corpo = html`<${Empresas} />`;
-  else if (atual.id === 'transparencia') corpo = html`<${Transparencia} />`;
-  else if (atual.id === 'ruas') corpo = html`<${Ruas} />`;
+  else corpo = html`<${Tela} id=${atual.id} />`;
 
   return html`
+    <button type="button" class="vs-pular" onClick=${irAoConteudo}>Ir para o conteúdo</button>
     <aside class=${'vs-side' + (menu ? ' aberto' : '')}>
       <div class="vs-marca">
         <a class="vs-marca-link" href="#/visao" title="Atualizar o app e ir para a Visão Geral" onClick=${inicio}>
         <img class="marca-logo claro" src="/marca/logo.png" alt="Vigilância Sanitária, Secretaria de Saúde de Indaial" width="800" height="297" />
         <img class="marca-logo escuro" src="/marca/logo-escuro.png" alt="" width="800" height="297" /></a>
         ${NIVEIS[S.nivelReal] ? html`<span class="vs-nivel">${NIVEIS[S.nivelReal]}</span>` : ''}</div>
-      <nav>${abas.map(item)}
+      <nav aria-label="Abas">${abas.map(item)}
         ${admin.length ? html`<div class="vs-nav-grupo">ADMINISTRAÇÃO</div>${admin.map(item)}` : ''}</nav>
       <button type="button" class="vs-tema vs-so-celular" onClick=${() => { setMenu(false); setAtalhos(true); }}>${I(ICONES.menu)} Escolher os atalhos de baixo</button>
       <button type="button" class="vs-tema" onClick=${tema}>${I(ICONES.tema)} Tema claro / escuro</button>
@@ -266,29 +250,49 @@ function App() {
       <button type="button" class="vs-menu-btn" aria-label="Abrir menu" onClick=${() => setMenu(!menu)}>${I(ICONES.menu)}</button>
       <h1>${atual.nome}</h1>
       <div class="vs-top-dir">
-        ${!pend && !S.perfil?.trocar_senha ? html`<${AvisoSobreaviso} />` : ''}
+        ${!pend && !S.perfil?.trocar_senha && S.perfil?.sobreaviso_acesso ? html`<${Tela} id="avisoSobreaviso" discreta />` : ''}
         ${S.perfil?.equipe_id ? (() => { const e = S.equipes.find((x) => x.id === S.perfil.equipe_id);
           return html`<span class="muted vs-top-equipe">${e ? html`<${IconeEquipe} icone=${e.icone} cor=${e.cor} />` : ''}Equipe ${e?.nome || ''}</span>`; })() : ''}
         ${!pend && ehAdministrador() ? html`<${AtualizarSite} />` : ''}
-        ${!pend && ehAdministrador() && !S.perfil?.trocar_senha ? html`<${AvisoEmpresas} /><${AvisoExclusoes} />` : ''}
-        ${!pend && S.perfil?.backup && !S.perfil?.trocar_senha ? html`<${BackupAutomatico} />` : ''}
+        ${!pend && ehAdministrador() && !S.perfil?.trocar_senha ? html`<${Tela} id="avisoEmpresas" discreta /><${AvisoExclusoes} />` : ''}
+        ${!pend && S.perfil?.backup && !S.perfil?.trocar_senha ? html`<${Tela} id="backup" discreta />` : ''}
         <${Conta} />
       </div>
     </header>
-    <div class=${'vs-view' + (corpo ? '' : ' vazio')}>${corpo ? html`<${AvisoRede} />` : ''}${corpo}</div>
+    <div id="conteudo" role="main" tabindex="-1" class=${'vs-view' + (corpo ? '' : ' vazio')}>${corpo ? html`<${AvisoRede} />` : ''}${corpo}</div>
     ${celular && !pend && !S.perfil?.trocar_senha ? html`<${BarraDeBaixo} abas=${[...abas, ...admin]} atual=${atual.id} icone=${(id) => I(ICONES[id])} numero=${numero} maisAberto=${menu} onMais=${() => setMenu(!menu)} />` : ''}
     ${atalhos ? html`<${EscolherAtalhos} abas=${[...abas, ...admin]} icone=${(id) => I(ICONES[id])} onFechar=${() => setAtalhos(false)} />` : ''}
     ${trocarSenha ? html`<${NovaSenha} onFechar=${() => setTrocarSenha(false)} />` : ''}`;
 }
 
+/* A Folha (folha.js) e os gráficos dela só vêm quando alguém abre a aba. */
+async function abrirFolha() {
+  const host = document.getElementById('folhaHost');
+  if (!host.firstChild) host.innerHTML = '<div class="panel"><p class="vs-vazio" role="status">Abrindo…</p></div>';
+  try { await carregarFolha(); window.CA_RENDER_FOLHA?.(); }
+  catch (e) { console.warn('Folha', e); host.innerHTML = '<div class="panel"><p class="red" role="alert">Não consegui abrir a Folha. Confira a sua internet e recarregue a página.</p></div>'; }
+}
+let origens = false;
+const ligarOrigens = () => { if (!origens && ehAdministrador()) { origens = true; import('./origens.js?v=6d6733c2').then((m) => m.iniciarOrigens()).catch(() => { origens = false; }); } };
+
+/* Perfil, equipes e ajustes de quem entrou. Se não vierem, a tela diz que faltou conexão (e não que a conta espera liberação). */
+async function lerConta() {
+  const u = S.user?.id;
+  try { await Promise.all([carregarBase(), carregarAjustes().catch(() => {})]); avisar(); return true; }
+  catch (err) { console.warn('Perfil', err); if (S.user?.id === u && !S.perfil) { S.semResposta = true; avisar(); } return false; }
+}
 let montado = false;
 async function entrar(u) {
   if (!u || S.user?.id === u.id) return;
   S.sb = window.APP_SB; S.user = u;
-  try { await Promise.all([carregarBase(), carregarAjustes().catch(() => {})]); } catch (err) { console.warn('Perfil', err); S.perfil = null; avisar(); }
-  if (!montado) { render(html`<${App} />`, document.getElementById('vsRoot')); montado = true; iniciarOrigens(); }
+  await lerConta();
+  if (!montado) { render(html`<${App} />`, document.getElementById('vsRoot')); montado = true; }
   contarUso();
 }
 document.addEventListener('app-user', (e) => entrar(e.detail));
 if (window.APP_USER) entrar(window.APP_USER); // login terminou antes deste arquivo carregar
-document.addEventListener('app-leave', () => { S.user = null; S.perfil = null; S.modo = null; S.nivelReal = ''; S.equipes = []; S.pessoas = []; avisar(); });
+window.APP_SENHA_RUIM = senhaRuim; // a tela de senha nova do shell.js usa a mesma regra
+document.addEventListener('app-leave', () => { S.user = null; S.perfil = null; S.semResposta = false; S.modo = null; S.nivelReal = ''; S.equipes = []; S.pessoas = []; avisar(); });
+
+if (noApp) window.VS_TELAS = carregarTudo(); // o aplicativo guarda tudo no aparelho, para abrir sem internet (offline.js)
+else if (window.opener) carregarFolha().catch(() => {}); // aberto pelo favorito do portal: a Folha recebe os recibos

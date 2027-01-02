@@ -1,7 +1,7 @@
 /* Transparência: contas da "Conferência" (Diário Oficial × portal × PNCP), do "Caminho do dinheiro", dos impostos e das obras. Sem tela, testado em tests/conferencia.test.mjs.
    Uma diferença não quer dizer irregularidade: pode ser aditivo, errata ou erro de leitura. Por isso o app só pede para conferir. */
-import { nomeIgual, chaveTitulo, letras } from './transparencia-regras.js?v=4';
-import { colunaDe } from './anos-regras.js?v=2';
+import { nomeIgual, chaveTitulo, letras } from './transparencia-regras.js?v=6abe74c9';
+import { colunaDe } from './anos-regras.js?v=d36f419f';
 const cent = (v) => Math.round(v * 100) / 100, dias = (a, b) => Math.round((Date.parse(a) - Date.parse(b)) / 864e5);
 
 /* ---------- nomes ---------- */

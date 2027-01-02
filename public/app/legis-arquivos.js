@@ -3,14 +3,14 @@
    Antes de enviar, confere se já há um arquivo com o mesmo conteúdo (função arquivos_iguais no banco).
    A tabela é editável (área, tipo e título) e aceita apagar vários de uma vez. Clicar na linha abre a norma (ou o arquivo). As normas (leis, decretos, RDC…)
    viram também normas da Legislação, com a busca por artigo. A busca e o filtro por área ficam no alto da aba (legislacao.js). */
-import { html, abrirDoArmazenamento, useState, useEffect, useRef, S, q, tentar, confirmar, useDados, toast, msgErro, quandoBR, nomePessoa, souAutor, podeModerar, semAcento, Janela, Campo } from './base.js?v=10';
-import { Ordem } from './ordenar.js?v=1';
-import { lerArquivo, classificar, ehNorma, AREAS, TIPOS_DOC } from './ler-arquivo.js?v=4';
-import { ajustes } from './ajustes.js?v=6';
-import { lerNorma, decodificar } from './legis-texto.js?v=3';
-import { gravarNorma } from './legislacao.js?v=28';
-import { IconeBaixar } from './icone-baixar.js?v=1';
-import { separarPorTamanho } from './arquivo-limite.js?v=1';
+import { html, abrirDoArmazenamento, useState, useEffect, useRef, S, q, tentar, confirmar, useDados, toast, msgErro, quandoBR, nomePessoa, souAutor, podeModerar, semAcento, Janela, Campo } from './base.js?v=054eff1e';
+import { Ordem } from './ordenar.js?v=1ef02d99';
+import { lerArquivo, classificar, ehNorma, AREAS, TIPOS_DOC } from './ler-arquivo.js?v=1936c664';
+import { ajustes } from './ajustes.js?v=71ef0250';
+import { lerNorma, decodificar } from './legis-texto.js?v=8dc44351';
+import { gravarNorma } from './legis-gravar.js?v=bf912ecf';
+import { IconeBaixar } from './icone-baixar.js?v=80e004cb';
+import { separarPorTamanho } from './arquivo-limite.js?v=40f5d993';
 
 const COLUNAS = 'id,nome,pasta,caminho,tamanho,tipo,criado_por,criado_em,area,tipo_doc,titulo,norma_id,norma:norma_id(id,tipo,numero,ano,data,ementa)';
 const tamanho = (b) => (b < 1024 ? b + ' B' : b < 1048576 ? Math.round(b / 1024) + ' KB' : (b / 1048576).toFixed(1).replace('.', ',') + ' MB');
@@ -160,13 +160,13 @@ function Linha({ a, trecho, palavras, marcado, onMarcar, onAbrir, onBaixar, onAp
   };
   return html`<tr class=${'clicavel' + (marcado ? ' marcado' : '')} onClick=${clicar} onMouseEnter=${balao.entrar} onMouseLeave=${balao.sair}
       title=${a.norma_id ? 'Clique para abrir a norma' : 'Clique para abrir o arquivo'}>
-    <td class="sel">${pode ? html`<input type="checkbox" checked=${marcado} onChange=${(e) => onMarcar(e.target.checked)} aria-label="Selecionar" />` : ''}</td>
+    <td class="sel">${pode ? html`<input type="checkbox" checked=${marcado} onChange=${(e) => onMarcar(e.target.checked)} aria-label=${'Selecionar ' + a.nome} />` : ''}</td>
     <td><button type="button" class="link-btn vs-arq-nome" onClick=${onAbrir} title="Abrir o arquivo">${ext ? html`<span class=${'vs-ext ' + ext.toLowerCase()}>${ext}</span>` : ''}${a.nome}</button>
-      <input class="vs-arq-titulo" value=${titulo} maxlength="200" placeholder="Título (para achar mais fácil)" onInput=${(e) => setTitulo(e.target.value)}
+      <input class="vs-arq-titulo" aria-label=${'Título de ' + a.nome} value=${titulo} maxlength="200" placeholder="Título (para achar mais fácil)" onInput=${(e) => setTitulo(e.target.value)}
         onBlur=${() => titulo !== (a.titulo || '') && mudar('titulo', titulo.trim())} onKeyDown=${(e) => e.key === 'Enter' && e.target.blur()} />
       ${trecho ? html`<div class="vs-arq-trecho" dangerouslySetInnerHTML=${{ __html: marcarTrecho(trecho, palavras) }}></div>` : ''}${balao.el}</td>
-    <td><${SeletorArea} valor=${areaDe(a)} areas=${areas} onTroca=${(v) => mudar('area', v)} /></td>
-    <td><select value=${a.tipo_doc || ''} onChange=${(e) => mudar('tipo_doc', e.target.value)}>
+    <td><${SeletorArea} rotulo=${'Área de ' + a.nome} valor=${areaDe(a)} areas=${areas} onTroca=${(v) => mudar('area', v)} /></td>
+    <td><select aria-label=${'Tipo de ' + a.nome} value=${a.tipo_doc || ''} onChange=${(e) => mudar('tipo_doc', e.target.value)}>
       <option value="" selected=${!a.tipo_doc}>—</option>${[...new Set([...(ajustes().tipos || TIPOS_DOC), a.tipo_doc].filter(Boolean))].map((x) => html`<option value=${x} selected=${a.tipo_doc === x}>${x}</option>`)}</select></td>
     <td class="num">${tamanho(Number(a.tamanho || 0))}</td>
     <td>${nomePessoa(a.criado_por)}<br /><small class="muted">${quandoBR(a.criado_em)}</small></td>
@@ -183,7 +183,7 @@ export function ArquivosLegislacao({ busca = '', area = '', areas, onContar, esc
   const [enviando, setEnviando] = useState(''), [marcados, setMarcados] = useState(new Set()), [soltando, setSoltando] = useState(false);
   const entrada = useRef(null);
   const ler = (cols) => q(S.sb.from('arquivos').select(cols).eq('aba', 'legislacao').order('criado_em', { ascending: false }).limit(2000));
-  const { dados, erro } = useDados(() => ler(COLUNAS), ['arquivos', 'normas']);
+  const { dados, erro, recarregar } = useDados(() => ler(COLUNAS), ['arquivos', 'normas']);
   useEffect(() => { onContar?.(dados); }, [dados]);
   const t = semAcento(busca.trim());
   const lista = (dados || []).filter((a) => (!area || (area === '_' ? !areaDe(a) : areaDe(a) === area))
@@ -273,13 +273,13 @@ export function ArquivosLegislacao({ busca = '', area = '', areas, onContar, esc
         <input ref=${entrada} type="file" multiple hidden onChange=${(e) => enviar([...e.target.files])} />
       </div></div>
     ${selecionados.length ? html`<div class="vs-linha" style="margin:0 0 12px"><button class="danger-btn" onClick=${() => apagarLista(selecionados)}>Apagar ${selecionados.length} selecionado(s)</button></div>` : ''}
-    ${erro ? html`<p class="red">${/area|titulo|tipo_doc|norma_id|column/i.test(erro) ? 'Falta rodar o arquivo supabase/rh-arquivos-areas.sql no SQL Editor do Supabase.' : erro}</p>` : ''}
+    ${erro ? html`<p class="red">${/area|titulo|tipo_doc|norma_id|column/i.test(erro) ? 'Falta rodar o arquivo supabase/rh-arquivos-areas.sql no SQL Editor do Supabase.' : erro} <button type="button" onClick=${recarregar}>Tentar de novo</button></p>` : ''}
     ${escondido ? '' : html`<div class="scroll" style="max-height:none"><${Ordem} itens=${lista} por=${[null, (a) => a.titulo || a.nome, (a) => a.area, (a) => a.tipo_doc, (a) => a.tamanho, (a) => nomePessoa(a.criado_por), null]}>${(ord, clicar) => html`<table class=${'vs-tab vs-arq' + (selecionados.length ? ' com-marcados' : '')}>
       <thead onClick=${clicar}><tr><th class="sel">${apagaveis.length ? html`<input type="checkbox" aria-label="Selecionar todos" checked=${apagaveis.length > 0 && selecionados.length === apagaveis.length}
         onChange=${(e) => setMarcados(e.target.checked ? new Set(apagaveis.map((a) => a.id)) : new Set())} />` : ''}</th>
-        <th>Arquivo e título</th><th>Área</th><th>Tipo</th><th>Tamanho</th><th>Enviado por</th><th></th></tr></thead>
+        <th>Arquivo e título</th><th>Área</th><th>Tipo</th><th>Tamanho</th><th>Enviado por</th><th aria-label="Ações"></th></tr></thead>
       <tbody>
-        ${!dados ? html`<tr><td colspan="7" class="vs-vazio">Carregando…</td></tr>` : !lista.length ? html`<tr><td colspan="7" class="vs-vazio">Nenhum arquivo${filtrando ? ' aqui' : ' ainda'}.</td></tr>` : ''}
+        ${!dados ? html`<tr><td colspan="7" class="vs-vazio">${erro ? 'A lista não pôde ser lida.' : 'Carregando…'}</td></tr>` : !lista.length ? html`<tr><td colspan="7" class="vs-vazio">Nenhum arquivo${filtrando ? ' aqui' : ' ainda'}.</td></tr>` : ''}
         ${ord.map((a) => html`<${Linha} key=${a.id} a=${a} areas=${areas} trecho=${noTexto?.trechos[a.id]} palavras=${busca} marcado=${marcados.has(a.id)} onMarcar=${(s) => marcar(a.id, s)}
           onAbrir=${() => abrir(a)} onBaixar=${() => baixar(a)} onApagar=${() => apagarLista([a])} />`)}
       </tbody></table>`}<//></div>`}

@@ -1,4 +1,4 @@
-// Conversas e confirmações de leitura (public/app/mensagens-regras.js).
+// Novas e lista única de conversas (public/app/mensagens-regras.js).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { organizar } from '../public/app/mensagens-regras.js';
@@ -13,25 +13,35 @@ test('mensagens: a conversa entre duas pessoas vira uma linha com o histórico',
   let o = organizar([...msgs].reverse(), [leu('p', 'eu')], 'eu');
   assert.deepEqual(ids(o.novas), ['x', 't']);
   assert.deepEqual(ids(o.novas[1].historico), ['p', 'r', 't']);
-  assert.deepEqual(ids(o.lidas), [], 'com mensagem nova, a conversa aparece só no post-it');
-  assert.deepEqual(ids(o.enviadas), ['r']);
+  assert.deepEqual(ids(o.conversas), [], 'com mensagem nova, a conversa aparece só no post-it');
   o = organizar(msgs, [leu('p', 'eu'), leu('t', 'eu')], 'eu');
-  assert.deepEqual(ids(o.lidas), ['t']);
-  o = organizar(msgs, [{ ...leu('p', 'eu'), arquivada: true }, { ...leu('t', 'eu'), arquivada: true }], 'eu');
-  assert.deepEqual(ids(o.lidas), [], 'tirada da lista');
+  assert.deepEqual(ids(o.conversas), ['t']);
+});
+test('mensagens: uma linha por conversa, com a última fala de qualquer um, a mais recente em cima', () => {
+  const msgs = [msg('p', 'ana', 'eu', 1), msg('b', 'bia', 'eu', 2), msg('r', 'eu', 'ana', 3, { conversa: 'p', responde_a: 'p' }), msg('s', 'eu', 'caio', 4)];
+  const o = organizar(msgs, [leu('p', 'eu'), leu('b', 'eu'), leu('r', 'ana')], 'eu');
+  assert.deepEqual(ids(o.conversas), ['s', 'r', 'b']);
+  assert.deepEqual(ids(o.conversas[1].historico), ['p', 'r']);
+  assert.equal(o.conversas[1].leituras.length, 1, 'a linha sabe que Ana leu a resposta');
+});
+test('mensagens: conversa tirada da lista some, e volta com mensagem nova', () => {
+  const msgs = [msg('p', 'ana', 'eu', 1), msg('r', 'eu', 'ana', 2, { conversa: 'p', responde_a: 'p' })], fora = [{ ...leu('p', 'eu'), arquivada: true }];
+  assert.deepEqual(ids(organizar(msgs, fora, 'eu').conversas), []);
+  msgs.push(msg('t', 'ana', 'eu', 3, { conversa: 'p', responde_a: 'r' }));
+  assert.deepEqual(ids(organizar(msgs, fora, 'eu').novas), ['t']);
+  const o = organizar(msgs, [...fora, leu('t', 'eu')], 'eu');
+  assert.deepEqual(o.conversas.map((m) => ids(m.historico)), [['p', 'r', 't']]);
 });
 test('mensagens: resposta a um aviso geral fica separada por pessoa', () => {
   const msgs = [msg('g', 'eu', null, 1), msg('a', 'ana', 'eu', 2, { conversa: 'g', responde_a: 'g' }), msg('b', 'bia', 'eu', 3, { conversa: 'g', responde_a: 'g' })];
   const o = organizar(msgs, [], 'eu');
   assert.deepEqual(o.novas.map((m) => ids(m.historico)), [['g', 'b'], ['g', 'a']]);
-  assert.deepEqual(ids(o.enviadas[0].historico), ['g']);
+  assert.deepEqual(o.conversas.map((m) => ids(m.historico)), [['g']]);
 });
-test('mensagens: confirmação de leitura para quem enviou', () => {
-  const msgs = [msg('g', 'eu', null, 1), msg('a', 'ana', 'eu', 2, { conversa: 'g', responde_a: 'g' }), msg('z', 'eu', 'bia', 5)];
-  const l = [leu('g', 'ana'), leu('g', 'bia', false, 31), leu('g', 'caio', false, 32), leu('g', 'davi', true), leu('z', 'bia', true)];
-  const c = organizar(msgs, l, 'eu').confirmacoes;
-  assert.equal(c.length, 1);
-  assert.deepEqual(c[0].quem.map((x) => x.usuario_id), ['bia', 'caio'], 'Ana respondeu e o Davi já foi confirmado');
-  assert.equal(c[0].em, em(32));
-  assert.deepEqual(organizar(msgs, l, 'bia').confirmacoes, [], 'só para quem enviou');
+test('mensagens: conta nova não recebe como novos os avisos gerais antigos', () => {
+  const msgs = [msg('g', 'ana', null, 1), msg('h', 'ana', null, 6), msg('p', 'ana', 'eu', 2)];
+  const o = organizar(msgs, [], 'eu', em(5));
+  assert.deepEqual(ids(o.novas), ['h', 'p'], 'o que foi enviado só para a pessoa sempre aparece');
+  assert.deepEqual(ids(o.conversas), []);
+  assert.deepEqual(ids(organizar(msgs, [], 'eu').novas), ['h', 'p', 'g']);
 });

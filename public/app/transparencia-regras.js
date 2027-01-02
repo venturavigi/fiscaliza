@@ -1,7 +1,7 @@
 /* Aba Transparência, contas sem tela (testadas em tests/transparencia.test.mjs): lê o arquivo salvo no Portal da Transparência (PDF, CSV, .xlsx, .xls, .ods, .docx, JSON ou página .html),
    acha a linha dos títulos, reconhece de qual tela ele veio e transforma cada linha num registro. O portal pode mudar a ordem das colunas: vale o nome delas. */
-import { lerZip, textosCompartilhados, textoHtml, abrirPDF } from './ler-arquivo.js?v=4';
-import { tabelaQualquer, linhasXls, linhasDocx, linhasJson, totalDeRegistros, paginasFaltando, textoDe } from './leitura-portal.js?v=1';
+import { lerZip, textosCompartilhados, textoHtml, abrirPDF } from './ler-arquivo.js?v=1936c664';
+import { tabelaQualquer, linhasXls, linhasDocx, linhasJson, totalDeRegistros, paginasFaltando, textoDe } from './leitura-portal.js?v=81d1aa80';
 
 export const TIPOS = { ordem: 'Ordem Cronológica para Pagamento', a_pagar: 'Empenhos a Pagar', pagamento: 'Pagamentos' };
 /* A Ordem Cronológica só é consultada por categoria: são quatro arquivos por entidade e ano. */

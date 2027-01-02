@@ -1,8 +1,8 @@
 /* O que a Prefeitura deve a uma empresa, para a ficha dela (abas Empresas, Retornos e Transparência). Só aparece para quem vê a aba Transparência. */
-import { html, useState, useEffect, S, q, dataBR } from './base.js?v=10';
-import { ajustes } from './ajustes.js?v=6';
-import { abasAjustadas, podeVer } from './ajustes-regras.js?v=4';
-import { reais } from './transparencia-regras.js?v=4';
+import { html, useState, useEffect, S, q, dataBR } from './base.js?v=054eff1e';
+import { ajustes } from './ajustes.js?v=71ef0250';
+import { abasAjustadas, podeVer } from './ajustes-regras.js?v=e35f7f6d';
+import { reais } from './transparencia-regras.js?v=6abe74c9';
 
 export const veTransparencia = () => { const a = abasAjustadas(ajustes()).find((x) => x.id === 'transparencia'); return !!a && podeVer(a, S.perfil?.nivel); };
 

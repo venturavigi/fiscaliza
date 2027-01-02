@@ -1,10 +1,10 @@
 /* A caixa de busca no alto de cada aba da Transparência, que procura só no que está naquela aba.
    Dois jeitos, juntos: as listas que mostram uma parte por vez filtram os dados inteiros (useBuscaAba) e escrevem quantos acharam em `data-achados`;
    o resto, que já está todo na tela (barras, cartões, tabelas pequenas), é escondido aqui, linha por linha, com o atributo `data-fora`. */
-import { html, useState, useEffect, useRef } from './base.js?v=10';
-import { createContext, useContext, useLayoutEffect } from '../vendor/preact-htm.mjs?v=1';
-import { palavras, casaTexto } from './filtro-regras.js?v=1';
-import { n } from './transparencia-pecas.js?v=9';
+import { html, useState, useEffect, useRef } from './base.js?v=054eff1e';
+import { createContext, useContext, useLayoutEffect } from '../vendor/preact-htm.mjs?v=9ba34bb6';
+import { palavras, casaTexto } from './filtro-regras.js?v=7a55444a';
+import { n } from './transparencia-pecas.js?v=821a6238';
 
 const Filtro = createContext(null);
 /* → [busca, mudar, casa(texto)]. Fora de uma aba com caixa, a lista tem a busca dela. reiniciar: volta a lista ao começo quando a busca muda. */

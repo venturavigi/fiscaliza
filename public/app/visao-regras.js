@@ -3,8 +3,8 @@
    - o dinheiro que um órgão do município paga a outro (previdência e plano de saúde dos servidores) sai dos dois lados;
    - a fila de fornecedores é um pedaço dos empenhos: dela vêm os prazos e vencimentos, nunca uma segunda soma;
    - a mesma empresa escrita de jeitos diferentes vira uma só (chaveNome). */
-import { chaveTitulo } from './transparencia-regras.js?v=4';
-import { chaveNome, consertar } from './conferencia-regras.js?v=2';
+import { chaveTitulo } from './transparencia-regras.js?v=6abe74c9';
+import { chaveNome, consertar } from './conferencia-regras.js?v=9c823c64';
 const cent = (v) => Math.round(v * 100) / 100, num = (v) => Number(v) || 0;
 
 /* ---------- em que foi gasto ---------- */

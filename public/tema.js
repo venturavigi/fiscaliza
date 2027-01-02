@@ -1,5 +1,11 @@
 /* Aplica o tema claro/escuro e a cor principal (Manutenção → Ajustes) antes de a página aparecer. */
-try { const t = localStorage.getItem('vs_tema'); if (t) document.documentElement.dataset.theme = t; } catch (e) { /* ignora */ }
+/* Sem escolha no botão, vale o tema do computador, e a página leva a mesma marca (data-theme): uma regra de cor serve para os dois casos. */
+{
+  const escolhido = () => { try { const t = localStorage.getItem('vs_tema'); return t === 'dark' || t === 'light' ? t : ''; } catch (e) { return ''; } };
+  const escuro = matchMedia('(prefers-color-scheme: dark)');
+  const aplicar = () => { document.documentElement.dataset.theme = escolhido() || (escuro.matches ? 'dark' : 'light'); };
+  aplicar(); escuro.addEventListener?.('change', aplicar);
+}
 window.VS_COR = (cor) => {
   let el = document.getElementById('vsCor');
   if (!/^#[0-9a-f]{6}$/i.test(cor || '')) { el?.remove(); return; }

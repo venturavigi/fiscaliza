@@ -3,17 +3,17 @@
    O que a pessoa escrever num documento e ainda não estava nos dados dela é guardado para os próximos.
    Cada PDF gerado fica em "Meus documentos" (tabela rh_documentos, só a pessoa vê): baixar de novo, editar ou excluir.
    Administrativo, Coordenação e Administrador incluem modelos novos a partir de um arquivo Word/LibreOffice (rh_modelos). */
-import { html, useState, useEffect, useMemo, useRef, S, q, tentar, confirmar, Campo, Janela, hojeISO, useDados, toast, msgErro, veTudo, quandoBR, CampoData } from './base.js?v=10';
-import { Ordem } from './ordenar.js?v=1';
-import { linhaQueAbre } from './ficha.js?v=2';
-import { gravarParte } from './ajustes.js?v=6';
-import { MODELOS, ajustarModelo, camposComPadrao, problemaNoTexto, CAMPOS_PERFIL, valoresIniciais, partes } from './rh-modelos.js?v=3';
-import { IMAGENS, baixarPDF } from './rh-pdf.js?v=4';
-import { baixarDOCX } from './rh-docx.js?v=3';
-import { textoDoModelo, modeloDeTexto } from './rh-importar.js?v=3';
-import { lerArquivo, extensao } from './ler-arquivo.js?v=4';
-import { useMeusDados, guardarDados, mascara } from './perfil.js?v=8';
-import { IconeBaixar } from './icone-baixar.js?v=1';
+import { html, useState, useEffect, useMemo, useRef, S, q, tentar, confirmar, Campo, Janela, hojeISO, useDados, toast, msgErro, veTudo, quandoBR, CampoData, Falha } from './base.js?v=054eff1e';
+import { Ordem } from './ordenar.js?v=1ef02d99';
+import { linhaQueAbre } from './ficha.js?v=829f8771';
+import { gravarParte } from './ajustes.js?v=71ef0250';
+import { MODELOS, ajustarModelo, camposComPadrao, problemaNoTexto, CAMPOS_PERFIL, valoresIniciais, partes } from './rh-modelos.js?v=89a37f26';
+import { IMAGENS, baixarPDF } from './rh-pdf.js?v=0e60f17c';
+import { baixarDOCX } from './rh-docx.js?v=ad83160d';
+import { textoDoModelo, modeloDeTexto } from './rh-importar.js?v=cd9b0462';
+import { lerArquivo, extensao } from './ler-arquivo.js?v=1936c664';
+import { useMeusDados, guardarDados, mascara } from './perfil.js?v=e691c804';
+import { IconeBaixar } from './icone-baixar.js?v=80e004cb';
 
 const tipoInput = (c) => (c.tipo === 'data' ? 'date' : c.tipo === 'hora' ? 'time' : c.tipo === 'numero' ? 'number' : 'text');
 const CABECALHOS = { saude: 'Secretaria de Saúde (com rodapé da Vigilância)', prefeitura: 'Prefeitura de Indaial (brasão)', nenhum: 'Sem cabeçalho' };
@@ -239,9 +239,9 @@ function EditarOriginal({ modelo, mudado, dados, onFechar }) {
 
 /* Histórico: documentos que a pessoa gerou. */
 function MeusDocumentos({ modelos, onEditar }) {
-  const { dados, erro } = useDados(() => q(S.sb.from('rh_documentos').select('*').order('atualizado_em', { ascending: false }).limit(300)), ['rh_documentos']);
+  const { dados, erro, recarregar } = useDados(() => q(S.sb.from('rh_documentos').select('*').order('atualizado_em', { ascending: false }).limit(300)), ['rh_documentos']);
   const [filtro, setFiltro] = useState('');
-  if (erro) return html`<p class="note">${/rh_documentos/.test(erro) ? 'O histórico aparece depois que o arquivo supabase/rh-arquivos-areas.sql for rodado no Supabase.' : erro}</p>`;
+  if (erro && !dados) return html`<${Falha} erro=${erro} tentar=${recarregar} />`;
   if (!dados) return html`<p class="vs-vazio">Carregando…</p>`;
   if (!dados.length) return html`<p class="vs-vazio">Nenhum documento gerado ainda. Os PDFs que você gerar ficam aqui.</p>`;
   const lista = dados.filter((d) => !filtro || d.modelo === filtro);
@@ -265,10 +265,10 @@ function MeusDocumentos({ modelos, onEditar }) {
 }
 
 export function DocumentosRH() {
-  const { dados, recarregar } = useMeusDados();
+  const { dados, erro, recarregar } = useMeusDados();
   const { modelos, extras, mudados } = useModelos();
   const [aberto, setAberto] = useState(null), [importar, setImportar] = useState(null), [original, setOriginal] = useState(null);
-  if (!dados) return html`<div class="panel"><p class="vs-vazio">Carregando…</p></div>`;
+  if (!dados) return html`<div class="panel">${erro ? html`<${Falha} erro=${erro} tentar=${recarregar} />` : html`<p class="vs-vazio">Carregando…</p>`}</div>`;
   if (aberto) return html`<${Documento} key=${aberto.salvo?.id || aberto.modelo.id} modelo=${aberto.modelo} salvo=${aberto.salvo} dados=${dados} onVoltar=${() => setAberto(null)} onDadosMudaram=${recarregar} />`;
   const faltam = CAMPOS_PERFIL.filter(([k]) => !dados[k]).length;
   const apagarModelo = async (m) => { if (await confirmar(`Apagar o modelo "${m.nome}"? Os documentos já gerados continuam em Meus documentos de cada pessoa.`, { ok: 'Apagar', danger: true })) await tentar(() => q(S.sb.from('rh_modelos').delete().eq('id', m.id)), 'Modelo apagado.').catch(() => {}); };

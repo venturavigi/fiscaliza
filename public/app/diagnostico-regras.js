@@ -1,7 +1,7 @@
 /* Transparência, aba "Diagnóstico": os maiores problemas das contas do município e o que pode melhorar. Sem tela, testado em tests/diagnostico.test.mjs.
    Tudo segue regras fixas: o problema só aparece quando o número mostra, o nível (grave ou atenção) sai dos limites escritos aqui, e os textos mudam sozinhos com os dados.
    As sugestões são ideias, nunca acusação: diferença ou atraso não quer dizer irregularidade. */
-import { INDAIAL } from './siconfi-regras.js?v=3';
+import { INDAIAL } from './siconfi-regras.js?v=65e9034a';
 
 const fmt = (v, d = 1) => v.toLocaleString('pt-BR', { maximumFractionDigits: d }), cent = (v) => Math.round(v * 100) / 100;
 /* 34478088 → "R$ 34,5 milhões". */

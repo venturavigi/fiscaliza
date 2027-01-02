@@ -8,9 +8,9 @@
    No quadro de cima das duas: a hora da última atualização ao lado do botão do site, a busca exata (a frase digitada) com os
    filtros na mesma linha e, embaixo, os alertas de palavras. */
 export const PRIMEIRA_EDICAO = '2011-10-03';
-import { html, useState, useEffect, useRef, S, q, useDados, veTudo, toast, msgErro, dataBR, hojeISO, somaDias, Janela, quandoBR, nomePessoa, esc, souAutor, confirmar, tentar, CampoData } from './base.js?v=10';
-import { DIAS_GUARDADOS, marcarFrases, separarParte, juntarPrimeira } from './diario-regras.js?v=1';
-import { IconeBaixar } from './icone-baixar.js?v=1';
+import { html, useState, useEffect, useRef, S, q, useDados, veTudo, toast, msgErro, dataBR, hojeISO, somaDias, Janela, esc, souAutor, confirmar, tentar, CampoData } from './base.js?v=054eff1e';
+import { DIAS_GUARDADOS, marcarFrases, separarParte, juntarPrimeira } from './diario-regras.js?v=fed2d0b8';
+import { IconeBaixar } from './icone-baixar.js?v=80e004cb';
 
 export const PADRAO = 'Indaial';
 const SITE_DOE = 'https://portal.doe.sea.sc.gov.br/';

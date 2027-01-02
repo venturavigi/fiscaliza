@@ -1,12 +1,12 @@
 /* Estilos básicos: cores claro/escuro, botões, campos, tabelas, painéis e diálogos. */
-:root{color-scheme:light;--page:#f4f7f8;--surface:#ffffff;--surface-2:#f1f4f8;--surface-3:#e5e9f0;--line:rgba(15,23,42,.08);--line-strong:rgba(15,23,42,.16);--text:#0f172a;--muted:#5b6476;--text-3:#8a93a5;--grid:#e8ecf2;--accent:#00838f;--accent-ink:#ffffff;--accent-soft:rgba(0,147,160,.11);--marca:#0093a0;--marca-verm:#e8141b;--green:#15803d;--green-bg:rgba(22,163,74,.12);--red:#dc2626;--red-bg:rgba(220,38,38,.10);--warn:#8a5a00;--warn-bg:rgba(251,179,21,.18);--good:var(--green);--bad:var(--red);--s1:#2563eb;--s2:#f47230;--s3:#00b894;--s4:#f2a600;--s5:#ee7fac;--s6:#008a17;--s7:#6a4ce2;--s8:#ec4647;--s-other:#9aa0a6;--c-fii:#2563eb;--c-acoes:#e11d48;--c-bdr:#7c3aed;--c-tesouro:#a16207;--c-rf:#0d9488;--shadow:0 1px 2px rgba(15,23,42,.04),0 6px 18px rgba(15,23,42,.05);--radius:16px;--font:"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,Roboto,sans-serif}
-@media (prefers-color-scheme:dark){:root:where(:not([data-theme="light"])){color-scheme:dark;--page:#0a0e16;--surface:#111723;--surface-2:#172031;--surface-3:#1f2a3e;--line:rgba(148,163,184,.13);--line-strong:rgba(148,163,184,.24);--text:#e7ecf5;--muted:#97a3b8;--text-3:#6f7b91;--grid:#1f2a3c;--accent:#22aab6;--accent-ink:#ffffff;--accent-soft:rgba(34,170,182,.16);--marca:#22aab6;--marca-verm:#ff4b50;--green:#3ecf8e;--green-bg:rgba(62,207,142,.13);--red:#ff6b6b;--red-bg:rgba(255,107,107,.13);--warn:#f6c15a;--warn-bg:rgba(251,179,21,.15);--s1:#4f8cff;--s2:#e76624;--s3:#00a888;--s4:#d28e05;--s5:#e24d8b;--s6:#0aac23;--s7:#9887ef;--s8:#eb6263;--s-other:#6f747a;--c-fii:#3b82f6;--c-acoes:#f43f5e;--c-bdr:#8b5cf6;--c-tesouro:#c2900f;--c-rf:#14b8a6;--shadow:none}}
-:root[data-theme="dark"]{color-scheme:dark;--page:#0a0e16;--surface:#111723;--surface-2:#172031;--surface-3:#1f2a3e;--line:rgba(148,163,184,.13);--line-strong:rgba(148,163,184,.24);--text:#e7ecf5;--muted:#97a3b8;--text-3:#6f7b91;--grid:#1f2a3c;--accent:#22aab6;--accent-ink:#ffffff;--accent-soft:rgba(34,170,182,.16);--marca:#22aab6;--marca-verm:#ff4b50;--green:#3ecf8e;--green-bg:rgba(62,207,142,.13);--red:#ff6b6b;--red-bg:rgba(255,107,107,.13);--warn:#f6c15a;--warn-bg:rgba(251,179,21,.15);--s1:#4f8cff;--s2:#e76624;--s3:#00a888;--s4:#d28e05;--s5:#e24d8b;--s6:#0aac23;--s7:#9887ef;--s8:#eb6263;--s-other:#6f747a;--c-fii:#3b82f6;--c-acoes:#f43f5e;--c-bdr:#8b5cf6;--c-tesouro:#c2900f;--c-rf:#14b8a6;--shadow:none}
+:root{color-scheme:light;--page:#f4f7f8;--surface:#ffffff;--surface-2:#f1f4f8;--surface-3:#e5e9f0;--line:rgba(15,23,42,.08);--line-strong:rgba(15,23,42,.16);--text:#0f172a;--muted:#5b6476;--text-3:#687083;--grid:#e8ecf2;--accent:#00838f;--accent-ink:#ffffff;--accent-soft:rgba(0,147,160,.11);--marca:#0093a0;--marca-verm:#e8141b;--green:#146c34;--green-bg:rgba(22,163,74,.12);--red:#c81e1e;--red-bg:rgba(220,38,38,.10);--warn:#8a5a00;--warn-bg:rgba(251,179,21,.18);--good:var(--green);--bad:var(--red);--s1:#2563eb;--s2:#f47230;--s3:#00b894;--s4:#f2a600;--s5:#ee7fac;--s6:#008a17;--s7:#6a4ce2;--s8:#ec4647;--s-other:#9aa0a6;--c-fii:#2563eb;--c-acoes:#e11d48;--c-bdr:#7c3aed;--c-tesouro:#a16207;--c-rf:#0d9488;--shadow:0 1px 2px rgba(15,23,42,.04),0 6px 18px rgba(15,23,42,.05);--radius:16px;--font:"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,Roboto,sans-serif}
+@media (prefers-color-scheme:dark){:root:where(:not([data-theme="light"])){color-scheme:dark;--page:#0a0e16;--surface:#111723;--surface-2:#172031;--surface-3:#1f2a3e;--line:rgba(148,163,184,.13);--line-strong:rgba(148,163,184,.24);--text:#e7ecf5;--muted:#97a3b8;--text-3:#8592a8;--grid:#1f2a3c;--accent:#22aab6;--accent-ink:#ffffff;--accent-soft:rgba(34,170,182,.16);--marca:#22aab6;--marca-verm:#ff4b50;--green:#3ecf8e;--green-bg:rgba(62,207,142,.13);--red:#ff6b6b;--red-bg:rgba(255,107,107,.13);--warn:#f6c15a;--warn-bg:rgba(251,179,21,.15);--s1:#4f8cff;--s2:#e76624;--s3:#00a888;--s4:#d28e05;--s5:#e24d8b;--s6:#0aac23;--s7:#9887ef;--s8:#eb6263;--s-other:#6f747a;--c-fii:#3b82f6;--c-acoes:#f43f5e;--c-bdr:#8b5cf6;--c-tesouro:#c2900f;--c-rf:#14b8a6;--shadow:none}}
+:root[data-theme="dark"]{color-scheme:dark;--page:#0a0e16;--surface:#111723;--surface-2:#172031;--surface-3:#1f2a3e;--line:rgba(148,163,184,.13);--line-strong:rgba(148,163,184,.24);--text:#e7ecf5;--muted:#97a3b8;--text-3:#8592a8;--grid:#1f2a3c;--accent:#22aab6;--accent-ink:#ffffff;--accent-soft:rgba(34,170,182,.16);--marca:#22aab6;--marca-verm:#ff4b50;--green:#3ecf8e;--green-bg:rgba(62,207,142,.13);--red:#ff6b6b;--red-bg:rgba(255,107,107,.13);--warn:#f6c15a;--warn-bg:rgba(251,179,21,.15);--s1:#4f8cff;--s2:#e76624;--s3:#00a888;--s4:#d28e05;--s5:#e24d8b;--s6:#0aac23;--s7:#9887ef;--s8:#eb6263;--s-other:#6f747a;--c-fii:#3b82f6;--c-acoes:#f43f5e;--c-bdr:#8b5cf6;--c-tesouro:#c2900f;--c-rf:#14b8a6;--shadow:none}
 *{box-sizing:border-box}
 html,body{margin:0}
 body{background:var(--page);color:var(--text);font:14px/1.45 var(--font);-webkit-font-smoothing:antialiased}
 button,input,select{font:inherit;color:inherit}
-a{color:var(--accent)}
+a{color:var(--accent-txt)}
 code{font-size:12px;background:var(--surface-2);padding:1px 5px;border-radius:5px}
 .hidden{display:none!important}
 /* Logo da Vigilância Sanitária: versão clara e versão para o tema escuro */
@@ -35,7 +35,9 @@ input:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--a
 input.edit{border-color:color-mix(in srgb,var(--accent) 45%,var(--line-strong))}
 input[type=number]::-webkit-inner-spin-button,input[type=number]::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
 input[type=number]{-moz-appearance:textfield}
-:root{--gap:16px}
+:root{--gap:16px;--accent-txt:color-mix(in srgb,var(--accent) 80%,#000)} /* a cor principal quando é letra: mais escura no tema claro, para dar para ler */
+:root[data-theme="dark"]{--accent-txt:var(--accent)}
+@media (prefers-color-scheme:dark){:root:where(:not([data-theme="light"])){--accent-txt:var(--accent)}}
 .panel>.section:first-child{margin-top:0}
 .note{font-size:12.5px;color:var(--muted);line-height:1.5}
 .field label{display:block;color:var(--muted);font-size:12px;font-weight:550;margin-bottom:5px}
@@ -59,13 +61,13 @@ table.comp-assets th:nth-child(-n+2),table.comp-assets td:nth-child(-n+2){text-a
 .comp-checks label:has(input:checked){border-color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,var(--surface))}
 .comp-checks input{margin:0;accent-color:var(--accent);width:15px;height:15px}
 details.comp-data{margin-top:12px}
-details.comp-data summary{cursor:pointer;color:var(--accent);font-weight:650;font-size:13px;margin-bottom:8px}
+details.comp-data summary{cursor:pointer;color:var(--accent-txt);font-weight:650;font-size:13px;margin-bottom:8px}
 .ca-confirm{border:1px solid var(--line-strong);border-radius:14px;padding:20px 22px;background:var(--surface);color:var(--text);max-width:400px;box-shadow:0 20px 50px rgba(2,6,23,.35)}
 .ca-confirm::backdrop{background:rgba(2,6,23,.55)}
 .ca-confirm p{margin:0 0 18px;font-size:14px;line-height:1.5;white-space:pre-line}
 .ca-confirm.wide{max-width:520px}
 body.is-admin [data-src]:not(button):not(a):not([role=button]):not(th){cursor:help}
-.link-btn{background:none;border:0;box-shadow:none;color:var(--accent);padding:5px 8px;font-weight:650;font-size:12.5px;border-radius:8px}
+.link-btn{background:none;border:0;box-shadow:none;color:var(--accent-txt);padding:5px 8px;font-weight:650;font-size:12.5px;border-radius:8px}
 .link-btn:hover{background:var(--accent-soft)}
 .inline-controls select{width:auto;padding:6px 9px;font-size:12.5px}
 .ws-actions button{font-size:12px;padding:6px 10px;box-shadow:none}
@@ -109,23 +111,23 @@ table td input,table td select{margin-left:auto;margin-right:auto}
 button.active,.primary,button.primary{background:var(--btn-accent);border-color:var(--btn-accent)}
 button.primary:hover,.primary:hover{background:color-mix(in srgb,var(--btn-accent) 88%,#fff);filter:none}
 button:active:not(:disabled){transform:translateY(1px)}
-main>section:not(.hidden){animation:caIn .22s var(--ease)}
+div:where(.vs-main)>section:not(.hidden){animation:caIn .22s var(--ease)}
 dialog[open]{animation:caPop .18s var(--ease)}
 dialog[open]::backdrop{animation:caFade .18s var(--ease)}
 details[open]>:not(summary){animation:caFade .18s var(--ease)}
 body:has(dialog[open]) .ca-busy{display:none}
-main thead th{font-size:10.5px;font-weight:650;text-transform:uppercase;letter-spacing:.04em;line-height:1.25;color:var(--muted)}
-main thead th:is(.sortable,[role=button],[data-sort],[data-gp-sort],[data-as-sort]){cursor:pointer}
-main thead th:is(.sortable,[role=button],[data-sort],[data-gp-sort],[data-as-sort]):hover{background:color-mix(in srgb,var(--accent) 10%,var(--surface-2));color:var(--text)}
-main thead th:is([data-direction=asc],[data-direction=desc],[aria-sort=ascending],[aria-sort=descending]){color:var(--accent);background:color-mix(in srgb,var(--accent) 14%,var(--surface-2));box-shadow:inset 0 -2px 0 var(--accent)}
-main .scroll>table>tbody>tr>td:first-child,main .scroll>table>tfoot>tr>td:first-child{position:sticky;left:0;z-index:1;background:var(--surface)}
-main .scroll>table>thead>tr>th:first-child{left:0;z-index:3}
-main .scroll>table>tbody>tr:nth-child(even)>td:first-child{background:var(--zebra)}
-main .scroll>table>tbody>tr:hover>td:first-child{background:var(--row-hover)}
-main .scroll>table>tfoot>tr>td:first-child{background:var(--surface-2)}
-main input:not([type=checkbox],[type=radio],[type=range],[type=file],[type=color]):not(td *),main select:not(td *),dialog input:not([type=checkbox],[type=radio],[type=range],[type=file],[type=color]),dialog select{height:34px;box-sizing:border-box;padding-top:5px;padding-bottom:5px}
-main textarea,dialog textarea{height:auto}
-main button:is(:not([class]),[class=""],.primary,.danger-btn):not(td *),dialog :is(.acts,.ca-confirm-actions) button{min-height:34px}
+div:where(.vs-main) thead th{font-size:10.5px;font-weight:650;text-transform:uppercase;letter-spacing:.04em;line-height:1.25;color:var(--muted)}
+div:where(.vs-main) thead th:is(.sortable,[role=button],[data-sort],[data-gp-sort],[data-as-sort]){cursor:pointer}
+div:where(.vs-main) thead th:is(.sortable,[role=button],[data-sort],[data-gp-sort],[data-as-sort]):hover{background:color-mix(in srgb,var(--accent) 10%,var(--surface-2));color:var(--text)}
+div:where(.vs-main) thead th:is([data-direction=asc],[data-direction=desc],[aria-sort=ascending],[aria-sort=descending]){color:var(--accent-txt);background:color-mix(in srgb,var(--accent) 14%,var(--surface-2));box-shadow:inset 0 -2px 0 var(--accent)}
+div:where(.vs-main) .scroll>table>tbody>tr>td:first-child,div:where(.vs-main) .scroll>table>tfoot>tr>td:first-child{position:sticky;left:0;z-index:1;background:var(--surface)}
+div:where(.vs-main) .scroll>table>thead>tr>th:first-child{left:0;z-index:3}
+div:where(.vs-main) .scroll>table>tbody>tr:nth-child(even)>td:first-child{background:var(--zebra)}
+div:where(.vs-main) .scroll>table>tbody>tr:hover>td:first-child{background:var(--row-hover)}
+div:where(.vs-main) .scroll>table>tfoot>tr>td:first-child{background:var(--surface-2)}
+div:where(.vs-main) input:not([type=checkbox],[type=radio],[type=range],[type=file],[type=color]):not(td *),div:where(.vs-main) select:not(td *),dialog input:not([type=checkbox],[type=radio],[type=range],[type=file],[type=color]),dialog select{height:34px;box-sizing:border-box;padding-top:5px;padding-bottom:5px}
+div:where(.vs-main) textarea,dialog textarea{height:auto}
+div:where(.vs-main) button:is(:not([class]),[class=""],.primary,.danger-btn):not(td *),dialog :is(.acts,.ca-confirm-actions) button{min-height:34px}
 dialog.man-dlg,dialog.bn-dlg{width:min(640px,calc(100vw - 32px))}
 dialog::backdrop{background:rgba(5,8,15,.55);backdrop-filter:blur(2px)}
 .ca-confirm p{white-space:pre-line;line-height:1.5}

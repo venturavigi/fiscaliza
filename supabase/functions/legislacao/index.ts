@@ -103,8 +103,9 @@ async function quemChama(req: Request): Promise<{ perfil: Perfil | null; robo: b
   const { data: p, error: e2 } = await db.from('perfis').select('id,nivel,ativo').eq('id', data.user.id).maybeSingle();
   if (!p) return { perfil: null, robo: false, db, motivo: 'perfil não encontrado (' + (e2?.message || 'vazio') + ')' };
   // O nível que vale agora é o do banco (supabase/modo-administrador.sql).
+  // Se ele não responder, ou se falta criar a senha ou a segunda etapa da entrada, vale 'pendente' (sem acesso).
   const { data: nivel } = await db.rpc('meu_nivel');
-  return { perfil: { ...p, nivel: nivel || p.nivel, modo: !!nivel && p.ativo && nivel !== p.nivel } as Perfil, robo: false, db, motivo: '' };
+  return { perfil: { ...p, nivel: nivel || 'pendente', modo: !!nivel && p.ativo && nivel !== p.nivel } as Perfil, robo: false, db, motivo: '' };
 }
 const liberado = (p: Perfil | null) => !!p && p.ativo && p.nivel !== 'pendente';
 const veTudo = (p: Perfil | null) => liberado(p) && ['administrativo', 'coordenacao', 'administrador'].includes(p!.nivel);
@@ -296,7 +297,10 @@ async function itensDaFonte(f: { leitor: string; url: string }): Promise<Item[]>
 }
 
 /* Diário Oficial de SC: guarda as publicações com a palavra procurada (ex.: Indaial) entre "de" e "ate". */
-async function coletarDoe(db: DB, termo: string, de: string | null, ate: string | null, maximo = 500) {
+/* Quem grava é sempre o servidor: as pessoas só leem as publicações (supabase/seguranca.sql). */
+const doServidor = () => { if (!admin) throw new Error('Falta a chave de servidor (SUPABASE_SERVICE_ROLE_KEY) na função.'); return admin; };
+async function coletarDoe(termo: string, de: string | null, ate: string | null, maximo = 500) {
+  const db = doServidor();
   const fim = ate || hojeBR();
   let ini = de;
   if (!ini) {
@@ -340,7 +344,7 @@ async function textoDaPublicacao(db: DB, id: number) {
   if (!p.preview_url || !p.preview_url.startsWith(DOE + '/')) throw new Error('Esta publicação não tem texto no portal. Abra o PDF da edição.');
   const texto = textoDoe((await baixar(p.preview_url)).html);
   if (!texto) throw new Error('O portal não devolveu o texto. Abra o PDF da edição.');
-  await db.from('doe_publicacoes').update({ texto }).eq('id', id);
+  await doServidor().from('doe_publicacoes').update({ texto }).eq('id', id);
   return { texto };
 }
 
@@ -363,9 +367,9 @@ async function edicoesDoe(de: string, ate: string) {
     pdf_url: DOE + '/repositorio' + e.dsArquivo,
   }));
 }
-async function guardarEdicoes(db: DB, de: string, ate: string) {
+async function guardarEdicoes(de: string, ate: string) {
   const eds = await edicoesDoe(de, ate);
-  if (eds.length) { const { error } = await db.from('doe_edicoes').upsert(eds, { onConflict: 'cd_jornal' }); if (error) throw error; }
+  if (eds.length) { const { error } = await doServidor().from('doe_edicoes').upsert(eds, { onConflict: 'cd_jornal' }); if (error) throw error; }
   return eds.length;
 }
 
@@ -521,10 +525,10 @@ async function buscarHistorico(db: DB) {
   const { count, error } = await w.from('doe_publicacoes').select('id', { count: 'exact', head: true }).contains('termos', ['Indaial']).lt('data', somaDias(hoje, -300));
   if (error) throw new Error(error.message);
   if (count) return await coletarDom(db, 8, true);
-  const resumo = [`Edições: ${await guardarEdicoes(w, inicio, hoje)}.`];
+  const resumo = [`Edições: ${await guardarEdicoes(inicio, hoje)}.`];
   // "Indaial" por último: é ela que marca o ano do Estado como trazido.
   for (const termo of [...(await alertasAtivos(db)).filter((t) => t !== 'Indaial'), 'Indaial']) {
-    const r = await coletarDoe(w, termo, inicio, hoje, termo === 'Indaial' ? 2000 : MAXIMO_ALERTA);
+    const r = await coletarDoe(termo, inicio, hoje, termo === 'Indaial' ? 2000 : MAXIMO_ALERTA);
     resumo.push(`Diário do Estado: ${r.novas} nova(s) de ${r.achadas}.`);
   }
   return { resumo };
@@ -543,7 +547,9 @@ async function textoDoAtoDom(db: DB, id: number) {
 
 /* ---------- contas (criadas pela Coordenação, Administrativo ou Administrador) ---------- */
 const USUARIO_OK = /^[a-z0-9][a-z0-9._-]{1,39}$/;
-const NIVEIS_OK = ['fiscal', 'administrativo', 'coordenacao', 'administrador'];
+const NIVEIS_OK = ['fiscal', 'administrativo', 'coordenacao', 'administrador']; // do menor para o maior
+/* Cada nível só cuida de quem está abaixo dele; o Administrador cuida de todos (a mesma regra do banco, em supabase/seguranca.sql). */
+const cuidaDe = (meu: string, alvo: string) => meu === 'administrador' || NIVEIS_OK.indexOf(alvo) < NIVEIS_OK.indexOf(meu);
 /* Senha de toda conta nova e de todo reset; a pessoa é obrigada a trocar no primeiro acesso. */
 const SENHA_PADRAO = '12345678';
 /* Erro de senha do Supabase Auth em português (as exigências ficam em Authentication → Sign In / Providers → Email). */
@@ -556,7 +562,7 @@ async function contaCriar(db: DB, perfil: Perfil, c: { nome?: string; usuario?: 
   const nivel = NIVEIS_OK.includes(String(c.nivel)) ? String(c.nivel) : 'fiscal';
   if (nome.length < 3) throw new Error('Escreva o nome completo.');
   if (!USUARIO_OK.test(usuario)) throw new Error('Usuário inválido: use letras minúsculas, números e ponto (ex.: guilherme.lv).');
-  if (nivel === 'administrador' && perfil.nivel !== 'administrador') throw new Error('Só o Administrador cria outro Administrador.');
+  if (!cuidaDe(perfil.nivel, nivel)) throw new Error('Você só cria contas de um nível abaixo do seu.');
   if (nivel === 'fiscal' && !c.equipe_id) throw new Error('Escolha a equipe do Fiscal.');
   const { data: ja } = await admin.from('perfis').select('id').eq('usuario', usuario).maybeSingle();
   if (ja) throw new Error('Já existe alguém com o usuário ' + usuario + '.');
@@ -578,7 +584,7 @@ async function contaSenha(db: DB, perfil: Perfil, id: string) {
   if (!admin) throw new Error('Falta a chave de servidor (SUPABASE_SERVICE_ROLE_KEY) na função.');
   const { data: alvo } = await db.from('perfis').select('id,nivel').eq('id', id).maybeSingle();
   if (!alvo) throw new Error('Pessoa não encontrada.');
-  if (alvo.nivel === 'administrador' && perfil.nivel !== 'administrador') throw new Error('Só o Administrador troca a senha de um Administrador.');
+  if (!cuidaDe(perfil.nivel, alvo.nivel)) throw new Error('Você só reseta a senha de quem está abaixo do seu nível.');
   const { error } = await admin.auth.admin.updateUserById(id, { password: SENHA_PADRAO });
   if (error) throw new Error('Não consegui resetar a senha (' + erroSenha(error.message) + ').');
   await admin.from('perfis').update({ trocar_senha: true }).eq('id', id);
@@ -633,7 +639,7 @@ async function coletar(db: DB, autor: string | null) {
       if (f.leitor === 'doe') {
         const termos = String(f.termos || '').split(/[,;\n]/).map((t: string) => t.trim()).filter(Boolean);
         for (const t of termos.length ? termos : ['Indaial']) {
-          const r = await coletarDoe(db, t, null, null);
+          const r = await coletarDoe(t, null, null);
           doeNovas += r.novas;
           resumo.push(`${f.nome} (${t}): ${r.novas} publicação(ões) nova(s) de ${r.achadas} achada(s) entre ${r.de} e ${r.ate}.`);
         }
@@ -643,11 +649,11 @@ async function coletar(db: DB, autor: string | null) {
         const termosAlerta = [...new Set((alertas || []).map((a: { termo: string }) => a.termo.trim()).filter(Boolean))];
         for (const a of termosAlerta.map((termo) => ({ termo }))) {
           try {
-            const r = await coletarDoe(db, a.termo, null, null, 300);
+            const r = await coletarDoe(a.termo, null, null, 300);
             resumo.push(`Alerta pessoal: ${r.novas} nova(s) de ${r.achadas}.`);
           } catch (e) { resumo.push(`Alerta pessoal: erro (${(e as Error).message}).`); }
         }
-        try { resumo.push(`Edições guardadas: ${await guardarEdicoes(db, somaDias(hojeBR(), -30), hojeBR())}.`); } catch (e) { resumo.push(`Edições: erro (${(e as Error).message}).`); }
+        try { resumo.push(`Edições guardadas: ${await guardarEdicoes(somaDias(hojeBR(), -30), hojeBR())}.`); } catch (e) { resumo.push(`Edições: erro (${(e as Error).message}).`); }
         continue;
       }
       if (f.leitor && f.leitor !== 'pagina') {
@@ -783,7 +789,7 @@ Deno.serve(async (req) => {
       if (termo.length < 3) return resp({ erro: 'Escreva pelo menos 3 letras para procurar.' }, 400);
       const dia = /^\d{4}-\d{2}-\d{2}$/;
       const de = dia.test(corpo.de) ? corpo.de : null, ate = dia.test(corpo.ate) ? corpo.ate : null;
-      return resp(await coletarDoe(db, termo, de, ate, MAXIMO_ALERTA));
+      return resp(await coletarDoe(termo, de, ate, MAXIMO_ALERTA));
     }
     if (corpo.acao === 'dom_texto') return resp(await textoDoAtoDom(db, Number(corpo.id)));
     if (corpo.acao === 'doe_texto') return resp(await textoDaPublicacao(db, Number(corpo.id)));

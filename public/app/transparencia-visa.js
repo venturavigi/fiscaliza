@@ -1,18 +1,18 @@
 /* Aba Transparência: "Vigilância Sanitária". O que entrou, o orçamento, os salários, as compras, o que falta pagar e até onde dá para seguir o dinheiro.
    Contas em visa-regras.js; as compras vêm de transp_vigilancia (supabase/transparencia-busca-vigilancia.sql). */
-import { html, useState, S, q, dataBR, hojeISO } from './base.js?v=10';
-import { reais, curto, mesCurto, nomeIgual } from './transparencia-regras.js?v=4';
-import { colunaDe } from './anos-regras.js?v=2';
-import { ateMes } from './siconfi-regras.js?v=3';
-import { enderecoMSC } from './repasses-regras.js?v=2';
-import { entradas, orcamento, compras, resumirVisa, ehTaxa, FONTES } from './visa-regras.js?v=3';
-import { juntar } from './conferencia-regras.js?v=2';
-import { n, Quadro, Cartoes, Barras, Colunas, Legenda, fonteLista } from './transparencia-pecas.js?v=9';
-import { tabelasDe, useBusca } from './transparencia-anos.js?v=8';
-import { comLinhas, Falta } from './transparencia-listas.js?v=9';
-import { VisaFNS } from './transparencia-fns.js?v=4';
-import { pedir, useSiconfi, contasDoMunicipio } from './transparencia-contas.js?v=17';
-import { Lista, Ano, Espera, fonteLinhas, empresaDe, porMes } from './transparencia-novas.js?v=12';
+import { html, useState, S, q, dataBR, hojeISO } from './base.js?v=054eff1e';
+import { reais, curto, mesCurto, nomeIgual } from './transparencia-regras.js?v=6abe74c9';
+import { colunaDe } from './anos-regras.js?v=d36f419f';
+import { ateMes } from './siconfi-regras.js?v=65e9034a';
+import { enderecoMSC } from './repasses-regras.js?v=19f8cc58';
+import { entradas, orcamento, compras, resumirVisa, ehTaxa, FONTES } from './visa-regras.js?v=b943e401';
+import { juntar } from './conferencia-regras.js?v=9c823c64';
+import { n, Quadro, Cartoes, Barras, Colunas, Legenda, fonteLista } from './transparencia-pecas.js?v=821a6238';
+import { tabelasDe, useBusca } from './transparencia-anos.js?v=1e788154';
+import { comLinhas, Falta } from './transparencia-listas.js?v=0996fcbb';
+import { VisaFNS } from './transparencia-fns.js?v=77920b80';
+import { pedir, useSiconfi, contasDoMunicipio } from './transparencia-contas.js?v=5f71055e';
+import { Lista, Ano, Espera, fonteLinhas, empresaDe, porMes } from './transparencia-novas.js?v=929eb667';
 
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'], pc = (a, b) => (b > 0 ? Math.round((a / b) * 100) + '%' : '-');
 async function dados() {
