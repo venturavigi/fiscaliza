@@ -418,10 +418,6 @@ button.vs-ag-hora:hover{color:var(--accent-txt);background:color-mix(in srgb,var
 .vs-msg-quem{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.vs-msg-quem b{margin-right:2px}
 .vs-msg-resp{display:grid;gap:8px}.vs-msg-resp>div{display:flex;gap:8px}.vs .vs-msg-nova .vs-msg-resp textarea{background:#fff;color:#1f2937;border-color:rgba(15,23,42,.35)}
 .vs-msg-corpo a{color:inherit;text-decoration:underline;word-break:break-all}.vs .vs-msg-mais{justify-self:start;align-self:flex-start}
-/* Previsão recolhida: uma linha só */
-.vs .vs-clima-linha{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:6px 0;border:0;background:none;box-shadow:none;text-align:left;font-weight:400}
-.vs-clima-linha-ic{font-size:24px;line-height:1}.vs-clima-linha b{font-size:19px}.vs-clima-linha-txt{flex:1;min-width:0;color:var(--muted);font-size:13.5px}.vs-clima-abrir{flex:none;color:var(--accent-txt);font-weight:650;font-size:13px}
-.vs-clima-pe{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .vs-ret-barra{flex:1 1 100%}.vs-ret-barra>input[type=search]{flex:1 1 260px;max-width:560px}
 @keyframes vs-vibra{0%,72%,100%{transform:none}75%{transform:rotate(-.7deg)}79%{transform:rotate(.7deg)}83%{transform:rotate(-.5deg)}87%{transform:rotate(.5deg)}91%{transform:rotate(-.2deg)}}
 
@@ -599,22 +595,7 @@ button.vs-ag-hora:hover{color:var(--accent-txt);background:color-mix(in srgb,var
 .vs-perfil-nome{display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap;margin-top:10px}
 .vs-perfil-nome .vs-campo{flex:1 1 280px;max-width:460px}
 
-/* Previsão do tempo (Visão Geral), no modelo do quadro de clima do Google. */
-.vs-clima{margin-top:8px;display:flex;flex-direction:column;gap:8px}
-.vs-hoje>*,.vs-clima>*{flex-shrink:0}
-.vs-clima-vazio{padding:10px 0;color:var(--muted);text-decoration:none}
-.vs-clima-topo{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
-.vs-clima-agora{display:flex;align-items:center;gap:8px;min-width:0}
-.vs-clima-ic{font-size:40px;line-height:1}
-.vs-clima-temp{font-size:40px;font-weight:500;line-height:1;letter-spacing:-1px;display:flex;align-items:flex-start}
-.vs-clima-temp small{font-size:15px;font-weight:500;margin:3px 0 0 2px;letter-spacing:0;color:var(--muted)}
-.vs-clima-det{display:flex;flex-direction:column;white-space:nowrap;font-size:11.5px;color:var(--muted);line-height:1.35;margin-left:2px}
-.vs-clima-onde{display:flex;flex-direction:column;align-items:flex-end;text-align:right;font-size:12.5px;color:var(--muted);line-height:1.35}
-.vs-clima-onde a{font-size:15px;white-space:nowrap;color:var(--text);text-decoration:none;font-weight:600}
-.vs-clima-onde a:hover{text-decoration:underline}
-.vs-clima-onde span:first-letter{text-transform:uppercase}
-.vs-clima-sensacao{align-self:flex-start;font-size:12.5px;padding:3px 10px;border-radius:999px;background:color-mix(in srgb,#f5b400 16%,var(--surface));color:var(--text);border:1px solid color-mix(in srgb,#f5b400 40%,var(--line))}
-.vs-clima-sensacao b{font-size:14px;margin-left:2px}
+.vs-hoje>*{flex-shrink:0}
 /* Alertas da Defesa Civil: uma linha discreta, só com o mais atual, com um ponto na cor da gravidade. */
 .vs-clima-alertas{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-width:0}
 .vs-clima-alerta{display:flex;align-items:center;gap:7px;max-width:100%;background:none!important;border:0!important;box-shadow:none!important;padding:2px 0!important;font-size:12px;font-weight:400;color:var(--muted);text-align:left}
@@ -622,28 +603,6 @@ button.vs-ag-hora:hover{color:var(--accent-txt);background:color-mix(in srgb,var
 .vs-clima-alerta span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .vs-clima-alerta b{font-weight:600;color:var(--text)}
 .vs-clima-alerta:hover span{text-decoration:underline}
-.vs-clima-abas{display:flex;gap:0;font-size:13px}
-.vs-clima-abas button{background:none!important;border:0!important;box-shadow:none!important;border-radius:0!important;padding:2px 10px 5px!important;color:var(--muted);border-left:1px solid var(--line)!important;font-weight:500}
-.vs-clima-abas button:first-child{border-left:0!important;padding-left:0!important}
-.vs-clima-abas button.ativo{color:var(--text);box-shadow:inset 0 -3px 0 #f5b400!important}
-.vs-clima-graf{padding-top:4px}
-.vs-clima-area{position:relative;height:74px}
-.vs-clima-area svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
-.vs-graf-temp polygon{fill:color-mix(in srgb,#f5b400 22%,transparent)}
-.vs-graf-temp polyline{fill:none;stroke:#f5b400;stroke-width:2}
-.vs-graf-vento polygon{fill:color-mix(in srgb,var(--muted) 14%,transparent)}
-.vs-graf-vento polyline{fill:none;stroke:var(--muted);stroke-width:2}
-.vs-graf-chuva rect{fill:#5b9cf6}
-.vs-clima-val{position:absolute;transform:translate(-50%,-125%);font-size:10.5px;font-weight:600;color:var(--muted);white-space:nowrap}
-.vs-clima-horas{position:relative;height:16px;margin-top:4px;font-size:11px;color:var(--muted)}
-.vs-clima-horas span{position:absolute;transform:translateX(-50%);white-space:nowrap}
-.vs-clima-dias{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:2px;margin-top:2px}
-.vs-clima-dia{display:flex!important;flex-direction:column;align-items:center;gap:2px;padding:6px 0!important;background:none!important;border:0!important;box-shadow:none!important;border-radius:10px!important;font-size:12px;color:var(--text);min-width:0}
-.vs-clima-dia:hover{background:var(--surface-2)!important}
-.vs-clima-dia.ativo{background:var(--surface-2)!important}
-.vs-clima-dia-ic{font-size:21px;line-height:1.2}
-.vs-clima-dia b{font-weight:600}
-.vs-clima-dia .muted{font-size:11px}
 /* Diário dos Municípios: exibir só do dia ou contínuo, e o "Mostrar mais 100" no fim da lista. */
 .vs-dom-mais{display:flex;flex-direction:column;align-items:center;gap:4px;padding:14px 0 4px}
 /* ---------------------------------------------------------------- Arquivos: pastas e sugestões da busca no documento */
@@ -780,7 +739,6 @@ button.vs-backup-permitir{background:#facc15;color:#3b2f00;border-color:#eab308;
 .vs-informe a{color:var(--accent-txt);text-decoration:underline;word-break:break-all}
 .vs-informe-inteiro{white-space:pre-line;line-height:1.55;padding:12px 14px;border-left:5px solid var(--ic);border-radius:10px;background:color-mix(in srgb,var(--ic) 8%,var(--surface));margin-bottom:12px;overflow-wrap:anywhere}
 .vs-informe-inteiro a{color:var(--accent-txt);text-decoration:underline}
-.vs-clima-lida{font-size:11px;text-align:right}
 
 /* ---------------------------------------------------------------- Legislação: modo da busca (com sinônimos ou palavra exata) */
 .vs-modo-linha{margin:10px 0 2px;gap:8px}
@@ -864,7 +822,7 @@ button.vs-backup-permitir{background:#facc15;color:#3b2f00;border-color:#eab308;
 .vs-senha-icone{width:48px;height:48px;display:grid;place-items:center;border-radius:15px;background:var(--surface-2);color:var(--accent-txt)}
 .vs-senha-etapa{margin:20px 0 0;color:var(--accent-txt);font-size:11px;font-weight:800;letter-spacing:.12em}
 .vs-nova-senha-card .vs-form{display:grid;gap:15px}.vs-nova-senha-card .vs-campo input{max-width:100%;height:44px}
-.vs-hoje{display:flex;flex-direction:column}.vs-msg-painel{margin-top:12px}.vs-msg-painel+.vs-clima{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+.vs-hoje{display:flex;flex-direction:column}.vs-msg-painel{margin-top:12px}
 .vs-msg-painel-cab{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}.vs-msg-painel-cab{flex-wrap:wrap}.vs-msg-painel-cab h3{margin:0 auto 0 0}.vs-msg-painel>p{margin:0}
 .vs-ag-cab.feriado{background:#b45309}.vs-ag-cab small{line-height:1.25}
 .vs-gc{--c-nac:#0b8043;--c-mun:#1a73e8;--c-fac:#a15c00}.vs-gc .t-nacional{--t:var(--c-nac)}.vs-gc .t-feriado{--t:var(--c-mun)}.vs-gc .t-facultativo{--t:var(--c-fac)}
@@ -1466,3 +1424,6 @@ table.vs-tab:not(.vs-mn-abas, .vs-mn-faixas, .vs-emp-tab) thead th:not(:empty, :
 .vs-informe-abre{display:block;max-width:100%;min-height:0;padding:0;border:0;background:none;box-shadow:none;color:inherit;font:inherit;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .vs-informe-abre.so-tab:not(:focus-visible){position:absolute;width:1px;height:1px;clip-path:inset(50%)}
 .vs-rh-icones button{padding:6px 9px}.vs-rh-icones button.ativo{border-color:var(--accent);color:var(--accent-txt)}
+.vs-tempo-topo{margin-left:12px;color:var(--muted);font-size:13.5px;font-weight:500;letter-spacing:0;text-decoration:none;white-space:nowrap}.vs-tempo-topo span{margin-right:4px}.vs-tempo-topo:hover{color:var(--text);text-decoration:underline}
+.vs-hoje>.vs-clima-alertas{margin-top:6px}
+.vs-msg-nova>.vs-msg-corpo{cursor:pointer}

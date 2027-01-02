@@ -1,8 +1,8 @@
 /* Aba Sobreaviso: escala do mês numa grade, uma linha por fiscal e uma coluna por dia. A Coordenação e o Administrador montam
    (clicar ou arrastar marca os dias; arrastar pelo nome muda a ordem das linhas); quem tem acesso consulta o mês atual e os outros. No celular, cada fiscal vira um cartão
    com o mês em forma de calendário. As contas ficam em sobreaviso-regras.js. */
-import { html, useState, useEffect, useRef, S, q, tentar, confirmar, podeModerar, toast, msgErro, Etiqueta, pessoa, quandoBR, nomePessoa, hojeISO, useNaoSalvo, Falha } from './base.js?v=b4540978';
-import { feriadosDoPeriodo } from './feriados.js?v=e93e07d3';
+import { html, useState, useEffect, useRef, S, q, tentar, confirmar, podeModerar, toast, msgErro, Etiqueta, pessoa, quandoBR, nomePessoa, hojeISO, useNaoSalvo, Falha } from './base.js?v=8e0cd57f';
+import { feriadosDoPeriodo } from './feriados.js?v=07b43b85';
 import { inicioMes, moverMes, diasNoMes, diaSemana, fimDeSemana, horasDia, horasDe, limparDias, diasEmTexto, escalados, pintar, sobreavisoAgora, moverLinha, naOrdem, nomeQueCabe } from './sobreaviso-regras.js?v=ac533512';
 import { useLayoutEffect } from '../vendor/preact-htm.mjs?v=9ba34bb6';
 import { IconeBaixar } from './icone-baixar.js?v=80e004cb';

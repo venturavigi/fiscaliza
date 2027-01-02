@@ -1,11 +1,11 @@
 /* Aba Configurações (só Administrativo, Coordenação e Administrador): pessoas, senhas, equipes e histórico (só Administrador). As ruas ficam na aba Ruas. */
-import { QuadroModo } from './modo.js?v=b8c0cc40';
-import { html, useState, useEffect, useRef, S, SENHA_PADRAO, avisar, q, tentar, confirmar, useDados, carregarBase, Janela, Campo, NIVEIS, podeModerar, quandoBR, dataBR, toast, msgErro, funcao, pessoasVisiveis, useSalvar, BotaoSalvar, Falha, Ajuda, useParte, Partes } from './base.js?v=b4540978';
+import { QuadroModo } from './modo.js?v=99841aa6';
+import { html, useState, useEffect, useRef, S, SENHA_PADRAO, avisar, q, tentar, confirmar, useDados, carregarBase, Janela, Campo, NIVEIS, podeModerar, quandoBR, dataBR, toast, msgErro, funcao, pessoasVisiveis, useSalvar, BotaoSalvar, Falha, Ajuda, useParte, Partes } from './base.js?v=8e0cd57f';
 import { Ordem } from './ordenar.js?v=1ef02d99';
-import { Ficha, linhaQueAbre } from './ficha.js?v=2e035e53';
+import { Ficha, linhaQueAbre } from './ficha.js?v=085fd9af';
 import { GRUPOS_ICONES, ICONES_EQUIPE, IconeEquipe, sugerirIcone } from './icones-equipe.js?v=948d88ad';
 import { sugerirUsuario, cuidaDe, podeFazerBackup } from './regras.js?v=4475add1';
-import { useRegistrosBackup, Situacao, PastaDoBackup } from './backup.js?v=a36bd340';
+import { useRegistrosBackup, Situacao, PastaDoBackup } from './backup.js?v=f3017cb2';
 
 /* Os níveis que esta pessoa pode dar: só os abaixo do dela; o Administrador dá todos. */
 const niveisQueDou = () => Object.entries(NIVEIS).filter(([k]) => k !== 'pendente' && cuidaDe(S.perfil?.nivel, k));

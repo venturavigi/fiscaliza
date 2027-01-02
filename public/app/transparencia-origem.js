@@ -1,15 +1,15 @@
 /* Aba Transparência: a janela "De onde vem". Clicar em qualquer indicador, barra, coluna ou linha abre aqui os lançamentos que formam o valor, com a fonte,
    o ano, o dia em que foi buscada e o endereço da publicação. As linhas vêm do banco em partes (supabase/transparencia-lancamentos.sql). */
-import { html, useState, useEffect, S, q, dataBR, quandoBR, msgErro, toast, Janela, comProgresso } from './base.js?v=b4540978';
+import { html, useState, useEffect, S, q, dataBR, quandoBR, msgErro, toast, Janela, comProgresso } from './base.js?v=8e0cd57f';
 import { useOrdem } from './ordenar.js?v=1ef02d99';
 import { reais, nomeIgual, TIPOS } from './transparencia-regras.js?v=1bb4eb46';
 import { consulta, PORTAL } from './consultas-regras.js?v=f61e8db6';
 import { colunaDe } from './anos-regras.js?v=75ad046a';
-import { regraDe, origem, CHEGADAS } from './origens-regras.js?v=72bb0b63';
-import { tabelasDe } from './transparencia-anos.js?v=edbad226';
-import { n, baixarExcel, mostrar, linhaAbre } from './transparencia-pecas.js?v=e0c6429f';
-import { resolver, Publicacao, ehDom, listaDoDiario, COLUNAS_DIARIO } from './transparencia-ficha.js?v=5159105e';
-import { Campos } from './ficha.js?v=2e035e53';
+import { regraDe, origem, CHEGADAS } from './origens-regras.js?v=8559f92b';
+import { tabelasDe } from './transparencia-anos.js?v=d7a8cf5c';
+import { n, baixarExcel, mostrar, linhaAbre } from './transparencia-pecas.js?v=c24a20d0';
+import { resolver, Publicacao, ehDom, listaDoDiario, COLUNAS_DIARIO } from './transparencia-ficha.js?v=cfcabf68';
+import { Campos } from './ficha.js?v=085fd9af';
 import { palavras, casaTexto, colunaDaSoma } from './filtro-regras.js?v=7a55444a';
 import { IconeBaixar } from './icone-baixar.js?v=80e004cb';
 

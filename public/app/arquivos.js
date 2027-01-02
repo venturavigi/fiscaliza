@@ -2,10 +2,10 @@
    em pastas. Ao enviar, o app lê o texto do arquivo no navegador (PDF, Word, Excel, LibreOffice, PowerPoint, texto) e guarda junto,
    para procurar dentro dele e para a busca de vários itens no visualizador (busca-itens.js). Nome e descrição: só quem não é Fiscal muda.
    Os arquivos de legislação ficam na aba Legislação (aba = 'legislacao'). */
-import { html, abrirDoArmazenamento, useState, useRef, useEffect, useMemo, S, q, tentar, confirmar, useDados, toast, msgErro, quandoBR, nomePessoa, souAutor, podeModerar, veTudo, Janela, Campo, useSalvar, BotaoSalvar, Falha, Ajuda, qtd } from './base.js?v=b4540978';
+import { html, abrirDoArmazenamento, useState, useRef, useEffect, useMemo, S, q, tentar, confirmar, useDados, toast, msgErro, quandoBR, nomePessoa, souAutor, podeModerar, veTudo, Janela, Campo, useSalvar, BotaoSalvar, Falha, Ajuda, qtd } from './base.js?v=8e0cd57f';
 import { lerArquivo, extensao } from './ler-arquivo.js?v=1936c664';
 import { itensDaBusca, buscarItens, destacar, riscoDasLinhas, sugestoesDoItem, cnaeDaLinha, linkIBGE } from './busca-itens.js?v=fdfa1cf9';
-import { Colinha } from './colinha.js?v=43e9015f';
+import { Colinha } from './colinha.js?v=20d11062';
 import { IconeBaixar } from './icone-baixar.js?v=80e004cb';
 import { Icone } from './icones.js?v=43575855';
 import { separarPorTamanho, limiteTexto } from './arquivo-limite.js?v=40f5d993';

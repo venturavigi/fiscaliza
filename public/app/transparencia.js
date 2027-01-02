@@ -1,30 +1,30 @@
 /* Aba Transparência: quem tem dinheiro a receber da Prefeitura, o que está atrasado e o que já foi pago. Os dados vêm dos arquivos que o Administrador
    salva no Portal da Transparência e envia aqui: o portal pede uma verificação contra robôs a cada consulta, então o app não busca sozinho.
    As contas e a leitura do arquivo ficam em transparencia-regras.js; as somas vêm prontas do banco (supabase/transparencia.sql). */
-import { html, useState, useEffect, useRef, S, q, toast, msgErro, dataBR, difDias, hojeISO, comProgresso, qtd, Falha } from './base.js?v=b4540978';
+import { html, useState, useEffect, useRef, S, q, toast, msgErro, dataBR, difDias, hojeISO, comProgresso, qtd, Falha } from './base.js?v=8e0cd57f';
 import { Ordem, useOrdem } from './ordenar.js?v=1ef02d99';
 import { TIPOS, FAIXAS, semaforo, reais, mesesDoAno, vencimentos, mesCurto } from './transparencia-regras.js?v=1bb4eb46';
-import { n, administrador, cnpjBR, linhaAbre, abrirOrigem, Quadro, Cartoes, Barras, Legenda, Colunas, Sinal, baixarExcel } from './transparencia-pecas.js?v=e0c6429f';
-import { Contas, Saude } from './transparencia-contas.js?v=65001bf8';
-import { Repasses } from './transparencia-repasses.js?v=65001bf8';
-import { Contratos } from './transparencia-contratos.js?v=2cb476f9';
-import { ServidoresDoPortal } from './transparencia-consultas.js?v=5de6b1f8';
-import { Arquivos } from './transparencia-buscar.js?v=ebfff1ed';
-import { Orcamento, Pessoal, Licitacoes, Precos, SaudeNumero } from './transparencia-diario.js?v=86994364';
+import { n, administrador, cnpjBR, linhaAbre, abrirOrigem, Quadro, Cartoes, Barras, Legenda, Colunas, Sinal, baixarExcel } from './transparencia-pecas.js?v=c24a20d0';
+import { Contas, Saude } from './transparencia-contas.js?v=f876ba44';
+import { Repasses } from './transparencia-repasses.js?v=f876ba44';
+import { Contratos } from './transparencia-contratos.js?v=a65b73cd';
+import { ServidoresDoPortal } from './transparencia-consultas.js?v=1c29b11c';
+import { Arquivos } from './transparencia-buscar.js?v=6015ca9f';
+import { Orcamento, Pessoal, Licitacoes, Precos, SaudeNumero } from './transparencia-diario.js?v=da9dce5f';
 import { foraDosTotais } from './diario-transp-regras.js?v=77fa1da4';
 import { IconeBaixar } from './icone-baixar.js?v=80e004cb';
-import { veioDoPortal } from './transparencia-favorito.js?v=e9d5cc0b';
-import { useBusca, CompararAnos, RecebidoPorEmpresa, PrecosQueMudaram } from './transparencia-anos.js?v=edbad226';
-import { Parcerias, DocumentosPublicos } from './transparencia-listas.js?v=83397385';
-import { Impostos, Receitas, Programas, Restos, Compras, EmendasDoPortal, Obras } from './transparencia-novas.js?v=5159105e';
-import { Resumo, Conferencia, Caminho } from './transparencia-conferencia.js?v=5159105e';
-import { dadosTratados, VisaoGeral, Entradas, Saidas, Dividas, Empresas, EmpresaPagina } from './transparencia-visao.js?v=39a0fe04';
-import { Diagnostico } from './transparencia-diagnostico.js?v=28acff63';
+import { veioDoPortal } from './transparencia-favorito.js?v=3bcb573a';
+import { useBusca, CompararAnos, RecebidoPorEmpresa, PrecosQueMudaram } from './transparencia-anos.js?v=d7a8cf5c';
+import { Parcerias, DocumentosPublicos } from './transparencia-listas.js?v=02199eaf';
+import { Impostos, Receitas, Programas, Restos, Compras, EmendasDoPortal, Obras } from './transparencia-novas.js?v=cfcabf68';
+import { Resumo, Conferencia, Caminho } from './transparencia-conferencia.js?v=cfcabf68';
+import { dadosTratados, VisaoGeral, Entradas, Saidas, Dividas, Empresas, EmpresaPagina } from './transparencia-visao.js?v=16c342c5';
+import { Diagnostico } from './transparencia-diagnostico.js?v=167ca2a8';
 import { resumir, orgaoBonito } from './visao-regras.js?v=26d23807';
-import { VigilanciaSanitaria } from './transparencia-visa.js?v=daa0cc53';
-import { Origem } from './transparencia-origem.js?v=5159105e';
-import { ehDom } from './transparencia-ficha.js?v=5159105e';
-import { BuscaDaAba, useBuscaAba } from './transparencia-filtro.js?v=f30e58d7';
+import { VigilanciaSanitaria } from './transparencia-visa.js?v=b8d16bf0';
+import { Origem } from './transparencia-origem.js?v=cfcabf68';
+import { ehDom } from './transparencia-ficha.js?v=cfcabf68';
+import { BuscaDaAba, useBuscaAba } from './transparencia-filtro.js?v=1088c371';
 
 /* ---------- A receber ---------- */
 const ORDENS = [['valor', 'Maior valor'], ['atrasado', 'Maior valor vencido'], ['atraso', 'Mais tempo de atraso'], ['notas', 'Mais contas'], ['nome', 'Nome, de A a Z']];
