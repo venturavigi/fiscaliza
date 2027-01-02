@@ -1,11 +1,10 @@
 /* Fatos e curiosidades sobre as empresas ativas, abaixo da tabela da aba Empresas: Fiscalização, Cidade e Curiosidades, uma parte por vez,
-   e o "Você sabia?" do dia, que também aparece na Visão Geral. As contas ficam em empresas-fatos-regras.js. Gráficos em HTML e SVG, sem biblioteca. */
-import { html, useState, useEffect, useMemo, useRef, S, q, veTudo, nomeEquipe } from './base.js?v=1b00bd99';
+   e o "Você sabia?" do dia. As contas ficam em empresas-fatos-regras.js. Gráficos em HTML e SVG, sem biblioteca. */
+import { html, useState, useEffect, useMemo, useRef, S, q, veTudo, nomeEquipe } from './base.js?v=4dce7c72';
 import { Ordem } from './ordenar.js?v=1ef02d99';
-import { linhaQueAbre } from './ficha.js?v=35c19b71';
+import { linhaQueAbre } from './ficha.js?v=14d50c83';
 import { fatos, data, mesBR, bonito, NOME_RISCO, NIVEIS_RISCO } from './empresas-regras.js?v=f8c70863';
 import { fiscalizacao, cidade, curiosidades, frases, doDia, nomeLimpo, MARCOS } from './empresas-fatos-regras.js?v=305b56e1';
-import { empresas } from './empresas-dados.js?v=e167176b';
 
 const n = (x) => Number(x).toLocaleString('pt-BR'), dec = (x) => Number(x).toLocaleString('pt-BR', { maximumFractionDigits: 1 });
 const abertura = (r) => data(r.item[0][10]), I = (d) => html`<svg class="vs-fato-icone" viewBox="0 0 24 24" aria-hidden="true"><path d=${d} /></svg>`;
@@ -68,33 +67,12 @@ function Pandemia({ anos }) {
 }
 
 /* ---------- Você sabia? ---------- */
-function Sabia({ lista, link }) {
+function Sabia({ lista }) {
   const [mais, setMais] = useState(0);
   if (!lista?.length) return null;
   return html`<aside class="vs-sabia">${I(LAMPADA)}<p><b>Você sabia?</b> ${doDia(lista, new Date(), mais)}</p>
-    <span><button type="button" class="link-btn" onClick=${() => setMais(mais + 1)}>Outro fato</button>${link ? html`<a href="#/empresas">Ver empresas</a>` : ''}</span></aside>`;
+    <span><button type="button" class="link-btn" onClick=${() => setMais(mais + 1)}>Outro fato</button></span></aside>`;
 }
-/* Na Visão Geral: as frases ficam guardadas no aparelho e só são refeitas quando a lista de empresas (ou a tabela de risco) muda, sem atrasar a tela. */
-const CHAVE = 'vs_sabia';
-const guardarFrases = (d) => { const f = frases(d.lista, d.meta, d.base.codigos); try { localStorage.setItem(CHAVE, JSON.stringify({ versao: d.meta.versao, f })); } catch (e) { /* sem espaço */ } return f; };
-export function VoceSabia() {
-  const [lista, setLista] = useState(null);
-  useEffect(() => {
-    let vivo = true, g = null; try { g = JSON.parse(localStorage.getItem(CHAVE)); } catch (e) { /* sem cópia */ }
-    if (Array.isArray(g?.f)) setLista(g.f);
-    const t = setTimeout(async () => {
-      try {
-        const m = await q(S.sb.from('empresas_base').select('versao').maybeSingle());
-        if (!vivo || !m) { if (vivo) setLista(null); return; }
-        if (g?.versao === m.versao) return;
-        const d = await empresas(); if (vivo && d.base) setLista(guardarFrases(d));
-      } catch (e) { /* sem internet: fica o que estava guardado */ }
-    }, 2500);
-    return () => { vivo = false; clearTimeout(t); };
-  }, []);
-  return html`<${Sabia} lista=${lista} link />`;
-}
-
 /* ---------- as três partes ---------- */
 function Fiscalizacao({ st, onAbrir, onBuscar }) {
   const [retornos, setRetornos] = useState(null);
@@ -170,7 +148,7 @@ function Curiosidades({ st, onAbrir, onBuscar }) {
 const PARTES = [['fiscalizacao', 'Fiscalização', Fiscalizacao], ['cidade', 'Cidade', Cidade], ['curiosidades', 'Curiosidades', Curiosidades]];
 export function Fatos({ st, onAbrir, onBuscar }) {
   const [parte, setParte] = useState(() => { try { const p = localStorage.getItem('vs_fatos_parte'); return PARTES.some(([id]) => id === p) ? p : 'fiscalizacao'; } catch (e) { return 'fiscalizacao'; } });
-  const lista = useMemo(() => (st.meta ? guardarFrases(st) : []), [st.lista]);
+  const lista = useMemo(() => (st.meta ? frases(st.lista, st.meta, st.base.codigos) : []), [st.lista]);
   const trocar = (id) => { setParte(id); try { localStorage.setItem('vs_fatos_parte', id); } catch (e) { /* sem espaço */ } };
   if (!st.meta || !st.lista.some((r) => r.ativa)) return null;
   const Parte = PARTES.find(([id]) => id === parte)[2];

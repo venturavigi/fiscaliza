@@ -1,10 +1,10 @@
 /* Aba Sobreaviso: escala do mês numa grade, uma linha por fiscal e uma coluna por dia. A Coordenação e o Administrador montam
-   (clicar ou arrastar marca os dias); quem tem acesso consulta o mês atual e os outros. No celular, cada fiscal vira um cartão
+   (clicar ou arrastar marca os dias; arrastar pelo nome muda a ordem das linhas); quem tem acesso consulta o mês atual e os outros. No celular, cada fiscal vira um cartão
    com o mês em forma de calendário. As contas ficam em sobreaviso-regras.js. */
-import { html, useState, useEffect, useRef, S, q, tentar, confirmar, podeModerar, toast, msgErro, Etiqueta, pessoa, quandoBR, nomePessoa, hojeISO, useNaoSalvo, Falha, lembrado, lembrar, adiantarLeitura } from './base.js?v=1b00bd99';
-import { feriadosDoPeriodo, adiantarFeriados, useFeriados } from './feriados.js?v=c6c65688';
-import { inicioMes, moverMes, diasNoMes, diaSemana, fimDeSemana, horasDia, horasDe, limparDias, diasEmTexto, escalados, pintar, sobreavisoAgora } from './sobreaviso-regras.js?v=dc6dec99';
-import { ValorSobreaviso } from './folha-escala.js?v=194d23c9';
+import { html, useState, useEffect, useRef, S, q, tentar, confirmar, podeModerar, toast, msgErro, Etiqueta, pessoa, quandoBR, nomePessoa, hojeISO, useNaoSalvo, Falha, lembrado, lembrar, adiantarLeitura } from './base.js?v=4dce7c72';
+import { feriadosDoPeriodo, adiantarFeriados, useFeriados } from './feriados.js?v=7fa50eb1';
+import { inicioMes, moverMes, diasNoMes, diaSemana, fimDeSemana, horasDia, horasDe, limparDias, diasEmTexto, escalados, pintar, sobreavisoAgora, moverLinha, naOrdem, nomeQueCabe } from './sobreaviso-regras.js?v=ac533512';
+import { useLayoutEffect } from '../vendor/preact-htm.mjs?v=9ba34bb6';
 import { IconeBaixar } from './icone-baixar.js?v=80e004cb';
 
 const LETRAS = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
@@ -16,8 +16,69 @@ const nomeDe = (i) => i.servidor || pessoa(i.servidor_id)?.nome || 'Fiscal sem c
 const marcado = (id) => !!pessoa(id)?.sobreaviso_acesso;
 const fiscaisAtivos = () => S.pessoas.filter((p) => p.ativo && p.nivel === 'fiscal' && p.sobreaviso_acesso).sort((a, b) => (a.nome || a.email).localeCompare(b.nome || b.email, 'pt-BR'));
 
-/* A grade serve para ver e para editar. Editando: onPintar(id, dias) e onFeriado(dia). */
-function Grade({ mes, linhas, feriados, nomesFeriados, hoje, editando, onPintar, onFeriado }) {
+/* O nome do fiscal sempre numa linha só: o que não cabe tem os nomes do meio abreviados (o nome inteiro aparece ao parar o mouse). */
+let tela = null;
+function NomeNaLinha({ nome }) {
+  const caixa = useRef(null), [texto, setTexto] = useState(nome);
+  useLayoutEffect(() => {
+    const ajustar = () => {
+      const el = caixa.current; if (!el?.clientWidth) return;
+      tela ??= document.createElement('canvas').getContext('2d');
+      const c = getComputedStyle(el); tela.font = `${c.fontWeight} ${c.fontSize} ${c.fontFamily}`;
+      setTexto(nomeQueCabe(nome, (t) => Math.ceil(tela.measureText(t).width) <= el.clientWidth));
+    };
+    ajustar();
+    const r = new ResizeObserver(ajustar); r.observe(caixa.current);
+    return () => r.disconnect();
+  }, [nome]);
+  return html`<b ref=${caixa} title=${texto === nome ? null : nome}>${texto}</b>`;
+}
+
+/* Arrastar uma linha pelo nome para mudar a ordem: ela acompanha o mouse e as outras abrem espaço; Esc cancela. */
+function useArrastarLinha(onMover) {
+  const g = useRef(null), mover = useRef(onMover), [arr, setArr] = useState(null); // arr: { de, para, dy, alt }
+  mover.current = onMover;
+  useEffect(() => {
+    const fim = () => { g.current = null; document.body.classList.remove('vs-arrastando'); setArr(null); };
+    const anda = (e) => {
+      const d = g.current; if (!d || e.pointerId !== d.id) return;
+      const ult = d.meios.length - 1, dy = Math.max(d.meios[0] - d.meios[d.de], Math.min(d.meios[ult] - d.meios[d.de], e.pageY - d.y0));
+      if (!d.ativo) { if (Math.abs(e.pageY - d.y0) < 4) return; d.ativo = true; document.body.classList.add('vs-arrastando'); }
+      const meio = d.meios[d.de] + dy;
+      d.para = d.meios.reduce((n, m, i) => n + (i < d.de ? m + d.alt / 2 < meio : i > d.de ? m - d.alt / 2 <= meio : 0), 0);
+      setArr({ de: d.de, para: d.para, dy, alt: d.alt });
+    };
+    const solta = (e) => { const d = g.current; if (!d || e.pointerId !== d.id) return; fim(); if (d.ativo && d.para !== d.de) mover.current(d.de, d.para); };
+    const cancela = (e) => { if (e.pointerId === g.current?.id) fim(); };
+    const tecla = (e) => { if (e.key === 'Escape' && g.current) fim(); };
+    addEventListener('pointermove', anda); addEventListener('pointerup', solta); addEventListener('pointercancel', cancela); addEventListener('keydown', tecla);
+    return () => {
+      removeEventListener('pointermove', anda); removeEventListener('pointerup', solta); removeEventListener('pointercancel', cancela); removeEventListener('keydown', tecla);
+      document.body.classList.remove('vs-arrastando');
+    };
+  }, []);
+  const pegar = (e, de) => {
+    if (e.button !== 0 || (e.pointerType !== 'mouse' && !e.target.closest('.vs-sob-pega'))) return; // com o dedo, só pelos pontinhos: o resto rola a tela
+    const linha = e.currentTarget.parentElement, r = [...linha.parentElement.children].slice(1).map((x) => x.getBoundingClientRect());
+    g.current = { id: e.pointerId, de, para: de, y0: e.pageY, meios: r.map((x) => x.top + x.height / 2 + scrollY), alt: r.length > 1 ? r[1].top - r[0].top : r[0].height };
+  };
+  const estilo = (i) => {
+    if (!arr) return null;
+    if (i === arr.de) return `transform:translateY(${arr.dy}px)`;
+    const passo = i > arr.de && i <= arr.para ? -arr.alt : i < arr.de && i >= arr.para ? arr.alt : 0;
+    return `transform:translateY(${passo}px)`;
+  };
+  return { arr, pegar, estilo };
+}
+
+/* A grade serve para ver e para editar. Editando: onPintar(id, dias), onFeriado(dia) e onMover(de, para), a posição da linha. */
+function Grade({ mes, linhas, feriados, nomesFeriados, hoje, editando, onPintar, onFeriado, onMover }) {
+  const { arr, pegar, estilo } = useArrastarLinha(onMover), ordena = editando && linhas.length > 1;
+  const tecla = (e, n) => {
+    const para = n + ({ ArrowUp: -1, ArrowDown: 1 }[e.key] || 0); if (para === n) return;
+    e.preventDefault(); if (para < 0 || para >= linhas.length) return;
+    const b = e.currentTarget; onMover(n, para); setTimeout(() => b.focus()); // mudar de lugar na página tira o foco
+  };
   const n = diasNoMes(mes), dias = Array.from({ length: n }, (_, i) => i + 1);
   const arrasto = useRef(null), toque = useRef(false);
   useEffect(() => {
@@ -35,7 +96,7 @@ function Grade({ mes, linhas, feriados, nomesFeriados, hoje, editando, onPintar,
     troca(i, d);
   };
   const passa = (i, d) => { const a = arrasto.current; if (a && a.id === i.servidor_id) onPintar(a.id, pintar(a.dias, a.de, d, a.marcar)); };
-  return html`<div class=${'vs-sob-rolagem' + (editando ? ' editando' : '')}><div class="vs-sob-grade" role="table" aria-label=${'Escala de ' + nomeMes(mes)} style=${'--dias:' + n + ';--vazios:' + diaSemana(mes, 1)}>
+  return html`<div class=${'vs-sob-rolagem' + (editando ? ' editando' : '') + (arr ? ' movendo' : '')}><div class="vs-sob-grade" role="table" aria-label=${'Escala de ' + nomeMes(mes)} style=${'--dias:' + n + ';--vazios:' + diaSemana(mes, 1)}>
     <div class="vs-sob-linha vs-sob-topo" role="row">
       <div class="vs-sob-nome" role="columnheader">${editando ? html`<span>Feriados</span><small>Clique num dia para marcar ou tirar</small>` : 'Fiscal'}</div>
       <div class="vs-sob-dias">${dias.map((d) => editando
@@ -43,8 +104,11 @@ function Grade({ mes, linhas, feriados, nomesFeriados, hoje, editando, onPintar,
         : html`<div class=${'vs-sob-dia' + classe(d)} role="columnheader" title=${dica(d)}><small>${LETRAS[diaSemana(mes, d)]}</small>${d}</div>`)}</div>
       <div class="vs-sob-horas" role="columnheader">Horas</div>
     </div>
-    ${linhas.map((i) => html`<div class="vs-sob-linha" role="row" key=${i.servidor_id || i.servidor}>
-      <div class="vs-sob-nome" role="rowheader"><b>${nomeDe(i)}</b>
+    ${linhas.map((i, n) => html`<div class=${'vs-sob-linha' + (arr?.de === n ? ' solta' : '')} role="row" key=${i.servidor_id || i.servidor} style=${estilo(n)}>
+      <div class=${'vs-sob-nome' + (ordena ? ' movel' : '')} role="rowheader" onPointerDown=${ordena ? (e) => pegar(e, n) : null}>
+        ${ordena ? html`<button type="button" class="vs-sob-pega" title="Arraste para mudar a ordem" aria-label=${`Mudar a ordem de ${nomeDe(i)}: use as setas para cima e para baixo`} onKeyDown=${(e) => tecla(e, n)}>
+          <svg viewBox="0 0 10 16" width="8" height="13" aria-hidden="true"><path d="M2 2h.01M8 2h.01M2 8h.01M8 8h.01M2 14h.01M8 14h.01" /></svg></button>` : ''}
+        <${NomeNaLinha} nome=${nomeDe(i)} />
         <${Etiqueta} equipeId=${pessoa(i.servidor_id)?.equipe_id} /></div>
       <div class="vs-sob-dias">${dias.map((d) => {
         const sim = i.dias.includes(d), c = 'vs-sob-cel' + classe(d) + (sim ? ' sim' : '');
@@ -60,7 +124,7 @@ function Grade({ mes, linhas, feriados, nomesFeriados, hoje, editando, onPintar,
 
 const Legenda = ({ editando }) => html`<div class="vs-sob-legenda">
   <span><i class="sim"></i>Dia útil, 18h às 6h: 12 horas</span><span><i class="sim especial"></i>Sábado, domingo ou feriado: 24 horas</span>
-  ${editando ? html`<span class="muted">Clique num dia ou arraste para marcar vários.</span>` : ''}</div>`;
+  ${editando ? html`<span class="muted">Clique num dia ou arraste para marcar vários. Para mudar a ordem, arraste a linha pelo nome.</span>` : ''}</div>`;
 
 async function baixarExcel(mes, linhas, feriados) {
   const { montarXLSX } = await import('./planilha.js?v=74e0d585');
@@ -72,21 +136,27 @@ async function baixarExcel(mes, linhas, feriados) {
 }
 
 /* A escala e os feriados do mês, lidos antes de a aba abrir e lembrados ao voltar. */
-const escalaDe = (mes) => ['sobreaviso:' + mes, () => q(S.sb.from('sobreaviso').select('*').eq('mes', mes).maybeSingle())];
+const escalaDe = (mes) => ['sobreaviso:' + mes, async () => {
+  const escala = await q(S.sb.from('sobreaviso').select('*').eq('mes', mes).maybeSingle());
+  // Mês ainda sem escala: ao montar, as linhas começam na ordem da última escala guardada antes dele.
+  const antes = !escala && podeModerar() && mes >= inicioMes()
+    ? (await S.sb.from('sobreaviso').select('itens').lt('mes', mes).order('mes', { ascending: false }).limit(1)).data : null;
+  return { escala, ordem: antes?.[0]?.itens };
+}];
 const fimDoMes = (mes) => mes.slice(0, 8) + dois(diasNoMes(mes));
 Sobreaviso.adiantar = () => { const mes = inicioMes(); return Promise.all([adiantarLeitura(escalaDe(mes)), adiantarFeriados(mes, fimDoMes(mes))]); };
 export function Sobreaviso() {
   const atual = inicioMes();
   const [mes, setMes] = useState(atual), [vez, setVez] = useState(0);
   const [chave, lerEscala] = escalaDe(mes);
-  const [st, setSt] = useState(() => { const e = lembrado(chave); return { mes: e === undefined ? '' : mes, escala: e ?? null, erro: '' }; }); // lida: veio do banco agora; só então dá para editar
+  const [st, setSt] = useState(() => { const e = lembrado(chave); return { mes: e ? mes : '', escala: null, ...e, erro: '' }; }); // lida: veio do banco agora; só então dá para editar
   const { feriados: doMes } = useFeriados(mes, fimDoMes(mes)), calendario = doMes.filter((f) => f.ativo);
   const [ed, setEd] = useState(null), [ocupado, setOcupado] = useState(false); // ed: { linhas, feriados, mudou }
   const podeEditar = podeModerar() && mes >= atual;
 
   useEffect(() => {
     let vivo = true;
-    lerEscala().then((escala) => { lembrar(chave, escala); if (vivo) setSt({ mes, escala, erro: '', lida: true }); }, (e) => vivo && setSt({ mes, escala: null, erro: msgErro(e) }));
+    lerEscala().then((lido) => { lembrar(chave, lido); if (vivo) setSt({ mes, ...lido, erro: '', lida: true }); }, (e) => vivo && setSt({ mes, escala: null, erro: msgErro(e) }));
     return () => { vivo = false; };
   }, [mes, vez]);
   useNaoSalvo(ed?.mudou); // pergunta antes de trocar de aba ou fechar a página
@@ -106,9 +176,10 @@ export function Sobreaviso() {
     const guardado = new Map(linhas.map((i) => [i.servidor_id, i]));
     const ativos = fiscaisAtivos().map((p) => { const g = guardado.get(p.id); return { ...g, servidor_id: p.id, servidor: p.nome || p.email, dias: g?.dias || [] }; });
     const outros = linhas.filter((i) => i.dias.length && !ativos.some((a) => a.servidor_id === i.servidor_id));
-    setEd({ linhas: [...ativos, ...outros], feriados: escala?.feriados || [], mudou: false });
+    setEd({ linhas: naOrdem([...ativos, ...outros], escala?.itens || st.ordem), feriados: escala?.feriados || [], mudou: false });
   };
   const mudarDias = (id, dias) => setEd((e) => e && ({ ...e, mudou: true, linhas: e.linhas.map((x) => (x.servidor_id === id ? { ...x, dias } : x)) }));
+  const mudarOrdem = (de, para) => setEd((e) => e && ({ ...e, mudou: true, linhas: moverLinha(e.linhas, de, para) }));
   const trocarFeriado = (d) => setEd((e) => ({ ...e, mudou: true, feriados: pintar(e.feriados, d, d, !e.feriados.includes(d)) }));
   const salvar = async () => {
     setOcupado(true);
@@ -135,7 +206,7 @@ export function Sobreaviso() {
     ${!pronto ? html`<p class="vs-vazio">Carregando…</p>` : st.erro ? html`<${Falha} erro=${st.erro} tentar=${() => setVez(vez + 1)} />`
       : ed ? html`
         ${ed.linhas.length ? html`<${Grade} mes=${mes} linhas=${ed.linhas} feriados=${ed.feriados} nomesFeriados=${nomesFeriados} hoje=${hoje} editando
-            onPintar=${mudarDias} onFeriado=${trocarFeriado} />`
+            onPintar=${mudarDias} onFeriado=${trocarFeriado} onMover=${mudarOrdem} />`
           : html`<p class="vs-vazio">Nenhum fiscal está marcado para o sobreaviso. Marque a caixa "Sobreaviso" de cada um em <a href="#/usuarios">Configurações</a>.</p>`}
         <${Legenda} editando />
         <div class="vs-sob-salvar"><span class="muted">${ed.mudou ? 'Há mudanças ainda não salvas.' : 'Nada mudou ainda.'}</span>
@@ -147,7 +218,6 @@ export function Sobreaviso() {
         <${Grade} mes=${mes} linhas=${comDias} feriados=${feriados} nomesFeriados=${nomesFeriados} hoje=${hoje} />
         ${hoje ? html`<div class="vs-sob-hoje"><span>Hoje, dia ${dois(hoje)}</span>${deHoje.length
           ? deHoje.map((i) => html`<b>${nomeDe(i)}</b>`) : html`<span class="muted">ninguém na escala</span>`}</div>` : ''}
-        <${ValorSobreaviso} mes=${mes} vez=${vez} />
         <${Legenda} />
         <p class="note">${feriados.length ? `Feriados considerados: ${diasEmTexto(feriados)}. ` : ''}${semDias.length ? `Sem dias neste mês: ${semDias.map(nomeDe).join(', ')}. ` : ''}${mes < atual ? 'Mês encerrado, só para consulta. ' : ''}Atualizada por ${nomePessoa(escala.atualizado_por || escala.criado_por)}, ${quandoBR(escala.atualizado_em)}.</p>`}
   </section>`;

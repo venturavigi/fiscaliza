@@ -1,12 +1,12 @@
 /* Aba Transparência: a caixa "Procurar em tudo", na Visão geral. Procura em todas as planilhas do portal, na fila de pagamentos e no Diário Oficial dos Municípios.
    A procura é feita no banco (transp_buscar, supabase/transparencia-busca-vigilancia.sql); as expressões são montadas em busca-transp-regras.js. */
-import { html, useState, useEffect, S, q, quandoBR, msgErro } from './base.js?v=1b00bd99';
+import { html, useState, useEffect, S, q, quandoBR, msgErro } from './base.js?v=4dce7c72';
 import { TIPOS, chaveTitulo } from './transparencia-regras.js?v=1bb4eb46';
 import { consulta, PORTAL } from './consultas-regras.js?v=f61e8db6';
 import { termos } from './busca-transp-regras.js?v=8056ad92';
-import { n } from './transparencia-pecas.js?v=517d5e1f';
+import { n } from './transparencia-pecas.js?v=fdb92b4b';
 import { repetidas } from './diario-transp-regras.js?v=77fa1da4';
-import { Fonte } from './transparencia-origem.js?v=564993a9';
+import { Fonte } from './transparencia-origem.js?v=1b3fd209';
 
 const PRIMEIRAS = 5, DIARIO = 200, T = (t, tipo = 'texto') => ({ t, tipo });
 const FILA = [T('Credor'), T('O que é'), T('Empenho'), T('Liquidação'), T('Liquidado em', 'data'), T('Vencimento', 'data'), T('Pago em', 'data'), T('Pago', 'dinheiro'), T('A receber', 'dinheiro'), T('De onde vem o dinheiro'), T('Categoria'), T('Entidade')];

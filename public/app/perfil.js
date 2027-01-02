@@ -3,7 +3,7 @@
    pessoa vê. A data de nascimento também serve ao aviso de aniversário (perfis.aniversario, marcado em Configurações):
    no dia, o banco posta um informe com o dia e o mês (supabase/aniversarios.sql). */
 import { Icone } from './icones.js?v=43575855';
-import { html, useState, useEffect, S, q, tentar, Campo, useDados, useLeitura, adiantarLeitura, lembrar, carregarBase, NIVEIS, CampoData, useSalvar, useNaoSalvo, BotaoSalvar, Falha, confirmar, toast, msgErro } from './base.js?v=1b00bd99';
+import { html, useState, useEffect, S, q, tentar, Campo, useDados, useLeitura, adiantarLeitura, lembrar, carregarBase, NIVEIS, CampoData, useSalvar, useNaoSalvo, BotaoSalvar, Falha, confirmar, toast, msgErro } from './base.js?v=4dce7c72';
 import { CAMPOS_PERFIL } from './rh-modelos.js?v=730e0829';
 
 const mascaraCPF = (v) => v.replace(/\D/g, '').slice(0, 11).replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d{1,2})$/, '$1-$2');

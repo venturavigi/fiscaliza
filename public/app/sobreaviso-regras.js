@@ -40,3 +40,28 @@ export function sobreavisoAgora(escalas, id, agora = new Date(), feriadosDe = ()
   let d = agora; while (no(mais(d, 1))) d = mais(d, 1);
   return no(d) === 24 ? fim(d, 24) : fim(mais(d, 1), 6);
 }
+/* Muda a linha de um fiscal para outra posição da tabela (arrastar); as outras andam uma casa. */
+export function moverLinha(linhas, de, para) {
+  const l = [...linhas], [x] = l.splice(de, 1);
+  l.splice(Math.max(0, Math.min(para, l.length)), 0, x);
+  return l;
+}
+/* Os fiscais na ordem guardada na escala (itens); quem ainda não estava nela vai para o fim, na ordem em que veio. */
+export function naOrdem(linhas, itens) {
+  const lugar = new Map((itens || []).map((i, n) => [i.servidor_id, n])), de = (x) => lugar.get(x.servidor_id) ?? Infinity;
+  return linhas.map((x, n) => [x, n]).sort(([a, i], [b, j]) => (de(a) === de(b) ? i - j : de(a) - de(b))).map(([x]) => x);
+}
+/* O nome numa linha só: abrevia os nomes do meio, um por vez a partir do último, até caber; depois tira "de", "da", "dos"
+   e, por fim, as abreviações. O primeiro e o último nome ficam sempre inteiros. cabe(texto) diz se o texto cabe. */
+export function nomeQueCabe(nome, cabe) {
+  const inteiro = String(nome || '').trim().replace(/\s+/g, ' '), p = inteiro.split(' ');
+  if (p.length < 3 || cabe(inteiro)) return inteiro;
+  const liga = (x) => /^(d[aeo]s?|e)$/i.test(x), meio = (i) => i > 0 && i < p.length - 1;
+  for (let i = p.length - 2; i > 0; i--) {
+    if (liga(p[i]) || p[i].length < 3) continue;
+    p[i] = p[i][0].toUpperCase() + '.';
+    if (cabe(p.join(' '))) return p.join(' ');
+  }
+  const semLiga = p.filter((x, i) => !meio(i) || !liga(x)).join(' ');
+  return cabe(semLiga) ? semLiga : p[0] + ' ' + p.at(-1);
+}

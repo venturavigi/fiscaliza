@@ -2,15 +2,15 @@
    Clicar e arrastar nos horários de um dia marca o período inteiro. Cada agendamento é um bloco que ocupa todos os
    horários dele (como numa agenda de calendário); agendamentos no mesmo horário ficam lado a lado. */
 import { html, useState, useRef, useEffect, S, q, tentar, confirmar, useLeitura, adiantarLeitura, Autor, Janela, Campo, Etiqueta, equipe, veTudo, equipesGravaveis,
-  hojeISO, iso, deISO, somaDias, dataBR, DIAS_SEMANA, CampoEndereco, LinkMapa, BotoesEquipe, CampoData, nomePessoa, nomeAVista, useSalvar, BotaoSalvar, Falha, qtd, Ajuda, useAlvo, linkDoRegistro } from './base.js?v=1b00bd99';
+  hojeISO, iso, deISO, somaDias, dataBR, DIAS_SEMANA, CampoEndereco, LinkMapa, BotoesEquipe, CampoData, nomePessoa, nomeAVista, useSalvar, BotaoSalvar, Falha, qtd, Ajuda, useAlvo, linkDoRegistro } from './base.js?v=4dce7c72';
 import { Icone } from './icones.js?v=43575855';
-import { NovaMensagem } from './mensagens.js?v=7b4ece00';
-import { CampoEmpresa } from './empresas-dados.js?v=e167176b';
+import { NovaMensagem } from './mensagens.js?v=dd075a9e';
+import { CampoEmpresa } from './empresas-dados.js?v=90a651d8';
 import { enderecoDe, extrasDaEmpresa } from './empresas-regras.js?v=f8c70863';
-import { ajustes, camposExtras, CamposExtras } from './ajustes.js?v=edf74e60';
+import { ajustes, camposExtras, CamposExtras } from './ajustes.js?v=d2b32751';
 import { horariosDaAgenda, textoDosCampos } from './ajustes-regras.js?v=e35f7f6d';
-import { useCelular } from './movel.js?v=c17f758e';
-import { useFeriados, adiantarFeriados } from './feriados.js?v=c6c65688';
+import { useCelular } from './movel.js?v=daed8f55';
+import { useFeriados, adiantarFeriados } from './feriados.js?v=7fa50eb1';
 
 // Horários da grade: 08:00–11:30 e 13:00–16:30, ou os escolhidos em Manutenção → Ajustes (lidos ao abrir a aba).
 let { manha, todos: HORARIOS } = horariosDaAgenda();

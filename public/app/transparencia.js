@@ -1,30 +1,30 @@
 /* Aba Transparência: quem tem dinheiro a receber da Prefeitura, o que está atrasado e o que já foi pago. Os dados vêm dos arquivos que o Administrador
    salva no Portal da Transparência e envia aqui: o portal pede uma verificação contra robôs a cada consulta, então o app não busca sozinho.
    As contas e a leitura do arquivo ficam em transparencia-regras.js; as somas vêm prontas do banco (supabase/transparencia.sql). */
-import { html, useState, useEffect, useRef, S, q, toast, msgErro, dataBR, difDias, hojeISO, comProgresso, qtd, lembrado, lembrar } from './base.js?v=1b00bd99';
+import { html, useState, useEffect, useRef, S, q, toast, msgErro, dataBR, difDias, hojeISO, comProgresso, qtd, Falha, lembrado, lembrar } from './base.js?v=4dce7c72';
 import { Ordem, useOrdem } from './ordenar.js?v=1ef02d99';
 import { TIPOS, FAIXAS, semaforo, reais, mesesDoAno, vencimentos, mesCurto } from './transparencia-regras.js?v=1bb4eb46';
-import { n, administrador, cnpjBR, linhaAbre, abrirOrigem, Quadro, Cartoes, Barras, Legenda, Colunas, Sinal, baixarExcel } from './transparencia-pecas.js?v=517d5e1f';
-import { Contas, Saude } from './transparencia-contas.js?v=916fe1cf';
-import { Repasses } from './transparencia-repasses.js?v=916fe1cf';
-import { Contratos } from './transparencia-contratos.js?v=c29745da';
-import { ServidoresDoPortal } from './transparencia-consultas.js?v=6fc89ea4';
-import { Arquivos } from './transparencia-buscar.js?v=eee6db57';
-import { Orcamento, Pessoal, Licitacoes, Precos, SaudeNumero } from './transparencia-diario.js?v=c5c799be';
+import { n, administrador, cnpjBR, linhaAbre, abrirOrigem, Quadro, Cartoes, Barras, Legenda, Colunas, Sinal, baixarExcel } from './transparencia-pecas.js?v=fdb92b4b';
+import { Contas, Saude } from './transparencia-contas.js?v=746858ce';
+import { Repasses } from './transparencia-repasses.js?v=746858ce';
+import { Contratos } from './transparencia-contratos.js?v=ad335e2e';
+import { ServidoresDoPortal } from './transparencia-consultas.js?v=41dc33b3';
+import { Arquivos } from './transparencia-buscar.js?v=cc931aa1';
+import { Orcamento, Pessoal, Licitacoes, Precos, SaudeNumero } from './transparencia-diario.js?v=d0c728c4';
 import { foraDosTotais } from './diario-transp-regras.js?v=77fa1da4';
 import { IconeBaixar } from './icone-baixar.js?v=80e004cb';
-import { veioDoPortal } from './transparencia-favorito.js?v=8777fdad';
-import { useBusca, CompararAnos, RecebidoPorEmpresa, PrecosQueMudaram } from './transparencia-anos.js?v=9fc59af9';
-import { Parcerias, DocumentosPublicos } from './transparencia-listas.js?v=be03a040';
-import { Impostos, Receitas, Programas, Restos, Compras, EmendasDoPortal, Obras } from './transparencia-novas.js?v=564993a9';
-import { Resumo, Conferencia, Caminho } from './transparencia-conferencia.js?v=564993a9';
-import { dadosTratados, VisaoGeral, Entradas, Saidas, Dividas, Empresas, EmpresaPagina } from './transparencia-visao.js?v=9e85edba';
-import { Diagnostico } from './transparencia-diagnostico.js?v=9b2b7bbb';
-import { resumir, orgaoBonito } from './visao-regras.js?v=c72371fd';
-import { VigilanciaSanitaria } from './transparencia-visa.js?v=a9239796';
-import { Origem } from './transparencia-origem.js?v=564993a9';
-import { ehDom } from './transparencia-ficha.js?v=564993a9';
-import { BuscaDaAba, useBuscaAba } from './transparencia-filtro.js?v=c00ae1c3';
+import { veioDoPortal } from './transparencia-favorito.js?v=c0cb9dd3';
+import { useBusca, CompararAnos, RecebidoPorEmpresa, PrecosQueMudaram } from './transparencia-anos.js?v=264962a8';
+import { Parcerias, DocumentosPublicos } from './transparencia-listas.js?v=8a097da9';
+import { Impostos, Receitas, Programas, Restos, Compras, EmendasDoPortal, Obras } from './transparencia-novas.js?v=1b3fd209';
+import { Resumo, Conferencia, Caminho } from './transparencia-conferencia.js?v=1b3fd209';
+import { dadosTratados, VisaoGeral, Entradas, Saidas, Dividas, Empresas, EmpresaPagina } from './transparencia-visao.js?v=28ce4698';
+import { Diagnostico } from './transparencia-diagnostico.js?v=4dbbffa1';
+import { resumir, orgaoBonito } from './visao-regras.js?v=26d23807';
+import { VigilanciaSanitaria } from './transparencia-visa.js?v=7ae21906';
+import { Origem } from './transparencia-origem.js?v=1b3fd209';
+import { ehDom } from './transparencia-ficha.js?v=1b3fd209';
+import { BuscaDaAba, useBuscaAba } from './transparencia-filtro.js?v=e05c49e7';
 
 /* ---------- A receber ---------- */
 const ORDENS = [['valor', 'Maior valor'], ['atrasado', 'Maior valor vencido'], ['atraso', 'Mais tempo de atraso'], ['notas', 'Mais contas'], ['nome', 'Nome, de A a Z']];
@@ -125,7 +125,7 @@ function lerEndereco() {
   return { empresa: null, parte: ehParte(id) ? id : veioDoPortal() && administrador() ? 'arquivos' : 'visao' };
 }
 export function Transparencia() {
-  const [{ parte: atual, empresa }, setOnde] = useState(lerEndereco), [entidade, setEntidade] = useState(''), [ano, setAno] = useState(new Date().getFullYear()), [st, setSt] = useState(() => lembrado(`transparencia::${new Date().getFullYear()}`) ?? null), [erro, setErro] = useState(''), [pilha, setPilha] = useState([]), [m, erroM] = useBusca(dadosTratados), [emTudo, setEmTudo] = useState(''), buscas = useRef({}); // buscas: o que foi digitado em cada aba, para quem abre uma empresa e volta
+  const [{ parte: atual, empresa }, setOnde] = useState(lerEndereco), [entidade, setEntidade] = useState(''), [ano, setAno] = useState(new Date().getFullYear()), [st, setSt] = useState(() => lembrado(`transparencia::${new Date().getFullYear()}`) ?? null), [erro, setErro] = useState(''), [pilha, setPilha] = useState([]), [vez, setVez] = useState(0), [m, erroM, tentarM] = useBusca(dadosTratados), [emTudo, setEmTudo] = useState(''), buscas = useRef({}); // buscas: o que foi digitado em cada aba, para quem abre uma empresa e volta
   useEffect(() => {
     let vivo = true;
     const f = async () => {
@@ -137,13 +137,14 @@ export function Transparencia() {
       } catch (e) { if (vivo) setErro(/transp_/.test(e.message) ? 'Falta preparar o banco para esta aba (arquivo supabase/transparencia.sql).' : msgErro(e)); }
     };
     f(); addEventListener('vs-mudou', f); return () => { vivo = false; removeEventListener('vs-mudou', f); };
-  }, [entidade, ano]);
+  }, [entidade, ano, vez]);
   useEffect(() => {
     const f = () => { if (!/^#\/transparencia\b/.test(location.hash)) return; setOnde(lerEndereco()); setPilha([]); const el = document.querySelector('.vs-tr'); if (el && el.getBoundingClientRect().top < 0) el.scrollIntoView({ block: 'start' }); };
     addEventListener('hashchange', f); return () => removeEventListener('hashchange', f);
   }, []);
   useEffect(() => { const f = (e) => setPilha((l) => [...l, { ...e.detail, vez: Date.now() + '-' + l.length }]); addEventListener('vs-tr-origem', f); return () => removeEventListener('vs-tr-origem', f); }, []);
-  if (!st) return html`<div class="panel vs-tr">${erro ? html`<p class="red">${erro}</p>` : html`<p class="vs-vazio">Carregando…</p>`}</div>`;
+  const tentar = () => { setErro(''); setVez((x) => x + 1); if (erroM) tentarM(); };
+  if (!st) return html`<div class="panel vs-tr">${erro ? html`<${Falha} erro=${erro} tentar=${tentar} />` : html`<p class="vs-vazio">Carregando…</p>`}</div>`;
   const vazio = !st.envios.length, aba = ABAS.some(([id]) => id === atual), [, nomeParte, , titulo, fonte] = PARTES.find(([id]) => id === atual);
   const irPara = (id, busca = '') => { buscas.current = {}; setEmTudo(busca); location.hash = '#/transparencia/' + id; };
   // Clicar em qualquer empresa da aba abre a página dela; "Voltar" devolve a tela de onde a pessoa saiu.
@@ -152,7 +153,7 @@ export function Transparencia() {
   const doPortal = atual === 'receber' || atual === 'pagos', faltam = doPortal ? foraDosTotais(st.envios, { entidade, ano: atual === 'pagos' ? st.ano : null }) : [], entidades = [...new Set(st.envios.map((e) => e.entidade))].sort();
   const datas = st.envios.filter((e) => (atual === 'pagos' ? true : e.tipo !== 'pagamento') && (!entidade || e.entidade === entidade)).map((e) => e.criado_em).sort(), velho = datas.length ? difDias(hojeISO(), datas[0]) : 0;
   const nada = html`<p class="vs-vazio">Ainda não há dados. ${administrador() ? 'Comece por "Buscar no portal".' : 'O Administrador precisa enviar os arquivos do portal.'}</p>`;
-  const painel = { p: st.p, ano: st.ano, anos: st.p.anos }, daAba = (f) => () => (r ? f() : erroM ? html`<p class="red">${erroM}</p>` : m ? html`<p class="vs-vazio">Ainda não há dados. Comece por "Buscar no portal".</p>` : html`<p class="vs-vazio">Juntando os dados…</p>`);
+  const painel = { p: st.p, ano: st.ano, anos: st.p.anos }, daAba = (f) => () => (r ? f() : erroM ? html`<${Falha} erro=${erroM} tentar=${tentarM} />` : m ? html`<p class="vs-vazio">Ainda não há dados. Comece por "Buscar no portal".</p>` : html`<p class="vs-vazio">Juntando os dados…</p>`);
   const TELAS = {
     visao: daAba(() => html`<${VisaoGeral} r=${r} irPara=${irPara} onEmpresa=${abrir} busca=${emTudo} />`), diagnostico: daAba(() => html`<${Diagnostico} m=${m} irPara=${irPara} />`), entradas: daAba(() => html`<${Entradas} r=${r} m=${m} irPara=${irPara} />`), saidas: daAba(() => html`<${Saidas} r=${r} p=${painel} irPara=${irPara} onEmpresa=${abrir} />`),
     dividas: daAba(() => html`<${Dividas} r=${r} p=${painel} irPara=${irPara} onEmpresa=${abrir} />`), empresas: daAba(() => html`<${Empresas} r=${r} onEmpresa=${abrir} />`),
@@ -174,7 +175,7 @@ export function Transparencia() {
         ${empresa ? '' : html`<label>Órgão <select value=${entidade} onChange=${(e) => setEntidade(e.target.value)}><option value="">Todos</option>${m.entidades.map((x) => html`<option value=${x} selected=${x === entidade}>${orgaoBonito(x)}</option>`)}</select></label>`}${buscado ? html`<small class="muted">Dados do portal buscados em ${dataBR(String(buscado).slice(0, 10))}</small>` : ''}</div>`
       : !aba ? html`<div class="vs-cab"><div><h2>${titulo}</h2><p class="note">${fonte}${datas.length && doPortal ? ` Dados enviados ao app em ${dataBR(datas[0])}${dataBR(datas.at(-1)) !== dataBR(datas[0]) ? ' a ' + dataBR(datas.at(-1)) : ''}.` : ''}</p></div>
       ${entidades.length > 1 && doPortal ? html`<select aria-label="Entidade" value=${entidade} onChange=${(e) => setEntidade(e.target.value)}><option value="">Todas as entidades</option>${entidades.map((x) => html`<option value=${x}>${x}</option>`)}</select>` : ''}</div>` : ''}
-    ${erro ? html`<p class="red">${erro}</p>` : ''}
+    ${erro ? html`<${Falha} erro=${erro} tentar=${tentar} />` : ''}
     ${empresa ? (r ? comBusca('empresa ' + empresa.chave + empresa.nome, 'esta empresa', 'Procurar nesta empresa: assunto, valor, número ou data', html`<${EmpresaPagina} key=${empresa.chave + empresa.nome} m=${m} e=${empresa} ano=${anoM} onVoltar=${voltar} voltarPara=${PARTES.find(([id]) => id === atual)?.[1]} />`) : TELAS.visao()) : html`
       ${velho > 15 && (atual === 'receber' || atual === 'dividas') ? html`<p class="vs-emp-novo">A fila de fornecedores é de ${n(velho)} dias atrás. Uma conta que aparece vencida pode já ter sido paga.</p>` : ''}
       ${doPortal && faltam.length ? html`<p class="vs-emp-novo"><b>Total parcial.</b> Não entram na soma: ${faltam.join('; ')}.</p>` : ''}

@@ -1,8 +1,8 @@
 /* Saúde do app (Manutenção, só o Administrador): o que está funcionando, quanto do plano grátis está em uso, os acessos e o que pode ser excluído.
    As contas ficam em saude-regras.js; os números vêm de saude_do_app() e uso_do_app() (supabase/uso-recursos.sql). */
-import { html, useState, useEffect, S, q, msgErro, funcao, hojeISO, quandoBR, dataBR, pessoasVisiveis } from './base.js?v=1b00bd99';
+import { html, useState, useEffect, S, q, msgErro, funcao, hojeISO, quandoBR, dataBR, pessoasVisiveis } from './base.js?v=4dce7c72';
 import { Ordem } from './ordenar.js?v=1ef02d99';
-import { URL_TEMPO } from './tempo.js?v=9da5d76e';
+import { URL_TEMPO } from './tempo.js?v=f787d822';
 import { medidores, ocupacao, ritmo, diasDeAcesso, podeExcluir, contarEnvios, LIMITES, PAINEL, tamanho, num } from './saude-regras.js?v=d89f80e7';
 
 const mesAno = (m) => m.slice(5, 7) + '/' + m.slice(0, 4);
@@ -44,7 +44,7 @@ const CONFERENCIAS = [
     return d > 7 ? ['erro', txt, 'Quem está marcado precisa abrir o Fiscaliza no Chrome ou no Edge e, se aparecer, clicar em "Permitir o backup".'] : d > 3 ? ['atencao', txt, 'O backup só sai com o Fiscaliza aberto. Peça para quem está marcado abrir o app.'] : ['ok', txt];
   } },
   { nome: 'Previsão do tempo', manual: 'tempo', f: async () => { const r = await fetch(URL_TEMPO); if (!r.ok) throw new Error('o site respondeu com erro ' + r.status); return ['ok', 'Respondendo normalmente.']; },
-    falha: 'O site da previsão (Open-Meteo) está fora do ar ou bloqueado nesta rede. Só o quadro do tempo é afetado; costuma voltar sozinho.' },
+    falha: 'O site da previsão (Open-Meteo) está fora do ar ou bloqueado nesta rede. Só a temperatura da Visão Geral é afetada; costuma voltar sozinho.' },
   { nome: 'Tabelas de INSS e IRRF', manual: 'tabelas', f: async () => {
     const T = window.CA_FOLHA?.tabelas?.(); if (!T) throw new Error('a Folha não carregou');
     const hoje = hojeISO(), inss = T.inss.find((t) => t.from <= hoje.slice(0, 7)), ir = T.ir.find((t) => t.from <= hoje.slice(0, 7));

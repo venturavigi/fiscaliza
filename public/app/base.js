@@ -210,8 +210,8 @@ export function Janela({ titulo, onFechar, children, larga }) {
 }
 
 /* Título da aba do navegador: a tela aberta e, na frente, quantas mensagens falta ler. */
-const aba = { nome: '', novas: 0 };
-export function tituloDaAba(muda) { Object.assign(aba, muda); if (aba.nome) document.title = (aba.novas ? `(${aba.novas > 99 ? '99+' : aba.novas}) ` : '') + aba.nome; }
+const aba = { nome: '', novas: 0, alerta: '' }; // alerta: o título enquanto a aba pisca (aba-piscando.js)
+export function tituloDaAba(muda) { Object.assign(aba, muda); if (aba.nome) document.title = (aba.novas ? `(${aba.novas > 99 ? '99+' : aba.novas}) ` : '') + (aba.alerta || aba.nome); }
 
 /* Texto com os endereços (http://, https:// e www.) virando links que abrem em outra aba. */
 const RE_REGISTRO = /^https?:\/\/([^/]+)\/(#\/(retornos|agenda)\/[0-9a-f-]{36})$/i;

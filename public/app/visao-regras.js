@@ -88,3 +88,9 @@ export function resumir(m, { ano, entidade = '' }) {
 export const MINIMO = { pagamentos: 3, valor: 10000 };
 export const maisRapidas = (l) => l.filter((e) => e.dias != null && e.nPrazo >= MINIMO.pagamentos && e.pagoNaFila >= MINIMO.valor).sort((a, b) => Math.round(a.dias) - Math.round(b.dias) || b.pagoNaFila - a.pagoNaFila);
 export const esperando = (l) => l.filter((e) => e.vencido > 0).sort((a, b) => b.atraso - a.atraso || b.vencido - a.vencido);
+/* Fila de pedidos: no máximo n andando ao mesmo tempo; os outros esperam a vez aqui, e não no banco, que corta o que passa de 8 segundos. */
+export function emFila(n) {
+  const espera = []; let andando = 0;
+  const proximo = () => { while (andando < n && espera.length) { const { f, sim, nao } = espera.shift(); andando++; Promise.resolve().then(f).then(sim, nao).finally(() => { andando--; proximo(); }); } };
+  return (f) => new Promise((sim, nao) => { espera.push({ f, sim, nao }); proximo(); });
+}

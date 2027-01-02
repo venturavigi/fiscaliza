@@ -1,12 +1,12 @@
 /* Aba Retornos: a planilha de controle, com a Situação calculada todo dia. A linha fica vermelha só quando atrasa. */
 import { html, useState, S, q, carregarBase, tentar, confirmar, useLeitura, adiantarLeitura, Autor, Janela, Campo, SeletorEquipe, Etiqueta, equipe, veTudo, equipesGravaveis,
-  hojeISO, somaDias, dataBR, nomePessoa, CampoEndereco, LinkMapa, BotoesEquipe, CampoData, pessoasVisiveis, nomeAVista, useSalvar, BotaoSalvar, Falha, qtd, Ajuda, useAlvo, linkDoRegistro } from './base.js?v=1b00bd99';
+  hojeISO, somaDias, dataBR, nomePessoa, CampoEndereco, LinkMapa, BotoesEquipe, CampoData, pessoasVisiveis, nomeAVista, useSalvar, BotaoSalvar, Falha, qtd, Ajuda, useAlvo, linkDoRegistro } from './base.js?v=4dce7c72';
 import { Icone } from './icones.js?v=43575855';
-import { NovaMensagem } from './mensagens.js?v=7b4ece00';
-import { CampoEmpresa, EmpresaDoRetorno } from './empresas-dados.js?v=e167176b';
+import { NovaMensagem } from './mensagens.js?v=dd075a9e';
+import { CampoEmpresa, EmpresaDoRetorno } from './empresas-dados.js?v=90a651d8';
 import { Ordem } from './ordenar.js?v=1ef02d99';
 import { enderecoDe, extrasDaEmpresa } from './empresas-regras.js?v=f8c70863';
-import { camposExtras, CamposExtras } from './ajustes.js?v=edf74e60';
+import { camposExtras, CamposExtras } from './ajustes.js?v=d2b32751';
 import { textoDosCampos } from './ajustes-regras.js?v=e35f7f6d';
 import { situacao, ordenarRetornos, lerPlanilha, VISTORIA_MIN } from './regras.js?v=4475add1';
 

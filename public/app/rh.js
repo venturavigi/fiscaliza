@@ -3,16 +3,16 @@
    O que a pessoa escrever num documento e ainda não estava nos dados dela é guardado para os próximos.
    Cada PDF gerado fica em "Meus documentos" (tabela rh_documentos, só a pessoa vê): baixar de novo, editar ou excluir.
    Administrativo, Coordenação e Administrador incluem modelos novos a partir de um arquivo Word/LibreOffice (rh_modelos). */
-import { html, useState, useEffect, useMemo, useRef, S, q, tentar, confirmar, Campo, Janela, hojeISO, useLeitura, adiantarLeitura, toast, msgErro, veTudo, quandoBR, CampoData, Falha, qtd } from './base.js?v=1b00bd99';
+import { html, useState, useEffect, useMemo, useRef, S, q, tentar, confirmar, Campo, Janela, hojeISO, useLeitura, adiantarLeitura, toast, msgErro, veTudo, quandoBR, CampoData, Falha, qtd } from './base.js?v=4dce7c72';
 import { Ordem } from './ordenar.js?v=1ef02d99';
-import { linhaQueAbre } from './ficha.js?v=35c19b71';
-import { gravarParte } from './ajustes.js?v=edf74e60';
+import { linhaQueAbre } from './ficha.js?v=14d50c83';
+import { gravarParte } from './ajustes.js?v=d2b32751';
 import { MODELOS, ajustarModelo, camposComPadrao, problemaNoTexto, CAMPOS_PERFIL, valoresIniciais, partes } from './rh-modelos.js?v=730e0829';
 import { IMAGENS, baixarPDF } from './rh-pdf.js?v=845ca475';
 import { baixarDOCX } from './rh-docx.js?v=209f30cd';
 import { textoDoModelo, modeloDeTexto } from './rh-importar.js?v=3dae8dd5';
 import { lerArquivo, extensao } from './ler-arquivo.js?v=1936c664';
-import { useMeusDados, adiantarMeusDados, guardarDados, mascara } from './perfil.js?v=1d134b1f';
+import { useMeusDados, adiantarMeusDados, guardarDados, mascara } from './perfil.js?v=f37b19ab';
 import { Icone, iconeDoModelo, DE_DOCUMENTO } from './icones.js?v=43575855';
 import { IconeBaixar } from './icone-baixar.js?v=80e004cb';
 

@@ -53,3 +53,9 @@ test('mensagens: na lista, o endereço do retorno anexado não aparece', () => {
   assert.equal(resumoDe(link.replace('retornos', 'agenda')), 'Um agendamento');
   assert.equal(resumoDe('x'.repeat(300)).length, 120);
 });
+
+test('mensagens: aviso meu para todos guarda na conversa o que escrevi depois para todos', () => {
+  const a = { id: 'a', conversa: 'a', remetente: 'eu', destino: 'todos', texto: '1', criado_em: '2027-01-01T10:00:00Z' };
+  const r = organizar([a, { ...a, id: 'b', texto: '2', responde_a: 'a', criado_em: '2027-01-01T11:00:00Z' }], [], 'eu');
+  assert.equal(r.conversas.length, 1); assert.deepEqual(r.conversas[0].historico.map((m) => m.texto), ['1', '2']);
+});

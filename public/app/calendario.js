@@ -1,10 +1,10 @@
 /* Calendário (mês e ano, no estilo do Google Calendário): feriados nacionais, municipais, pontos facultativos e os agendamentos da Agenda
    (cada pessoa vê só os que já vê lá: quem separa é o banco).
    A Coordenação e o Administrador incluem à mão ou enviando o arquivo da Prefeitura (lido aqui mesmo, no navegador). */
-import { html, useState, useEffect, useRef, S, q, useLeitura, adiantarLeitura, equipe, podeModerar, confirmar, CampoData, Janela, dataBR, toast, msgErro, comProgresso, hojeISO, iso, deISO, difDias, Falha } from './base.js?v=1b00bd99';
-import { feriadosDoPeriodo, useFeriados, adiantarFeriados, adicionarFeriados, alternarFeriado, tirarFeriados } from './feriados.js?v=c6c65688';
+import { html, useState, useEffect, useRef, S, q, useLeitura, adiantarLeitura, equipe, podeModerar, confirmar, CampoData, Janela, dataBR, toast, msgErro, comProgresso, hojeISO, iso, deISO, difDias, Falha } from './base.js?v=4dce7c72';
+import { feriadosDoPeriodo, useFeriados, adiantarFeriados, adicionarFeriados, alternarFeriado, tirarFeriados } from './feriados.js?v=7fa50eb1';
 import { conferirFeriados, lerFeriados } from './feriados-regras.js?v=8a80d5d0';
-import { FormAgendamento } from './agenda.js?v=c69d7537';
+import { FormAgendamento } from './agenda.js?v=957a8a87';
 import { lerArquivo } from './ler-arquivo.js?v=1936c664';
 
 const TIPOS = { nacional: 'Feriados nacionais', feriado: 'Feriados municipais e outros', facultativo: 'Pontos facultativos' };

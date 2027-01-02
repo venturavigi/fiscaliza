@@ -1,18 +1,18 @@
 /* Estrutura do app: barra lateral com as abas, barra do topo e a aba aberta.
    O login fica no shell.js, que avisa com o evento "app-user" quando alguém entra. */
-import { html, render, useState, useEffect, S, avisar, useSessao, carregarBase, carregarRuas, NIVEIS, veTudo, podeModerar, hojeISO, Janela, Campo, toast, msgErro, funcao, tituloDaAba, ehAdministrador, qtd } from './base.js?v=1b00bd99';
-import { VisaoGeral } from './visao.js?v=047c01d0';
+import { html, render, useState, useEffect, S, avisar, useSessao, carregarBase, carregarRuas, NIVEIS, veTudo, podeModerar, hojeISO, Janela, Campo, toast, msgErro, funcao, tituloDaAba, ehAdministrador, qtd } from './base.js?v=4dce7c72';
+import { VisaoGeral, TempoNoTopo } from './visao.js?v=cb073c2d';
 import { IconeEquipe } from './icones-equipe.js?v=948d88ad';
-import { MensagensNumero } from './mensagens.js?v=7b4ece00';
-import { BotaoModo, LigarModo, VigiaModo } from './modo.js?v=547ef73a';
-import { AvisoExclusoes } from './exclusoes.js?v=ea95a631';
-import { contarUso } from './uso.js?v=2d063dc3';
-import { ajustes, carregarAjustes } from './ajustes.js?v=edf74e60';
+import { MensagensNumero } from './mensagens.js?v=dd075a9e';
+import { BotaoModo, LigarModo, VigiaModo } from './modo.js?v=66c8a598';
+import { AvisoExclusoes } from './exclusoes.js?v=07641580';
+import { contarUso } from './uso.js?v=83dbf074';
+import { ajustes, carregarAjustes } from './ajustes.js?v=d2b32751';
 import { abasAjustadas, podeVer } from './ajustes-regras.js?v=e35f7f6d'; // a lista das abas (nome, ordem e quem vê) fica aqui
 import { senhaRuim } from './regras.js?v=4475add1';
 import { Icone } from './icones.js?v=43575855';
-import { Tela, adiantar, adiantarAbas, carregarFolha, carregarTudo } from './carregar-tela.js?v=dbb48f6c';
-import { BarraDeBaixo, EscolherAtalhos, AvisoRede, UsoSemInternet, BaixarApp, noApp, useCelular, atalhosEmUso } from './movel.js?v=c17f758e';
+import { Tela, adiantar, adiantarAbas, carregarFolha, carregarTudo } from './carregar-tela.js?v=1af17203';
+import { BarraDeBaixo, EscolherAtalhos, AvisoRede, UsoSemInternet, BaixarApp, noApp, useCelular, atalhosEmUso } from './movel.js?v=daed8f55';
 
 const I = (d) => html`<svg viewBox="0 0 24 24" aria-hidden="true"><path d=${d} /></svg>`;
 const ICONES = {
@@ -163,7 +163,7 @@ function AtualizarSite() {
       try { const r = await funcao({ acao: 'coletar' }); feito.push(`${qtd(r.novas, 'norma nova', 'normas novas')}, ${qtd(r.doe, 'publicação nova', 'publicações novas')} no Diário Oficial`); }
       catch (e) { falhas.push('coleta: ' + msgErro(e)); }
       setPasso('Recarregando…');
-      try { sessionStorage.removeItem('vs_tempo_v2'); sessionStorage.removeItem('vs_inmet'); } catch (e) { /* sem cache */ }
+      try { sessionStorage.removeItem('vs_tempo_v3'); sessionStorage.removeItem('vs_inmet'); } catch (e) { /* sem cache */ }
       await carregarBase().catch(() => {}); await carregarRuas(true).catch(() => {});
       dispatchEvent(new Event('vs-mudou')); dispatchEvent(new Event('vs-retornos-mudou'));
       toast((feito.length ? 'Site atualizado: ' + feito.join('; ') + '.' : '') + (falhas.length ? ' Não deu certo: ' + falhas.join('; ') : ''));
@@ -254,7 +254,7 @@ function App() {
     ${menu ? html`<div class="vs-veu" onClick=${() => setMenu(false)}></div>` : ''}
     <header class="vs-top">
       <button type="button" class="vs-menu-btn" aria-label="Abrir menu" onClick=${() => setMenu(!menu)}>${I(ICONES.menu)}</button>
-      <h1>${atual.nome}</h1>
+      <h1>${atual.nome}${atual.id === 'visao' && !pend && !S.perfil?.trocar_senha ? html`<${TempoNoTopo} />` : ''}</h1>
       <div class="vs-top-dir">
         ${!pend && !S.perfil?.trocar_senha && S.perfil?.sobreaviso_acesso ? html`<${Tela} id="avisoSobreaviso" discreta />` : ''}
         ${S.perfil?.equipe_id ? (() => { const e = S.equipes.find((x) => x.id === S.perfil.equipe_id);
@@ -279,7 +279,7 @@ async function abrirFolha() {
   catch (e) { console.warn('Folha', e); host.innerHTML = '<div class="panel"><p class="red" role="alert">Não consegui abrir a Folha. Confira a sua internet e recarregue a página.</p></div>'; }
 }
 let origens = false;
-const ligarOrigens = () => { if (!origens && ehAdministrador()) { origens = true; import('./origens.js?v=2dee78e7').then((m) => m.iniciarOrigens()).catch(() => { origens = false; }); } };
+const ligarOrigens = () => { if (!origens && ehAdministrador()) { origens = true; import('./origens.js?v=39e05c24').then((m) => m.iniciarOrigens()).catch(() => { origens = false; }); } };
 
 /* Perfil, equipes e ajustes de quem entrou. Se não vierem, a tela diz que faltou conexão (e não que a conta espera liberação). */
 async function lerConta() {

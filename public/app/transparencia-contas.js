@@ -1,13 +1,13 @@
 /* Aba Transparência: "Contas do município" e "Saúde". Tudo vem sozinho do Siconfi (Tesouro Nacional), direto no navegador e sem usar o banco; contas em siconfi-regras.js. */
-import { html, useState, useEffect, toast, msgErro, hojeISO, comProgresso } from './base.js?v=1b00bd99';
+import { html, useState, useEffect, toast, msgErro, hojeISO, comProgresso } from './base.js?v=4dce7c72';
 import { Ordem } from './ordenar.js?v=1ef02d99';
 import { reais, curto, mesCurto } from './transparencia-regras.js?v=1bb4eb46';
 import { ultimoBimestre, endereco, ateMes, resumir, mudou, mudouTexto, enderecoGestao, ultimoQuadrimestre, limites, mesAMes, dividaLonga, caixaDosImpostos } from './siconfi-regras.js?v=65e9034a';
-import { Quadro, Cartoes, Barras, Legenda, Colunas, linhaAbre, fonteLista, baixarExcel } from './transparencia-pecas.js?v=517d5e1f';
+import { Quadro, Cartoes, Barras, Legenda, Colunas, linhaAbre, fonteLista, baixarExcel } from './transparencia-pecas.js?v=fdb92b4b';
 import { porEmpresa } from './contratos-regras.js?v=84f8955a';
-import { contratosDoDiario, fontePublicacoes } from './transparencia-contratos.js?v=c29745da';
-import { NovidadesSaude } from './transparencia-diario.js?v=c5c799be';
-import { RepassesDaSaude } from './transparencia-repasses.js?v=916fe1cf';
+import { contratosDoDiario, fontePublicacoes } from './transparencia-contratos.js?v=ad335e2e';
+import { NovidadesSaude } from './transparencia-diario.js?v=d0c728c4';
+import { RepassesDaSaude } from './transparencia-repasses.js?v=746858ce';
 import { GUIA } from './consultas-regras.js?v=f61e8db6';
 import { IconeBaixar } from './icone-baixar.js?v=80e004cb';
 
