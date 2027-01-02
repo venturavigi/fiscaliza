@@ -227,6 +227,9 @@ select teste.igual((select count(*) from doe_edicoes), 1::bigint, 'e as ediçõe
 -- Post-it da equipe: só quem é da equipe (ou quem escreveu) vê; o Administrativo sem a equipe não vê mais.
 select teste.como('00000000-0000-0000-0000-00000000000b');
 select teste.igual((select count(*) from postits where equipe_id is not null), 1::bigint, 'quem é da equipe vê o post-it');
+insert into postits (texto, equipe_id) values ('para apagar', (select id from equipes where nome = 'Alimentos'));
+delete from postits where texto = 'para apagar';
+select teste.igual((select count(*) from postits where texto = 'para apagar'), 0::bigint, 'quem criou apaga o post-it da equipe');
 -- Histórico: só o Administrador.
 select teste.como('00000000-0000-0000-0000-00000000000d');
 select teste.igual((select count(*) from atividades), 0::bigint, 'administrativo não vê o histórico');

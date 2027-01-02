@@ -1,11 +1,11 @@
-/* Aba Visão Geral: previsão do tempo (tempo.js), informes gerais (com curtidas), o resumo do dia e os post-its (meus e da equipe). */
+/* Aba Visão Geral: informes gerais (com curtidas), o painel Hoje (alerta da Defesa Civil e mensagens) e os post-its (meus e da equipe).
+   A temperatura de agora (tempo.js) fica no topo, ao lado do título. */
 import { html, useState, useEffect, useRef, S, q, tentar, confirmar, useDados, Autor, Janela, Campo, souAutor, podeModerar,
-  hojeISO, dataBR, nomePessoa, nomeEquipe, funcao, quandoBR, nomeAVista, comLinks, useSalvar, BotaoSalvar, Falha } from './base.js?v=b4540978';
+  hojeISO, dataBR, nomePessoa, nomeEquipe, funcao, quandoBR, nomeAVista, comLinks, useSalvar, BotaoSalvar, Falha } from './base.js?v=8e0cd57f';
 import { Icone } from './icones.js?v=43575855';
-import { Mensagens } from './mensagens.js?v=bc82c4fe';
-import { useCelular } from './movel.js?v=380fdc16';
-import { Tela } from './carregar-tela.js?v=c8651dbe';
-import { URL_TEMPO, organizarPrevisao, horasDoGrafico, tempoDe, nomeDia, diaCurto, alertaMaisAtual } from './tempo.js?v=9da5d76e';
+import { Mensagens } from './mensagens.js?v=7b804a11';
+import { useCelular } from './movel.js?v=1bbd9564';
+import { URL_TEMPO, tempoAgora, tempoDe, alertaMaisAtual } from './tempo.js?v=f787d822';
 
 const CORES = { amarelo: '#fde68a', verde: '#bbf7d0', azul: '#bfdbfe', rosa: '#fbcfe8', laranja: '#fed7aa', vermelho: '#fca5a5' };
 const podeMexer = (r) => souAutor(r) || podeModerar();
@@ -100,44 +100,36 @@ function Informes() {
   </div>`;
 }
 
-/* Previsão do tempo de Indaial, no modelo do quadro de clima do Google: agora, sensação térmica, gráfico por hora
-   (temperatura, chuva ou vento) e os próximos 8 dias. Atualiza sozinha a cada hora. */
+/* Previsão do tempo de Indaial: só o desenho e a temperatura de agora, bem discretos, ao lado do título da Visão Geral. Clicar abre o
+   Climatempo. Atualiza sozinha a cada hora. */
 const UMA_HORA = 3600000;
 const horaDe = (t) => Math.floor(t / UMA_HORA);
-/* Lê a previsão; a guardada nesta aba vale só dentro da mesma hora do relógio. Devolve { d, t } (t = quando foi lida). */
-async function previsao(forcar) {
-  try { const c = JSON.parse(sessionStorage.getItem('vs_tempo_v2') || 'null'); if (!forcar && c?.d && horaDe(c.t) === horaDe(Date.now())) return c; } catch (e) { /* sem cache */ }
+/* A guardada nesta aba vale só dentro da mesma hora do relógio. */
+async function previsao() {
+  try { const c = JSON.parse(sessionStorage.getItem('vs_tempo_v3') || 'null'); if (c?.d && horaDe(c.t) === horaDe(Date.now())) return c.d; } catch (e) { /* sem cache */ }
   const r = await fetch(URL_TEMPO); if (!r.ok) throw new Error('sem previsão');
-  const c = { t: Date.now(), d: organizarPrevisao(await r.json()) };
-  try { sessionStorage.setItem('vs_tempo_v2', JSON.stringify(c)); } catch (e) { /* sem espaço */ }
-  return c;
+  const d = tempoAgora(await r.json());
+  try { sessionStorage.setItem('vs_tempo_v3', JSON.stringify({ t: Date.now(), d })); } catch (e) { /* sem espaço */ }
+  return d;
 }
 const hhmm = (d) => String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
 const CLIMATEMPO = 'https://www.climatempo.com.br/previsao-do-tempo/cidade/378/indaial-sc';
-const GRAFICOS = [['temp', 'Temperatura'], ['chuva', 'Chuva'], ['vento', 'Vento']];
-/* Gráfico das 24 horas: a linha e a área em SVG; os números e as horas por cima, em HTML (não esticam). */
-function GraficoHoras({ horas, tipo }) {
-  if (!horas.length) return html`<small class="muted">Sem previsão por hora.</small>`;
-  const n = horas.length, xs = (i) => (n === 1 ? 50 : 4 + (i / (n - 1)) * 92); // margem nas pontas para os números
-  const valor = (x) => (tipo === 'temp' ? x.temp : tipo === 'chuva' ? x.chuva : x.vento) ?? 0;
-  const vs = horas.map(valor);
-  let lo = Math.min(...vs), hi = Math.max(...vs);
-  if (tipo === 'chuva') { lo = 0; hi = 100; } else if (tipo === 'vento') { lo = 0; hi = Math.max(hi, 10); } else { lo -= 2; hi += 2; }
-  // 0 a 100, de cima para baixo, deixando espaço para os números; na chuva, 0% fica sem barra.
-  const ys = (v) => (tipo === 'chuva' ? 100 - v * 0.72 : 92 - ((v - lo) / (hi - lo || 1)) * 62);
-  const marca = (i) => i % 3 === 0;
-  const linha = horas.map((x, i) => `${xs(i).toFixed(2)},${ys(valor(x)).toFixed(2)}`).join(' ');
-  const rot = (x) => (tipo === 'temp' ? x.temp + '' : tipo === 'chuva' ? (x.chuva ?? 0) + '%' : (x.vento ?? 0) + ' km/h');
-  return html`<div class=${'vs-clima-graf vs-graf-' + tipo}>
-    <div class="vs-clima-area">
-      <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-        ${tipo === 'chuva' ? horas.map((x, i) => html`<rect x=${xs(i) - 50 / n} width=${(100 / n) * 0.7} y=${ys(valor(x))} height=${100 - ys(valor(x))} />`)
-          : html`<polygon points=${`0,100 0,${ys(valor(horas[0])).toFixed(2)} ${linha} 100,${ys(valor(horas[n - 1])).toFixed(2)} 100,100`} /><polyline points=${`0,${ys(valor(horas[0])).toFixed(2)} ${linha} 100,${ys(valor(horas[n - 1])).toFixed(2)}`} vector-effect="non-scaling-stroke" />`}
-      </svg>
-      ${horas.map((x, i) => marca(i) ? html`<span class="vs-clima-val" style=${`left:${xs(i)}%;top:${ys(valor(x))}%`}>${rot(x)}</span>` : '')}
-    </div>
-    <div class="vs-clima-horas">${horas.map((x, i) => marca(i) ? html`<span style=${'left:' + xs(i) + '%'}>${String(x.hora).padStart(2, '0')}:00</span>` : '')}</div>
-  </div>`;
+export function TempoNoTopo() {
+  const [a, setA] = useState(null), [falhou, setFalhou] = useState(false);
+  useEffect(() => {
+    let vivo = true, t = null;
+    const ler = () => previsao().then((d) => { if (vivo) { setA(d); setFalhou(!d); } }).catch(() => vivo && setFalhou(true));
+    // Na virada de cada hora (1 minuto depois, para o serviço já ter a hora nova) busca de novo; e ao voltar para a tela, se a hora mudou.
+    const proxima = () => { t = setTimeout(() => { ler(); proxima(); }, UMA_HORA - (Date.now() % UMA_HORA) + 60000); };
+    ler(); proxima();
+    const voltar = () => { if (document.visibilityState === 'visible') ler(); };
+    document.addEventListener('visibilitychange', voltar);
+    return () => { vivo = false; clearTimeout(t); document.removeEventListener('visibilitychange', voltar); };
+  }, []);
+  if (!a && !falhou) return null;
+  const [ic, txt] = a ? tempoDe(a.codigo, a.deDia) : ['', ''];
+  return html`<a class="vs-tempo-topo" href=${CLIMATEMPO} target="_blank" rel="noopener noreferrer" aria-label=${a ? `Tempo em Indaial: ${a.temp} graus, ${txt}. Abrir o Climatempo` : 'Abrir o Climatempo'}
+    title=${(a ? `Indaial agora: ${txt}, sensação de ${a.sensacao}°. ` : 'Não consegui ler a temperatura. ') + 'Clique para abrir o Climatempo.'}>${a ? html`<span aria-hidden="true">${ic}</span>${a.temp}°` : 'Climatempo'}</a>`;
 }
 
 /* Alertas da Defesa Civil para Indaial (avisos do INMET, lidos pela função do servidor; guardados 10 minutos nesta aba). */
@@ -150,7 +142,7 @@ async function alertasInmet() {
 const quandoAviso = (s) => { const m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}:\d{2})/); return m ? `${m[3]}/${m[2]} ${m[4]}` : s || ''; };
 const corAlerta = (sev) => (/grande/i.test(sev || '') ? '#dc2626' : /potencial/i.test(sev || '') ? '#eab308' : '#f97316');
 
-/* Dentro da previsão, uma linha pequena só com o alerta mais atual; clicar abre os riscos e as instruções. Sem alerta, não aparece nada. */
+/* No alto do painel Hoje, uma linha pequena só com o alerta mais atual; clicar abre os riscos e as instruções. Sem alerta, não aparece nada. */
 function AlertasTempo() {
   const [alertas, setAlertas] = useState([]), [aberto, setAberto] = useState(null);
   useEffect(() => {
@@ -178,64 +170,6 @@ function AlertasTempo() {
       <div class="vs-informe-rod"><span class="vs-autor">${vale(aberto)} · <a href="https://alertas2.inmet.gov.br/" target="_blank" rel="noopener noreferrer">ver no INMET ↗</a></span>
         ${podeModerar() ? html`<button class="link-btn danger-btn" onClick=${() => apagar(aberto)}>Apagar</button>` : ''}</div>
     <//>` : ''}
-  </div>`;
-}
-
-/* Depois das mensagens, a previsão vem numa linha que abre ao clicar. Aberta ou recolhida, a escolha fica guardada no aparelho. */
-const lerAberto = () => { try { return localStorage.getItem('vs_tempo_aberto') === '1'; } catch (e) { return false; } };
-function Tempo() {
-  const [aberto, setAberto] = useState(lerAberto);
-  const abrir = (sim) => { setAberto(sim); try { localStorage.setItem('vs_tempo_aberto', sim ? '1' : '0'); } catch (e) { /* vale só agora */ } };
-  const [p, setP] = useState(null), [lida, setLida] = useState(0), [erro, setErro] = useState(false), [tipo, setTipo] = useState('temp'), [dia, setDia] = useState(null);
-  const [agora, setAgora] = useState(() => new Date());
-  useEffect(() => {
-    let vivo = true, t = null;
-    const ler = (forcar) => previsao(forcar).then((c) => { if (vivo) { setP(c.d); setLida(c.t); setErro(false); } }).catch(() => vivo && setErro(true));
-    // Na virada de cada hora (1 minuto depois, para o serviço já ter a hora nova) busca de novo; o relógio anda a cada 20 segundos.
-    const proxima = () => { const ms = UMA_HORA - (Date.now() % UMA_HORA) + 60000; t = setTimeout(() => { ler(true); proxima(); }, ms); };
-    ler(false); proxima();
-    const relogio = setInterval(() => setAgora(new Date()), 20000);
-    // Computador que dormiu: ao voltar para a tela, se a hora mudou, busca de novo.
-    const voltar = () => { setAgora(new Date()); if (document.visibilityState === 'visible') ler(false); };
-    document.addEventListener('visibilitychange', voltar);
-    return () => { vivo = false; clearTimeout(t); clearInterval(relogio); document.removeEventListener('visibilitychange', voltar); };
-  }, []);
-  if (erro && !p) return html`<div class="vs-clima"><a class="vs-clima-vazio" href=${CLIMATEMPO} target="_blank" rel="noopener noreferrer">Não consegui ler a previsão agora. Ver no Climatempo ↗</a><${AlertasTempo} /></div>`;
-  if (!p?.atual) return html`<div class="vs-clima vs-clima-vazio"><small class="muted">Carregando a previsão…</small></div>`;
-  const a = p.atual, hoje = a.quando.slice(0, 10), escolhido = dia && dia !== hoje ? p.dias.find((x) => x.dia === dia) : null;
-  const [ic, txt] = escolhido ? tempoDe(escolhido.codigo) : tempoDe(a.codigo, a.deDia);
-  if (!aberto) {
-    const [icA, txtA] = tempoDe(a.codigo, a.deDia);
-    return html`<div class="vs-clima"><button type="button" class="vs-clima-linha" aria-expanded="false" title="Ver a previsão do tempo" onClick=${() => abrir(true)}>
-      <span class="vs-clima-linha-ic" aria-hidden="true">${icA}</span><b>${a.temp}°</b><span class="vs-clima-linha-txt">${txtA}${a.chuva != null ? `, chuva ${a.chuva}%` : ''}</span><span class="vs-clima-abrir">Ver previsão</span></button>
-      <${AlertasTempo} /></div>`;
-  }
-  const horas = horasDoGrafico(p, escolhido?.dia);
-  return html`<div class="vs-clima">
-    <div class="vs-clima-topo">
-      <div class="vs-clima-agora">
-        <span class="vs-clima-ic" title=${txt}>${ic}</span>
-        ${escolhido ? html`<b class="vs-clima-temp">${escolhido.max}<small>°C</small></b>
-          <div class="vs-clima-det"><span>Mínima: ${escolhido.min}°</span>${escolhido.chuva != null ? html`<span>Chuva: ${escolhido.chuva}%</span>` : ''}</div>`
-        : html`<b class="vs-clima-temp">${a.temp}<small>°C</small></b>
-          <div class="vs-clima-det">${a.chuva != null ? html`<span>Chuva: ${a.chuva}%</span>` : ''}<span>Umidade: ${a.umidade}%</span><span>Vento: ${a.vento} km/h</span></div>`}
-      </div>
-      <div class="vs-clima-onde">
-        <a href=${CLIMATEMPO} target="_blank" rel="noopener noreferrer" title="Abrir a previsão completa de Indaial no Climatempo">Tempo em Indaial ↗</a>
-        <span>${escolhido ? nomeDia(escolhido.dia) : nomeDia(hoje) + ', ' + hhmm(agora)}</span>
-        <span>${txt}</span>
-      </div>
-    </div>
-    ${!escolhido && a.sensacao != null ? html`<div class="vs-clima-sensacao" title="Como o corpo sente a temperatura, com a umidade e o vento">Sensação térmica <b>${a.sensacao}°</b></div>` : ''}
-    <${AlertasTempo} />
-    <div class="vs-clima-abas" role="tablist">${GRAFICOS.map(([k, nome]) => html`<button type="button" role="tab" aria-selected=${tipo === k} class=${tipo === k ? 'ativo' : ''} onClick=${() => setTipo(k)}>${nome}</button>`)}</div>
-    <${GraficoHoras} horas=${horas} tipo=${tipo} />
-    <div class="vs-clima-dias">${p.dias.map((x) => {
-      const [icD, txtD] = tempoDe(x.codigo), ativo = (escolhido?.dia || hoje) === x.dia;
-      return html`<button type="button" class=${'vs-clima-dia' + (ativo ? ' ativo' : '')} title=${txtD + (x.chuva != null ? ' · chuva ' + x.chuva + '%' : '')} onClick=${() => setDia(x.dia === hoje ? null : x.dia)}>
-        <span>${diaCurto(x.dia)}</span><span class="vs-clima-dia-ic">${icD}</span><span><b>${x.max}°</b> <span class="muted">${x.min}°</span></span></button>`; })}</div>
-    <div class="vs-clima-pe"><button type="button" class="link-btn" aria-expanded="true" onClick=${() => abrir(false)}>Recolher</button>
-    <small class="vs-clima-lida muted" title="A previsão é buscada de novo a cada hora">Previsão atualizada às ${hhmm(new Date(lida))}${erro ? ' · não consegui atualizar agora, tento de novo na próxima hora' : ''}</small></div>
   </div>`;
 }
 
@@ -270,6 +204,10 @@ function Postit({ p, onEditar }) {
     const ob = new ResizeObserver(medir); ob.observe(el); return () => ob.disconnect();
   }, [p.texto]);
   const arquivar = async () => { if (await confirmar('Arquivar este post-it? Ele some da lista.', { ok: 'Arquivar' })) await tentar(() => q(S.sb.from('postits').update({ arquivado: true }).eq('id', p.id)), 'Post-it arquivado.'); };
+  const apagar = async () => {
+    if (!await confirmar(p.equipe_id ? 'Apagar este post-it para toda a equipe?' : 'Apagar este post-it?', { ok: 'Apagar', danger: true })) return;
+    await tentar(async () => { if (!(await q(S.sb.from('postits').delete().eq('id', p.id).select('id'))).length) throw new Error('O post-it não foi apagado. Só quem criou ou a Coordenação pode apagar.'); }, 'Post-it apagado.');
+  };
   let h = 0; for (const c of p.id) h = (h * 31 + c.charCodeAt(0)) | 0;
   return html`<div class="vs-postit" style=${'--pc:' + CORES[p.cor] + ';--rot:' + ((h % 5) - 2) * 0.6 + 'deg'}>
     <span class="vs-pi-eq" title="Quem vê este post-it"><${Icone} n=${p.equipe_id ? 'grupo' : 'cadeado'} tam=${13} />${p.equipe_id ? 'Equipe ' + nomeEquipe(p.equipe_id) : 'Só você'}</span>
@@ -277,7 +215,8 @@ function Postit({ p, onEditar }) {
       onKeyDown=${(e) => { if (e.key === 'Enter') { e.preventDefault(); onEditar(p); } }}>${p.texto}</p>
     <div class="vs-pi-rod"><span class="vs-pi-quem">${nomePessoa(p.criado_por)}${p.atualizado_por && p.atualizado_por !== p.criado_por ? ' · mudado por ' + nomePessoa(p.atualizado_por) : ''}</span>
       ${cortado ? html`<button class="vs-pi-ler" onClick=${() => onEditar(p)}>Ler tudo</button>` : ''}
-      <button onClick=${arquivar} title="Arquivar" aria-label="Arquivar"><${Icone} n="certo" so tam=${15} /></button></div>
+      <button onClick=${arquivar} title="Arquivar" aria-label="Arquivar"><${Icone} n="certo" so tam=${15} /></button>
+      ${podeMexer(p) ? html`<button onClick=${apagar} title="Apagar" aria-label="Apagar"><${Icone} n="apagar" so tam=${15} /></button>` : ''}</div>
   </div>`;
 }
 
@@ -304,17 +243,17 @@ function Postits() {
   </div>`;
 }
 
-/* Painel Hoje: as mensagens e, abaixo, a previsão do tempo com os alertas da Defesa Civil (a agenda e os retornos ficam nas abas deles). */
+/* Painel Hoje: o alerta da Defesa Civil, quando há, e as mensagens (a agenda e os retornos ficam nas abas deles). */
 function ResumoDia() {
   return html`<div class="panel vs-hoje">
     <div class="vs-cab"><h2>Hoje, ${dataBR(hojeISO())}</h2></div>
+    <${AlertasTempo} />
     <${Mensagens} />
-    <${Tempo} />
   </div>`;
 }
 
 /* No celular, "Hoje" (com as mensagens) vem antes dos informes. */
 export function VisaoGeral() {
   const celular = useCelular(), informes = html`<${Informes} key="informes" />`, hoje = html`<${ResumoDia} key="hoje" />`;
-  return html`<div class="vs-grade vs-visao">${celular ? [hoje, informes] : [informes, hoje]}</div><${Tela} id="voceSabia" discreta /><${Postits} />`;
+  return html`<div class="vs-grade vs-visao">${celular ? [hoje, informes] : [informes, hoje]}</div><${Postits} />`;
 }

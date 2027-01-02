@@ -29,7 +29,7 @@ export function organizar(msgs, leituras, uid, desde) {
     conversas.get(m.conversa).push(m);
   }
   // O aviso geral que eu mandei entra na conversa com cada pessoa que respondeu.
-  const comHistorico = (m) => ({ ...m, historico: m.outro ? conversas.get(m.conversa).filter((x) => x.outro === m.outro || !x.outro) : [m] });
+  const comHistorico = (m) => ({ ...m, historico: conversas.get(m.conversa).filter((x) => x.outro === m.outro || !x.outro) });
   const antiga = (m) => inicio && m.destino !== 'pessoa' && new Date(m.criado_em) < inicio;
 
   const novas = todas.filter((m) => !m.lida && !antiga(m)), comNova = new Set(novas.map((m) => m.chave));

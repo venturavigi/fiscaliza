@@ -3,12 +3,12 @@
    Antes de enviar, confere se já há um arquivo com o mesmo conteúdo (função arquivos_iguais no banco).
    A tabela é editável (área, tipo e título) e aceita apagar vários de uma vez. Clicar na linha abre a norma (ou o arquivo). As normas (leis, decretos, RDC…)
    viram também normas da Legislação, com a busca por artigo. A busca e o filtro por área ficam no alto da aba (legislacao.js). */
-import { html, abrirDoArmazenamento, useState, useEffect, useRef, S, q, tentar, confirmar, useDados, toast, msgErro, quandoBR, nomePessoa, souAutor, podeModerar, semAcento, Janela, Campo, qtd } from './base.js?v=b4540978';
+import { html, abrirDoArmazenamento, useState, useEffect, useRef, S, q, tentar, confirmar, useDados, toast, msgErro, quandoBR, nomePessoa, souAutor, podeModerar, semAcento, Janela, Campo, qtd } from './base.js?v=8e0cd57f';
 import { Ordem } from './ordenar.js?v=1ef02d99';
 import { lerArquivo, classificar, ehNorma, AREAS, TIPOS_DOC } from './ler-arquivo.js?v=1936c664';
-import { ajustes } from './ajustes.js?v=137ece7a';
+import { ajustes } from './ajustes.js?v=b857954a';
 import { lerNorma, decodificar } from './legis-texto.js?v=8dc44351';
-import { gravarNorma } from './legis-gravar.js?v=16c27731';
+import { gravarNorma } from './legis-gravar.js?v=5e5a7952';
 import { IconeBaixar } from './icone-baixar.js?v=80e004cb';
 import { separarPorTamanho } from './arquivo-limite.js?v=40f5d993';
 

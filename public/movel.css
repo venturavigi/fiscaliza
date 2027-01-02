@@ -72,10 +72,6 @@
   .vs-informe-emoji{width:36px;height:36px;font-size:22px}
   .vs-informe h3{white-space:normal;overflow:visible;overflow-wrap:anywhere}
   .vs-hoje{height:auto!important;max-height:none!important}
-  .vs-clima-topo{flex-wrap:wrap}
-  .vs-clima-onde{align-items:flex-start;text-align:left}
-  .vs-clima-dias{display:flex;overflow-x:auto;scrollbar-width:none}
-  .vs-clima-dia{flex:0 0 52px}
 
   /* sugestões empurram o que vem abaixo, em vez de cobrir o botão */
   .vs-arq-busca .vs-sug{position:static;max-height:210px;margin-top:4px}

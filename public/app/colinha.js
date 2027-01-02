@@ -2,7 +2,7 @@
    Qualquer pessoa liberada edita; o PDF sai sempre da versão que está na tela (colinha-pdf.js).
    O editor é um contenteditable com poucos botões; o que entra (digitado ou colado do Word) é limpo por colinha-texto.js. */
 import { Icone } from './icones.js?v=43575855';
-import { html, useState, useRef, useEffect, S, q, tentar, confirmar, useDados, toast, msgErro, quandoBR, dataBR, nomePessoa, souAutor, veTudo, semAcento, hojeISO, useNaoSalvo, Falha } from './base.js?v=b4540978';
+import { html, useState, useRef, useEffect, S, q, tentar, confirmar, useDados, toast, msgErro, quandoBR, dataBR, nomePessoa, souAutor, veTudo, semAcento, hojeISO, useNaoSalvo, Falha } from './base.js?v=8e0cd57f';
 import { CORES, lerDOM, limpar, paraHTML, iguais } from './colinha-texto.js?v=dc28effc';
 import { baixarColinhaPDF, nomeArquivo } from './colinha-pdf.js?v=daab2b5f';
 import { IconeBaixar } from './icone-baixar.js?v=80e004cb';

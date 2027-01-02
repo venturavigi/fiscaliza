@@ -16,7 +16,7 @@ test('origens: as regras usam origens que existem, e nenhuma origem fica sem uso
 });
 test('origens: vale o quadro mais próximo do mouse', () => {
   const tela = el('.vs-view');
-  assert.deepEqual(nomes('visao', '', el('b'), el('.vs-clima'), tela), ['tempo']);
+  assert.deepEqual(nomes('visao', '', el('b'), el('.vs-tempo-topo'), tela), ['tempo']);
   assert.deepEqual(nomes('visao', '', el('b'), tela), ['equipe']);
   assert.deepEqual(nomes('retornos', '', el('td', { coluna: 'Data retorno' }), tela), ['conta']);
   assert.deepEqual(nomes('retornos', '', el('td', { coluna: 'Endereço' }), tela), ['equipe']);

@@ -1,18 +1,18 @@
 /* Aba Transparência: "Resumo", "Conferência" (Diário Oficial × portal × PNCP) e "Caminho do dinheiro" (licitação → contrato → empenho → pagamento).
    As contas estão em conferencia-regras.js. Diferença não quer dizer irregularidade: a tela só pede para conferir. */
-import { html, useState, useEffect, S, q, dataBR, hojeISO, difDias } from './base.js?v=b4540978';
+import { html, useState, useEffect, S, q, dataBR, hojeISO, difDias } from './base.js?v=8e0cd57f';
 import { reais, curto, mesCurto, nomeIgual } from './transparencia-regras.js?v=1bb4eb46';
 import { colunaDe, variacao, pctBR } from './anos-regras.js?v=75ad046a';
 import { repetidas, contratosDaPlanilha, licitacoes, FASES } from './diario-transp-regras.js?v=77fa1da4';
 import { conferirContratos, SITUACOES, caminhos, colunasDoCaminho, lerLinhas, somar } from './conferencia-regras.js?v=d1e4545e';
-import { n, Quadro, Cartoes, Barras, Colunas, Legenda, linhaAbre, fonteLista, abrirOrigem } from './transparencia-pecas.js?v=e0c6429f';
-import { tabelasDe, useBusca, agrupar } from './transparencia-anos.js?v=9af2d51c';
-import { comLinhas } from './transparencia-listas.js?v=0d81a67b';
-import { linhasDaTabela, publicacoesDoDiario, buscarPncp } from './transparencia-contratos.js?v=2cb476f9';
-import { doDiario } from './transparencia-diario.js?v=86994364';
-import { impostos, porMes, lerObras, fonteLinhas, pelaMetade, Lista, Espera, empresaDe, CRP } from './transparencia-novas.js?v=4a1d536f';
+import { n, Quadro, Cartoes, Barras, Colunas, Legenda, linhaAbre, fonteLista, abrirOrigem } from './transparencia-pecas.js?v=c24a20d0';
+import { tabelasDe, useBusca, agrupar } from './transparencia-anos.js?v=430299e4';
+import { comLinhas } from './transparencia-listas.js?v=552e97bb';
+import { linhasDaTabela, publicacoesDoDiario, buscarPncp } from './transparencia-contratos.js?v=a65b73cd';
+import { doDiario } from './transparencia-diario.js?v=da9dce5f';
+import { impostos, porMes, lerObras, fonteLinhas, pelaMetade, Lista, Espera, empresaDe, CRP } from './transparencia-novas.js?v=1ebdcccb';
 import { consulta } from './consultas-regras.js?v=f61e8db6';
-import { useBuscaAba } from './transparencia-filtro.js?v=f30e58d7';
+import { useBuscaAba } from './transparencia-filtro.js?v=1088c371';
 
 const VER = ['Nº', 'Data', 'Empresa', 'Objeto', 'Valor'];
 export const dom = (l) => fonteLista('Diário Oficial dos Municípios', [{ t: 'Data', tipo: 'data' }, { t: 'Publicação', tipo: 'texto' }, { t: 'Empresa', tipo: 'texto' }, { t: 'Objeto', tipo: 'texto' }, { t: 'Valor', tipo: 'dinheiro' }], l.map((x) => [x.data, x.titulo, x.empresa, x.objeto, x.valor]), { links: l.map((x) => x.original), cada: (i) => ({ contrato: l[i] }), nota: 'Extratos publicados, como o app leu. O extrato de contrato quase nunca traz o valor.' });

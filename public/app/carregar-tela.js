@@ -1,30 +1,29 @@
 /* Carrega cada aba só quando alguém a abre (ou passa o mouse no menu), para a entrada ficar leve. No aplicativo do celular
    tudo é carregado no começo, porque precisa abrir sem internet. */
-import { html, useState, useEffect, S } from './base.js?v=b4540978';
-import { ajustes, aplicarTabelasDaFolha } from './ajustes.js?v=137ece7a';
+import { html, useState, useEffect, S } from './base.js?v=8e0cd57f';
+import { ajustes, aplicarTabelasDaFolha } from './ajustes.js?v=b857954a';
 import { abasAjustadas, podeVer } from './ajustes-regras.js?v=e35f7f6d';
 
 const TELAS = {
-  agenda: () => import('./agenda.js?v=36f529b8').then((m) => m.Agenda),
-  calendario: () => import('./calendario.js?v=2e65407d').then((m) => m.Calendario),
-  retornos: () => import('./retornos.js?v=373eab2d').then((m) => m.Retornos),
-  sobreaviso: () => comFolha(import('./sobreaviso.js?v=ca623d3b').then((m) => m.Sobreaviso)),
-  legislacao: () => import('./legislacao.js?v=20d4c518').then((m) => m.Legislacao),
-  diario: () => import('./diario.js?v=be43b6a2').then((m) => m.DiarioOficial),
-  usuarios: () => import('./usuarios.js?v=00d1002b').then((m) => m.Usuarios),
-  arquivos: () => import('./arquivos.js?v=c619c25a').then((m) => m.Arquivos),
-  rh: () => import('./rh.js?v=1a1b9069').then((m) => m.DocumentosRH),
-  perfil: () => import('./perfil.js?v=fa9979df').then((m) => m.Perfil),
-  manutencao: () => comFolha(import('./manutencao.js?v=0bf7fb10').then((m) => m.Manutencao)),
-  empresas: () => import('./empresas.js?v=d254329f').then((m) => m.Empresas),
-  transparencia: () => comFolha(import('./transparencia.js?v=b7e946e1').then((m) => m.Transparencia)),
-  ruas: () => import('./ruas.js?v=6f0e2413').then((m) => m.Ruas),
+  agenda: () => import('./agenda.js?v=333b6688').then((m) => m.Agenda),
+  calendario: () => import('./calendario.js?v=cd204cb3').then((m) => m.Calendario),
+  retornos: () => import('./retornos.js?v=18b84deb').then((m) => m.Retornos),
+  sobreaviso: () => comFolha(import('./sobreaviso.js?v=38f05e7c').then((m) => m.Sobreaviso)),
+  legislacao: () => import('./legislacao.js?v=b1f37a79').then((m) => m.Legislacao),
+  diario: () => import('./diario.js?v=94708e31').then((m) => m.DiarioOficial),
+  usuarios: () => import('./usuarios.js?v=e26aa1d0').then((m) => m.Usuarios),
+  arquivos: () => import('./arquivos.js?v=52ae5d29').then((m) => m.Arquivos),
+  rh: () => import('./rh.js?v=13040be9').then((m) => m.DocumentosRH),
+  perfil: () => import('./perfil.js?v=cf3201ff').then((m) => m.Perfil),
+  manutencao: () => comFolha(import('./manutencao.js?v=1fa523ba').then((m) => m.Manutencao)),
+  empresas: () => import('./empresas.js?v=fab4bbdf').then((m) => m.Empresas),
+  transparencia: () => comFolha(import('./transparencia.js?v=57a70b46').then((m) => m.Transparencia)),
+  ruas: () => import('./ruas.js?v=6c915f41').then((m) => m.Ruas),
   // Peças do topo e da Visão Geral, só para quem as usa.
-  avisoSobreaviso: () => import('./sobreaviso.js?v=ca623d3b').then((m) => m.AvisoSobreaviso),
-  saudeNumero: () => import('./transparencia-diario.js?v=86994364').then((m) => m.SaudeNumero),
-  avisoEmpresas: () => import('./empresas-dados.js?v=d99268b2').then((m) => m.AvisoEmpresas),
-  backup: () => import('./backup.js?v=a36bd340').then((m) => m.BackupAutomatico),
-  voceSabia: () => import('./empresas-fatos.js?v=f2cf3175').then((m) => m.VoceSabia),
+  avisoSobreaviso: () => import('./sobreaviso.js?v=38f05e7c').then((m) => m.AvisoSobreaviso),
+  saudeNumero: () => import('./transparencia-diario.js?v=da9dce5f').then((m) => m.SaudeNumero),
+  avisoEmpresas: () => import('./empresas-dados.js?v=76b7cb37').then((m) => m.AvisoEmpresas),
+  backup: () => import('./backup.js?v=f3017cb2').then((m) => m.BackupAutomatico),
 };
 
 /* ---------- a Folha (folha.js, que não é módulo) e os gráficos dela ---------- */
@@ -40,7 +39,7 @@ export function carregarFolha() {
       // Sem os gráficos a Folha abre do mesmo jeito.
       script('/vendor/chart.umd.js?v=a8a83948').catch((e) => console.warn('Gráficos', e)),
       script('/folha-recibo.js?v=9ae4453e').then(() => script('/folha.js?v=6946b821')),
-      import('./folha-escala.js?v=9188ee09'),
+      import('./folha-escala.js?v=3562a9a3'),
     ]);
     aplicarTabelasDaFolha(); if (window.APP_USER) window.CA_RENDER_FOLHA?.(); // lê os recibos, também para o Sobreaviso
   })().catch((e) => { folha = null; throw e; });
@@ -79,7 +78,7 @@ export function carregarTela(id) {
 }
 /* Ao passar o mouse no menu, a tela já vem vindo. */
 export const adiantar = (id) => { if (id === 'folha') carregarFolha().catch(() => {}); else carregarTela(id).catch(() => {}); };
-export const carregarTudo = () => Promise.allSettled([...Object.keys(TELAS).map(carregarTela), carregarFolha(), import('./origens.js?v=a16bc79c')]);
+export const carregarTudo = () => Promise.allSettled([...Object.keys(TELAS).map(carregarTela), carregarFolha(), import('./origens.js?v=6c8f193c')]);
 
 /* <Tela id="agenda" />: mostra "Abrindo…" só na primeira vez. discreta: peça pequena, que não avisa nada enquanto não chega. */
 export function Tela({ id, discreta, ...resto }) {
