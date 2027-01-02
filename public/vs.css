@@ -758,7 +758,14 @@ button.vs-backup-permitir{background:#facc15;color:#3b2f00;border-color:#eab308;
 .vs-sob-linha:first-child{border-top:0}
 .vs-sob-dias{display:grid;grid-template-columns:repeat(var(--dias),minmax(0,1fr))}
 .vs-sob-nome{position:sticky;left:0;z-index:1;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:3px;min-width:0;padding:8px 12px;background:var(--surface);border-right:1px solid var(--line);font-size:13.5px}
-.vs-sob-nome b{overflow-wrap:anywhere;line-height:1.25}
+.vs-sob-nome>b{width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;line-height:1.25}
+.vs-sob-nome.movel{cursor:grab;user-select:none}
+.vs .vs-sob-pega{position:absolute;left:0;top:0;bottom:0;display:grid;place-items:center;width:12px;min-height:0;padding:0;border:0;border-radius:0;box-shadow:none;background:none;cursor:grab;touch-action:none}
+.vs-sob-pega svg{fill:none;stroke:var(--text-3);stroke-width:2.6;stroke-linecap:round}
+.vs-sob-nome.movel:hover .vs-sob-pega svg{stroke:var(--accent-txt)}
+.vs .vs-sob-pega:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.movendo .vs-sob-linha:not(.vs-sob-topo){transition:transform .15s}
+.movendo .vs-sob-linha.solta{position:relative;z-index:2;transition:none;background:var(--surface);box-shadow:0 6px 18px rgba(0,0,0,.22)}
 .vs-sob-nome small{font-weight:500;color:var(--muted);font-size:11px;line-height:1.25}
 .vs-sob-horas{display:flex;flex-direction:column;align-items:center;justify-content:center;border-left:1px solid var(--line);font-size:14px;font-variant-numeric:tabular-nums}
 .vs-sob-horas small{color:var(--muted);font-size:11px}
@@ -798,7 +805,8 @@ button.vs-backup-permitir{background:#facc15;color:#3b2f00;border-color:#eab308;
   .vs-sob-rolagem{overflow:visible;border:0}.vs-sob-grade{min-width:0;display:grid;gap:12px}
   .vs-sob-linha{grid-template-columns:minmax(0,1fr) auto;border:1px solid var(--line)!important;border-radius:12px;padding:10px}
   .vs-sob-topo{display:none}.editando .vs-sob-topo{display:grid}
-  .vs-sob-nome,.vs-sob-topo .vs-sob-nome{position:static;border:0;padding:0 8px 8px 2px;background:none}
+  .vs-sob-nome,.vs-sob-topo .vs-sob-nome{position:relative;border:0;padding:0 8px 8px 2px;background:none}
+  .vs-sob-nome.movel{padding-left:22px}.vs .vs-sob-pega{width:18px}
   .vs-sob-horas{border:0;align-items:flex-end;padding-bottom:8px}.vs-sob-topo .vs-sob-horas{display:none}
   .vs-sob-dias{grid-column:1/-1;grid-row:2;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
   .vs-sob-dias>:first-child{grid-column-start:calc(var(--vazios) + 1)}
@@ -1332,12 +1340,6 @@ table.vs-tab:not(.vs-mn-abas, .vs-mn-faixas, .vs-emp-tab) thead th:not(:empty, :
 }
 
 /* Sobreaviso: quanto a própria pessoa deve receber (só para quem usa a Folha) */
-.vs-sob-valor { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px 18px; margin-top: 14px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; }
-.vs-sob-valor > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
-.vs-sob-valor .valor { font-size: 19px; }
-.vs-sob-valor small { color: var(--muted); }
-.vs-sob-valor div small { flex-basis: 100%; }
-.vs-sob-valor select { width: auto; max-width: 100%; padding: 5px 8px; }
 
 /* Transparência, aba "Diagnóstico". */
 .vs-diag .frase { margin: 2px 0 14px; max-width: 980px; font-size: 19px; line-height: 1.45; font-weight: 600; }
