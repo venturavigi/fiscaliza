@@ -77,6 +77,20 @@
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && user && expirouPorInatividade()) sairPorInatividade(); });
   window.APP_SB = sb; // usado pelas abas (public/app/)
 
+  /* A chave de acesso vale 1 hora e é renovada sozinha; se o computador dormiu, pode ter vencido. Devolve true quando renovou.
+     Se o servidor recusar a renovação, volta à tela de entrada; se só faltou internet, a pessoa continua onde está. */
+  let renovando = null;
+  window.APP_RENOVAR = () => {
+    renovando = renovando || (async () => {
+      const { data, error } = await sb.auth.refreshSession().catch((e) => ({ error: e }));
+      if (data?.session) return true;
+      if (error && (/Retryable|Fetch/i.test(error.name || '') || /fetch|network/i.test(error.message || ''))) return false;
+      if (user) { await sb.auth.signOut({ scope: 'local' }).catch(() => {}); if (user) leave(); status('A sua sessão venceu. Entre de novo para continuar.'); }
+      return false;
+    })().finally(() => { renovando = null; });
+    return renovando;
+  };
+
   /* ---------------- telas ---------------- */
   function show(which) {
     $('authScreen').hidden = which !== 'auth';
@@ -86,12 +100,12 @@
   function form(name) {
     for (const f of document.querySelectorAll('#authBox form')) f.hidden = f.dataset.form !== name;
     const t = document.querySelector('#authBox .auth-titulo');
-    if (t) t.textContent = { forgot: 'Esqueci a senha', reset: 'Nova senha' }[name] || 'Entrar';
+    if (t) t.textContent = { forgot: 'Esqueci a senha', reset: 'Nova senha', mfa: 'Segunda etapa' }[name] || 'Entrar';
     status('');
     document.querySelector(`#authBox form[data-form="${name}"] input`)?.focus();
   }
   document.addEventListener('click', (e) => {
-    const b = e.target.closest('[data-go]'); if (b) { e.preventDefault(); form(b.dataset.go); }
+    const b = e.target.closest('[data-go]'); if (b) { e.preventDefault(); if (b.dataset.go === 'sair') sb.auth.signOut({ scope: 'local' }).catch(() => {}).then(() => form('login')); else form(b.dataset.go); }
     // Menu da conta: fecha ao escolher uma opção ou ao clicar fora.
     for (const m of document.querySelectorAll('.app-menu[open]')) if (!m.contains(e.target) || e.target.closest('.app-menu > div > *')) m.open = false;
   });
@@ -216,11 +230,18 @@
 
   /* ---------------- entrada no app ---------------- */
   let entering = null;
+  /* Verificação em duas etapas (só o Administrador liga, no Meu perfil): a senha já foi aceita e falta o código do celular.
+     Sem o código, o banco também não entrega nada (supabase/seguranca.sql). */
+  async function faltaCodigo() {
+    const { data } = await sb.auth.mfa.getAuthenticatorAssuranceLevel().catch(() => ({}));
+    return data?.nextLevel === 'aal2' && data.currentLevel !== 'aal2';
+  }
   async function enter(u) {
     if (user?.id === u.id) return;
     if (expirouPorInatividade()) { await sairPorInatividade(); return; }
     if (entering) return entering;
     entering = (async () => {
+      if (await faltaCodigo()) { if (document.querySelector('#authBox form[data-form="mfa"]').hidden || $('authScreen').hidden) { show('auth'); form('mfa'); } return; }
       if (!lerAtividade()) registrarAtividade();
       user = u; dbName = 'app-recibos-' + u.id;
       iniciarVigiaInativo();
@@ -245,11 +266,15 @@
   const val = (f, n) => (f.elements[n]?.value || '').trim();
   const msgOf = (e) => {
     const m = String(e?.message || e || '');
+    if (/totp|mfa/i.test(m)) return 'Código errado ou vencido. Digite o que está aparecendo agora no celular.';
     if (/invalid login credentials/i.test(m)) return 'Usuário ou senha incorretos.';
     if (/email not confirmed/i.test(m)) return 'Confirme seu e-mail pelo link que enviamos antes de entrar.';
     if (/password.*(least|short|weak)/i.test(m)) return 'Senha fraca: use pelo menos 8 caracteres' + (/character|lower|upper|digit/i.test(m) ? ', com letras e números' : '') + '.';
     if (/rate limit|too many/i.test(m)) return 'Muitas tentativas. Espere alguns minutos e tente de novo.';
-    return m || 'Algo deu errado. Tente de novo.';
+    if (/Failed to fetch|NetworkError|Load failed|network/i.test(m)) return 'Sem conexão com o servidor. Confira a internet e tente de novo.';
+    if (/different from the old/i.test(m)) return 'A senha nova precisa ser diferente da atual.';
+    if (/expired|otp|session missing/i.test(m)) return 'Este link já venceu ou foi usado. Peça outro em "Esqueci a senha".';
+    return !m || /\b(the|not|could|cannot|failed|invalid|error|unexpected|database|server)\b/i.test(m) ? 'Não deu certo. Tente de novo em alguns minutos.' : m;
   };
   /* Oferece ao navegador guardar a senha (Chrome e Edge perguntam "Salvar senha?"; os outros percebem sozinhos pelo formulário).
      Quem guarda é o navegador: o app nunca grava a senha. A senha padrão não é oferecida, porque será trocada em seguida. */
@@ -274,10 +299,16 @@
       } else if (kind === 'reset') {
         const p = f.elements.password.value;
         if (p.length < 8) throw new Error('Senha fraca: use pelo menos 8 caracteres.');
+        const ruim = window.APP_SENHA_RUIM?.(p, { email: window.APP_USER?.email || (await sb.auth.getSession()).data?.session?.user?.email }); if (ruim) throw new Error(ruim);
         if (p !== f.elements.password2.value) throw new Error('As duas senhas não são iguais.');
         const { data, error } = await sb.auth.updateUser({ password: p }); if (error) throw error;
         history.replaceState(null, '', location.pathname);
         await enter(data.user); window.CA_TOAST('Senha trocada.');
+      } else if (kind === 'mfa') {
+        const { data: fs, error } = await sb.auth.mfa.listFactors(); if (error) throw error;
+        const { data, error: e2 } = await sb.auth.mfa.challengeAndVerify({ factorId: fs.totp[0]?.id, code: val(f, 'code').replace(/\D/g, '') });
+        f.reset(); if (e2) throw e2;
+        await enter(data.user);
       }
     } catch (err) { status(msgOf(err), true); }
     finally { busy(f, false); }

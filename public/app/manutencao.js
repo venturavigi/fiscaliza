@@ -1,13 +1,13 @@
 /* Aba Manutenção (só o Administrador): mudar o app sem código. Partes, cada uma com endereço próprio:
    #/manutencao (ajustes), /tabelas (INSS e IRRF da Folha), /saude (o que está funcionando e o uso do plano grátis, em saude.js), /organizacao (organograma, acessos e mapa do app, em organizacao.js) e /manual (o manual do dono, em public/manual/). */
-import { html, useState, useEffect, S, q, tentar, confirmar, Campo, Janela, hojeISO } from './base.js?v=33191a70';
+import { html, useState, useEffect, S, q, tentar, confirmar, Campo, Janela, hojeISO, useSalvar, useNaoSalvo, BotaoSalvar } from './base.js?v=054eff1e';
 import { Ordem } from './ordenar.js?v=1ef02d99';
-import { ajustes, gravarParte } from './ajustes.js?v=db6d7a62';
+import { ajustes, gravarParte } from './ajustes.js?v=71ef0250';
 import { abasAjustadas, QUEM, AGENDA, MEIAS_HORAS, problemaNaAgenda, COR, CORES, corLegivel, TIPOS_CAMPO, MAX_CAMPOS, problemaNosCampos, lerNumero, comDeducao, problemaNaTabela } from './ajustes-regras.js?v=e35f7f6d';
 import { TIPOS_DOC } from './ler-arquivo.js?v=1936c664';
-import { Saude } from './saude.js?v=096b3f3f';
+import { Saude } from './saude.js?v=edefcf4f';
 import { IconeBaixar } from './icone-baixar.js?v=80e004cb';
-import { Organizacao } from './organizacao.js?v=1d016e48';
+import { Organizacao } from './organizacao.js?v=d3afd801';
 
 const PARTES = [['ajustes', 'Ajustes do app'], ['tabelas', 'Tabelas da Folha'], ['saude', 'Saúde do app'], ['organizacao', 'Organização'], ['manual', 'Manual do dono']];
 const Opcoes = ({ lista, valor }) => lista.map(([k, t]) => html`<option value=${k} selected=${k === valor}>${t}</option>`);
@@ -30,7 +30,9 @@ function Quadro({ parte, titulo, nota, valor, problema, mudou, children }) {
 function useRascunho(salvo) {
   const chave = JSON.stringify(salvo), [r, set] = useState(null);
   useEffect(() => set(null), [chave]);
-  return [r ?? salvo, set, r != null && JSON.stringify(r) !== chave];
+  const mudou = r != null && JSON.stringify(r) !== chave;
+  useNaoSalvo(mudou); // pergunta antes de trocar de aba ou fechar a página
+  return [r ?? salvo, set, mudou];
 }
 
 function AjusteAbas() {
@@ -130,16 +132,14 @@ function FormTabela({ tipo, t, nova, outras, onFechar }) {
     return tipo === 'ir' ? { from: mes, rows, dep: lerNumero(f.dep), simplificado: lerNumero(f.simplificado) } : { from: mes, rows };
   })();
   const problema = problemaNaTabela(tipo, lida) || (nova && outras.includes(mes) ? `Já existe uma tabela que começa em ${mesAno(mes)}. Abra aquela para mudar.` : '');
-  const salvar = async (e) => {
-    e.preventDefault(); if (problema) return;
-    try {
-      await tentar(async () => {
-        const reg = await q(S.sb.from('configuracoes').select('valor').eq('chave', 'folha_tabelas').maybeSingle());
-        await gravarParte('folha_tabelas', tipo, [...(reg?.valor?.[tipo] || []).filter((x) => x.from !== mes), lida]);
-      }, 'Tabela salva. A Folha já usa os valores novos.');
-      onFechar();
-    } catch (err) { /* o aviso já apareceu */ }
-  };
+  const [salvar, salvando] = useSalvar(async () => {
+    if (problema) return;
+    await tentar(async () => {
+      const reg = await q(S.sb.from('configuracoes').select('valor').eq('chave', 'folha_tabelas').maybeSingle());
+      await gravarParte('folha_tabelas', tipo, [...(reg?.valor?.[tipo] || []).filter((x) => x.from !== mes), lida]);
+    }, 'Tabela salva. A Folha já usa os valores novos.');
+    onFechar();
+  });
   // Ao mudar um limite ou uma alíquota do IRRF, o app já calcula o valor a deduzir de cada faixa.
   const linha = (i, j, x) => {
     const rows = f.rows.map((r, k) => (k === i ? r.map((y, n) => (n === j ? x : y)) : r));
@@ -162,7 +162,7 @@ function FormTabela({ tipo, t, nova, outras, onFechar }) {
       ${tipo === 'ir' ? html`<p class="note">O app calcula a coluna "Deduzir" quando você muda uma faixa. Compare com a tabela oficial: se só um centavo for diferente, corrija aqui.</p>
         <div class="vs-2c">${campo('dep', 'Dedução por dependente (R$)')}${campo('simplificado', 'Desconto simplificado (R$)')}</div>` : html`<p class="note">O limite da última faixa é o teto do INSS.</p>`}`}
     ${problema ? html`<p class="red">${problema}</p>` : ''}
-    <div class="vs-acoes"><button type="button" onClick=${onFechar}>Cancelar</button><button class="primary" disabled=${!!problema}>Salvar tabela</button></div>
+    <div class="vs-acoes"><button type="button" onClick=${onFechar}>Cancelar</button><${BotaoSalvar} salvando=${salvando} disabled=${!!problema}>Salvar tabela<//></div>
   </form><//>`;
 }
 

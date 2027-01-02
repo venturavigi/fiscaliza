@@ -14,7 +14,7 @@
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="stylesheet" href="/app.css?v=c48e0471">
 <link rel="stylesheet" href="/shell.css?v=437c6cee">
-<link rel="stylesheet" href="/vs.css?v=37382eab">
+<link rel="stylesheet" href="/vs.css?v=54c19b50">
 <link rel="stylesheet" href="/movel.css?v=0a24e062">
 <script src="/tema.js?v=c1ded0b1"></script>
 <script src="/config.js?v=8a94afde"></script>
@@ -48,6 +48,12 @@
       <label>Repita a nova senha<input name="password2" type="password" autocomplete="new-password" minlength="8" required></label>
       <button type="submit" class="primary">Salvar senha</button>
     </form>
+    <form data-form="mfa" novalidate hidden>
+      <p class="auth-help">Abra o aplicativo de códigos no seu celular e digite o código de 6 números do Fiscaliza.</p>
+      <label>Código do celular<input name="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required></label>
+      <button type="submit" class="primary">Continuar</button>
+      <div class="auth-links"><a href="#" data-go="sair">Entrar com outra conta</a></div>
+    </form>
     <p id="authMsg" class="auth-msg" role="status" hidden></p>
     <p class="auth-rodape">Secretaria de Saúde de Indaial · uso interno</p>
   </div>
@@ -64,8 +70,8 @@
 <div id="toast" class="toast" role="status" hidden></div>
 
 <script defer src="/progresso.js?v=8db507b8"></script>
-<script defer src="/offline.js?v=56902c85"></script>
-<script defer src="/shell.js?v=10ec7b13"></script>
-<script type="module" src="/app/main.js?v=e605ba56"></script>
+<script defer src="/offline.js?v=7d8bd5bd"></script>
+<script defer src="/shell.js?v=faee1e0e"></script>
+<script type="module" src="/app/main.js?v=0a77c96e"></script>
 </body>
 </html>

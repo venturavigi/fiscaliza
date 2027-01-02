@@ -1,6 +1,6 @@
 /* Celular: barra de atalhos de baixo (cada pessoa escolhe as abas dela), aviso de internet, tela "Uso sem internet" (#/offline)
    e o quadro com o QR code do aplicativo no menu do nome. A cópia e o envio ficam em ../offline.js. */
-import { html, useState, useEffect, S, Janela, nomePessoa, quandoBR, dataBR, toast, confirmar, equipe } from './base.js?v=33191a70';
+import { html, useState, useEffect, S, Janela, nomePessoa, quandoBR, dataBR, toast, confirmar, equipe } from './base.js?v=054eff1e';
 
 const O = window.VS_OFFLINE;
 export const noApp = !!O?.noApp;

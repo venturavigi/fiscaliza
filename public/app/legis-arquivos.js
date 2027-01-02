@@ -3,12 +3,12 @@
    Antes de enviar, confere se já há um arquivo com o mesmo conteúdo (função arquivos_iguais no banco).
    A tabela é editável (área, tipo e título) e aceita apagar vários de uma vez. Clicar na linha abre a norma (ou o arquivo). As normas (leis, decretos, RDC…)
    viram também normas da Legislação, com a busca por artigo. A busca e o filtro por área ficam no alto da aba (legislacao.js). */
-import { html, abrirDoArmazenamento, useState, useEffect, useRef, S, q, tentar, confirmar, useDados, toast, msgErro, quandoBR, nomePessoa, souAutor, podeModerar, semAcento, Janela, Campo } from './base.js?v=33191a70';
+import { html, abrirDoArmazenamento, useState, useEffect, useRef, S, q, tentar, confirmar, useDados, toast, msgErro, quandoBR, nomePessoa, souAutor, podeModerar, semAcento, Janela, Campo } from './base.js?v=054eff1e';
 import { Ordem } from './ordenar.js?v=1ef02d99';
 import { lerArquivo, classificar, ehNorma, AREAS, TIPOS_DOC } from './ler-arquivo.js?v=1936c664';
-import { ajustes } from './ajustes.js?v=db6d7a62';
+import { ajustes } from './ajustes.js?v=71ef0250';
 import { lerNorma, decodificar } from './legis-texto.js?v=8dc44351';
-import { gravarNorma } from './legis-gravar.js?v=871db53c';
+import { gravarNorma } from './legis-gravar.js?v=bf912ecf';
 import { IconeBaixar } from './icone-baixar.js?v=80e004cb';
 import { separarPorTamanho } from './arquivo-limite.js?v=40f5d993';
 
@@ -183,7 +183,7 @@ export function ArquivosLegislacao({ busca = '', area = '', areas, onContar, esc
   const [enviando, setEnviando] = useState(''), [marcados, setMarcados] = useState(new Set()), [soltando, setSoltando] = useState(false);
   const entrada = useRef(null);
   const ler = (cols) => q(S.sb.from('arquivos').select(cols).eq('aba', 'legislacao').order('criado_em', { ascending: false }).limit(2000));
-  const { dados, erro } = useDados(() => ler(COLUNAS), ['arquivos', 'normas']);
+  const { dados, erro, recarregar } = useDados(() => ler(COLUNAS), ['arquivos', 'normas']);
   useEffect(() => { onContar?.(dados); }, [dados]);
   const t = semAcento(busca.trim());
   const lista = (dados || []).filter((a) => (!area || (area === '_' ? !areaDe(a) : areaDe(a) === area))
@@ -273,13 +273,13 @@ export function ArquivosLegislacao({ busca = '', area = '', areas, onContar, esc
         <input ref=${entrada} type="file" multiple hidden onChange=${(e) => enviar([...e.target.files])} />
       </div></div>
     ${selecionados.length ? html`<div class="vs-linha" style="margin:0 0 12px"><button class="danger-btn" onClick=${() => apagarLista(selecionados)}>Apagar ${selecionados.length} selecionado(s)</button></div>` : ''}
-    ${erro ? html`<p class="red">${/area|titulo|tipo_doc|norma_id|column/i.test(erro) ? 'Falta rodar o arquivo supabase/rh-arquivos-areas.sql no SQL Editor do Supabase.' : erro}</p>` : ''}
+    ${erro ? html`<p class="red">${/area|titulo|tipo_doc|norma_id|column/i.test(erro) ? 'Falta rodar o arquivo supabase/rh-arquivos-areas.sql no SQL Editor do Supabase.' : erro} <button type="button" onClick=${recarregar}>Tentar de novo</button></p>` : ''}
     ${escondido ? '' : html`<div class="scroll" style="max-height:none"><${Ordem} itens=${lista} por=${[null, (a) => a.titulo || a.nome, (a) => a.area, (a) => a.tipo_doc, (a) => a.tamanho, (a) => nomePessoa(a.criado_por), null]}>${(ord, clicar) => html`<table class=${'vs-tab vs-arq' + (selecionados.length ? ' com-marcados' : '')}>
       <thead onClick=${clicar}><tr><th class="sel">${apagaveis.length ? html`<input type="checkbox" aria-label="Selecionar todos" checked=${apagaveis.length > 0 && selecionados.length === apagaveis.length}
         onChange=${(e) => setMarcados(e.target.checked ? new Set(apagaveis.map((a) => a.id)) : new Set())} />` : ''}</th>
         <th>Arquivo e título</th><th>Área</th><th>Tipo</th><th>Tamanho</th><th>Enviado por</th><th aria-label="Ações"></th></tr></thead>
       <tbody>
-        ${!dados ? html`<tr><td colspan="7" class="vs-vazio">Carregando…</td></tr>` : !lista.length ? html`<tr><td colspan="7" class="vs-vazio">Nenhum arquivo${filtrando ? ' aqui' : ' ainda'}.</td></tr>` : ''}
+        ${!dados ? html`<tr><td colspan="7" class="vs-vazio">${erro ? 'A lista não pôde ser lida.' : 'Carregando…'}</td></tr>` : !lista.length ? html`<tr><td colspan="7" class="vs-vazio">Nenhum arquivo${filtrando ? ' aqui' : ' ainda'}.</td></tr>` : ''}
         ${ord.map((a) => html`<${Linha} key=${a.id} a=${a} areas=${areas} trecho=${noTexto?.trechos[a.id]} palavras=${busca} marcado=${marcados.has(a.id)} onMarcar=${(s) => marcar(a.id, s)}
           onAbrir=${() => abrir(a)} onBaixar=${() => baixar(a)} onApagar=${() => apagarLista([a])} />`)}
       </tbody></table>`}<//></div>`}

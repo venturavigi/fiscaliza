@@ -172,6 +172,7 @@ async function atender(entrada, op, url) {
     const r = await comPrazo(entrada, op, leitura && GUARDADAS.has(t) ? ESPERA_REDE : 0);
     if (rede === false) marcarRede(true);
     if (!leitura && GUARDADAS.has(t) && r.ok) copiarEmBreve(t);
+    if (/\/rpc\/concluir_retorno$/.test(url.pathname) && r.ok) copiarEmBreve('retornos');
     return r;
   } catch (e) {
     if (!falhaDeRede(e) || op?.signal?.aborted) throw e;

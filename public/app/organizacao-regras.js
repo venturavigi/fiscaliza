@@ -7,7 +7,7 @@ import { ABAS, abasAjustadas, podeVer } from './ajustes-regras.js?v=e35f7f6d';
 export const NIVEIS_ORG = [
   { id: 'administrador', nome: 'Administrador', faz: 'Faz tudo o que a Coordenação faz e cuida do app: Manutenção, histórico, lixeira e exclusão de contas. Só este nível dá o nível de Administrador.' },
   { id: 'coordenacao', nome: 'Coordenação', faz: 'Faz tudo o que o Administrativo faz, monta a escala do Sobreaviso, cuida dos feriados e apaga o que outras pessoas publicaram.' },
-  { id: 'administrativo', nome: 'Administrativo', faz: 'Vê e grava na agenda e nos retornos de todas as equipes. Cria pessoas e equipes.' },
+  { id: 'administrativo', nome: 'Administrativo', faz: 'Vê e grava na agenda e nos retornos de todas as equipes. Cria equipes e contas de Fiscal.' },
   { id: 'fiscal', nome: 'Fiscal', faz: 'Vê e grava na agenda e nos retornos só da própria equipe.' },
 ];
 const DE_BAIXO_PARA_CIMA = NIVEIS_ORG.map((n) => n.id).reverse();
@@ -43,7 +43,7 @@ const REGRAS = {
   transparencia: { administrador: ['tudo', 'Pagamentos, contas, orçamento, servidores, contratos e licitações. O banco não entrega estes dados a mais ninguém.'] },
   ruas: { fiscal: ['parte', 'Consulta as ruas e os CEPs.'], administrador: ['tudo', 'Também busca as ruas e os CEPs de novo.'] },
   folha: { fiscal: ['proprio', 'Só os próprios recibos. Ninguém vê os de outra pessoa, nem o Administrador.'] },
-  usuarios: { administrativo: ['parte', 'Cria pessoas e equipes, muda o nível e volta a senha para a padrão, menos de Administrador.'], coordenacao: ['parte', 'Também marca quem entra no Sobreaviso e quem faz o backup.'], administrador: ['tudo', 'Também exclui contas e vê o histórico.'] },
+  usuarios: { administrativo: ['parte', 'Cria equipes e contas de Fiscal, e reseta a senha e desativa só os Fiscais.'], coordenacao: ['parte', 'Também cuida das contas de Administrativo e marca quem entra no Sobreaviso e quem faz o backup (de Administrativo para cima).'], administrador: ['tudo', 'Cuida de todas as contas, exclui contas e vê o histórico.'] },
   manutencao: { administrador: ['tudo', 'Ajustes, tabelas da Folha, saúde do app e esta tela.'] },
   lixeira: { administrador: ['tudo', 'Restaura ou apaga de vez o que alguém excluiu.'] },
   perfil: { fiscal: ['proprio', 'Os próprios dados e a própria senha.'] },

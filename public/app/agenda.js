@@ -2,13 +2,13 @@
    Clicar e arrastar nos horários de um dia marca o período inteiro. Cada agendamento é um bloco que ocupa todos os
    horários dele (como numa agenda de calendário); agendamentos no mesmo horário ficam lado a lado. */
 import { html, useState, useRef, useEffect, S, q, tentar, confirmar, useDados, Autor, Janela, Campo, Etiqueta, equipe, veTudo, equipesGravaveis,
-  hojeISO, iso, deISO, somaDias, dataBR, DIAS_SEMANA, CampoEndereco, LinkMapa, BotoesEquipe, CampoData, nomePessoa, nomeAVista } from './base.js?v=33191a70';
-import { CampoEmpresa } from './empresas-dados.js?v=2ea1a453';
+  hojeISO, iso, deISO, somaDias, dataBR, DIAS_SEMANA, CampoEndereco, LinkMapa, BotoesEquipe, CampoData, nomePessoa, nomeAVista, useSalvar, BotaoSalvar, Falha } from './base.js?v=054eff1e';
+import { CampoEmpresa } from './empresas-dados.js?v=a46fc076';
 import { enderecoDe, extrasDaEmpresa } from './empresas-regras.js?v=76086188';
-import { ajustes, camposExtras, CamposExtras } from './ajustes.js?v=db6d7a62';
+import { ajustes, camposExtras, CamposExtras } from './ajustes.js?v=71ef0250';
 import { horariosDaAgenda, textoDosCampos } from './ajustes-regras.js?v=e35f7f6d';
-import { useCelular } from './movel.js?v=eb8d07d6';
-import { feriadosDoPeriodo } from './feriados.js?v=6cb50c0f';
+import { useCelular } from './movel.js?v=75abefe6';
+import { feriadosDoPeriodo } from './feriados.js?v=aa2f25e8';
 
 // Horários da grade: 08:00–11:30 e 13:00–16:30, ou os escolhidos em Manutenção → Ajustes (lidos ao abrir a aba).
 let { manha, todos: HORARIOS } = horariosDaAgenda();
@@ -29,17 +29,18 @@ export function FormAgendamento({ ag, onFechar }) {
   });
   const [erro, setErro] = useState('');
   const marcar = (id, sim) => set({ ...f, equipes: sim ? [...f.equipes, id] : f.equipes.filter((x) => x !== id) });
-  const salvar = async (e) => {
-    e.preventDefault(); setErro('');
+  const [salvar, salvando] = useSalvar(async () => {
+    setErro('');
     if (!f.equipes.length) return setErro('Escolha pelo menos uma equipe.');
     if (!veTudo() && f.equipes.some((id) => id !== S.perfil?.equipe_id)) return setErro('Fiscal só agenda para a própria equipe.');
     if (!veTudo() && !f.equipes.includes(S.perfil?.equipe_id)) return setErro('Inclua a sua equipe no agendamento.');
+    if (f.dia < hojeISO() && f.dia !== (ag.id && ag.dia) && !(await confirmar('O dia ' + dataBR(f.dia) + ' já passou. Agendar mesmo assim?', { ok: 'Agendar' }))) return;
     if (!(await nomeAVista(...f.equipes, ...(ag.id ? ag.equipes || [ag.equipe_id] : [])))) return;
     const d = { ...f, titulo: f.titulo.trim(), endereco: f.endereco.trim(), duracao_min: Number(f.duracao_min), equipe_id: f.equipes[0] };
     if (!camposExtras('agendamentos').length) delete d.extras;
     await tentar(() => q(ag.id ? S.sb.from('agendamentos').update(d).eq('id', ag.id) : S.sb.from('agendamentos').insert(d)), 'Agendamento salvo.');
     onFechar();
-  };
+  });
   const apagar = async () => {
     if (!(await confirmar('Apagar o agendamento "' + ag.titulo + '"?', { ok: 'Apagar', danger: true }))) return;
     await tentar(() => q(S.sb.from('agendamentos').delete().eq('id', ag.id)), 'Agendamento apagado.'); onFechar();
@@ -49,7 +50,7 @@ export function FormAgendamento({ ag, onFechar }) {
       <${CampoEmpresa} rotulo="O quê" dica="Ex.: Vistoria Padaria Central, LT Valmir, Hospital, Retornos. Ao digitar o nome ou o CNPJ de uma empresa, clique nela para preencher o endereço." valor=${f.titulo} cnpj=${f.cnpj} max=${160} comPrefixo
         onTroca=${(titulo, cnpj) => set({ ...f, titulo, cnpj })} onEscolher=${(r, titulo) => set({ ...f, titulo, cnpj: r.id, endereco: enderecoDe(r.item) || f.endereco, extras: extrasDaEmpresa(r, camposExtras('agendamentos'), f.extras) })} />
       <div class="vs-2c">
-        <${Campo} rotulo="Dia"><${CampoData} required valor=${f.dia} onTroca=${(v) => set({ ...f, dia: v })} /><//>
+        <${Campo} rotulo="Dia"><${CampoData} required min="2000-01-01" max=${somaDias(hojeISO(), 5 * 366)} valor=${f.dia} onTroca=${(v) => set({ ...f, dia: v })} /><//>
         <${Campo} rotulo="Horário"><select value=${f.hora} onChange=${(e) => set({ ...f, hora: e.target.value })}>${HORARIOS.map((h) => html`<option value=${h} selected=${h === f.hora}>${h}</option>`)}</select><//>
         <${Campo} rotulo="Duração"><select value=${f.duracao_min} onChange=${(e) => set({ ...f, duracao_min: e.target.value })}>
           ${[...new Set([30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330, 360, 390, 420, 450, 480, 510, 540, Number(f.duracao_min)])].sort((a, b) => a - b).map((m) => html`<option value=${m}>${m < 60 ? m + ' min' : (m / 60).toString().replace('.', ',') + ' h'}</option>`)}</select><//>
@@ -64,7 +65,7 @@ export function FormAgendamento({ ag, onFechar }) {
       ${erro ? html`<p class="red">${erro}</p>` : ''}
       ${ag.id ? html`<p class="note"><${Autor} r=${ag} /></p>` : ''}
       <div class="vs-acoes">${ag.id ? html`<button type="button" class="danger-btn esq" onClick=${apagar}>Apagar</button>` : ''}
-        <button type="button" onClick=${onFechar}>Cancelar</button><button class="primary" disabled=${!minhas.length}>Salvar</button></div>
+        <button type="button" onClick=${onFechar}>Cancelar</button><${BotaoSalvar} salvando=${salvando} disabled=${!minhas.length} /></div>
       ${!minhas.length ? html`<p class="note red">Você ainda não está em nenhuma equipe. Peça para colocarem você numa equipe.</p>` : ''}
     </form>
   <//>`;
@@ -98,7 +99,7 @@ export function Agenda() {
   const [ini, setIni] = useState(segunda(hojeISO()));
   const [filtro, setFiltro] = useState(''), [form, setForm] = useState(null);
   const fim = somaDias(ini, 6), hoje = hojeISO();
-  const { dados, erro } = useDados(() => q(S.sb.from('agendamentos').select('*').gte('dia', ini).lte('dia', fim).order('hora')), ['agendamentos'], [ini]);
+  const { dados, erro, recarregar } = useDados(() => q(S.sb.from('agendamentos').select('*').gte('dia', ini).lte('dia', fim).order('hora')), ['agendamentos'], [ini]);
   const dias = Array.from({ length: 7 }, (_, i) => somaDias(ini, i));
   const diaNaTela = dias.includes(diaCel) ? diaCel : ini; // no celular, um dia por vez
   const [feriados, setFeriados] = useState([]);
@@ -182,7 +183,7 @@ export function Agenda() {
       </div>
     </div>
     ${veTudo() ? html`<${BotoesEquipe} valor=${filtro} onTroca=${setFiltro} />` : ''}
-    ${erro ? html`<p class="red">${erro}</p>` : ''}
+    ${erro ? html`<${Falha} erro=${erro} tentar=${recarregar} />` : ''}
     ${celular ? html`<${DiaNoCelular} dias=${dias} dia=${diaNaTela} onDia=${setDiaCel} lista=${lista} feriados=${feriados} cores=${cores} onAbrir=${setForm}
       onNovo=${() => novo(diaNaTela, HORARIOS[0])} />` : html`<div class="vs-ag-wrap"><div class="vs-ag" style=${`grid-template-columns:${colunas};grid-template-rows:auto repeat(${manha.length},minmax(36px,auto)) ${HORARIOS.length > manha.length ? `8px repeat(${HORARIOS.length - manha.length},minmax(36px,auto))` : ''}`}>
       <div class="vs-ag-cab" style="grid-column:1;grid-row:1"></div>

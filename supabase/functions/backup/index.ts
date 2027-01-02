@@ -58,11 +58,12 @@ async function sha256(t: string) {
 const novaChave = () => { const b = new Uint8Array(32); crypto.getRandomValues(b); return 'fzb_' + [...b].map((x) => x.toString(16).padStart(2, '0')).join(''); };
 
 type Pessoa = { id: string; nome: string; nivel: string; ativo: boolean; backup: boolean; backup_pasta: string };
+const VE_TUDO = ['administrativo', 'coordenacao', 'administrador'];
 let motivo = '';
 async function pessoaDaChave(req: Request): Promise<Pessoa | null> {
   motivo = '';
   const chave = req.headers.get('x-backup-chave') || '';
-  let id = '';
+  let id = '', agora = '';
   if (/^fzb_[0-9a-f]{64}$/.test(chave)) {
     const { data: c } = await admin.from('backup_chaves').select('perfil_id').eq('hash', await sha256(chave)).maybeSingle();
     id = c?.perfil_id || '';
@@ -76,12 +77,15 @@ async function pessoaDaChave(req: Request): Promise<Pessoa | null> {
     id = r?.data?.user?.id || '';
     // Sessão antiga que o login já não acha: o banco ainda confere a assinatura do token (quem_sou = auth.uid()).
     if (!id && doUsuario) { const { data: u } = await doUsuario.rpc('quem_sou'); id = typeof u === 'string' ? u : ''; }
+    // O nível que vale agora é o do banco.
+    if (id && doUsuario) { const { data: n } = await doUsuario.rpc('meu_nivel'); agora = typeof n === 'string' ? n : 'pendente'; }
     if (!id) { motivo = 'login não reconhecido (' + (r?.error?.message || 'sem usuário') + ')'; return null; }
   }
   if (!id) { motivo = 'chave do programa não reconhecida'; return null; }
-  const { data: p, error } = await admin.from('perfis').select('id,nome,nivel,ativo,backup,backup_pasta').eq('id', id).maybeSingle();
+  const { data: p, error } = await admin.from('perfis').select('id,nome,nivel,ativo,backup,backup_pasta,trocar_senha').eq('id', id).maybeSingle();
   if (!p) { motivo = 'perfil não lido (' + (error?.message || 'vazio') + ')'; return null; }
-  if (!(p.ativo && p.backup && p.nivel !== 'pendente')) { motivo = 'desmarcado'; return null; }
+  // O backup leva os dados de todas as equipes: nunca para Fiscal, nem para quem ainda não criou a própria senha.
+  if (!(p.ativo && p.backup && !p.trocar_senha && VE_TUDO.includes(agora || p.nivel))) { motivo = 'desmarcado'; return null; }
   return p as Pessoa;
 }
 
@@ -134,8 +138,8 @@ Deno.serve(async (req) => {
       const token = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
       const { data } = token ? await admin.auth.getUser(token) : { data: null };
       if (!data?.user) return resp({ erro: 'Entre no app para baixar o programa.' }, 401);
-      const { data: p } = await admin.from('perfis').select('id,ativo,backup,nivel').eq('id', data.user.id).maybeSingle();
-      if (!p?.ativo || !p.backup || p.nivel === 'pendente') return resp({ erro: 'Só quem a Coordenação ou o Administrador marcou com "Backup" em Configurações baixa o programa.' }, 403);
+      const { data: p } = await admin.from('perfis').select('id,ativo,backup,nivel,trocar_senha').eq('id', data.user.id).maybeSingle();
+      if (!p?.ativo || !p.backup || p.trocar_senha || !VE_TUDO.includes(p.nivel)) return resp({ erro: 'Só quem a Coordenação ou o Administrador marcou com "Backup" em Configurações baixa o programa.' }, 403);
       const chave = novaChave();
       const { error } = await admin.from('backup_chaves').upsert({ perfil_id: p.id, hash: await sha256(chave), criado_em: new Date().toISOString() });
       if (error) throw new Error(error.message);

@@ -1,7 +1,7 @@
 /* Aba Colinha: colinhas de legislação (resumo dos artigos mais usados na fiscalização) separadas por categoria.
    Qualquer pessoa liberada edita; o PDF sai sempre da versão que está na tela (colinha-pdf.js).
    O editor é um contenteditable com poucos botões; o que entra (digitado ou colado do Word) é limpo por colinha-texto.js. */
-import { html, useState, useRef, useEffect, S, q, tentar, confirmar, useDados, toast, msgErro, quandoBR, dataBR, nomePessoa, souAutor, veTudo, semAcento, hojeISO } from './base.js?v=33191a70';
+import { html, useState, useRef, useEffect, S, q, tentar, confirmar, useDados, toast, msgErro, quandoBR, dataBR, nomePessoa, souAutor, veTudo, semAcento, hojeISO, useNaoSalvo, Falha } from './base.js?v=054eff1e';
 import { CORES, lerDOM, limpar, paraHTML, iguais } from './colinha-texto.js?v=dc28effc';
 import { baixarColinhaPDF, nomeArquivo } from './colinha-pdf.js?v=daab2b5f';
 import { IconeBaixar } from './icone-baixar.js?v=80e004cb';
@@ -25,7 +25,7 @@ async function baixar(c, linhas) {
 
 export function Colinha() {
   const [cat, setCat] = useState(''), [busca, setBusca] = useState(''), [aberta, setAberta] = useState(null);
-  const { dados, erro } = useDados(() => q(S.sb.from('colinhas').select(CAMPOS).order('categoria').order('titulo')), ['colinhas']);
+  const { dados, erro, recarregar } = useDados(() => q(S.sb.from('colinhas').select(CAMPOS).order('categoria').order('titulo')), ['colinhas']);
   const todas = dados || [];
   const categorias = [...new Set([...S.equipes.map((e) => e.nome), ...todas.map((c) => c.categoria)])].sort((a, b) => a.localeCompare(b, 'pt-BR'));
   const usadas = categorias.filter((c) => todas.some((x) => x.categoria === c));
@@ -59,8 +59,8 @@ export function Colinha() {
         ${usadas.map((c) => html`<button type="button" class=${cat === c ? 'ativo' : ''} style=${'--tag:' + corCategoria(c)} onClick=${() => setCat(cat === c ? '' : c)}>${c}</button>`)}
       </div>` : ''}
     </div>
-    ${erro ? html`<p class="red">${erro}</p>` : ''}
-    ${!dados ? html`<p class="muted">Carregando…</p>` : !lista.length ? html`<div class="vs-arq-nada"><div>📝</div>
+    ${erro ? html`<${Falha} erro=${erro} tentar=${recarregar} />` : ''}
+    ${!dados && erro ? '' : !dados ? html`<p class="muted">Carregando…</p>` : !lista.length ? html`<div class="vs-arq-nada"><div>📝</div>
       <p>${todas.length ? 'Nenhuma colinha com esse filtro.' : 'Ainda não há colinhas. Clique em "+ Nova colinha" para criar a primeira.'}</p></div>`
     : html`<div class="vs-col-grade">${lista.map((c) => html`<article class="vs-col-card" key=${c.id} style=${'--tc:' + corCategoria(c.categoria)}>
         <button type="button" class="vs-col-abrir" onClick=${() => setAberta({ id: c.id, chave: c.id })}>
@@ -91,12 +91,7 @@ function Editor({ inicial, atual, categorias, onAbrir, onFechar }) {
     if (inicial.id) carregar().catch((e) => { toast(msgErro(e)); onFechar(); });
     else { mostrar(inicial.linhas || []); if (inicial.linhas) setSujo(true); }
   }, []);
-  // Aviso ao fechar a página com mudanças não salvas.
-  useEffect(() => {
-    if (!sujo) return;
-    const f = (e) => { e.preventDefault(); e.returnValue = ''; };
-    addEventListener('beforeunload', f); return () => removeEventListener('beforeunload', f);
-  }, [sujo]);
+  useNaoSalvo(sujo); // pergunta antes de trocar de aba ou fechar a página
 
   const linhasDaTela = () => limpar(area.current ? lerDOM(area.current) : []);
   const marcar = () => setSujo(!iguais(linhasDaTela(), base) || titulo !== (reg?.titulo ?? inicial.titulo ?? '') || categoria !== (reg?.categoria ?? inicial.categoria ?? ''));

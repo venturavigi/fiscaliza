@@ -1,10 +1,10 @@
 /* Calendário (mês e ano, no estilo do Google Calendário): feriados nacionais, municipais, pontos facultativos e os agendamentos da Agenda
    (cada pessoa vê só os que já vê lá: quem separa é o banco).
    A Coordenação e o Administrador incluem à mão ou enviando o arquivo da Prefeitura (lido aqui mesmo, no navegador). */
-import { html, useState, useEffect, useRef, S, q, useDados, equipe, podeModerar, confirmar, CampoData, Janela, dataBR, toast, msgErro, comProgresso, hojeISO, iso, deISO, difDias } from './base.js?v=33191a70';
-import { feriadosDoPeriodo, adicionarFeriados, alternarFeriado, tirarFeriados } from './feriados.js?v=6cb50c0f';
+import { html, useState, useEffect, useRef, S, q, useDados, equipe, podeModerar, confirmar, CampoData, Janela, dataBR, toast, msgErro, comProgresso, hojeISO, iso, deISO, difDias, Falha } from './base.js?v=054eff1e';
+import { feriadosDoPeriodo, adicionarFeriados, alternarFeriado, tirarFeriados } from './feriados.js?v=aa2f25e8';
 import { conferirFeriados, lerFeriados } from './feriados-regras.js?v=8a80d5d0';
-import { FormAgendamento } from './agenda.js?v=8632a09d';
+import { FormAgendamento } from './agenda.js?v=0397ddfa';
 import { lerArquivo } from './ler-arquivo.js?v=1936c664';
 
 const TIPOS = { nacional: 'Feriados nacionais', feriado: 'Feriados municipais e outros', facultativo: 'Pontos facultativos' };
@@ -86,7 +86,7 @@ export function Calendario() {
 
   // Os agendamentos do que está na tela (o ano, um trimestre por vez, para não passar do limite de linhas do banco).
   const grade = diasDaGrade(mes), de = iso(grade[0]), ate = iso(grade[grade.length - 1]);
-  const { dados: agenda, erro: erroAgenda } = useDados(async () => {
+  const { dados: agenda, erro: erroAgenda, recarregar: lerAgenda } = useDados(async () => {
     const partes = modo === 'ano' ? [0, 3, 6, 9].map((m) => [iso(new Date(ano, m, 1)), iso(new Date(ano, m + 3, 0))]) : [[de, ate]];
     return (await Promise.all(partes.map(([i, f]) => q(S.sb.from('agendamentos').select('*').gte('dia', i).lte('dia', f).order('hora'))))).flat();
   }, ['agendamentos'], [modo, modo === 'ano' ? ano : de]);
@@ -138,7 +138,7 @@ export function Calendario() {
       <h2>${modo === 'ano' ? ano : `${nomeMes(mes)} de ${ano}`}</h2>
       <div class="vs-gc-modo" role="group" aria-label="Exibir">${[['mes', 'Mês'], ['ano', 'Ano']].map(([id, n]) => html`<button type="button" aria-pressed=${modo === id} onClick=${() => setModo(id)}>${n}</button>`)}</div>
     </div>
-    ${erroAgenda ? html`<p class="red">${erroAgenda}</p>` : ''}
+    ${erroAgenda ? html`<${Falha} erro=${erroAgenda} tentar=${lerAgenda} />` : ''}
     <div class="vs-gc-corpo">
       <aside class="vs-gc-lado">
         ${pode ? html`<form class="vs-gc-novo" onSubmit=${salvar}><h3>Incluir feriado</h3>

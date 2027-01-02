@@ -49,6 +49,8 @@
 .vs-autor{font-size:12px;color:var(--muted)}
 .vs-autor b{font-weight:650;color:var(--text)}
 .vs-vazio{color:var(--muted);font-size:13px;padding:6px 0}
+.vs-falha{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;margin:8px 0}
+.vs-falha p{margin:0}
 .vs-tag{display:inline-flex;align-items:center;gap:5px;padding:1px 9px;border-radius:999px;font-size:11.5px;font-weight:650;color:color-mix(in srgb,var(--tag) 50%,var(--tag-tom));background:color-mix(in srgb,var(--tag) 13%,transparent);white-space:nowrap}
 .vs-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;margin-bottom:16px}
 .vs-kpi{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px 16px;box-shadow:var(--shadow)}
@@ -591,6 +593,10 @@ button.vs-ag-hora:hover{color:var(--accent-txt);background:color-mix(in srgb,var
 /* Meu perfil */
 .vs-perfil-grupo{border:1px solid var(--line);border-radius:12px;padding:10px 14px 14px;margin:0 0 12px;min-width:0}
 .vs-perfil-grupo legend{padding:0 6px;font-weight:600;font-size:13px;color:var(--muted)}
+.vs-duas-etapas{display:flex;gap:20px;align-items:flex-start;flex-wrap:wrap;margin-top:10px}
+.vs-duas-etapas>img{background:#fff;padding:8px;border-radius:10px}
+.vs-duas-etapas>div{flex:1 1 320px;max-width:560px}
+.vs-chave{overflow-wrap:anywhere;user-select:all}
 .vs-perfil-nome{display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap;margin-top:10px}
 .vs-perfil-nome .vs-campo{flex:1 1 280px;max-width:460px}
 .vs-aniv{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
@@ -684,6 +690,7 @@ button.vs-ag-hora:hover{color:var(--accent-txt);background:color-mix(in srgb,var
 @media (prefers-reduced-motion:reduce){.vs-progresso-barra i{animation-duration:2.6s}}
 
 /* Campo de data em dd/mm/aaaa (CampoData em base.js) */
+.vs-data input[aria-invalid=true]{border-color:var(--red,#dc2626)}
 .vs-data{position:relative;display:inline-flex;align-items:center;width:100%;min-width:150px}
 .vs-data>input[type=text]{width:100%;padding-right:38px;font-variant-numeric:tabular-nums}
 .vs-data-cal{position:absolute;right:4px;top:50%;transform:translateY(-50%);width:30px;height:30px;padding:0;display:grid;place-items:center;border:0;background:transparent;color:var(--muted);cursor:pointer}

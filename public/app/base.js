@@ -1,6 +1,6 @@
 /* Peças comuns das abas: componentes (Preact + htm), acesso ao Supabase, datas e nomes. */
 import { html, render, useState, useEffect, useRef, useMemo, useCallback } from '../vendor/preact-htm.mjs?v=9ba34bb6';
-import { linkMapa, comCidade } from './regras.js?v=c8b541b7';
+import { linkMapa, comCidade, traduzirErro, sessaoVencida, dataEstranha, SEM_CONEXAO } from './regras.js?v=c08c7780';
 export { html, render, useState, useEffect, useRef, useMemo, useCallback };
 /* Barra de progresso do canto inferior (progresso.js): await comProgresso(trabalho, 'Gerando o PDF…'). */
 export const comProgresso = (p, texto) => (window.VS_PROGRESSO ? window.VS_PROGRESSO.comProgresso(p, texto) : (typeof p === 'function' ? p() : p));
@@ -8,7 +8,7 @@ export const comProgresso = (p, texto) => (window.VS_PROGRESSO ? window.VS_PROGR
 export const NIVEIS = { pendente: 'Aguardando liberação', fiscal: 'Fiscal', administrativo: 'Administrativo', coordenacao: 'Coordenação', administrador: 'Administrador' };
 
 /* Estado da sessão: quem está logado, o perfil dele, equipes e pessoas. */
-export const S = { sb: null, user: null, perfil: null, nivelReal: '', modo: null, equipes: [], pessoas: [], diasExtra: 1, ouvintes: new Set() };
+export const S = { sb: null, user: null, perfil: null, nivelReal: '', modo: null, equipes: [], pessoas: [], diasExtra: 1, semResposta: false, ouvintes: new Set() }; // semResposta: entrou, mas o perfil não pôde ser lido
 export const avisar = () => { for (const f of S.ouvintes) f(); };
 export function useSessao() {
   const [, set] = useState(0);
@@ -42,18 +42,21 @@ export async function carregarBase() {
     sb.from('configuracoes').select('chave,valor'),
     sb.rpc('meu_modo'),
   ]);
+  // Uma leitura que falhou não vira lista vazia: fica o que já estava na tela.
+  const falhou = p.error || e.error || ps.error || cfg.error; if (falhou) throw falhou;
   const extra = (cfg.data || []).find((c) => c.chave === 'retorno_dias_extra');
-  S.diasExtra = extra ? Number(extra.valor) : 1;
-  if (p.error) throw p.error;
+  S.diasExtra = extra ? Number(extra.valor) : 1; S.semResposta = false;
   // Modo administrador (modo.js): vale o nível que o banco está usando agora; o do perfil continua o mesmo.
   S.modo = modo.data || null; S.nivelReal = p.data?.nivel || '';
   S.perfil = p.data && S.modo?.ativo ? { ...p.data, nivel: 'administrador' } : p.data; S.equipes = e.data || []; S.pessoas = ps.data || [];
   avisar();
 }
 
-/* Consulta ao banco com mensagem de erro em português. */
+/* Consulta ao banco com mensagem de erro em português. Se a sessão venceu, renova e repete uma vez (o banco tinha recusado o pedido
+   antes de fazer qualquer coisa), sem a pessoa perceber; se não der para renovar, o shell.js volta à tela de entrada. */
 export async function q(promessa) {
-  const { data, error } = await promessa;
+  let { data, error } = await promessa;
+  if (error && sessaoVencida(error) && typeof promessa.then === 'function' && promessa.url && await window.APP_RENOVAR?.()) ({ data, error } = await promessa);
   if (error) throw new Error(msgErro(error));
   return data;
 }
@@ -61,11 +64,23 @@ export function msgErro(e) {
   const m = String(e?.message || e || '');
   if (e?.name === 'AbortError' || /AbortError|aborted|Cancelado pelo usu/i.test(m)) return 'Cancelado.';
   if (/row-level security|permission denied|violates row-level/i.test(m)) return 'Sem permissão para isso.';
-  if (/Failed to fetch|NetworkError|Load failed|network/i.test(m)) return 'Sem conexão com o servidor. Tente de novo. (detalhe: ' + m.slice(0, 120) + ')';
-  if (/duplicate key|unique/i.test(m)) return 'Já existe um registro igual.';
-  if (/check constraint|violates check/i.test(m)) return 'Algum campo está vazio ou grande demais.';
-  return m || 'Algo deu errado.';
+  return traduzirErro(m);
 }
+/* Uma gravação por vez: const [salvar, salvando] = useSalvar(async (e) => { … }). Dois cliques em Salvar não gravam duas vezes. */
+export function useSalvar(gravar) {
+  const [salvando, set] = useState(false), preso = useRef(false);
+  const f = async (e) => {
+    e?.preventDefault?.();
+    if (preso.current) return;
+    preso.current = true; set(true);
+    try { await gravar(e); } catch (err) { if (!err?.avisado) { console.warn('Salvar', err); toast(msgErro(err)); } }
+    finally { preso.current = false; set(false); }
+  };
+  return [f, salvando];
+}
+export const BotaoSalvar = ({ salvando, disabled, fazendo = 'Salvando…', children = 'Salvar' }) => html`<button type="submit" class="primary" disabled=${salvando || disabled}>${salvando ? fazendo : children}</button>`;
+/* Quando uma lista não pôde ser lida: o motivo e "Tentar de novo" (nunca zero nem lista vazia, que pareceriam verdade). */
+export const Falha = ({ erro, tentar: de_novo }) => html`<div class="vs-falha" role="alert"><p class="red">${erro}</p>${de_novo ? html`<button type="button" onClick=${() => de_novo()}>Tentar de novo</button>` : ''}</div>`;
 /* No modo administrador a conta continua com o nome dela: avisa antes de gravar o que um Fiscal não conseguiria e que mostra quem fez. */
 export async function nomeAVista(...equipes) {
   if (!S.modo?.ativo || (equipes.length && equipes.every((e) => e === S.perfil?.equipe_id))) return true;
@@ -83,7 +98,7 @@ export async function abrirDoArmazenamento(caminho, nome, { baixar = false } = {
 export const toast = (m) => window.CA_TOAST?.(m);
 export const confirmar = (m, o) => window.caConfirm(m, o);
 export async function tentar(f, ok) {
-  try { const r = await f(); if (ok) toast(ok); dispatchEvent(new Event('vs-mudou')); return r; } catch (e) { toast(msgErro(e)); throw e; }
+  try { const r = await f(); if (ok) toast(ok); dispatchEvent(new Event('vs-mudou')); return r; } catch (e) { toast(msgErro(e)); if (e && typeof e === 'object') e.avisado = true; throw e; }
 }
 
 /* Datas (dia sem fuso: "2026-12-16"). */
@@ -106,23 +121,26 @@ export const isoParaBR = (s) => (/^\d{4}-\d{2}-\d{2}/.test(String(s || '')) ? St
 export const brParaISO = (t) => {
   const m = String(t || '').trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{2}|\d{4})$/); if (!m) return '';
   const a = m[3].length === 2 ? 2000 + Number(m[3]) : Number(m[3]), d = new Date(a, m[2] - 1, m[1]);
-  return d.getDate() === Number(m[1]) && d.getMonth() === m[2] - 1 ? iso(d) : '';
+  return d.getFullYear() === a && d.getDate() === Number(m[1]) && d.getMonth() === m[2] - 1 ? iso(d) : ''; // ano 0026 ou 31/02 não valem
 };
 const mascaraData = (t) => { const n = String(t).replace(/\D/g, '').slice(0, 8); return n.length > 4 ? n.slice(0, 2) + '/' + n.slice(2, 4) + '/' + n.slice(4) : n.length > 2 ? n.slice(0, 2) + '/' + n.slice(2) : n; };
-export function CampoData({ valor, onTroca, required, min, max, title, aria, autofocus }) {
+export function CampoData({ valor, onTroca, required, min = '1800-01-01', max = '2100-12-31', title, aria, autofocus }) {
   const [txt, setTxt] = useState(isoParaBR(valor));
-  const nativo = useRef(null);
+  const nativo = useRef(null), campo = useRef(null);
+  // Data que não existe ou fora do período: o que foi digitado fica à vista, o formulário não é enviado e o navegador mostra o motivo no campo.
+  const problema = dataEstranha(txt, brParaISO(txt), min, max);
+  useEffect(() => { campo.current?.setCustomValidity(problema); }, [problema]);
   useEffect(() => { if (brParaISO(txt) !== (valor || '')) setTxt(isoParaBR(valor)); }, [valor]);
   const digitar = (e) => {
     const t = mascaraData(e.target.value); setTxt(t);
     const v = brParaISO(t);
+    e.target.setCustomValidity(dataEstranha(t, v, min, max)); // na hora: Enter logo depois de digitar já vale
     if (v && (!min || v >= min) && (!max || v <= max)) onTroca(v); else if (!t) onTroca('');
-    e.target.setCustomValidity(t && !v ? 'Use o formato dd/mm/aaaa.' : '');
   };
   const abrir = () => { const n = nativo.current; if (!n) return; try { n.showPicker(); } catch (err) { n.click(); } };
   return html`<span class="vs-data" title=${title}>
-    <input type="text" inputmode="numeric" placeholder="dd/mm/aaaa" maxlength="10" autocomplete="off" required=${required} autofocus=${autofocus} aria-label=${aria || title}
-      value=${txt} onInput=${digitar} onBlur=${() => { if (txt && !brParaISO(txt)) setTxt(isoParaBR(valor)); }} />
+    <input ref=${campo} type="text" inputmode="numeric" placeholder="dd/mm/aaaa" aria-invalid=${problema ? 'true' : null} title=${problema || null} maxlength="10" autocomplete="off" required=${required} autofocus=${autofocus} aria-label=${aria || title}
+      value=${txt} onInput=${digitar} />
     <button type="button" class="vs-data-cal" aria-label="Abrir o calendário" title="Abrir o calendário" onClick=${abrir}>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v15H5zM5 9h14M9 3v4M15 3v4" /></svg></button>
     <input ref=${nativo} type="date" tabindex="-1" aria-hidden="true" class="vs-data-nativo" min=${min} max=${max} value=${valor || ''}
@@ -138,25 +156,49 @@ export function Autor({ r, curto }) {
     ? html` · mudado por <b>${nomePessoa(r.atualizado_por)}</b>, ${quandoBR(r.atualizado_em)}` : ''}</span>`;
 }
 
-/* Janela de formulário (dialog nativo). Clicar fora, Esc ou ✕ com algo escrito num formulário pergunta antes de fechar. */
+/* Mudanças ainda não salvas: useNaoSalvo(mudou) numa tela (ou uma Janela aberta com algo mudado) faz o app perguntar antes de trocar de aba,
+   e o navegador antes de fechar ou recarregar a página. */
+const rascunhos = new Set(), temRascunho = () => [...rascunhos].some((f) => f());
+function usePergunta(f) { useEffect(() => { rascunhos.add(f); return () => rascunhos.delete(f); }, []); }
+export function useNaoSalvo(mudou) { const m = useRef(mudou); m.current = !!mudou; usePergunta(useRef(() => m.current).current); }
+let podeIr = false, perguntando = false;
+addEventListener('beforeunload', (e) => { if (temRascunho()) { e.preventDefault(); e.returnValue = ''; } });
+/* Este ouvinte é o primeiro: volta o endereço de antes e só troca de tela se a pessoa confirmar. */
+addEventListener('hashchange', async (e) => {
+  if (podeIr) { podeIr = false; return; }
+  if (!temRascunho()) return;
+  const destino = new URL(e.newURL).hash || '#/visao', antes = new URL(e.oldURL);
+  e.stopImmediatePropagation(); history.replaceState(null, '', antes.pathname + antes.search + (antes.hash || '#/visao'));
+  if (perguntando) return;
+  perguntando = true;
+  const sair = await window.caConfirm('Sair sem salvar? O que você mudou nesta tela será perdido.', { ok: 'Sair sem salvar', cancel: 'Continuar aqui', danger: true });
+  perguntando = false; if (!sair || destino === location.hash) return;
+  podeIr = true; location.hash = destino;
+});
+
+/* Janela de formulário (dialog nativo). Clicar fora, Esc ou ✕ com algo mudado num formulário (também listas e caixas) pergunta antes de fechar. */
 let janelas = 0;
+const estadoDe = (c) => (/^(checkbox|radio)$/.test(c.type) ? String(c.checked) : c.value);
 export function Janela({ titulo, onFechar, children, larga }) {
-  const ref = useRef(null), antes = useRef(new Map()), fora = useRef(false), veio = useRef(document.activeElement), id = useRef('dlg' + ++janelas); // antes: o que cada campo tinha quando a pessoa entrou nele
+  const ref = useRef(null), antes = useRef(new Map()), mexidos = useRef(new Set()), fora = useRef(false), veio = useRef(document.activeElement), id = useRef('dlg' + ++janelas); // antes: o que cada campo tinha quando a pessoa entrou nele
   useEffect(() => {
     const d = ref.current; if (!d) return undefined;
-    const entrou = ({ target: c }) => { if (c.matches('form :is(textarea,input):not([type=search],[type=checkbox],[type=radio],[type=file])') && !antes.current.has(c)) antes.current.set(c, c.value); };
-    d.addEventListener('focusin', entrou);
+    const serve = (c) => c.matches?.('form :is(textarea,select,input):not([type=search],[type=file],[data-solto])'), guardar = (c) => { if (serve(c) && !antes.current.has(c)) antes.current.set(c, estadoDe(c)); };
+    const entrou = (e) => guardar(e.target), mexeu = (e) => { if (!serve(e.target)) return; if (!antes.current.has(e.target)) antes.current.set(e.target, null); mexidos.current.add(e.target); };
+    d.querySelectorAll('textarea,select,input').forEach(guardar);
+    d.addEventListener('focusin', entrou); d.addEventListener('input', mexeu, true); d.addEventListener('change', mexeu, true);
     if (!d.open) d.showModal();
     return () => {
-      d.removeEventListener('focusin', entrou);
+      d.removeEventListener('focusin', entrou); d.removeEventListener('input', mexeu, true); d.removeEventListener('change', mexeu, true);
       // Ao fechar, o foco volta para onde a pessoa estava (ou para o conteúdo, se aquilo saiu da tela).
       setTimeout(() => { if (document.activeElement && document.activeElement !== document.body) return;
         const v = veio.current; (v?.isConnected && v !== document.body ? v : document.querySelector('#conteudo:not(.vazio)'))?.focus({ preventScroll: true }); });
     };
   }, []);
+  const mudou = useRef(() => [...mexidos.current].some((c) => c.isConnected && estadoDe(c) !== antes.current.get(c))).current;
+  usePergunta(mudou);
   const fechar = async () => {
-    const escrito = [...antes.current].some(([c, v]) => c.isConnected && c.value.trim() && c.value !== v);
-    if (escrito && !(await window.caConfirm('Fechar sem salvar? O que você escreveu será perdido.', { ok: 'Fechar sem salvar', cancel: 'Continuar escrevendo', danger: true }))) return;
+    if (mudou() && !(await window.caConfirm('Fechar sem salvar? O que você mudou será perdido.', { ok: 'Fechar sem salvar', cancel: 'Continuar editando', danger: true }))) return;
     onFechar();
   };
   return html`<dialog ref=${ref} aria-labelledby=${id.current} class=${'vs-dlg' + (larga ? ' larga' : '')} onCancel=${(e) => { if (e.target !== ref.current) return; e.preventDefault(); fechar(); }}
@@ -210,8 +252,8 @@ export function useDados(carregar, tabelas, deps = []) {
       canal.subscribe();
     }
     const local = () => { clearTimeout(t); t = setTimeout(rodar, 50); }; // gravação feita nesta tela
-    addEventListener('vs-mudou', local);
-    return () => { clearTimeout(t); removeEventListener('vs-mudou', local); if (canal) S.sb.removeChannel(canal); };
+    addEventListener('vs-mudou', local); addEventListener('online', local); // a internet voltou: lê de novo sozinho
+    return () => { clearTimeout(t); removeEventListener('vs-mudou', local); removeEventListener('online', local); if (canal) S.sb.removeChannel(canal); };
   }, [rodar]);
   return { ...st, recarregar: rodar };
 }
@@ -315,7 +357,7 @@ export async function funcao(body) {
   if (data?.erro) throw new Error(data.erro);
   if (error) {
     let m = ''; try { m = (await error.context?.json?.())?.erro || ''; } catch (e) { /* sem corpo */ }
-    throw new Error(m || 'A função do servidor não respondeu. Ela já foi publicada no Supabase?');
+    throw new Error(m || (/Fetch/.test(error.name || '') ? SEM_CONEXAO : 'O servidor não respondeu. Tente de novo em alguns minutos.'));
   }
   return data;
 }
