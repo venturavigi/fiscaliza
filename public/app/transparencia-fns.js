@@ -1,10 +1,10 @@
 /* Aba Transparência: os depósitos do Fundo Nacional de Saúde, um por um, contra o que a Prefeitura registrou (partes "Repasses" e "Vigilância Sanitária").
    Vêm do site do Ministério da Saúde pela função do servidor (supabase/functions/fns), sem usar o banco. Contas em fns-regras.js. */
-import { html, S, useState, useEffect, msgErro, dataBR, hojeISO, comProgresso } from './base.js?v=70645680';
+import { html, S, useState, useEffect, msgErro, dataBR, hojeISO, comProgresso } from './base.js?v=33191a70';
 import { reais, curto, mesCurto } from './transparencia-regras.js?v=6abe74c9';
 import { arrumarDepositos, somaDe, comparar, parcelas, depositoIgual, AREAS, OBRAS } from './fns-regras.js?v=940c54b7';
-import { Quadro, Colunas, fonteLista } from './transparencia-pecas.js?v=b21fcdfd';
-import { Lista } from './transparencia-novas.js?v=b4dbe823';
+import { Quadro, Colunas, fonteLista } from './transparencia-pecas.js?v=eaeb61f0';
+import { Lista } from './transparencia-novas.js?v=62786fa9';
 
 const GUARDA = 'vs_fns_1', DIA = 864e5, SITE = 'https://consultafns.saude.gov.br/#/detalhada', MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 /* O ano corrente vale 1 dia no aparelho; os fechados, 30. Sem resposta, vale o que estava guardado, com o dia da busca. */

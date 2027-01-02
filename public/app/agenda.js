@@ -2,13 +2,13 @@
    Clicar e arrastar nos horários de um dia marca o período inteiro. Cada agendamento é um bloco que ocupa todos os
    horários dele (como numa agenda de calendário); agendamentos no mesmo horário ficam lado a lado. */
 import { html, useState, useRef, useEffect, S, q, tentar, confirmar, useDados, Autor, Janela, Campo, Etiqueta, equipe, veTudo, equipesGravaveis,
-  hojeISO, iso, deISO, somaDias, dataBR, DIAS_SEMANA, CampoEndereco, LinkMapa, BotoesEquipe, CampoData, nomePessoa, nomeAVista } from './base.js?v=70645680';
-import { CampoEmpresa } from './empresas-dados.js?v=8af2d3fd';
+  hojeISO, iso, deISO, somaDias, dataBR, DIAS_SEMANA, CampoEndereco, LinkMapa, BotoesEquipe, CampoData, nomePessoa, nomeAVista } from './base.js?v=33191a70';
+import { CampoEmpresa } from './empresas-dados.js?v=2ea1a453';
 import { enderecoDe, extrasDaEmpresa } from './empresas-regras.js?v=76086188';
-import { ajustes, camposExtras, CamposExtras } from './ajustes.js?v=983c8e9e';
+import { ajustes, camposExtras, CamposExtras } from './ajustes.js?v=db6d7a62';
 import { horariosDaAgenda, textoDosCampos } from './ajustes-regras.js?v=e35f7f6d';
-import { useCelular } from './movel.js?v=98223a2e';
-import { feriadosDoPeriodo } from './feriados.js?v=bc65f0a9';
+import { useCelular } from './movel.js?v=eb8d07d6';
+import { feriadosDoPeriodo } from './feriados.js?v=6cb50c0f';
 
 // Horários da grade: 08:00–11:30 e 13:00–16:30, ou os escolhidos em Manutenção → Ajustes (lidos ao abrir a aba).
 let { manha, todos: HORARIOS } = horariosDaAgenda();
@@ -69,6 +69,8 @@ export function FormAgendamento({ ag, onFechar }) {
     </form>
   <//>`;
 }
+
+const AbreTudo = ({ a }) => html`<button type="button" class="vs-abre-tudo" aria-label=${`${a.titulo}, ${dataBR(a.dia)} às ${a.hora.slice(0, 5)}. Abrir o agendamento`}></button>`;
 
 /* No celular: os dias da semana em cima e, embaixo, os agendamentos do dia escolhido, um cartão para cada. */
 function DiaNoCelular({ dias, dia, onDia, lista, feriados, cores, onAbrir, onNovo }) {
@@ -146,13 +148,19 @@ export function Agenda() {
       onPointerDown=${(e) => { if (e.button !== 0) return; e.preventDefault(); setArrasto({ dia, de: h, ate: h }); }}
       onPointerEnter=${() => { const g = arrastoRef.current; if (g && g.dia === dia && g.ate !== h) setArrasto({ ...g, ate: h }); }}></div>`;
   // Dia com agendamentos ao mesmo tempo fica mais largo (a grade rola para o lado), para dar para ler cada um.
-  const porDia = dias.map(blocos), colunas = '62px ' + porDia.map((bs) => `minmax(${Math.max(130, 100 * Math.min(6, Math.max(1, ...bs.map((b) => b.cols))))}px,1fr)`).join(' ');
+  // Fim de semana vazio fica estreito, e assim a semana inteira cabe na tela comum do trabalho (1366 px).
+  const porDia = dias.map(blocos), colunas = '62px ' + porDia.map((bs, i) => {
+    const n = Math.min(6, Math.max(1, ...bs.map((b) => b.cols)));
+    return !bs.length && i >= 5 ? 'minmax(84px,.8fr)' : `minmax(${Math.max(112, 78 * n)}px,${n > 1 ? n : 1.3}fr)`;
+  }).join(' ');
+  // O botão invisível cobre o bloco: abre pelo mouse e pelo teclado; o link do mapa fica por cima dele.
   const bloco = (b, i) => {
     const a = b.a, cs = cores(a);
     return html`<div class=${'vs-ag-item' + (b.r1 - b.r0 > 1 ? ' longo' : '') + (b.cols > 1 ? ' junto' : '')} key=${a.id}
       style=${`grid-column:${i + 2};grid-row:${b.r0}/${b.r1};--tag:${cs[0]}${cs.length > 1 ? ';--tag2:' + cs[1] : ''};width:calc(${100 / b.cols}% - 4px);margin-left:calc(${(100 * b.col) / b.cols}% + 2px)`}
       onPointerDown=${(e) => e.stopPropagation()} onClick=${() => setForm(a)}
       title=${a.titulo + '\n' + a.hora.slice(0, 5) + '–' + hm(b.m0 + Number(a.duracao_min || 30)) + (a.endereco ? '\n' + a.endereco : '') + (textoDosCampos(extras, a.extras) ? '\n' + textoDosCampos(extras, a.extras) : '') + (a.observacao ? '\n' + a.observacao : '')}>
+      <${AbreTudo} a=${a} />
       <b>${a.titulo}</b>
       ${a.endereco ? html`<small class="vs-ag-end"><${LinkMapa} endereco=${a.endereco}>📍 ${a.endereco}<//></small>` : ''}
       <small>${a.hora.slice(0, 5)}–${hm(b.m0 + Number(a.duracao_min || 30))}${(a.equipes || []).length > 1 ? ' · ' + a.equipes.map((id) => equipe(id)?.nome).filter(Boolean).join(' + ') : ''}</small>

@@ -12,11 +12,11 @@
 <link rel="icon" type="image/png" sizes="192x192" href="/marca/lupa-192.png">
 <link rel="apple-touch-icon" href="/marca/lupa-180.png">
 <link rel="manifest" href="/manifest.webmanifest">
-<link rel="stylesheet" href="/app.css?v=4e9e847e">
+<link rel="stylesheet" href="/app.css?v=c48e0471">
 <link rel="stylesheet" href="/shell.css?v=437c6cee">
-<link rel="stylesheet" href="/vs.css?v=143e612d">
+<link rel="stylesheet" href="/vs.css?v=37382eab">
 <link rel="stylesheet" href="/movel.css?v=0a24e062">
-<script src="/tema.js?v=6f92bc58"></script>
+<script src="/tema.js?v=c1ded0b1"></script>
 <script src="/config.js?v=8a94afde"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" defer integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV" crossorigin="anonymous"></script>
 </head>
@@ -56,16 +56,16 @@
 
 <div id="appScreen" class="vs" hidden>
   <div id="vsRoot" class="vs-root"></div>
-  <main class="vs-main">
+  <div class="vs-main">
     <p id="syncNote" class="sync-note" role="status" hidden></p>
-    <section id="folha" class="hidden"><div id="folhaHost"></div></section>
-  </main>
+    <section id="folha" class="hidden" role="main" tabindex="-1" aria-label="Folha de Pagamento"><div id="folhaHost"></div></section>
+  </div>
 </div>
 <div id="toast" class="toast" role="status" hidden></div>
 
 <script defer src="/progresso.js?v=8db507b8"></script>
 <script defer src="/offline.js?v=56902c85"></script>
-<script defer src="/shell.js?v=4792b322"></script>
-<script type="module" src="/app/main.js?v=d6f48bee"></script>
+<script defer src="/shell.js?v=10ec7b13"></script>
+<script type="module" src="/app/main.js?v=e605ba56"></script>
 </body>
 </html>

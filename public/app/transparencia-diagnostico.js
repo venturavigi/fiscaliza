@@ -1,13 +1,13 @@
 /* Aba Transparência: "Diagnóstico", o resumo das contas do município com os maiores problemas e o que pode melhorar.
    As regras e os textos estão em diagnostico-regras.js. Os números vêm das planilhas já guardadas, do Tesouro (Siconfi) e da fila de pagamentos (supabase/transparencia-diagnostico.sql); nada novo é guardado no banco. */
-import { html, useState, S, q, dataBR, hojeISO, msgErro } from './base.js?v=70645680';
+import { html, useState, S, q, dataBR, hojeISO, msgErro } from './base.js?v=33191a70';
 import { reais, curto } from './transparencia-regras.js?v=6abe74c9';
 import { resumir, orgaoBonito } from './visao-regras.js?v=78cb6dd6';
 import { endereco, mudou, mudouTexto, ateMes } from './siconfi-regras.js?v=65e9034a';
-import { n, Quadro, Cartoes, Barras, Colunas, Legenda, abrirOrigem, fonteLista } from './transparencia-pecas.js?v=b21fcdfd';
-import { useBusca } from './transparencia-anos.js?v=440a226f';
-import { pedir, contasDoMunicipio, extrasDoMunicipio, dividasDoMunicipio, siconfi, Limites } from './transparencia-contas.js?v=db71d183';
-import { fonteReceita, verCaixa } from './transparencia-visao.js?v=b1fee319';
+import { n, Quadro, Cartoes, Barras, Colunas, Legenda, abrirOrigem, fonteLista } from './transparencia-pecas.js?v=eaeb61f0';
+import { useBusca } from './transparencia-anos.js?v=46290f7a';
+import { pedir, contasDoMunicipio, extrasDoMunicipio, dividasDoMunicipio, siconfi, Limites } from './transparencia-contas.js?v=5b6774b9';
+import { fonteReceita, verCaixa } from './transparencia-visao.js?v=69f297a2';
 import { problemas, frase, iptuDoAno, iptuDoPortal, ehIPTU, emprestimosNovos, parcelasEObras, pesoDaDivida, mesesParaZerar, extenso, milhoes, CIDADES, NOTICIA, POR_MES } from './diagnostico-regras.js?v=82a393e2';
 
 const VERMELHO = '#dc2626', CINZA = 'var(--s-other)', AZUL = 'var(--s1)', PARCELAS = 'Empréstimos: parcelas e juros';

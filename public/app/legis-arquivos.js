@@ -3,12 +3,12 @@
    Antes de enviar, confere se já há um arquivo com o mesmo conteúdo (função arquivos_iguais no banco).
    A tabela é editável (área, tipo e título) e aceita apagar vários de uma vez. Clicar na linha abre a norma (ou o arquivo). As normas (leis, decretos, RDC…)
    viram também normas da Legislação, com a busca por artigo. A busca e o filtro por área ficam no alto da aba (legislacao.js). */
-import { html, abrirDoArmazenamento, useState, useEffect, useRef, S, q, tentar, confirmar, useDados, toast, msgErro, quandoBR, nomePessoa, souAutor, podeModerar, semAcento, Janela, Campo } from './base.js?v=70645680';
+import { html, abrirDoArmazenamento, useState, useEffect, useRef, S, q, tentar, confirmar, useDados, toast, msgErro, quandoBR, nomePessoa, souAutor, podeModerar, semAcento, Janela, Campo } from './base.js?v=33191a70';
 import { Ordem } from './ordenar.js?v=1ef02d99';
 import { lerArquivo, classificar, ehNorma, AREAS, TIPOS_DOC } from './ler-arquivo.js?v=1936c664';
-import { ajustes } from './ajustes.js?v=983c8e9e';
+import { ajustes } from './ajustes.js?v=db6d7a62';
 import { lerNorma, decodificar } from './legis-texto.js?v=8dc44351';
-import { gravarNorma } from './legis-gravar.js?v=4e9d0031';
+import { gravarNorma } from './legis-gravar.js?v=871db53c';
 import { IconeBaixar } from './icone-baixar.js?v=80e004cb';
 import { separarPorTamanho } from './arquivo-limite.js?v=40f5d993';
 
@@ -160,13 +160,13 @@ function Linha({ a, trecho, palavras, marcado, onMarcar, onAbrir, onBaixar, onAp
   };
   return html`<tr class=${'clicavel' + (marcado ? ' marcado' : '')} onClick=${clicar} onMouseEnter=${balao.entrar} onMouseLeave=${balao.sair}
       title=${a.norma_id ? 'Clique para abrir a norma' : 'Clique para abrir o arquivo'}>
-    <td class="sel">${pode ? html`<input type="checkbox" checked=${marcado} onChange=${(e) => onMarcar(e.target.checked)} aria-label="Selecionar" />` : ''}</td>
+    <td class="sel">${pode ? html`<input type="checkbox" checked=${marcado} onChange=${(e) => onMarcar(e.target.checked)} aria-label=${'Selecionar ' + a.nome} />` : ''}</td>
     <td><button type="button" class="link-btn vs-arq-nome" onClick=${onAbrir} title="Abrir o arquivo">${ext ? html`<span class=${'vs-ext ' + ext.toLowerCase()}>${ext}</span>` : ''}${a.nome}</button>
-      <input class="vs-arq-titulo" value=${titulo} maxlength="200" placeholder="Título (para achar mais fácil)" onInput=${(e) => setTitulo(e.target.value)}
+      <input class="vs-arq-titulo" aria-label=${'Título de ' + a.nome} value=${titulo} maxlength="200" placeholder="Título (para achar mais fácil)" onInput=${(e) => setTitulo(e.target.value)}
         onBlur=${() => titulo !== (a.titulo || '') && mudar('titulo', titulo.trim())} onKeyDown=${(e) => e.key === 'Enter' && e.target.blur()} />
       ${trecho ? html`<div class="vs-arq-trecho" dangerouslySetInnerHTML=${{ __html: marcarTrecho(trecho, palavras) }}></div>` : ''}${balao.el}</td>
-    <td><${SeletorArea} valor=${areaDe(a)} areas=${areas} onTroca=${(v) => mudar('area', v)} /></td>
-    <td><select value=${a.tipo_doc || ''} onChange=${(e) => mudar('tipo_doc', e.target.value)}>
+    <td><${SeletorArea} rotulo=${'Área de ' + a.nome} valor=${areaDe(a)} areas=${areas} onTroca=${(v) => mudar('area', v)} /></td>
+    <td><select aria-label=${'Tipo de ' + a.nome} value=${a.tipo_doc || ''} onChange=${(e) => mudar('tipo_doc', e.target.value)}>
       <option value="" selected=${!a.tipo_doc}>—</option>${[...new Set([...(ajustes().tipos || TIPOS_DOC), a.tipo_doc].filter(Boolean))].map((x) => html`<option value=${x} selected=${a.tipo_doc === x}>${x}</option>`)}</select></td>
     <td class="num">${tamanho(Number(a.tamanho || 0))}</td>
     <td>${nomePessoa(a.criado_por)}<br /><small class="muted">${quandoBR(a.criado_em)}</small></td>
@@ -277,7 +277,7 @@ export function ArquivosLegislacao({ busca = '', area = '', areas, onContar, esc
     ${escondido ? '' : html`<div class="scroll" style="max-height:none"><${Ordem} itens=${lista} por=${[null, (a) => a.titulo || a.nome, (a) => a.area, (a) => a.tipo_doc, (a) => a.tamanho, (a) => nomePessoa(a.criado_por), null]}>${(ord, clicar) => html`<table class=${'vs-tab vs-arq' + (selecionados.length ? ' com-marcados' : '')}>
       <thead onClick=${clicar}><tr><th class="sel">${apagaveis.length ? html`<input type="checkbox" aria-label="Selecionar todos" checked=${apagaveis.length > 0 && selecionados.length === apagaveis.length}
         onChange=${(e) => setMarcados(e.target.checked ? new Set(apagaveis.map((a) => a.id)) : new Set())} />` : ''}</th>
-        <th>Arquivo e título</th><th>Área</th><th>Tipo</th><th>Tamanho</th><th>Enviado por</th><th></th></tr></thead>
+        <th>Arquivo e título</th><th>Área</th><th>Tipo</th><th>Tamanho</th><th>Enviado por</th><th aria-label="Ações"></th></tr></thead>
       <tbody>
         ${!dados ? html`<tr><td colspan="7" class="vs-vazio">Carregando…</td></tr>` : !lista.length ? html`<tr><td colspan="7" class="vs-vazio">Nenhum arquivo${filtrando ? ' aqui' : ' ainda'}.</td></tr>` : ''}
         ${ord.map((a) => html`<${Linha} key=${a.id} a=${a} areas=${areas} trecho=${noTexto?.trechos[a.id]} palavras=${busca} marcado=${marcados.has(a.id)} onMarcar=${(s) => marcar(a.id, s)}

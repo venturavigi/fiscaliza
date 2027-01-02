@@ -1,10 +1,10 @@
 /* Aba Retornos: a planilha de controle, com a Situação calculada todo dia. A linha fica vermelha só quando atrasa. */
 import { html, useState, S, q, carregarBase, tentar, confirmar, useDados, Autor, Janela, Campo, SeletorEquipe, Etiqueta, equipe, veTudo, equipesGravaveis,
-  hojeISO, somaDias, dataBR, nomePessoa, CampoEndereco, LinkMapa, BotoesEquipe, CampoData, pessoasVisiveis, nomeAVista } from './base.js?v=70645680';
-import { CampoEmpresa, EmpresaDoRetorno } from './empresas-dados.js?v=8af2d3fd';
+  hojeISO, somaDias, dataBR, nomePessoa, CampoEndereco, LinkMapa, BotoesEquipe, CampoData, pessoasVisiveis, nomeAVista } from './base.js?v=33191a70';
+import { CampoEmpresa, EmpresaDoRetorno } from './empresas-dados.js?v=2ea1a453';
 import { Ordem } from './ordenar.js?v=1ef02d99';
 import { enderecoDe, extrasDaEmpresa } from './empresas-regras.js?v=76086188';
-import { camposExtras, CamposExtras } from './ajustes.js?v=983c8e9e';
+import { camposExtras, CamposExtras } from './ajustes.js?v=db6d7a62';
 import { textoDosCampos } from './ajustes-regras.js?v=e35f7f6d';
 import { situacao, ordenarRetornos, lerPlanilha } from './regras.js?v=c8b541b7';
 
@@ -111,7 +111,7 @@ function Importar({ onFechar }) {
         Colunas esperadas, nesta ordem: Estabelecimento, Endereço, Data vistoria, Dias para retorno, Data retorno, Status, Dias em atraso, Observação.
         Status e Dias em atraso são recalculados pelo app.</p>
       <textarea rows="10" placeholder="Cole aqui…" value=${txt} onInput=${(e) => setTxt(e.target.value)}></textarea>
-      <div class="vs-linha"><span>Equipe dos retornos:</span>${veTudo() ? html`<${SeletorEquipe} valor=${eq} onTroca=${setEq} />` : html`<${Etiqueta} equipeId=${eq} />`}</div>
+      <div class="vs-linha"><span>Equipe dos retornos:</span>${veTudo() ? html`<${SeletorEquipe} aria="Equipe dos retornos" valor=${eq} onTroca=${setEq} />` : html`<${Etiqueta} equipeId=${eq} />`}</div>
       ${txt.trim() ? html`<p class=${lido.itens.length ? 'green' : 'red'}>${lido.itens.length} linha(s) prontas para importar${lido.ignoradas ? ` · ${lido.ignoradas} vai(ão) ficar de fora` : ''}.</p>` : ''}
       ${lido.motivos.length ? html`<ul class="note vs-imp-fora">${lido.motivos.slice(0, 20).map((m) => html`<li>${m}</li>`)}${lido.motivos.length > 20 ? html`<li>e mais ${lido.motivos.length - 20}</li>` : ''}</ul>` : ''}
       ${lido.itens.length ? html`<div class="scroll" style="max-height:220px"><${Ordem} itens=${lido.itens} por=${[(i) => i.estabelecimento, (i) => i.data_vistoria, (i) => i.dias_retorno, (i) => i.observacao]}>${(ord, clicar) => html`<table class="vs-tab"><thead onClick=${clicar}><tr><th>Estabelecimento</th><th>Vistoria</th><th>Dias</th><th>Observação</th></tr></thead>
@@ -136,7 +136,7 @@ function DiasExtra() {
   };
   return html`<form class="vs-linha vs-extra" onSubmit=${salvar}>
     <span>Data de retorno = vistoria + dias +</span>
-    ${veTudo() ? html`<input type="number" min="0" max="30" step="1" value=${v} onInput=${(e) => setV(e.target.value)} style="width:70px" />
+    ${veTudo() ? html`<input type="number" min="0" max="30" step="1" aria-label="Dias somados à data de retorno" value=${v} onInput=${(e) => setV(e.target.value)} style="width:70px" />
       <button class="primary" disabled=${ocupado || !alterado}>Confirmar</button>` : html`<b>${S.diasExtra}</b>`}
     <small class="muted">Vale para os próximos retornos incluídos. Os que já estão na tabela não mudam.</small>
   </form>`;
@@ -165,13 +165,13 @@ function Historico({ eq, busca, onAbrir, onVer: setVer }) {
       ${sel.size ? html`<button type="button" class="danger-btn" onClick=${() => apagar([...sel])}>Excluir ${sel.size} selecionado(s)</button>` : ''}</div>
     ${erro ? html`<p class="red">${erro}</p>` : ''}
     <div class="scroll" style="max-height:none"><${Ordem} itens=${lista} por=${[null, (r) => r.estabelecimento, (r) => r.endereco, (r) => r.data_vistoria, (r) => r.data_retorno, (r) => r.concluido_em, nomeEquipeFiscal, comExtras, null]}>${(ord, clicar) => html`<table class=${'vs-tab vs-ret' + (sel.size ? ' com-marcados' : '')}>
-      <thead onClick=${clicar}><tr><th class="sel"><input type="checkbox" title="Marcar todos" checked=${todos} onChange=${(e) => setSel(e.target.checked ? new Set(lista.map((r) => r.id)) : new Set())} /></th>
-        <th class="esq">Estabelecimento</th><th class="esq">Endereço</th><th>Data vistoria</th><th>Data retorno</th><th>Concluído em</th><th>Equipe · Fiscal</th><th class="esq">Observação</th><th></th></tr></thead>
+      <thead onClick=${clicar}><tr><th class="sel"><input type="checkbox" title="Marcar todos" aria-label="Marcar todos" checked=${todos} onChange=${(e) => setSel(e.target.checked ? new Set(lista.map((r) => r.id)) : new Set())} /></th>
+        <th class="esq">Estabelecimento</th><th class="esq">Endereço</th><th>Data vistoria</th><th>Data retorno</th><th>Concluído em</th><th>Equipe · Fiscal</th><th class="esq">Observação</th><th aria-label="Ações"></th></tr></thead>
       <tbody>
         ${!dados ? html`<tr><td colspan="9" class="vs-vazio">Carregando…</td></tr>` : !lista.length ? html`<tr><td colspan="9" class="vs-vazio">Nenhum retorno concluído${busca ? ' com essa busca' : ''}.</td></tr>` : ''}
         ${ord.slice(0, limite).map((r) => html`<tr key=${r.id} class=${'feito clicavel' + (sel.has(r.id) ? ' marcado' : '')} onClick=${(e) => { if (!e.target.closest('a,button,input')) onAbrir(r); }}>
-          <td class="sel"><input type="checkbox" checked=${sel.has(r.id)} onChange=${(e) => marcar(r.id, e.target.checked)} /></td>
-          <td class="est"><${NomeEmpresa} r=${r} onVer=${setVer} /></td><td class="end"><${Cel} t=${r.endereco}><${LinkMapa} endereco=${r.endereco} /><//></td>
+          <td class="sel"><input type="checkbox" aria-label=${'Marcar ' + r.estabelecimento} checked=${sel.has(r.id)} onChange=${(e) => marcar(r.id, e.target.checked)} /></td>
+          <td class="est"><button type="button" class="vs-abrir" onClick=${() => onAbrir(r)} aria-label=${'Abrir o retorno de ' + r.estabelecimento}>Abrir</button><${NomeEmpresa} r=${r} onVer=${setVer} /></td><td class="end"><${Cel} t=${r.endereco}><${LinkMapa} endereco=${r.endereco} /><//></td>
           <td class="c">${dataBR(r.data_vistoria)}</td><td class="c">${dataBR(r.data_retorno)}</td><td class="c">${dataBR(r.concluido_em)}</td>
           <td class="eq" title=${equipe(r.equipe_id)?.nome}><${Etiqueta} equipeId=${r.equipe_id} />${r.fiscal_id ? html`<br /><small>${nomePessoa(r.fiscal_id)}</small>` : ''}</td>
           <td class="obs"><${Cel} t=${comExtras(r)} /></td>
@@ -216,14 +216,14 @@ export function Retornos() {
       ${veTudo() ? html`<${BotoesEquipe} valor=${eq} onTroca=${setEq} />` : ''}
       ${erro ? html`<p class="red">${erro}</p>` : ''}
       <div class="scroll" style="max-height:none"><${Ordem} itens=${lista} por=${[(r) => r.estabelecimento, (r) => r.endereco, (r) => r.data_vistoria, (r) => r.dias_retorno, (r) => r.data_retorno, (r) => { const s = situacao(r, hoje); return s.feito ? null : s.dias; }, nomeEquipeFiscal, comExtras, null]}>${(ord, clicar) => html`<table class="vs-tab vs-ret">
-        <thead onClick=${clicar}><tr><th class="esq">Estabelecimento</th><th class="esq">Endereço</th><th>Data vistoria</th><th>Dias p/ retorno</th><th>Data retorno</th><th>Situação</th><th>Equipe · Fiscal</th><th class="esq">Observação</th><th></th></tr></thead>
+        <thead onClick=${clicar}><tr><th class="esq">Estabelecimento</th><th class="esq">Endereço</th><th>Data vistoria</th><th>Dias p/ retorno</th><th>Data retorno</th><th>Situação</th><th>Equipe · Fiscal</th><th class="esq">Observação</th><th aria-label="Ações"></th></tr></thead>
         <tbody>
           ${!dados ? html`<tr><td colspan="9" class="vs-vazio">Carregando…</td></tr>` : !lista.length ? html`<tr><td colspan="9" class="vs-vazio">Nenhum retorno${busca ? ' com essa busca' : ''}.</td></tr>` : ''}
           ${ord.map((r) => { const s = situacao(r, hoje); return html`<tr key=${r.id} class=${(s.contato ? 'contato' : s.atraso ? 'atraso' : s.feito ? 'feito' : '') + ' clicavel'}
             onClick=${(e) => { if (!e.target.closest('a,button,select')) setForm(r); }} title="Clique para abrir">
-            <td class="est"><div class=${r.anterior_id ? 'com-prazo' : ''}><${NomeEmpresa} r=${r} onVer=${setVer} />${r.anterior_id ? html`<small class="muted">novo prazo</small>` : ''}</div></td>
+            <td class="est"><button type="button" class="vs-abrir" onClick=${() => setForm(r)} aria-label=${'Abrir o retorno de ' + r.estabelecimento}>Abrir</button><div class=${r.anterior_id ? 'com-prazo' : ''}><${NomeEmpresa} r=${r} onVer=${setVer} />${r.anterior_id ? html`<small class="muted">novo prazo</small>` : ''}</div></td>
             <td class="end"><${Cel} t=${r.endereco}><${LinkMapa} endereco=${r.endereco} /><//></td><td class="c">${dataBR(r.data_vistoria)}</td><td class="c">${r.dias_retorno}</td><td class="c">${dataBR(r.data_retorno)}</td>
-            <td>${s.atraso ? html`<select class="vs-estado" value=${r.em_contato ? 'contato' : 'atrasado'} onChange=${(e) => estado(r, e.target.value === 'contato')} title="Mudar a situação">
+            <td>${s.atraso ? html`<select class="vs-estado" value=${r.em_contato ? 'contato' : 'atrasado'} onChange=${(e) => estado(r, e.target.value === 'contato')} title="Mudar a situação" aria-label=${'Situação de ' + r.estabelecimento}>
               <option value="atrasado">${'Atrasado há ' + s.dias + (s.dias === 1 ? ' dia' : ' dias')}</option><option value="contato">Em contato</option></select>` : s.texto}</td>
             <td class="eq" title=${equipe(r.equipe_id)?.nome}><${Etiqueta} equipeId=${r.equipe_id} />${r.fiscal_id ? html`<br /><small>${nomePessoa(r.fiscal_id)}</small>` : ''}</td>
             <td class="obs"><${Cel} t=${comExtras(r)} /></td>

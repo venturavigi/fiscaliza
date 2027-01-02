@@ -1,11 +1,11 @@
 /* Aba Configurações (só Administrativo, Coordenação e Administrador): pessoas, senhas, equipes e histórico (só Administrador). As ruas ficam na aba Ruas. */
-import { QuadroModo } from './modo.js?v=5139f904';
-import { html, useState, useEffect, useRef, S, SENHA_PADRAO, avisar, q, tentar, confirmar, useDados, carregarBase, Janela, Campo, NIVEIS, podeModerar, quandoBR, dataBR, toast, msgErro, funcao, pessoasVisiveis } from './base.js?v=70645680';
+import { QuadroModo } from './modo.js?v=2a1a6485';
+import { html, useState, useEffect, useRef, S, SENHA_PADRAO, avisar, q, tentar, confirmar, useDados, carregarBase, Janela, Campo, NIVEIS, podeModerar, quandoBR, dataBR, toast, msgErro, funcao, pessoasVisiveis } from './base.js?v=33191a70';
 import { Ordem } from './ordenar.js?v=1ef02d99';
-import { Ficha, linhaQueAbre } from './ficha.js?v=108a66ac';
+import { Ficha, linhaQueAbre } from './ficha.js?v=95248abc';
 import { GRUPOS_ICONES, ICONES_EQUIPE, IconeEquipe, sugerirIcone } from './icones-equipe.js?v=948d88ad';
 import { sugerirUsuario } from './regras.js?v=c8b541b7';
-import { useRegistrosBackup, Situacao, PastaDoBackup } from './backup.js?v=114ab531';
+import { useRegistrosBackup, Situacao, PastaDoBackup } from './backup.js?v=504b6ae5';
 
 function NovaPessoa({ onFechar }) {
   const souAdmin = S.perfil?.nivel === 'administrador';
@@ -120,7 +120,7 @@ function Pessoas() {
         <p class="note">Fiscal fica em uma equipe: vê e inclui agenda e retornos só dela. Administrativo, Coordenação e Administrador podem estar em qualquer equipe (ou em nenhuma) e continuam vendo e incluindo em todas; a equipe deles só decide os post-its da equipe. Só o Administrador dá o nível de Administrador.</p></div>
         <button class="primary" onClick=${() => setNova(true)}>+ Nova pessoa</button></div>
       <div class="scroll" style="max-height:none;margin-top:10px"><${Ordem} itens=${outros} por=${[(p) => p.nome, (p) => p.usuario || p.email, (p) => NIVEIS[p.nivel], (p) => S.equipes.find((e) => e.id === p.equipe_id)?.nome, null, (p) => (p.aniversario ? aniv[p.id]?.dia_mes || '' : null), (p) => !!p.sobreaviso_acesso, (p) => !!p.backup, (p) => (p.ativo ? 'ativo' : 'desativado')]}>${(ord, clicar) => html`<table class="vs-tab vs-usuarios vs-usu-cartoes">
-        <colgroup><col style="width:17%" /><col style="width:10%" /><col style="width:13%" /><col style="width:12%" /><col style="width:7%" /><col style="width:9%" /><col style="width:9%" /><col style="width:8%" /><col style="width:15%" /></colgroup>
+        <colgroup><col style="width:15%" /><col style="width:9%" /><col style="width:14.5%" /><col style="width:15.5%" /><col style="width:7.5%" /><col style="width:10%" /><col style="width:9.5%" /><col style="width:7%" /><col style="width:12%" /></colgroup>
         <thead onClick=${clicar}><tr><th>Nome</th><th>Usuário</th><th>Nível</th><th>Equipe</th><th class="c">Senha</th>
           <th class="c" title="No dia do aniversário, o app posta um informe para todos (só o dia e o mês)">Aniversário</th>
           <th class="c" title="Quem estiver marcado entra na escala de sobreaviso e pode abrir a aba">Sobreaviso</th>
@@ -128,13 +128,13 @@ function Pessoas() {
         ${ord.map((p) => {
           const eu = p.id === S.user.id, travado = eu || (p.nivel === 'administrador' && !souAdmin);
           return html`<tr key=${p.id}><td class="nome">${p.nome || '—'}${eu ? html` <small class="muted">(você)</small>` : ''}</td><td class="nome">${p.usuario || html`<span class="muted">${p.email}</span>`}</td>
-            <td>${travado ? NIVEIS[p.nivel] : html`<select value=${p.nivel} onChange=${(e) => mudar(p, 'nivel', e.target.value)}>
+            <td>${travado ? NIVEIS[p.nivel] : html`<select aria-label=${'Nível de ' + (p.nome || p.usuario)} value=${p.nivel} onChange=${(e) => mudar(p, 'nivel', e.target.value)}>
               ${p.nivel === 'pendente' ? html`<option value="pendente">${NIVEIS.pendente}</option>` : ''}${niveis.map(([k, v]) => html`<option value=${k}>${v}</option>`)}</select>`}</td>
-            <td><select value=${p.equipe_id || ''} onChange=${(e) => mudar(p, 'equipe_id', e.target.value || null)}>
+            <td><select aria-label=${'Equipe de ' + (p.nome || p.usuario)} value=${p.equipe_id || ''} onChange=${(e) => mudar(p, 'equipe_id', e.target.value || null)}>
               <option value="">— nenhuma —</option>${S.equipes.map((e) => html`<option value=${e.id}>${e.nome}</option>`)}</select></td>
             <td class="c">${eu || (p.nivel === 'administrador' && !souAdmin) ? '' : html`<button class="link-btn" onClick=${() => resetarSenha(p)}>Resetar</button>`}</td>
             <td class="c"><label class="vs-aniv" title=${aniv[p.id]?.tem_data ? 'Posta um informe no dia do aniversário' : 'A pessoa ainda não preencheu a data de nascimento no Meu perfil'}>
-              <input type="checkbox" checked=${!!p.aniversario} onChange=${(e) => marcarAniversario(p, e.target.checked)} />
+              <input type="checkbox" aria-label=${'Aviso de aniversário de ' + (p.nome || p.usuario)} checked=${!!p.aniversario} onChange=${(e) => marcarAniversario(p, e.target.checked)} />
               ${p.aniversario ? (aniv[p.id]?.dia_mes ? html`<small>${diaMes(aniv[p.id].dia_mes)}</small>` : html`<small class="red">sem data</small>`) : ''}</label></td>
             <td class="c"><input type="checkbox" checked=${!!p.sobreaviso_acesso} disabled=${!podeModerar() || !p.ativo || p.nivel === 'pendente'}
               aria-label=${'Acesso à aba Sobreaviso de ' + (p.nome || p.usuario)} title=${podeModerar() ? 'Esta pessoa entra na escala e pode ver a aba Sobreaviso' : 'Só a Coordenação e o Administrador mudam esse acesso'}
@@ -367,7 +367,7 @@ function Historico() {
   }, [], [tabela]);
   return html`<div class="panel">
     <div class="vs-cab"><div><h2>Histórico</h2><p class="note">Quem criou, mudou ou apagou o quê (últimas 300 ações).</p></div>
-      <select value=${tabela} onChange=${(e) => setTabela(e.target.value)} style="width:auto"><option value="">Tudo</option>${Object.entries(TABELAS).map(([k, v]) => html`<option value=${k}>${v}</option>`)}</select></div>
+      <select aria-label="Mostrar no histórico" value=${tabela} onChange=${(e) => setTabela(e.target.value)} style="width:auto"><option value="">Tudo</option>${Object.entries(TABELAS).map(([k, v]) => html`<option value=${k}>${v}</option>`)}</select></div>
     <div class="scroll" style="max-height:480px"><${Ordem} itens=${dados || []} por=${[(a) => a.quando, (a) => a.usuario_nome, (a) => TABELAS[a.tabela] || a.tabela, (a) => a.acao, (a) => a.resumo]}>${(ord, clicar) => html`<table class="vs-tab"><thead onClick=${clicar}><tr><th>Quando</th><th>Quem</th><th>O quê</th><th>Ação</th><th>Detalhe</th></tr></thead><tbody>
       ${ord.map((a) => html`<tr ...${linhaQueAbre(() => setAberta(a))}><td>${quandoBR(a.quando)}</td><td><b>${a.usuario_nome || '—'}</b></td><td>${TABELAS[a.tabela] || a.tabela}</td><td>${a.acao}</td><td>${a.resumo}${a.modo && a.tabela !== 'modo_acesso' ? html` <small class="muted">· modo administrador</small>` : ''}</td></tr>`)}
     </tbody></table>`}<//></div>

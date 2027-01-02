@@ -1,22 +1,22 @@
 /* Aba Transparência: "Visão geral", "Entradas", "Saídas", "Dívidas" e "Empresas". Os dados do portal, do Diário e do Tesouro já juntados e sem repetição;
    as contas estão em visao-regras.js e as somas vêm prontas do banco (supabase/transparencia-visao.sql). Nada aqui é estimado. */
-import { html, useState, useEffect, S, q, dataBR, difDias, hojeISO } from './base.js?v=70645680';
+import { html, useState, useEffect, S, q, dataBR, difDias, hojeISO } from './base.js?v=33191a70';
 import { reais, curto, nomeIgual, mesesDoAno, mesCurto, FAIXAS } from './transparencia-regras.js?v=6abe74c9';
 import { colunaDe } from './anos-regras.js?v=d36f419f';
 import { lerLinhas, mesmoNome, chaveNome } from './conferencia-regras.js?v=9c823c64';
 import { juntarTudo, resumir, maisRapidas, esperando, orgaoBonito, MINIMO } from './visao-regras.js?v=78cb6dd6';
 import { licitacoes } from './diario-transp-regras.js?v=64deaa70';
-import { n, cnpjBR, Quadro, Cartoes, Barras, Colunas, Legenda, fonteLista } from './transparencia-pecas.js?v=b21fcdfd';
-import { tabelasDe, useBusca } from './transparencia-anos.js?v=440a226f';
-import { comLinhas } from './transparencia-listas.js?v=fd0dc999';
-import { contratosDoDiario, ListaPublicacoes } from './transparencia-contratos.js?v=1faf093b';
-import { doDiario } from './transparencia-diario.js?v=4e32d88d';
-import { useSiconfi, extrasDoMunicipio, dividasDoMunicipio, siconfi } from './transparencia-contas.js?v=db71d183';
-import { Lista } from './transparencia-novas.js?v=b4dbe823';
-import { empresas, Ficha } from './empresas-dados.js?v=8af2d3fd';
-import { Procurar } from './transparencia-procurar.js?v=1a7f9ec4';
-import { Ultimos } from './transparencia-ultimos.js?v=f791d6eb';
-import { useBuscaAba } from './transparencia-filtro.js?v=fbd41ad0';
+import { n, cnpjBR, Quadro, Cartoes, Barras, Colunas, Legenda, fonteLista } from './transparencia-pecas.js?v=eaeb61f0';
+import { tabelasDe, useBusca } from './transparencia-anos.js?v=46290f7a';
+import { comLinhas } from './transparencia-listas.js?v=395c4f61';
+import { contratosDoDiario, ListaPublicacoes } from './transparencia-contratos.js?v=2dec6e05';
+import { doDiario } from './transparencia-diario.js?v=8032e9ee';
+import { useSiconfi, extrasDoMunicipio, dividasDoMunicipio, siconfi } from './transparencia-contas.js?v=5b6774b9';
+import { Lista } from './transparencia-novas.js?v=62786fa9';
+import { empresas, Ficha } from './empresas-dados.js?v=2ea1a453';
+import { Procurar } from './transparencia-procurar.js?v=2c7319e7';
+import { Ultimos } from './transparencia-ultimos.js?v=b1a574c9';
+import { useBuscaAba } from './transparencia-filtro.js?v=952bf0dc';
 
 /* ---------- os dados, buscados uma vez para as cinco telas ---------- */
 const CR = { entidade: /^entidade/, conta: /^conta$/, desc: /^descricao da conta/, vinculo: /^descricao do vinculo/, previsto: /^orcado/, v: /^valor no periodo/ };

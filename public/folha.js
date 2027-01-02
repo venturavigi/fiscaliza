@@ -898,7 +898,7 @@
     if (!j) { j = document.createElement('dialog'); j.id = 'fpRecibo'; $('folha').append(j); j.addEventListener('click', (e) => { if (e.target === j) j.close(); }); j.addEventListener('close', () => { j.innerHTML = ''; }); }
     const seta = (x, t, txt) => `<button type="button" class="fp-seta" ${x ? `data-fp-ver="${esc(x.uid)}"` : 'disabled'} aria-label="${txt}" title="${txt}">${t}</button>`;
     j.innerHTML = `<div class="fp-rcab">${n >= 0 ? seta(lista[n - 1], '‹', 'Recibo anterior') + seta(lista[n + 1], '›', 'Próximo recibo') : ''}<h3>${esc(s ? nomeFolha(s) : f.name)}</h3><button type="button" class="fp-liga" data-fp-pdf="${f.id}">Baixar o PDF</button><button type="button" data-fp-fechar>Fechar</button></div><div class="fp-papel"><p class="fp-note">Abrindo o recibo…</p></div>`;
-    if (!j.open) j.showModal();
+    j.setAttribute('aria-label', s ? nomeFolha(s) : f.name); if (!j.open) j.showModal();
     const papel = j.querySelector('.fp-papel');
     try { const l = await leituraDe(f); if (papel.isConnected) papel.innerHTML = l.paginas.map(window.CA_RECIBO.paginaSVG).join(''); }
     catch (e) { console.warn('Recibo', e?.message); if (papel.isConnected) papel.innerHTML = '<p class="fp-note">Não foi possível montar este recibo agora. Use "Baixar o PDF" para ver o arquivo original.</p>'; }

@@ -1,5 +1,5 @@
 /* Peças que as partes da aba Transparência dividem: quadros, cartões, gráficos em HTML e o Excel. */
-import { html, S, dataBR } from './base.js?v=70645680';
+import { html, S, dataBR } from './base.js?v=33191a70';
 import { semaforo, reais, curto } from './transparencia-regras.js?v=6abe74c9';
 
 export const n = (x) => Number(x || 0).toLocaleString('pt-BR'), mb = (b) => (b / 1048576).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' MB';

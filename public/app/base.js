@@ -139,23 +139,29 @@ export function Autor({ r, curto }) {
 }
 
 /* Janela de formulário (dialog nativo). Clicar fora, Esc ou ✕ com algo escrito num formulário pergunta antes de fechar. */
+let janelas = 0;
 export function Janela({ titulo, onFechar, children, larga }) {
-  const ref = useRef(null), antes = useRef(new Map()), fora = useRef(false); // antes: o que cada campo tinha quando a pessoa entrou nele
+  const ref = useRef(null), antes = useRef(new Map()), fora = useRef(false), veio = useRef(document.activeElement), id = useRef('dlg' + ++janelas); // antes: o que cada campo tinha quando a pessoa entrou nele
   useEffect(() => {
     const d = ref.current; if (!d) return undefined;
     const entrou = ({ target: c }) => { if (c.matches('form :is(textarea,input):not([type=search],[type=checkbox],[type=radio],[type=file])') && !antes.current.has(c)) antes.current.set(c, c.value); };
     d.addEventListener('focusin', entrou);
     if (!d.open) d.showModal();
-    return () => d.removeEventListener('focusin', entrou);
+    return () => {
+      d.removeEventListener('focusin', entrou);
+      // Ao fechar, o foco volta para onde a pessoa estava (ou para o conteúdo, se aquilo saiu da tela).
+      setTimeout(() => { if (document.activeElement && document.activeElement !== document.body) return;
+        const v = veio.current; (v?.isConnected && v !== document.body ? v : document.querySelector('#conteudo:not(.vazio)'))?.focus({ preventScroll: true }); });
+    };
   }, []);
   const fechar = async () => {
     const escrito = [...antes.current].some(([c, v]) => c.isConnected && c.value.trim() && c.value !== v);
     if (escrito && !(await window.caConfirm('Fechar sem salvar? O que você escreveu será perdido.', { ok: 'Fechar sem salvar', cancel: 'Continuar escrevendo', danger: true }))) return;
     onFechar();
   };
-  return html`<dialog ref=${ref} class=${'vs-dlg' + (larga ? ' larga' : '')} onCancel=${(e) => { if (e.target !== ref.current) return; e.preventDefault(); fechar(); }}
+  return html`<dialog ref=${ref} aria-labelledby=${id.current} class=${'vs-dlg' + (larga ? ' larga' : '')} onCancel=${(e) => { if (e.target !== ref.current) return; e.preventDefault(); fechar(); }}
     onPointerDown=${(e) => { fora.current = e.target === ref.current; }} onClick=${(e) => { if (e.target === ref.current && fora.current) fechar(); }}>
-    <div class="vs-dlg-top"><h3>${titulo}</h3><button type="button" class="link-btn" aria-label="Fechar" onClick=${fechar}>✕</button></div>
+    <div class="vs-dlg-top"><h3 id=${id.current}>${titulo}</h3><button type="button" class="link-btn" aria-label="Fechar" onClick=${fechar}>✕</button></div>
     ${children}
   </dialog>`;
 }
@@ -179,9 +185,9 @@ export function comLinks(texto) {
 /* Campo de formulário com rótulo. */
 export const Campo = ({ rotulo, children, dica }) => html`<label class="vs-campo"><span>${rotulo}</span>${children}${dica ? html`<small class="muted">${dica}</small>` : ''}</label>`;
 
-export function SeletorEquipe({ valor, onTroca, todas, vazio }) {
+export function SeletorEquipe({ valor, onTroca, todas, vazio, aria }) {
   const lista = todas ? S.equipes : equipesGravaveis();
-  return html`<select value=${valor || ''} onChange=${(e) => onTroca(e.target.value || null)}>
+  return html`<select aria-label=${aria} value=${valor || ''} onChange=${(e) => onTroca(e.target.value || null)}>
     ${vazio ? html`<option value="">${vazio}</option>` : ''}
     ${lista.map((e) => html`<option value=${e.id}>${e.nome}</option>`)}
   </select>`;

@@ -1,12 +1,12 @@
 /* Aba Transparência: "Contratos". Do Diário Oficial dos Municípios, que a coleta do app já traz todo dia, e do PNCP. Nada é digitado nem enviado. */
-import { html, useState, useEffect, S, q, dataBR, hojeISO, msgErro, toast, comProgresso } from './base.js?v=70645680';
+import { html, useState, useEffect, S, q, dataBR, hojeISO, msgErro, toast, comProgresso } from './base.js?v=33191a70';
 import { Ordem } from './ordenar.js?v=1ef02d99';
 import { reais, curto, mesCurto, nomeIgual } from './transparencia-regras.js?v=6abe74c9';
 import { lerPublicacoes, porEmpresa, contar, pedidosContratos, pedidosLicitacoes, lerContrato, lerLicitacao, vencendo } from './contratos-regras.js?v=753593d9';
 import { juntarContratos, contratosDaPlanilha, repetidas } from './diario-transp-regras.js?v=64deaa70';
-import { n, cnpjBR, Quadro, Cartoes, Barras, Colunas, linhaAbre, fonteLista, baixarExcel } from './transparencia-pecas.js?v=b21fcdfd';
+import { n, cnpjBR, Quadro, Cartoes, Barras, Colunas, linhaAbre, fonteLista, baixarExcel } from './transparencia-pecas.js?v=eaeb61f0';
 import { IconeBaixar } from './icone-baixar.js?v=80e004cb';
-import { useBuscaAba } from './transparencia-filtro.js?v=fbd41ad0';
+import { useBuscaAba } from './transparencia-filtro.js?v=952bf0dc';
 
 let guardado = null;
 addEventListener('vs-mudou', () => { guardado = null; publicado = null; });

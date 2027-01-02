@@ -25,7 +25,7 @@
   window.caConfirm = (message, o = {}) => new Promise((resolve) => {
     const d = document.createElement('dialog'); d.className = 'ca-confirm';
     d.innerHTML = '<p></p><div class="ca-confirm-actions"><button type="button" data-v="0"></button><button type="button" data-v="1"></button></div>';
-    d.querySelector('p').textContent = message;
+    d.querySelector('p').textContent = message; d.setAttribute('aria-label', message);
     if (o.cancel === false) d.querySelector('[data-v="0"]').remove(); // só um aviso, com um botão
     else d.querySelector('[data-v="0"]').textContent = o.cancel || 'Cancelar';
     const ok = d.querySelector('[data-v="1"]'); ok.textContent = o.ok || 'Confirmar'; ok.className = o.danger ? 'danger-btn' : 'primary';

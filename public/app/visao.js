@@ -1,9 +1,9 @@
 /* Aba Visão Geral: previsão do tempo (tempo.js), informes gerais (com curtidas), o resumo do dia e os post-its (meus e da equipe). */
 import { html, useState, useEffect, useRef, S, q, tentar, confirmar, useDados, Autor, Janela, Campo, souAutor, podeModerar,
-  hojeISO, dataBR, nomePessoa, nomeEquipe, funcao, quandoBR, nomeAVista, comLinks } from './base.js?v=70645680';
-import { Mensagens } from './mensagens.js?v=978702a6';
-import { useCelular } from './movel.js?v=98223a2e';
-import { Tela } from './carregar-tela.js?v=9a1242d3';
+  hojeISO, dataBR, nomePessoa, nomeEquipe, funcao, quandoBR, nomeAVista, comLinks } from './base.js?v=33191a70';
+import { Mensagens } from './mensagens.js?v=214edcfc';
+import { useCelular } from './movel.js?v=eb8d07d6';
+import { Tela } from './carregar-tela.js?v=c024e1f2';
 import { URL_TEMPO, organizarPrevisao, horasDoGrafico, tempoDe, nomeDia, diaCurto, alertaMaisAtual } from './tempo.js?v=9da5d76e';
 
 const CORES = { amarelo: '#fde68a', verde: '#bbf7d0', azul: '#bfdbfe', rosa: '#fbcfe8', laranja: '#fed7aa', vermelho: '#fca5a5' };

@@ -1,16 +1,16 @@
 /* Estrutura do app: barra lateral com as abas, barra do topo e a aba aberta.
    O login fica no shell.js, que avisa com o evento "app-user" quando alguém entra. */
-import { html, render, useState, useEffect, S, avisar, useSessao, carregarBase, carregarRuas, NIVEIS, veTudo, podeModerar, q, hojeISO, Janela, Campo, toast, msgErro, funcao, tituloDaAba, SENHA_PADRAO, ehAdministrador } from './base.js?v=70645680';
-import { VisaoGeral } from './visao.js?v=13626c74';
+import { html, render, useState, useEffect, S, avisar, useSessao, carregarBase, carregarRuas, NIVEIS, veTudo, podeModerar, q, hojeISO, Janela, Campo, toast, msgErro, funcao, tituloDaAba, SENHA_PADRAO, ehAdministrador } from './base.js?v=33191a70';
+import { VisaoGeral } from './visao.js?v=deab03be';
 import { IconeEquipe } from './icones-equipe.js?v=948d88ad';
-import { MensagensNumero } from './mensagens.js?v=978702a6';
-import { BotaoModo, LigarModo, VigiaModo } from './modo.js?v=5139f904';
-import { AvisoExclusoes } from './exclusoes.js?v=0a52cccb';
-import { contarUso } from './uso.js?v=39cc392d';
-import { ajustes, carregarAjustes } from './ajustes.js?v=983c8e9e';
+import { MensagensNumero } from './mensagens.js?v=214edcfc';
+import { BotaoModo, LigarModo, VigiaModo } from './modo.js?v=2a1a6485';
+import { AvisoExclusoes } from './exclusoes.js?v=9f5e1874';
+import { contarUso } from './uso.js?v=bca2e1d5';
+import { ajustes, carregarAjustes } from './ajustes.js?v=db6d7a62';
 import { abasAjustadas, podeVer } from './ajustes-regras.js?v=e35f7f6d'; // a lista das abas (nome, ordem e quem vê) fica aqui
-import { Tela, adiantar, carregarFolha, carregarTudo } from './carregar-tela.js?v=9a1242d3';
-import { BarraDeBaixo, EscolherAtalhos, AvisoRede, UsoSemInternet, BaixarApp, noApp, useCelular, atalhosEmUso } from './movel.js?v=98223a2e';
+import { Tela, adiantar, carregarFolha, carregarTudo } from './carregar-tela.js?v=c024e1f2';
+import { BarraDeBaixo, EscolherAtalhos, AvisoRede, UsoSemInternet, BaixarApp, noApp, useCelular, atalhosEmUso } from './movel.js?v=eb8d07d6';
 
 const I = (d) => html`<svg viewBox="0 0 24 24" aria-hidden="true"><path d=${d} /></svg>`;
 const ICONES = {
@@ -55,9 +55,11 @@ function useRota() {
   return r;
 }
 
+/* Atalho para quem usa o teclado: pula o menu. Na Folha, o conteúdo fica em #folha. */
+const irAoConteudo = () => (document.querySelector('#conteudo:not(.vazio)') || document.getElementById('folha'))?.focus();
+
 function tema() {
-  const atual = document.documentElement.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
-  const novo = atual === 'dark' ? 'light' : 'dark';
+  const novo = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
   document.documentElement.dataset.theme = novo;
   try { localStorage.setItem('vs_tema', novo); } catch (e) { /* ignora */ }
 }
@@ -221,13 +223,14 @@ function App() {
   else corpo = html`<${Tela} id=${atual.id} />`;
 
   return html`
+    <button type="button" class="vs-pular" onClick=${irAoConteudo}>Ir para o conteúdo</button>
     <aside class=${'vs-side' + (menu ? ' aberto' : '')}>
       <div class="vs-marca">
         <a class="vs-marca-link" href="#/visao" title="Atualizar o app e ir para a Visão Geral" onClick=${inicio}>
         <img class="marca-logo claro" src="/marca/logo.png" alt="Vigilância Sanitária, Secretaria de Saúde de Indaial" width="800" height="297" />
         <img class="marca-logo escuro" src="/marca/logo-escuro.png" alt="" width="800" height="297" /></a>
         ${NIVEIS[S.nivelReal] ? html`<span class="vs-nivel">${NIVEIS[S.nivelReal]}</span>` : ''}</div>
-      <nav>${abas.map(item)}
+      <nav aria-label="Abas">${abas.map(item)}
         ${admin.length ? html`<div class="vs-nav-grupo">ADMINISTRAÇÃO</div>${admin.map(item)}` : ''}</nav>
       <button type="button" class="vs-tema vs-so-celular" onClick=${() => { setMenu(false); setAtalhos(true); }}>${I(ICONES.menu)} Escolher os atalhos de baixo</button>
       <button type="button" class="vs-tema" onClick=${tema}>${I(ICONES.tema)} Tema claro / escuro</button>
@@ -246,7 +249,7 @@ function App() {
         <${Conta} />
       </div>
     </header>
-    <div class=${'vs-view' + (corpo ? '' : ' vazio')}>${corpo ? html`<${AvisoRede} />` : ''}${corpo}</div>
+    <div id="conteudo" role="main" tabindex="-1" class=${'vs-view' + (corpo ? '' : ' vazio')}>${corpo ? html`<${AvisoRede} />` : ''}${corpo}</div>
     ${celular && !pend && !S.perfil?.trocar_senha ? html`<${BarraDeBaixo} abas=${[...abas, ...admin]} atual=${atual.id} icone=${(id) => I(ICONES[id])} numero=${numero} maisAberto=${menu} onMais=${() => setMenu(!menu)} />` : ''}
     ${atalhos ? html`<${EscolherAtalhos} abas=${[...abas, ...admin]} icone=${(id) => I(ICONES[id])} onFechar=${() => setAtalhos(false)} />` : ''}
     ${trocarSenha ? html`<${NovaSenha} onFechar=${() => setTrocarSenha(false)} />` : ''}`;
@@ -260,7 +263,7 @@ async function abrirFolha() {
   catch (e) { console.warn('Folha', e); host.innerHTML = '<div class="panel"><p class="red" role="alert">Não consegui abrir a Folha. Confira a sua internet e recarregue a página.</p></div>'; }
 }
 let origens = false;
-const ligarOrigens = () => { if (!origens && ehAdministrador()) { origens = true; import('./origens.js?v=ff07bf1d').then((m) => m.iniciarOrigens()).catch(() => { origens = false; }); } };
+const ligarOrigens = () => { if (!origens && ehAdministrador()) { origens = true; import('./origens.js?v=e3121cbc').then((m) => m.iniciarOrigens()).catch(() => { origens = false; }); } };
 
 let montado = false;
 async function entrar(u) {

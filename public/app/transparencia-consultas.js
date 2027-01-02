@@ -1,16 +1,16 @@
 /* Aba Transparência: "Buscar no portal". O guia das consultas que o portal não deixa buscar sozinho (link de cada uma e o passo a passo), o envio da planilha e a tabela com gráfico
    de cada uma. Leitura e guia em consultas-regras.js; banco em supabase/transparencia-consultas.sql. */
-import { html, useState, useEffect, useMemo, S, q, tentar, confirmar, toast, msgErro, quandoBR, dataBR, hojeISO, Janela, Campo, comProgresso } from './base.js?v=70645680';
+import { html, useState, useEffect, useMemo, S, q, tentar, confirmar, toast, msgErro, quandoBR, dataBR, hojeISO, Janela, Campo, comProgresso } from './base.js?v=33191a70';
 import { useOrdem } from './ordenar.js?v=1ef02d99';
 import { reais, curto } from './transparencia-regras.js?v=6abe74c9';
 import { PORTAL, GUIA, consulta, lerConsulta, sugerirGrafico, agrupar, reconhecer, filtroDoArquivo } from './consultas-regras.js?v=0b942ad2';
 import { conferirDocumentos, envioRepetido, repetidas } from './diario-transp-regras.js?v=64deaa70';
-import { doDiario } from './transparencia-diario.js?v=4e32d88d';
-import { contasDoMunicipio } from './transparencia-contas.js?v=db71d183';
-import { linhasDaTabela } from './transparencia-contratos.js?v=1faf093b';
-import { n, administrador, marcaDe, Quadro, Cartoes, Barras, baixarExcel } from './transparencia-pecas.js?v=b21fcdfd';
+import { doDiario } from './transparencia-diario.js?v=8032e9ee';
+import { contasDoMunicipio } from './transparencia-contas.js?v=5b6774b9';
+import { linhasDaTabela } from './transparencia-contratos.js?v=2dec6e05';
+import { n, administrador, marcaDe, Quadro, Cartoes, Barras, baixarExcel } from './transparencia-pecas.js?v=eaeb61f0';
 import { IconeBaixar } from './icone-baixar.js?v=80e004cb';
-import { gravarTabela, chaveTabela } from './transparencia-gravar.js?v=5f4013db';
+import { gravarTabela, chaveTabela } from './transparencia-gravar.js?v=21946898';
 import { palavras, casaTexto } from './filtro-regras.js?v=7a55444a';
 
 const TODAS = 'TODAS AS ENTIDADES', ENTIDADES = ['MUNICIPIO DE INDAIAL', 'FUNDO MUNICIPAL DE SAUDE'];
