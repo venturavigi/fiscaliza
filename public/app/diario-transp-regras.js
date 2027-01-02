@@ -1,7 +1,7 @@
 /* O que a função diario-dados tirou do Diário Oficial (supabase/diario-dados.sql), pronto para as telas da aba Transparência: orçamento, pessoal e licitações.
    Aqui também fica o que evita contar duas vezes: decreto republicado ou revogado, publicação corrigida e o contrato que está no Diário e na planilha do portal. Sem tela, testado. */
-import { nomeIgual, chaveTitulo, dia } from './transparencia-regras.js?v=6abe74c9';
-import { mesmoNome } from './conferencia-regras.js?v=9c823c64';
+import { nomeIgual, chaveTitulo, dia } from './transparencia-regras.js?v=1bb4eb46';
+import { mesmoNome } from './conferencia-regras.js?v=d1e4545e';
 const cent = (v) => Math.round(v * 100) / 100, numeroDecreto = (t) => { const m = String(t).match(/(\d{1,5})\s*\/\s*(\d{2,4})/); return m ? `${Number(m[1])}/${m[2].slice(-2)}` : ''; };
 export const ORIGENS = { excesso: 'Arrecadou mais que o previsto', superavit: 'Sobra do ano anterior', emprestimo: 'Empréstimo', anulacao: 'Tirado de outra área', outra: 'Outra origem' };
 /* "Secretaria Municipal de Educação" e "Secretaria de Educação" são a mesma. */

@@ -1,11 +1,11 @@
 /* Manutenção > Organização: quatro desenhos, um por vez, em #/manutencao/organizacao/<desenho>.
    equipe = organograma · acessos = fluxograma de quem acessa o quê · mapa = as peças do app · origens = de onde vêm os dados (origens-regras.js). O conteúdo fica em organizacao-regras.js. */
-import { html, useState, useEffect, useRef, S, q, NIVEIS, veTudo } from './base.js?v=054eff1e';
+import { html, useState, useEffect, useRef, S, q, NIVEIS, veTudo } from './base.js?v=b4540978';
 import { Ordem } from './ordenar.js?v=1ef02d99';
-import { ajustes } from './ajustes.js?v=71ef0250';
+import { ajustes } from './ajustes.js?v=137ece7a';
 import { abasAjustadas } from './ajustes-regras.js?v=e35f7f6d';
-import { CHEGADAS, ORIGENS, REGRAS, origem, origensDaAba, quadrosDaOrigem } from './origens-regras.js?v=d7fcce43';
-import { origensLigadas, ligarOrigens } from './origens.js?v=6d6733c2';
+import { CHEGADAS, ORIGENS, REGRAS, origem, origensDaAba, quadrosDaOrigem } from './origens-regras.js?v=72bb0b63';
+import { origensLigadas, ligarOrigens } from './origens.js?v=a16bc79c';
 import { IconeEquipe } from './icones-equipe.js?v=948d88ad';
 import { organograma, NIVEIS_ORG, ALCANCES, acessosDo, quadroDeAcessos, paradaDe, GRUPOS, PECAS, LIGACOES, vizinhas, TAREFAS, minutos } from './organizacao-regras.js?v=bfa4389b';
 

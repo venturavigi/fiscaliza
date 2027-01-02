@@ -1,12 +1,12 @@
 /* O favorito "Enviar ao Fiscaliza" na aba Transparência: como instalar e usar, e a conferência do que ele entrega. O favorito roda no portal (public/ipm/transparencia.js),
    a pessoa marca a verificação contra robôs e os arquivos chegam aqui por postMessage. Nada é salvo sem o clique em "Salvar". */
-import { html, useState, useEffect, useRef, toast, msgErro, quandoBR, Janela, comProgresso } from './base.js?v=054eff1e';
+import { html, useState, useEffect, useRef, toast, msgErro, quandoBR, Janela, comProgresso } from './base.js?v=b4540978';
 import { Ordem } from './ordenar.js?v=1ef02d99';
-import { TIPOS, CATEGORIAS, lerTabela, interpretar, reais } from './transparencia-regras.js?v=6abe74c9';
-import { PORTAL, consulta, lerConsulta, reconhecer } from './consultas-regras.js?v=0b942ad2';
-import { envioRepetido } from './diario-transp-regras.js?v=64deaa70';
-import { gravarEnvio, gravarTabela, chaveEnvio, chaveTabela } from './transparencia-gravar.js?v=6f6af9e8';
-import { n, mb, marcaDe } from './transparencia-pecas.js?v=821a6238';
+import { TIPOS, CATEGORIAS, lerTabela, interpretar, reais } from './transparencia-regras.js?v=1bb4eb46';
+import { PORTAL, consulta, lerConsulta, reconhecer } from './consultas-regras.js?v=f61e8db6';
+import { envioRepetido } from './diario-transp-regras.js?v=77fa1da4';
+import { gravarEnvio, gravarTabela, chaveEnvio, chaveTabela } from './transparencia-gravar.js?v=494b5da2';
+import { n, mb, marcaDe } from './transparencia-pecas.js?v=e0c6429f';
 
 const DO_PORTAL = /^https:\/\/([a-z0-9-]+\.)*atende\.net$/;
 export const veioDoPortal = () => !!window.opener && window.name === 'fiscaliza_transparencia';

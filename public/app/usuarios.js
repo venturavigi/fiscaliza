@@ -1,11 +1,11 @@
 /* Aba Configurações (só Administrativo, Coordenação e Administrador): pessoas, senhas, equipes e histórico (só Administrador). As ruas ficam na aba Ruas. */
-import { QuadroModo } from './modo.js?v=0ab03663';
-import { html, useState, useEffect, useRef, S, SENHA_PADRAO, avisar, q, tentar, confirmar, useDados, carregarBase, Janela, Campo, NIVEIS, podeModerar, quandoBR, dataBR, toast, msgErro, funcao, pessoasVisiveis, useSalvar, BotaoSalvar, Falha } from './base.js?v=054eff1e';
+import { QuadroModo } from './modo.js?v=b8c0cc40';
+import { html, useState, useEffect, useRef, S, SENHA_PADRAO, avisar, q, tentar, confirmar, useDados, carregarBase, Janela, Campo, NIVEIS, podeModerar, quandoBR, dataBR, toast, msgErro, funcao, pessoasVisiveis, useSalvar, BotaoSalvar, Falha, Ajuda, useParte, Partes } from './base.js?v=b4540978';
 import { Ordem } from './ordenar.js?v=1ef02d99';
-import { Ficha, linhaQueAbre } from './ficha.js?v=829f8771';
+import { Ficha, linhaQueAbre } from './ficha.js?v=2e035e53';
 import { GRUPOS_ICONES, ICONES_EQUIPE, IconeEquipe, sugerirIcone } from './icones-equipe.js?v=948d88ad';
-import { sugerirUsuario, cuidaDe, podeFazerBackup } from './regras.js?v=c08c7780';
-import { useRegistrosBackup, Situacao, PastaDoBackup } from './backup.js?v=b0f92278';
+import { sugerirUsuario, cuidaDe, podeFazerBackup } from './regras.js?v=4475add1';
+import { useRegistrosBackup, Situacao, PastaDoBackup } from './backup.js?v=a36bd340';
 
 /* Os níveis que esta pessoa pode dar: só os abaixo do dela; o Administrador dá todos. */
 const niveisQueDou = () => Object.entries(NIVEIS).filter(([k]) => k !== 'pendente' && cuidaDe(S.perfil?.nivel, k));
@@ -25,7 +25,7 @@ function NovaPessoa({ onFechar }) {
   };
   return html`<${Janela} titulo="Nova pessoa" onFechar=${onFechar}>
     <form class="vs-form" onSubmit=${salvar}>
-      <${Campo} rotulo="Nome completo"><input value=${f.nome} required maxlength="80" autofocus placeholder="Ex.: Guilherme Luiz Ventura" onInput=${(e) => nome(e.target.value)} /><//>
+      <${Campo} rotulo="Nome completo"><input value=${f.nome} required maxlength="80" autofocus placeholder="Ex.: Marcos Luiz Vieira" onInput=${(e) => nome(e.target.value)} /><//>
       <${Campo} rotulo="Usuário (para entrar)" dica="Sugerido: primeiro nome, ponto e a primeira letra de cada sobrenome. Pode mudar.">
         <input value=${f.usuario} required maxlength="40" pattern="[a-z0-9][a-z0-9._\\-]{1,39}" autocapitalize="none" spellcheck="false"
           onInput=${(e) => { setMexeu(true); set({ ...f, usuario: e.target.value.toLowerCase().replace(/\s/g, '') }); }} /><//>
@@ -84,10 +84,36 @@ function ExcluirConta({ p, onFechar, onDesativar }) {
   <//>`;
 }
 
+/* Tudo de uma pessoa numa janela só. Cada mudança é gravada na hora. */
+function JanelaPessoa({ p, aniv, niveis, mudar, mudarNivel, marcarAniversario, desativar, onExcluir, onFechar }) {
+  const eu = p.id === S.user.id, travado = eu || !cuidaDe(S.perfil?.nivel, p.nivel), modera = podeModerar();
+  const caixa = (campo, rotulo, texto, trava, aoMudar) => html`<label class=${'vs-caixa-linha' + (trava ? ' travada' : '')}><input type="checkbox" checked=${!!p[campo]} disabled=${trava} onChange=${(e) => aoMudar(e.target.checked)} /><span><b>${rotulo}</b><small class="muted">${texto}</small></span></label>`;
+  return html`<${Janela} titulo=${p.nome || p.usuario || p.email} onFechar=${onFechar}>
+    <div class="vs-form vs-pessoa">
+      <p class="note">Usuário para entrar: <b>${p.usuario || p.email}</b>. ${p.ativo ? 'Conta ativa' : 'Conta desativada'}${eu ? ', é a sua' : ''}. O que você mudar aqui é salvo na hora.</p>
+      <div class="vs-2c">
+        <${Campo} rotulo="Nível" dica=${eu ? 'O próprio nível só outra pessoa muda.' : travado ? 'Só um nível acima muda.' : ''}>${travado ? html`<div><b>${NIVEIS[p.nivel]}</b></div>` : html`<select value=${p.nivel} onChange=${(e) => mudarNivel(e, p)}>
+          ${p.nivel === 'pendente' ? html`<option value="pendente">${NIVEIS.pendente}</option>` : ''}${niveis.map(([k, v]) => html`<option value=${k}>${v}</option>`)}</select>`}<//>
+        <${Campo} rotulo="Equipe" dica=${p.nivel === 'fiscal' && !p.equipe_id ? 'Sem equipe, o Fiscal não vê agenda nem retornos.' : ''}><select value=${p.equipe_id || ''} onChange=${(e) => mudar(p, 'equipe_id', e.target.value || null)}>
+          <option value="">Sem equipe</option>${S.equipes.map((e) => html`<option value=${e.id}>${e.nome}</option>`)}</select><//>
+      </div>
+      <div class="vs-campo"><span>Marcado para</span>
+        ${caixa('aniversario', 'Aviso de aniversário' + (aniv?.dia_mes ? ', em ' + diaMes(aniv.dia_mes) : ''), aniv?.tem_data ? 'No dia, o app posta um informe para todos (só o dia e o mês).' : 'A pessoa ainda não pôs a data de nascimento no Meu perfil, então nada é postado.', false, (v) => marcarAniversario(p, v))}
+        ${caixa('sobreaviso_acesso', 'Sobreaviso', modera ? 'Entra na escala e pode abrir a aba.' : 'Só a Coordenação e o Administrador mudam.', !modera || !p.ativo || p.nivel === 'pendente', (v) => mudar(p, 'sobreaviso_acesso', v))}
+        ${caixa('backup', 'Backup', !podeFazerBackup(p.nivel) ? 'O backup leva os dados de todas as equipes: só de Administrativo para cima.' : modera ? 'O Fiscaliza aberto no computador desta pessoa grava o backup nos horários marcados.' : 'Só a Coordenação e o Administrador mudam.', !modera || (!p.backup && !podeFazerBackup(p.nivel)), (v) => mudar(p, 'backup', v))}
+      </div>
+      <div class="vs-acoes">${travado ? '' : html`<button type="button" class="esq" onClick=${() => resetarSenha(p)}>Resetar a senha</button>
+        <button type="button" class=${p.ativo ? 'danger-btn' : ''} onClick=${() => desativar(p)}>${p.ativo ? 'Desativar a conta' : 'Reativar a conta'}</button>`}
+        ${onExcluir && !eu ? html`<button type="button" class="danger-btn" onClick=${onExcluir}>Excluir de vez</button>` : ''}
+        <button type="button" class="primary" onClick=${onFechar}>Pronto</button></div>
+    </div>
+  <//>`;
+}
+
 function Pessoas() {
   const { erro, recarregar } = useDados(() => carregarBase(), ['perfis']);
   const { aniv, recarregarAniv } = useAniversarios();
-  const [nova, setNova] = useState(false), [excluir, setExcluir] = useState(null);
+  const [nova, setNova] = useState(false), [excluir, setExcluir] = useState(null), [aberta, setAberta] = useState(null);
   const souAdmin = S.perfil?.nivel === 'administrador';
   const mudar = async (p, campo, valor) => {
     await tentar(() => q(S.sb.from('perfis').update({ [campo]: valor }).eq('id', p.id)), 'Salvo.').catch(() => {});
@@ -116,7 +142,7 @@ function Pessoas() {
   };
   const pend = pessoasVisiveis().filter((p) => p.nivel === 'pendente' && p.ativo);
   const outros = pessoasVisiveis().filter((p) => !(p.nivel === 'pendente' && p.ativo));
-  const niveis = niveisQueDou();
+  const niveis = niveisQueDou(), marcas = (p) => [p.sobreaviso_acesso && 'Sobreaviso', p.backup && 'Backup'].filter(Boolean), daJanela = aberta && S.pessoas.find((p) => p.id === aberta);
   return html`<div>
     ${erro ? html`<div class="panel"><${Falha} erro=${erro + ' Os usuários e as equipes abaixo podem estar desatualizados.'} tentar=${recarregar} /></div>` : ''}
     ${pend.length ? html`<div class="panel" style="border-color:var(--accent)">
@@ -126,38 +152,25 @@ function Pessoas() {
           <td class="vs-linha">${S.equipes.map((e) => html`<button onClick=${() => liberar(p, e.id)}>${e.nome}</button>`)}</td></tr>`)}
       </tbody></table>`}<//></div>` : ''}
     <div class="panel">
-      <div class="vs-cab"><div><h2>Usuários</h2>
-        <p class="note">Fiscal fica em uma equipe: vê e inclui agenda e retornos só dela. Administrativo, Coordenação e Administrador podem estar em qualquer equipe (ou em nenhuma) e continuam vendo e incluindo em todas; a equipe deles só decide os post-its da equipe. Cada nível cuida de quem está abaixo dele: muda o nível, reseta a senha e desativa. O Administrador cuida de todos.</p></div>
+      <div class="vs-cab"><div><h2>Usuários <${Ajuda} sobre="usuários"><ul>
+          <li>O Fiscal fica em uma equipe e vê e inclui agenda e retornos só dela.</li>
+          <li>Administrativo, Coordenação e Administrador veem e incluem em todas. A equipe deles só decide os post-its da equipe.</li>
+          <li>Cada nível cuida de quem está abaixo dele: muda o nível, reseta a senha e desativa. O Administrador cuida de todos.</li>
+          <li>Toda conta nova e todo reset usam a senha ${SENHA_PADRAO}, e a pessoa cria a própria senha ao entrar.</li></ul><//></h2>
+        <p class="note">Clique numa pessoa para mudar o nível, a equipe, a senha e o que ela pode fazer.</p></div>
         <button class="primary" onClick=${() => setNova(true)}>+ Nova pessoa</button></div>
-      <div class="scroll" style="max-height:none;margin-top:10px"><${Ordem} itens=${outros} por=${[(p) => p.nome, (p) => p.usuario || p.email, (p) => NIVEIS[p.nivel], (p) => S.equipes.find((e) => e.id === p.equipe_id)?.nome, null, (p) => (p.aniversario ? aniv[p.id]?.dia_mes || '' : null), (p) => !!p.sobreaviso_acesso, (p) => !!p.backup, (p) => (p.ativo ? 'ativo' : 'desativado')]}>${(ord, clicar) => html`<table class="vs-tab vs-usuarios vs-usu-cartoes">
-        <colgroup><col style="width:15%" /><col style="width:9%" /><col style="width:14.5%" /><col style="width:15.5%" /><col style="width:7.5%" /><col style="width:10%" /><col style="width:9.5%" /><col style="width:7%" /><col style="width:12%" /></colgroup>
-        <thead onClick=${clicar}><tr><th>Nome</th><th>Usuário</th><th>Nível</th><th>Equipe</th><th class="c">Senha</th>
-          <th class="c" title="No dia do aniversário, o app posta um informe para todos (só o dia e o mês)">Aniversário</th>
-          <th class="c" title="Quem estiver marcado entra na escala de sobreaviso e pode abrir a aba">Sobreaviso</th>
-          <th class="c" title="O Fiscaliza aberto no Chrome ou Edge das pessoas marcadas grava o backup numa pasta do computador, nos horários escolhidos abaixo">Backup</th><th class="c">Situação</th></tr></thead><tbody>
-        ${ord.map((p) => {
-          const eu = p.id === S.user.id, travado = eu || !cuidaDe(S.perfil?.nivel, p.nivel);
-          return html`<tr key=${p.id}><td class="nome">${p.nome || '—'}${eu ? html` <small class="muted">(você)</small>` : ''}</td><td class="nome">${p.usuario || html`<span class="muted">${p.email}</span>`}</td>
-            <td>${travado ? NIVEIS[p.nivel] : html`<select aria-label=${'Nível de ' + (p.nome || p.usuario)} value=${p.nivel} onChange=${(e) => mudarNivel(e, p)}>
-              ${p.nivel === 'pendente' ? html`<option value="pendente">${NIVEIS.pendente}</option>` : ''}${niveis.map(([k, v]) => html`<option value=${k}>${v}</option>`)}</select>`}</td>
-            <td><select aria-label=${'Equipe de ' + (p.nome || p.usuario)} value=${p.equipe_id || ''} onChange=${(e) => mudar(p, 'equipe_id', e.target.value || null)}>
-              <option value="">— nenhuma —</option>${S.equipes.map((e) => html`<option value=${e.id}>${e.nome}</option>`)}</select></td>
-            <td class="c">${travado ? '' : html`<button class="link-btn" onClick=${() => resetarSenha(p)}>Resetar</button>`}</td>
-            <td class="c"><label class="vs-aniv" title=${aniv[p.id]?.tem_data ? 'Posta um informe no dia do aniversário' : 'A pessoa ainda não preencheu a data de nascimento no Meu perfil'}>
-              <input type="checkbox" aria-label=${'Aviso de aniversário de ' + (p.nome || p.usuario)} checked=${!!p.aniversario} onChange=${(e) => marcarAniversario(p, e.target.checked)} />
-              ${p.aniversario ? (aniv[p.id]?.dia_mes ? html`<small>${diaMes(aniv[p.id].dia_mes)}</small>` : html`<small class="red">sem data</small>`) : ''}</label></td>
-            <td class="c"><input type="checkbox" checked=${!!p.sobreaviso_acesso} disabled=${!podeModerar() || !p.ativo || p.nivel === 'pendente'}
-              aria-label=${'Acesso à aba Sobreaviso de ' + (p.nome || p.usuario)} title=${podeModerar() ? 'Esta pessoa entra na escala e pode ver a aba Sobreaviso' : 'Só a Coordenação e o Administrador mudam esse acesso'}
-              onChange=${(e) => mudar(p, 'sobreaviso_acesso', e.target.checked)} /></td>
-            <td class="c"><input type="checkbox" checked=${!!p.backup} disabled=${!podeModerar() || (!p.backup && !podeFazerBackup(p.nivel))} aria-label=${'Backup no computador de ' + (p.nome || p.usuario)}
-              title=${!podeFazerBackup(p.nivel) ? 'O backup leva os dados de todas as equipes: só de Administrativo para cima' : podeModerar() ? 'Marque quem guarda o backup no próprio computador' : 'Só a Coordenação e o Administrador mudam'} onChange=${(e) => mudar(p, 'backup', e.target.checked)} /></td>
-            <td class="c"><div class="vs-usuario-acoes">${eu ? 'ativo' : html`<button class=${p.ativo ? 'danger-btn' : ''} disabled=${travado} onClick=${() => desativar(p)}>${p.ativo ? 'Desativar' : 'Reativar'}</button>`}
-              ${souAdmin && !eu ? html`<button type="button" class="danger-btn" onClick=${() => setExcluir(p)}>Excluir</button>` : ''}</div></td></tr>`;
-        })}
+      <div class="scroll" style="max-height:none;margin-top:10px"><${Ordem} itens=${outros} por=${[(p) => p.nome, (p) => p.usuario || p.email, (p) => NIVEIS[p.nivel], (p) => S.equipes.find((e) => e.id === p.equipe_id)?.nome, (p) => marcas(p).length, (p) => (p.ativo ? 'ativo' : 'desativado')]}>${(ord, clicar) => html`<table class="vs-tab vs-usuarios vs-usu-cartoes">
+        <colgroup><col style="width:23%" /><col style="width:15%" /><col style="width:15%" /><col style="width:16%" /><col style="width:20%" /><col style="width:11%" /></colgroup>
+        <thead onClick=${clicar}><tr><th>Nome</th><th>Usuário</th><th>Nível</th><th>Equipe</th><th title="Sobreaviso e backup, para quem está marcado">Marcado para</th><th>Situação</th></tr></thead><tbody>
+        ${ord.map((p) => html`<tr key=${p.id} class=${p.ativo ? '' : 'desativada'} ...${linhaQueAbre(() => setAberta(p.id))}>
+          <td class="nome"><b>${p.nome || '—'}</b>${p.id === S.user.id ? html` <small class="muted">(você)</small>` : ''}</td><td class="nome">${p.usuario || html`<span class="muted">${p.email}</span>`}</td>
+          <td>${NIVEIS[p.nivel]}</td><td>${S.equipes.find((e) => e.id === p.equipe_id)?.nome || html`<span class="muted">Sem equipe</span>`}</td>
+          <td>${marcas(p).map((m) => html`<span class="vs-rh-chip">${m}</span> `)}${marcas(p).length ? '' : html`<span class="muted">–</span>`}</td>
+          <td>${p.ativo ? 'Ativo' : html`<span class="muted">Desativado</span>`}</td></tr>`)}
       </tbody></table>`}<//></div>
-      <p class="note">As contas são criadas aqui. Toda conta nova e todo reset usam a senha ${SENHA_PADRAO}, e a pessoa troca no primeiro acesso.
-        Com "Aniversário" marcado (vem marcado em toda conta nova), o app posta um informe para todos no dia do aniversário da pessoa (só o dia e o mês), usando a data de nascimento que ela preencheu no Meu perfil. É o único informe que o app posta sozinho.</p>
     </div>
+    ${daJanela ? html`<${JanelaPessoa} p=${daJanela} aniv=${aniv[daJanela.id]} niveis=${niveis} mudar=${mudar} mudarNivel=${mudarNivel} marcarAniversario=${marcarAniversario} desativar=${desativar}
+      onExcluir=${souAdmin ? () => { setAberta(null); setExcluir(daJanela); } : null} onFechar=${() => setAberta(null)} />` : ''}
     ${nova ? html`<${NovaPessoa} onFechar=${() => setNova(false)} />` : ''}
     ${excluir ? html`<${ExcluirConta} p=${excluir} onFechar=${() => setExcluir(null)} onDesativar=${() => { setExcluir(null); desativar(excluir); }} />` : ''}
   </div>`;
@@ -184,7 +197,7 @@ function HorariosBackup() {
   const incluir = (e) => { e.preventDefault(); if (!/^\d{2}:\d{2}$/.test(nova) || lista.includes(nova)) return; if (lista.length >= 6) { toast('No máximo 6 horários.'); return; } salvar([...lista, nova]); setNova(''); };
   return html`<div class="panel">
     <h2>Backup</h2>
-    <p class="note">Marque na coluna "Backup" quem guarda a cópia de segurança no próprio computador. Não precisa instalar nada: com o Fiscaliza aberto no Chrome ou no Edge, o backup sai sozinho nos horários abaixo, todo dia, na pasta escolhida aqui embaixo (só Administrativo, Coordenação e Administrador escolhem).
+    <p class="note">Quem guarda a cópia de segurança no próprio computador é marcado em <a href="#/usuarios/pessoas">Usuários</a>, na janela da pessoa. Não precisa instalar nada: com o Fiscaliza aberto no Chrome ou no Edge, o backup sai sozinho nos horários abaixo, todo dia, na pasta escolhida aqui embaixo (só Administrativo, Coordenação e Administrador escolhem).
       ${pode ? '' : ' Só a Coordenação e o Administrador mudam os horários e as pessoas marcadas.'}</p>
     ${erro ? html`<${Falha} erro=${erro} tentar=${recarregar} />` : ''}
     <div class="vs-backup-horas">
@@ -367,7 +380,7 @@ function FormEquipe({ e: eq, onFechar }) {
 }
 
 /* Onde ver o que mudou. O que não tem tela própria (ou foi apagado) mostra só o registro. */
-const ONDE_VER = { rh_modelos: 'rh', arquivos: 'arquivos', informes: 'visao', avisos: 'visao', postits: 'visao', agendamentos: 'agenda', retornos: 'retornos', normas: 'legislacao', doe_alertas: 'diario', equipes: 'usuarios', perfis: 'usuarios', modo_acesso: 'usuarios', colinhas: 'arquivos/colinhas', sobreaviso: 'sobreaviso', feriados_excecoes: 'calendario' };
+const ONDE_VER = { rh_modelos: 'rh', arquivos: 'arquivos', informes: 'visao', avisos: 'visao', postits: 'visao', agendamentos: 'agenda', retornos: 'retornos', normas: 'legislacao', doe_alertas: 'diario', equipes: 'usuarios/equipes', perfis: 'usuarios/pessoas', modo_acesso: 'usuarios/modo', colinhas: 'arquivos/colinhas', sobreaviso: 'sobreaviso', feriados_excecoes: 'calendario' };
 function Historico() {
   const [tabela, setTabela] = useState(''), [aberta, setAberta] = useState(null);
   const { dados, erro, recarregar } = useDados(async () => {
@@ -387,6 +400,11 @@ function Historico() {
   </div>`;
 }
 
+/* Partes, cada uma com endereço próprio (#/usuarios/equipes). As duas últimas só o Administrador vê. */
 export function Usuarios() {
-  return html`<div><${Pessoas} /><${Equipes} /><${HorariosBackup} />${S.perfil?.nivel === 'administrador' ? html`<${QuadroModo} /><${Historico} />` : ''}</div>`;
+  const admin = S.perfil?.nivel === 'administrador';
+  const lista = [['pessoas', 'Usuários'], ['equipes', 'Equipes'], ['backup', 'Backup'], ...(admin ? [['modo', 'Modo administrador'], ['historico', 'Histórico']] : [])];
+  const parte = useParte('usuarios', lista.map(([k]) => k));
+  return html`<div><${Partes} aba="usuarios" rotulo="Partes de Configurações" lista=${lista} parte=${parte} />
+    ${parte === 'equipes' ? html`<${Equipes} />` : parte === 'backup' ? html`<${HorariosBackup} />` : parte === 'modo' ? html`<${QuadroModo} />` : parte === 'historico' ? html`<${Historico} />` : html`<${Pessoas} />`}</div>`;
 }

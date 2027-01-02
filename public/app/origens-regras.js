@@ -78,7 +78,7 @@ export const REGRAS = {
     { n: 'Diário dos Municípios', o: ['dom'], d: 'O que a Prefeitura, a Câmara, o INDAPREV e o Convênio de Trânsito de Indaial publicam. O texto vem do arquivo original.' },
   ],
   empresas: [
-    { n: 'Grau de risco', s: 'td.risco,.vs-emp-risco', o: ['arquivo', 'receita'], d: 'As atividades vêm da Receita; o risco, do arquivo mais novo da aba Arquivos que tem "risco" no nome.' },
+    { n: 'Grau de risco', s: 'td.risco,.vs-emp-risco', o: ['arquivo', 'receita'], d: 'A situação e as atividades vêm da Receita; o risco, do arquivo mais novo da aba Arquivos que tem "risco" no nome.' },
     { n: 'Alto risco sem retorno', s: Q, t: /sem retorno/, o: ['receita', 'arquivo', 'equipe'], d: 'Cruza as empresas da Receita e a tabela de risco com os retornos registrados no app.' },
     { n: 'Quadros de risco', s: Q, t: /risco|Setores/i, o: ['receita', 'arquivo'], d: 'Empresas da Receita, com o risco lido da tabela que está em Arquivos.' },
     { n: 'Fatos e curiosidades', s: Q, o: ['receita', 'conta'], d: 'Contas feitas com a base da Receita. "Ativa" é a situação na Receita.' },
@@ -157,7 +157,7 @@ export const REGRAS = {
 /* Valem em qualquer aba (topo, menu e janelas). */
 export const GERAIS = [
   { n: 'Pagamentos da Prefeitura', s: '.vs-emp-ficha', t: /Prefeitura/, o: ['portal'], d: 'Pagamentos enviados pelo Administrador, achados pelo nome da empresa.' },
-  { n: 'Risco da atividade', s: '.vs-emp-risco', o: ['arquivo'], d: 'Do arquivo mais novo da aba Arquivos que tem "risco" no nome.' },
+  { n: 'Situação e risco da empresa', s: '.vs-emp-risco', o: ['receita', 'arquivo'], d: 'A situação vem da Receita; o risco, do arquivo mais novo da aba Arquivos que tem "risco" no nome.' },
   { n: 'Ficha da empresa', s: '.vs-emp-ficha', o: ['receita'], d: 'Cadastro do CNPJ, como está na Receita.' },
   { n: 'Itens excluídos', s: '.vs-excl', o: ['medida'], d: 'Cópia guardada pelo banco quando alguém apaga alguma coisa.' },
 ];

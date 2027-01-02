@@ -1,9 +1,10 @@
 /* Aba Visão Geral: previsão do tempo (tempo.js), informes gerais (com curtidas), o resumo do dia e os post-its (meus e da equipe). */
 import { html, useState, useEffect, useRef, S, q, tentar, confirmar, useDados, Autor, Janela, Campo, souAutor, podeModerar,
-  hojeISO, dataBR, nomePessoa, nomeEquipe, funcao, quandoBR, nomeAVista, comLinks, useSalvar, BotaoSalvar, Falha } from './base.js?v=054eff1e';
-import { Mensagens } from './mensagens.js?v=63d3f8d4';
-import { useCelular } from './movel.js?v=75abefe6';
-import { Tela } from './carregar-tela.js?v=a295b833';
+  hojeISO, dataBR, nomePessoa, nomeEquipe, funcao, quandoBR, nomeAVista, comLinks, useSalvar, BotaoSalvar, Falha } from './base.js?v=b4540978';
+import { Icone } from './icones.js?v=43575855';
+import { Mensagens } from './mensagens.js?v=bc82c4fe';
+import { useCelular } from './movel.js?v=380fdc16';
+import { Tela } from './carregar-tela.js?v=c8651dbe';
 import { URL_TEMPO, organizarPrevisao, horasDoGrafico, tempoDe, nomeDia, diaCurto, alertaMaisAtual } from './tempo.js?v=9da5d76e';
 
 const CORES = { amarelo: '#fde68a', verde: '#bbf7d0', azul: '#bfdbfe', rosa: '#fbcfe8', laranja: '#fed7aa', vermelho: '#fca5a5' };
@@ -78,11 +79,10 @@ function Informes() {
     <div class="vs-informes-lista">
     ${!dados && erro ? html`<${Falha} erro=${erro} tentar=${recarregar} />` : !dados ? html`<p class="vs-vazio">Carregando…</p>` : !todos.length ? html`<p class="vs-vazio">Nenhum informe ainda. Que tal criar o primeiro?</p>`
       : todos.slice(0, mostrar).map((i) => html`<article key=${i.id} class="vs-informe" style=${'--ic:' + corDe(i)}
-          role="button" tabindex="0" title="Clique para ler o informe inteiro" onClick=${() => setAberto(i)}
-          onKeyDown=${(e) => { if (e.key === 'Enter' && e.target === e.currentTarget) setAberto(i); }}>
+          title="Clique para ler o informe inteiro" onClick=${(e) => { if (!e.target.closest('a,button')) setAberto(i); }}>
           <div class="vs-informe-emoji">${emojiDe(i)}</div>
           <div class="vs-informe-corpo">
-            ${i.titulo ? html`<h3>${i.titulo}</h3>` : ''}
+            ${i.titulo ? html`<h3><button type="button" class="vs-informe-abre" onClick=${() => setAberto(i)}>${i.titulo}</button></h3>` : html`<button type="button" class="vs-informe-abre so-tab" onClick=${() => setAberto(i)}>Ler o informe inteiro</button>`}
             <p class=${i.titulo ? '' : 'sem-titulo'}>${comLinks(i.texto)}</p>
             <div class="vs-informe-rod">${rodape(i)}</div>
           </div>
@@ -255,7 +255,7 @@ function FormPostit({ postit, equipePadrao, onFechar }) {
       <div class="vs-campo"><span>Cor</span><div class="vs-cores">
         ${Object.entries(CORES).map(([k, c]) => html`<label style=${'--pc:' + c} title=${k}><input type="radio" name="cor" checked=${f.cor === k} onChange=${() => set({ ...f, cor: k })} /></label>`)}
       </div></div>
-      <p class="note">${equipeId ? '👥 Só quem é da equipe ' + nomeEquipe(equipeId) + ' vê.' : '🔒 Só você vê.'}</p>
+      <p class="note"><${Icone} n=${equipeId ? 'grupo' : 'cadeado'} />${equipeId ? 'Só quem é da equipe ' + nomeEquipe(equipeId) + ' vê.' : 'Só você vê.'}</p>
       <div class="vs-acoes"><button type="button" onClick=${onFechar}>Cancelar</button><${BotaoSalvar} salvando=${salvando} /></div>
     </form>
   <//>`;
@@ -272,12 +272,12 @@ function Postit({ p, onEditar }) {
   const arquivar = async () => { if (await confirmar('Arquivar este post-it? Ele some da lista.', { ok: 'Arquivar' })) await tentar(() => q(S.sb.from('postits').update({ arquivado: true }).eq('id', p.id)), 'Post-it arquivado.'); };
   let h = 0; for (const c of p.id) h = (h * 31 + c.charCodeAt(0)) | 0;
   return html`<div class="vs-postit" style=${'--pc:' + CORES[p.cor] + ';--rot:' + ((h % 5) - 2) * 0.6 + 'deg'}>
-    <span class="vs-pi-eq" title="Quem vê este post-it">${p.equipe_id ? '👥 Equipe ' + nomeEquipe(p.equipe_id) : '🔒 Só você'}</span>
+    <span class="vs-pi-eq" title="Quem vê este post-it"><${Icone} n=${p.equipe_id ? 'grupo' : 'cadeado'} tam=${13} />${p.equipe_id ? 'Equipe ' + nomeEquipe(p.equipe_id) : 'Só você'}</span>
     <p ref=${texto} role="button" tabindex="0" title="Clique para ler inteiro ou editar" onClick=${() => onEditar(p)}
       onKeyDown=${(e) => { if (e.key === 'Enter') { e.preventDefault(); onEditar(p); } }}>${p.texto}</p>
     <div class="vs-pi-rod"><span class="vs-pi-quem">${nomePessoa(p.criado_por)}${p.atualizado_por && p.atualizado_por !== p.criado_por ? ' · mudado por ' + nomePessoa(p.atualizado_por) : ''}</span>
       ${cortado ? html`<button class="vs-pi-ler" onClick=${() => onEditar(p)}>Ler tudo</button>` : ''}
-      <button onClick=${arquivar} title="Arquivar" aria-label="Arquivar">✓</button></div>
+      <button onClick=${arquivar} title="Arquivar" aria-label="Arquivar"><${Icone} n="certo" so tam=${15} /></button></div>
   </div>`;
 }
 
@@ -288,17 +288,17 @@ function Postits() {
   const minhaEquipe = S.perfil?.equipe_id || null;
   const meus = (dados || []).filter((p) => !p.equipe_id && p.criado_por === S.user.id);
   const daEquipe = (dados || []).filter((p) => p.equipe_id && p.equipe_id === minhaEquipe);
-  const novo = (equipe) => html`<div class="vs-postit novo" role="button" tabindex="0" onClick=${() => setForm({ equipePadrao: equipe })}
-    onKeyDown=${(e) => e.key === 'Enter' && setForm({ equipePadrao: equipe })}>+ Novo post-it</div>`;
+  const novo = (equipe) => html`<button type="button" class="primary" onClick=${() => setForm({ equipePadrao: equipe })}>+ Novo post-it</button>`;
+  const nenhum = (l) => (dados && !l.length ? html`<p class="vs-vazio">Nenhum post-it por aqui.</p>` : '');
   return html`<div class="vs-grade vs-2 vs-postits-col">
     <div class="panel">
-      <h2>Meus post-its</h2><p class="note">🔒 Privados: só você vê. Clique num post-it para editar.</p>
+      <div class="vs-cab"><div><h2>Meus post-its</h2><p class="note">Só você vê. Clique num post-it para editar.</p></div>${novo(null)}</div>
       ${!dados && erro ? html`<${Falha} erro=${erro} tentar=${recarregar} />` : ''}
-      <div class="vs-postits">${novo(null)}${meus.map((p) => html`<${Postit} key=${p.id} p=${p} onEditar=${setForm} />`)}</div>
+      <div class="vs-postits">${meus.map((p) => html`<${Postit} key=${p.id} p=${p} onEditar=${setForm} />`)}</div>${nenhum(meus)}
     </div>
     <div class="panel">
-      <h2>Post-its da equipe</h2><p class="note">👥 ${minhaEquipe ? 'Só quem é da equipe ' + nomeEquipe(minhaEquipe) + ' vê.' : 'Você não está em nenhuma equipe, por isso não há post-its de equipe.'}</p>
-      <div class="vs-postits">${minhaEquipe ? novo(minhaEquipe) : ''}${daEquipe.map((p) => html`<${Postit} key=${p.id} p=${p} onEditar=${setForm} />`)}</div>
+      <div class="vs-cab"><div><h2>Post-its da equipe</h2><p class="note">${minhaEquipe ? 'Só quem é da equipe ' + nomeEquipe(minhaEquipe) + ' vê.' : 'Você não está em nenhuma equipe, por isso não há post-its de equipe.'}</p></div>${minhaEquipe ? novo(minhaEquipe) : ''}</div>
+      <div class="vs-postits">${daEquipe.map((p) => html`<${Postit} key=${p.id} p=${p} onEditar=${setForm} />`)}</div>${minhaEquipe ? nenhum(daEquipe) : ''}
     </div>
     ${form ? html`<${FormPostit} postit=${form.id ? form : null} equipePadrao=${form.equipePadrao} onFechar=${() => setForm(null)} />` : ''}
   </div>`;

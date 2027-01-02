@@ -1,6 +1,6 @@
 /* Saúde do app (Manutenção, só o Administrador): o que está funcionando, quanto do plano grátis está em uso, os acessos e o que pode ser excluído.
    As contas ficam em saude-regras.js; os números vêm de saude_do_app() e uso_do_app() (supabase/uso-recursos.sql). */
-import { html, useState, useEffect, S, q, msgErro, funcao, hojeISO, quandoBR, dataBR, pessoasVisiveis } from './base.js?v=054eff1e';
+import { html, useState, useEffect, S, q, msgErro, funcao, hojeISO, quandoBR, dataBR, pessoasVisiveis } from './base.js?v=b4540978';
 import { Ordem } from './ordenar.js?v=1ef02d99';
 import { URL_TEMPO } from './tempo.js?v=9da5d76e';
 import { medidores, ocupacao, ritmo, diasDeAcesso, podeExcluir, contarEnvios, LIMITES, PAINEL, tamanho, num } from './saude-regras.js?v=d89f80e7';
@@ -37,7 +37,7 @@ const CONFERENCIAS = [
   } },
   { nome: 'Backup', manual: 'backup', f: async () => {
     const marcados = pessoasVisiveis().filter((p) => p.backup && p.ativo);
-    if (!marcados.length) return ['erro', 'Ninguém está marcado para fazer o backup.', 'Em Configurações, marque a caixa Backup em pelo menos uma pessoa.'];
+    if (!marcados.length) return ['erro', 'Ninguém está marcado para fazer o backup.', 'Em Configurações, clique numa pessoa e marque a caixa Backup.'];
     const r = await q(S.sb.from('backup_registros').select('perfil_id,quando,situacao').eq('situacao', 'ok').order('quando', { ascending: false }).limit(1));
     if (!r.length) return ['erro', 'Nenhum backup foi feito ainda.', 'Em Configurações, quem está marcado escolhe a pasta de destino.'];
     const d = horasDesde(r[0].quando) / 24, txt = 'Último backup ' + quandoBR(r[0].quando) + '.';

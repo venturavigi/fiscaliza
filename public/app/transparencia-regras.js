@@ -1,7 +1,8 @@
 /* Aba Transparência, contas sem tela (testadas em tests/transparencia.test.mjs): lê o arquivo salvo no Portal da Transparência (PDF, CSV, .xlsx, .xls, .ods, .docx, JSON ou página .html),
    acha a linha dos títulos, reconhece de qual tela ele veio e transforma cada linha num registro. O portal pode mudar a ordem das colunas: vale o nome delas. */
+import { qtd } from './regras.js?v=4475add1';
 import { lerZip, textosCompartilhados, textoHtml, abrirPDF } from './ler-arquivo.js?v=1936c664';
-import { tabelaQualquer, linhasXls, linhasDocx, linhasJson, totalDeRegistros, paginasFaltando, textoDe } from './leitura-portal.js?v=81d1aa80';
+import { tabelaQualquer, linhasXls, linhasDocx, linhasJson, totalDeRegistros, paginasFaltando, textoDe } from './leitura-portal.js?v=2d85acd0';
 
 export const TIPOS = { ordem: 'Ordem Cronológica para Pagamento', a_pagar: 'Empenhos a Pagar', pagamento: 'Pagamentos' };
 /* A Ordem Cronológica só é consultada por categoria: são quatro arquivos por entidade e ano. */
@@ -218,7 +219,7 @@ export function interpretar(linhas) {
   const mais = (o) => Object.entries(o).sort((a, b) => b[1] - a[1]).map(([k]) => k), soma = (k) => itens.reduce((s, i) => s + Math.round((i[k] || 0) * 100), 0) / 100;
   // O PDF traz as somas do portal: se a leitura não bater com elas, nada é aceito.
   if (meta.registros != null && meta.registros !== itens.length + ignoradas) throw new Error(`O portal diz que o arquivo tem ${meta.registros} linhas e o app leu ${itens.length + ignoradas}. Nada foi salvo; avise o suporte.`);
-  if (meta.falta) throw new Error(`Este PDF tem ${meta.falta.tem} página(s), mas o portal diz que são ${meta.falta.total}. Gere de novo no portal e espere terminar de baixar.`);
+  if (meta.falta) throw new Error(`Este PDF tem ${qtd(meta.falta.tem, 'página', 'páginas')}, mas o portal diz que são ${meta.falta.total}. Gere de novo no portal e espere terminar de baixar.`);
   // Sem o total de registros, o PDF só vale se estiver com todas as páginas ("Pág 3 / 3") e as somas do fim baterem.
   if (meta.registros == null && linhas.meta && !(meta.falta === false && meta.somas)) throw new Error('Não achei os totais no fim deste PDF, então não dá para conferir se ele está completo. No portal, clique na impressora e escolha XLSX ou CSV, e envie esse arquivo.');
   for (const [t, s] of Object.entries(meta.somas || {})) { const k = Object.entries(acharColunas([t])).map(([x]) => x)[0], campo = c[k] != null && limpo(linhas[cab][c[k]]) === t ? k : null; if (campo && Math.abs(soma(campo) - s) > 0.009) throw new Error(`A soma da coluna "${t}" não bate com a do portal (${reais(soma(campo))} no app, ${reais(s)} no portal). Nada foi salvo; avise o suporte.`); }

@@ -51,7 +51,7 @@ const linhasDe = (d) => (d.linhas?.length ? d.linhas : [{}]);
 
 const ORIGINAIS = [
   {
-    id: 'ferias', nome: 'Solicitação de Férias', icone: '🏖️', cabecalho: 'saude',
+    id: 'ferias', nome: 'Solicitação de Férias', icone: 'ferias', cabecalho: 'saude',
     descricao: 'Requerimento de férias em gozo (art. 93 da Lei 105/10).',
     campos: [
       { k: 'nome_completo', rotulo: 'Nome completo', perfil: true },
@@ -81,7 +81,7 @@ const ORIGINAIS = [
     ],
   },
   {
-    id: 'licenca', nome: 'Solicitação de Licença Prêmio', icone: '🎖️', cabecalho: 'saude',
+    id: 'licenca', nome: 'Solicitação de Licença Prêmio', icone: 'premio', cabecalho: 'saude',
     descricao: '30 dias de Licença Prêmio por Assiduidade (art. 88 da Lei 105/10).',
     campos: [
       { k: 'nome_completo', rotulo: 'Nome completo', perfil: true },
@@ -110,7 +110,7 @@ const ORIGINAIS = [
     ],
   },
   {
-    id: 'hora_extra', nome: 'Autorização de Horas Extras (BH)', icone: '⏱️', cabecalho: 'saude',
+    id: 'hora_extra', nome: 'Autorização de Horas Extras (BH)', icone: 'relogio', cabecalho: 'saude',
     descricao: 'Horas extraordinárias para banco de horas ou pecúnia.',
     campos: [
       { k: 'nome_completo', rotulo: 'Nome do(a) servidor(a)', perfil: true },
@@ -134,7 +134,7 @@ const ORIGINAIS = [
     ],
   },
   {
-    id: 'folgas', nome: 'Notificação de Folgas', icone: '📅', cabecalho: 'saude',
+    id: 'folgas', nome: 'Notificação de Folgas', icone: 'dias', cabecalho: 'saude',
     descricao: 'Folgas adquiridas (banco de horas) e os dias em que serão usufruídas.',
     campos: [
       { k: 'nome_completo', rotulo: 'Nome do(a) servidor(a)', perfil: true },
@@ -167,7 +167,7 @@ const ORIGINAIS = [
     ],
   },
   {
-    id: 'escala', nome: 'Alteração da Escala / Ajuste do Ponto', icone: '🕘', cabecalho: 'saude',
+    id: 'escala', nome: 'Alteração da Escala / Ajuste do Ponto', icone: 'troca', cabecalho: 'saude',
     descricao: 'Comunicado de alteração de ponto com os horários corrigidos.',
     campos: [
       { k: 'nome_completo', rotulo: 'Nome do(a) servidor(a)', perfil: true },
@@ -192,7 +192,7 @@ const ORIGINAIS = [
     ],
   },
   {
-    id: 'estagiario', nome: 'Ajuste de Ponto – Estagiário', icone: '🎓', cabecalho: 'prefeitura',
+    id: 'estagiario', nome: 'Ajuste de Ponto – Estagiário', icone: 'estudo', cabecalho: 'prefeitura',
     descricao: 'Esquecimento do registro biométrico ou falta com justificativa.',
     campos: [
       { k: 'nome_completo', rotulo: 'Nome completo do(a) estagiário(a)', perfil: true },

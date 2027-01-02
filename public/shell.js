@@ -288,7 +288,7 @@
     try {
       const kind = f.dataset.form, email = val(f, 'email');
       if (kind === 'login') {
-        // Entra com o usuário (ex.: guilherme.lv → conta interna guilherme.lv@fiscaliza.local) ou com o e-mail.
+        // Entra com o usuário (ex.: marcos.lv → conta interna marcos.lv@fiscaliza.local) ou com o e-mail.
         const login = email.includes('@') ? email : email.toLowerCase() + '@fiscaliza.local';
         const { data, error } = await sb.auth.signInWithPassword({ email: login, password: f.elements.password.value }); if (error) throw error;
         window.APP_OFERECER_SENHA(email, f.elements.password.value);
@@ -328,7 +328,7 @@
     if (!(await window.caConfirm('Apagar a cópia dos recibos guardada neste aparelho e sair? Os recibos continuam na sua conta e voltam quando você entrar de novo.', { ok: 'Apagar e sair', danger: true }))) return;
     for (const [, p] of sending) await p.catch(() => {});
     const presos = (await window.VS_OFFLINE?.fila().catch(() => []))?.length || 0;
-    if (presos && !(await window.caConfirm(`Há ${presos} alteração(ões) feitas sem internet que ainda não foram enviadas. Apagar mesmo assim?`, { ok: 'Apagar', danger: true }))) return;
+    if (presos && !(await window.caConfirm(`${presos === 1 ? 'Há 1 alteração feita sem internet que ainda não foi enviada.' : `Há ${presos} alterações feitas sem internet que ainda não foram enviadas.`} Apagar mesmo assim?`, { ok: 'Apagar', danger: true }))) return;
     try { await local('clear'); } catch (e) { /* ignora */ }
     await window.VS_OFFLINE?.sair();
     for (const k of prefKeys()) localStorage.removeItem(k);

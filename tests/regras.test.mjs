@@ -1,7 +1,7 @@
 // Contas sem tela de public/app/regras.js que valem para o app inteiro: senha nova, níveis, mensagens de erro e datas.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { senhaRuim, cuidaDe, podeFazerBackup, traduzirErro, sessaoVencida, dataEstranha, lerPlanilha, SEM_CONEXAO } from '../public/app/regras.js';
+import { senhaRuim, cuidaDe, podeFazerBackup, traduzirErro, sessaoVencida, dataEstranha, lerPlanilha, qtd, SEM_CONEXAO } from '../public/app/regras.js';
 
 test('senha nova: recusa a curta, a padrão, as óbvias e as que têm o nome ou o usuário', () => {
   const quem = { usuario: 'joana.pt', nome: 'Joana da Silva Teste', email: 'joana.pt@fiscaliza.local' };
@@ -33,4 +33,11 @@ test('datas: a que não existe e a fora do limite são recusadas com o motivo', 
   assert.match(dataEstranha('01/01/2099', '2099-01-01', '', '2027-12-31'), /31\/12\/2027/);
   assert.equal(dataEstranha('01/01/2027', '2027-01-01', '2000-01-01', '2027-12-31'), '');
   const r = lerPlanilha('Bom;Rua A;10/12/2026;15\nAntiga;Rua B;10/12/1026;5'); assert.equal(r.itens.length, 1);
+});
+
+test('quantidade com a palavra certa: 1 arquivo, 2 arquivos, 0 arquivos', () => {
+  assert.equal(qtd(1, 'arquivo', 'arquivos'), '1 arquivo');
+  assert.equal(qtd(0, 'arquivo', 'arquivos'), '0 arquivos');
+  assert.equal(qtd(1200, 'arquivo', 'arquivos'), '1.200 arquivos');
+  assert.equal(qtd(null, 'arquivo', 'arquivos'), '0 arquivos');
 });

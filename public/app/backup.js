@@ -4,9 +4,9 @@
    se um horário passou com o app fechado), o app grava uma pasta nova com a data, só com as informações do app:
    Retornos e Agenda em Excel por equipe, Legislação em PDF, Arquivos e Colinhas (pela função do servidor "backup").
    O que não mudou desde o último backup é copiado da pasta anterior, sem baixar de novo. No fim, um aviso no canto da tela. */
-import { html, useState, useEffect, S, q, useDados, quandoBR, toast, msgErro, comProgresso, hojeISO, veTudo } from './base.js?v=054eff1e';
-import { camposExtras } from './ajustes.js?v=71ef0250';
-import { planilhasDoBackup } from './backup-planilhas.js?v=c42ba76c';
+import { html, useState, useEffect, S, q, useDados, quandoBR, toast, msgErro, comProgresso, hojeISO, veTudo, qtd } from './base.js?v=b4540978';
+import { camposExtras } from './ajustes.js?v=137ece7a';
+import { planilhasDoBackup } from './backup-planilhas.js?v=05c9af23';
 import { gerarColinhaPDF } from './colinha-pdf.js?v=daab2b5f';
 
 export const temPastaNoNavegador = () => typeof window !== 'undefined' && typeof window.showDirectoryPicker === 'function';
@@ -256,7 +256,7 @@ export async function rodarBackup({ agora = false, pedirPermissao = false } = {}
       const onde = raiz.name + '\\' + r.nome;
       const det = `${r.planilhas} planilhas; ${r.gerados} PDFs gerados; ${r.baixados} arquivos baixados e ${r.copiados} copiados do backup anterior` + (r.falhas.length ? `; não baixou: ${r.falhas.slice(0, 10).join(', ')}` : '');
       await registrar('ok', onde, det);
-      avisarNoCanto('Backup do Fiscaliza', `Backup salvo na pasta ${onde}.` + (r.falhas.length ? ` ${r.falhas.length} arquivo(s) não baixaram.` : ''));
+      avisarNoCanto('Backup do Fiscaliza', `Backup salvo na pasta ${onde}.` + (r.falhas.length ? ` ${qtd(r.falhas.length, 'arquivo não baixou', 'arquivos não baixaram')}.` : ''));
     } catch (e) {
       // Erro: não insiste até o próximo horário (o botão "Fazer o backup agora" tenta na hora).
       estado.ultimo = new Date().toISOString(); await gravar(chEstado(), estado).catch(() => {});
@@ -323,13 +323,13 @@ export function PastaDoBackup() {
   return html`<div class="vs-backup-pasta">
     <div class="vs-backup-botoes">
       <button type="button" class="primary" disabled=${!marcado} onClick=${escolher}
-        title=${marcado ? 'A pasta fica guardada neste navegador, neste computador' : 'Marque antes a caixa "Backup" na sua linha da tabela de pessoas'}>Escolha a pasta de destino do backup</button>
+        title=${marcado ? 'A pasta fica guardada neste navegador, neste computador' : 'Marque antes a caixa "Backup" na janela da sua conta, em Usuários'}>Escolha a pasta de destino do backup</button>
       ${pasta && marcado ? html`<button type="button" disabled=${e.rodando} onClick=${() => rodarBackup({ agora: true, pedirPermissao: true })}>${e.rodando ? 'Fazendo o backup…' : 'Fazer o backup agora'}</button>` : ''}
     </div>
     <p class="note">${marcado
       ? html`Pasta neste computador: ${pasta ? html`<b>${pasta.name}</b>` : html`<span class="muted">ainda não escolhida</span>`}. Último backup daqui: ${ultimo ? quandoBR(ultimo) : 'nenhum'}.
         Com o Fiscaliza aberto no Chrome ou no Edge (pode ficar minimizado), o backup sai sozinho nos horários acima. Se o navegador pedir licença de novo para a pasta,
         aparece o botão amarelo <b>Permitir o backup</b> no alto da tela.`
-      : html`Para gravar o backup neste computador, a Coordenação ou o Administrador marca a caixa <b>Backup</b> na sua linha da tabela de pessoas.`}</p>
+      : html`Para gravar o backup neste computador, a Coordenação ou o Administrador marca a caixa <b>Backup</b> na janela da sua conta, em Usuários.`}</p>
   </div>`;
 }

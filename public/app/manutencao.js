@@ -1,13 +1,13 @@
 /* Aba Manutenção (só o Administrador): mudar o app sem código. Partes, cada uma com endereço próprio:
    #/manutencao (ajustes), /tabelas (INSS e IRRF da Folha), /saude (o que está funcionando e o uso do plano grátis, em saude.js), /organizacao (organograma, acessos e mapa do app, em organizacao.js) e /manual (o manual do dono, em public/manual/). */
-import { html, useState, useEffect, S, q, tentar, confirmar, Campo, Janela, hojeISO, useSalvar, useNaoSalvo, BotaoSalvar } from './base.js?v=054eff1e';
+import { html, useState, useEffect, S, q, tentar, confirmar, Campo, Janela, hojeISO, useSalvar, useNaoSalvo, BotaoSalvar, useParte, Partes } from './base.js?v=b4540978';
 import { Ordem } from './ordenar.js?v=1ef02d99';
-import { ajustes, gravarParte } from './ajustes.js?v=71ef0250';
+import { ajustes, gravarParte } from './ajustes.js?v=137ece7a';
 import { abasAjustadas, QUEM, AGENDA, MEIAS_HORAS, problemaNaAgenda, COR, CORES, corLegivel, TIPOS_CAMPO, MAX_CAMPOS, problemaNosCampos, lerNumero, comDeducao, problemaNaTabela } from './ajustes-regras.js?v=e35f7f6d';
 import { TIPOS_DOC } from './ler-arquivo.js?v=1936c664';
-import { Saude } from './saude.js?v=edefcf4f';
+import { Saude } from './saude.js?v=b336b275';
 import { IconeBaixar } from './icone-baixar.js?v=80e004cb';
-import { Organizacao } from './organizacao.js?v=d3afd801';
+import { Organizacao } from './organizacao.js?v=2ae494a8';
 
 const PARTES = [['ajustes', 'Ajustes do app'], ['tabelas', 'Tabelas da Folha'], ['saude', 'Saúde do app'], ['organizacao', 'Organização'], ['manual', 'Manual do dono']];
 const Opcoes = ({ lista, valor }) => lista.map(([k, t]) => html`<option value=${k} selected=${k === valor}>${t}</option>`);
@@ -18,8 +18,8 @@ function Quadro({ parte, titulo, nota, valor, problema, mudou, children }) {
   const temAjuste = ajustes()[parte] != null;
   const gravar = async (v, ok) => { setOcupado(true); try { await tentar(() => gravarParte('ajustes', parte, v), ok); } catch (e) { /* o aviso já apareceu */ } finally { setOcupado(false); } };
   const padrao = async () => { if (await confirmar(`Voltar "${titulo}" ao padrão do app?`, { ok: 'Voltar ao padrão' })) gravar(null, 'Voltou ao padrão.'); };
-  return html`<section class="panel vs-mn-quadro">
-    <h2>${titulo}</h2><p class="note">${nota}</p>
+  return html`<section class=${'panel vs-mn-quadro' + (mudou ? ' mexido' : '')}>
+    <h2>${titulo}${mudou ? html`<small class="vs-nao-salvo">Não salvo</small>` : ''}</h2><p class="note">${nota}</p>
     ${children}
     ${problema && mudou ? html`<p class="red">${problema}</p>` : ''}
     <div class="vs-acoes">${temAjuste ? html`<button type="button" class="esq" disabled=${ocupado} onClick=${padrao}>Voltar ao padrão</button>` : ''}
@@ -108,7 +108,7 @@ function AjusteCampos() {
   // Sem "Voltar ao padrão" aqui: ele apagaria os nomes dos campos e o que foi preenchido ficaria sem dono.
   const [ocupado, setOcupado] = useState(false);
   const salvar = async () => { setOcupado(true); try { await tentar(() => gravarParte('ajustes', 'campos', limpos), 'Campos salvos.'); } catch (e) { /* avisado */ } finally { setOcupado(false); } };
-  return html`<section class="panel vs-mn-quadro vs-mn-largo"><h2>Campos extras</h2>
+  return html`<section class=${'panel vs-mn-quadro vs-mn-largo' + (mudou ? ' mexido' : '')}><h2>Campos extras${mudou ? html`<small class="vs-nao-salvo">Não salvo</small>` : ''}</h2>
     <p class="note">Campos a mais no formulário da Agenda e dos Retornos. Nos Retornos, aparecem na coluna Observação e entram na busca; na Agenda, ao parar o mouse no agendamento. Os dois vão para o Excel do backup.</p>
     <div class="vs-mn-duas">${lista('retornos', 'Retornos')}${lista('agendamentos', 'Agenda')}</div>
     ${problema && mudou ? html`<p class="red">${problema}</p>` : ''}
@@ -168,11 +168,13 @@ function FormTabela({ tipo, t, nova, outras, onFechar }) {
 
 function Testar() {
   const [mes, setMes] = useState(hojeISO().slice(0, 7)), [base, setBase] = useState('5.000,00');
-  const F = window.CA_FOLHA, b = lerNumero(base);
+  const F = window.CA_FOLHA, b = lerNumero(base), anoHoje = Number(hojeISO().slice(0, 4));
+  const anos = []; for (let a = anoHoje + 1; a >= Math.min(anoHoje - 3, ...F.tabelas().inss.map((t) => Number(t.from.slice(0, 4)))); a--) anos.push(String(a));
   const inss = b ? F.inssTax(b, mes) : null, baseIR = b && inss != null ? Math.round((b - inss) * 100) / 100 : null;
   const ir = baseIR ? F.irTax(baseIR, mes) : null, red = ir != null ? F.irReduction(b, ir, mes) : 0;
   return html`<section class="panel"><h2>Testar as contas</h2><p class="note">Compare com um recibo ou com um simulador oficial para ver se a tabela foi digitada certo.</p>
-    <div class="vs-linha"><label class="vs-linha">Mês <input type="month" value=${mes} onInput=${(e) => e.target.value && setMes(e.target.value)} /></label>
+    <div class="vs-linha"><label class="vs-linha">Mês <select aria-label="Mês" value=${mes.slice(5)} onChange=${(e) => setMes(mes.slice(0, 5) + e.target.value)}><${Opcoes} lista=${MESES.map((x, i) => [String(i + 1).padStart(2, '0'), x])} valor=${mes.slice(5)} /></select></label>
+      <label class="vs-linha">Ano <select aria-label="Ano" value=${mes.slice(0, 4)} onChange=${(e) => setMes(e.target.value + mes.slice(4))}><${Opcoes} lista=${anos.map((a) => [a, a])} valor=${mes.slice(0, 4)} /></select></label>
       <label class="vs-linha">Salário R$ <input inputmode="decimal" value=${base} style="width:120px" onInput=${(e) => setBase(e.target.value)} /></label></div>
     <p>${!b ? 'Escreva um salário.' : inss == null || ir == null ? 'O app não tem tabela para esse mês.' : html`INSS: <b>R$ ${dinheiro(inss)}</b> · Base do IRRF: R$ ${dinheiro(baseIR)} · IRRF: <b>R$ ${dinheiro(Math.max(0, ir - red))}</b>${red ? ` (R$ ${dinheiro(ir)} menos R$ ${dinheiro(red)} de redução)` : ''}`}</p></section>`;
 }
@@ -215,11 +217,9 @@ const Manual = () => html`<section class="panel"><div class="vs-cab"><div><h2>Ma
   <ul class="vs-mn-cap">${CAPITULOS.map(([k, t]) => html`<li><a href=${'/manual/#' + k} target="_blank" rel="noopener">${t}</a></li>`)}</ul></section>`;
 
 export function Manutencao() {
-  const ler = () => { const p = location.hash.split('/')[2]; return PARTES.some(([k]) => k === p) ? p : 'ajustes'; };
-  const [parte, set] = useState(ler());
-  useEffect(() => { const f = () => set(ler()); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);
+  const parte = useParte('manutencao', PARTES.map(([k]) => k));
   return html`<div class="vs-mn">
-    <nav class="vs-mn-partes" aria-label="Partes da Manutenção">${PARTES.map(([k, t]) => html`<a href=${'#/manutencao/' + k} class=${k === parte ? 'ativo' : ''} aria-current=${k === parte ? 'page' : null}>${t}</a>`)}</nav>
+    <${Partes} aba="manutencao" rotulo="Partes da Manutenção" lista=${PARTES} parte=${parte} />
     ${parte === 'ajustes' ? html`<div class="vs-mn-ajustes"><${AjusteAbas} /><div><${AjusteAgenda} /><${AjusteCor} /><${AjusteTipos} /></div><${AjusteCampos} /></div>`
       : parte === 'tabelas' ? html`<${Tabelas} />` : parte === 'saude' ? html`<${Saude} />` : parte === 'organizacao' ? html`<${Organizacao} />` : html`<${Manual} />`}
   </div>`;

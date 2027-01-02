@@ -1,12 +1,14 @@
 /* Aba Retornos: a planilha de controle, com a Situação calculada todo dia. A linha fica vermelha só quando atrasa. */
 import { html, useState, S, q, carregarBase, tentar, confirmar, useDados, Autor, Janela, Campo, SeletorEquipe, Etiqueta, equipe, veTudo, equipesGravaveis,
-  hojeISO, somaDias, dataBR, nomePessoa, CampoEndereco, LinkMapa, BotoesEquipe, CampoData, pessoasVisiveis, nomeAVista, useSalvar, BotaoSalvar, Falha } from './base.js?v=054eff1e';
-import { CampoEmpresa, EmpresaDoRetorno } from './empresas-dados.js?v=a46fc076';
+  hojeISO, somaDias, dataBR, nomePessoa, CampoEndereco, LinkMapa, BotoesEquipe, CampoData, pessoasVisiveis, nomeAVista, useSalvar, BotaoSalvar, Falha, qtd, Ajuda, useAlvo, linkDoRegistro } from './base.js?v=b4540978';
+import { Icone } from './icones.js?v=43575855';
+import { NovaMensagem } from './mensagens.js?v=bc82c4fe';
+import { CampoEmpresa, EmpresaDoRetorno } from './empresas-dados.js?v=d99268b2';
 import { Ordem } from './ordenar.js?v=1ef02d99';
-import { enderecoDe, extrasDaEmpresa } from './empresas-regras.js?v=76086188';
-import { camposExtras, CamposExtras } from './ajustes.js?v=71ef0250';
+import { enderecoDe, extrasDaEmpresa } from './empresas-regras.js?v=f8c70863';
+import { camposExtras, CamposExtras } from './ajustes.js?v=137ece7a';
 import { textoDosCampos } from './ajustes-regras.js?v=e35f7f6d';
-import { situacao, ordenarRetornos, lerPlanilha, VISTORIA_MIN } from './regras.js?v=c08c7780';
+import { situacao, ordenarRetornos, lerPlanilha, VISTORIA_MIN } from './regras.js?v=4475add1';
 
 /* Observação da tabela, com os campos extras na frente; e o texto em que a busca procura. */
 const comExtras = (r) => [textoDosCampos(camposExtras('retornos'), r.extras), r.observacao].filter(Boolean).join(' · ');
@@ -51,6 +53,7 @@ function FormRetorno({ r, onFechar }) {
     mudou(); onFechar();
   });
   const apagar = async () => { if (await apagarRetorno(r)) onFechar(); };
+  const [avisar, setAvisar] = useState(false);
   return html`<${Janela} titulo=${r.id ? 'Retorno' : 'Novo retorno'} onFechar=${onFechar}>
     <form class="vs-form" onSubmit=${salvar}>
       <${CampoEmpresa} rotulo="Estabelecimento" dica="Clique numa empresa sugerida para preencher o endereço." valor=${f.estabelecimento} cnpj=${f.cnpj} max=${200} onTroca=${(estabelecimento, cnpj) => set({ ...f, estabelecimento, cnpj })}
@@ -65,10 +68,10 @@ function FormRetorno({ r, onFechar }) {
       <${CamposExtras} tabela="retornos" valor=${f.extras} onTroca=${(v) => set({ ...f, extras: v })} />
       <${Campo} rotulo="Observação"><textarea rows="3" maxlength="2000" value=${f.observacao} onInput=${(e) => set({ ...f, observacao: e.target.value })}></textarea><//>
       ${r.id ? html`<p class="note"><${Autor} r=${r} /></p>` : ''}
-      <div class="vs-acoes">${r.id ? html`<button type="button" class="danger-btn esq" onClick=${apagar}>Apagar</button>` : ''}
+      <div class="vs-acoes">${r.id ? html`<button type="button" class="danger-btn esq" onClick=${apagar}>Apagar</button><button type="button" onClick=${() => setAvisar(true)}><${Icone} n="mensagem" />Enviar mensagem</button>` : ''}
         <button type="button" onClick=${onFechar}>Cancelar</button><${BotaoSalvar} salvando=${salvando} disabled=${!minhas.length} /></div>
     </form>
-  <//>`;
+  <//>${avisar ? html`<${NovaMensagem} assunto=${`${r.estabelecimento}, retorno em ${dataBR(r.data_retorno)}`} anexo=${{ link: linkDoRegistro('retornos', r.id), nome: 'o retorno', equipes: [r.equipe_id] }} onFechar=${() => setAvisar(false)} />` : ''}`;
 }
 
 function Concluir({ r, onFechar }) {
@@ -106,7 +109,7 @@ function Importar({ onFechar }) {
   const [importar, importando] = useSalvar(async () => {
     if (!(await nomeAVista(eq))) return;
     const linhas = lido.itens.map((i) => ({ ...i, equipe_id: eq, fiscal_id: S.user.id }));
-    await tentar(() => q(S.sb.from('retornos').insert(linhas)), linhas.length + ' retorno(s) importado(s).');
+    await tentar(() => q(S.sb.from('retornos').insert(linhas)), qtd(linhas.length, 'retorno importado.', 'retornos importados.'));
     mudou(); onFechar();
   });
   return html`<${Janela} larga titulo="Importar da planilha" onFechar=${onFechar}>
@@ -116,7 +119,7 @@ function Importar({ onFechar }) {
         Status e Dias em atraso são recalculados pelo app.</p>
       <textarea rows="10" placeholder="Cole aqui…" value=${txt} onInput=${(e) => setTxt(e.target.value)}></textarea>
       <div class="vs-linha"><span>Equipe dos retornos:</span>${veTudo() ? html`<${SeletorEquipe} aria="Equipe dos retornos" valor=${eq} onTroca=${setEq} />` : html`<${Etiqueta} equipeId=${eq} />`}</div>
-      ${txt.trim() ? html`<p class=${lido.itens.length ? 'green' : 'red'}>${lido.itens.length} linha(s) prontas para importar${lido.ignoradas ? ` · ${lido.ignoradas} vai(ão) ficar de fora` : ''}.</p>` : ''}
+      ${txt.trim() ? html`<p class=${lido.itens.length ? 'green' : 'red'}>${qtd(lido.itens.length, 'linha pronta', 'linhas prontas')} para importar${lido.ignoradas ? `. ${qtd(lido.ignoradas, 'linha vai', 'linhas vão')} ficar de fora` : ''}.</p>` : ''}
       ${lido.motivos.length ? html`<ul class="note vs-imp-fora">${lido.motivos.slice(0, 20).map((m) => html`<li>${m}</li>`)}${lido.motivos.length > 20 ? html`<li>e mais ${lido.motivos.length - 20}</li>` : ''}</ul>` : ''}
       ${lido.itens.length ? html`<div class="scroll" style="max-height:220px"><${Ordem} itens=${lido.itens} por=${[(i) => i.estabelecimento, (i) => i.data_vistoria, (i) => i.dias_retorno, (i) => i.observacao]}>${(ord, clicar) => html`<table class="vs-tab"><thead onClick=${clicar}><tr><th>Estabelecimento</th><th>Vistoria</th><th>Dias</th><th>Observação</th></tr></thead>
         <tbody>${ord.slice(0, 50).map((i) => html`<tr><td>${i.estabelecimento}</td><td>${dataBR(i.data_vistoria)}</td><td>${i.dias_retorno}</td><td>${i.observacao}</td></tr>`)}</tbody></table>`}<//></div>` : ''}
@@ -166,7 +169,7 @@ function Historico({ eq, busca, onAbrir, onVer: setVer }) {
   const reabrir = async (r) => { if (!(await nomeAVista(r.equipe_id))) return; await tentar(() => q(S.sb.from('retornos').update({ concluido_em: null }).eq('id', r.id)), 'Retorno reaberto.'); mudou(); };
   return html`<div class="panel vs-ret-hist">
     <div class="vs-cab"><div><h2>Histórico de retornos</h2><p class="note">Retornos já concluídos${dados ? ' · ' + lista.length : ''}. Clique numa linha para abrir.</p></div>
-      ${sel.size ? html`<button type="button" class="danger-btn" onClick=${() => apagar([...sel])}>Excluir ${sel.size} selecionado(s)</button>` : ''}</div>
+      ${sel.size ? html`<button type="button" class="danger-btn" onClick=${() => apagar([...sel])}>Excluir ${qtd(sel.size, 'selecionado', 'selecionados')}</button>` : ''}</div>
     ${erro ? html`<${Falha} erro=${erro} tentar=${recarregar} />` : ''}
     <div class="scroll" style="max-height:none"><${Ordem} itens=${lista} por=${[null, (r) => r.estabelecimento, (r) => r.endereco, (r) => r.data_vistoria, (r) => r.data_retorno, (r) => r.concluido_em, nomeEquipeFiscal, comExtras, null]}>${(ord, clicar) => html`<table class=${'vs-tab vs-ret' + (sel.size ? ' com-marcados' : '')}>
       <thead onClick=${clicar}><tr><th class="sel"><input type="checkbox" title="Marcar todos" aria-label="Marcar todos" checked=${todos} onChange=${(e) => setSel(e.target.checked ? new Set(lista.map((r) => r.id)) : new Set())} /></th>
@@ -190,6 +193,7 @@ export function Retornos() {
   const hoje = hojeISO();
   const [busca, setBusca] = useState(''), [eq, setEq] = useState('');
   const [form, setForm] = useState(null), [concluir, setConcluir] = useState(null), [imp, setImp] = useState(false), [ver, setVer] = useState(null);
+  useAlvo('retornos', 'retornos', setForm); // link vindo de uma mensagem
   const { dados, erro, recarregar } = useDados(() => q(S.sb.from('retornos').select('*').is('concluido_em', null).order('data_retorno').limit(2000)), ['retornos']);
   const t = busca.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
   const casa = (r) => !t || textoBusca(r).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().includes(t);
@@ -211,7 +215,7 @@ export function Retornos() {
     </div>
     <div class="panel">
       <div class="vs-cab">
-        <div><h2>Controle de retornos</h2><p class="note">A situação se atualiza sozinha todo dia. A linha fica vermelha quando o retorno atrasa e amarela quando está "Em contato". Clique no nome para ver a empresa e no resto da linha para abrir o retorno.</p></div>
+        <div><h2>Controle de retornos <${Ajuda} sobre="os Retornos"><ul><li>A situação se atualiza sozinha todo dia.</li><li>A linha fica vermelha quando o retorno atrasa e amarela quando está "Em contato".</li><li>Clique no nome para ver a empresa e no resto da linha para abrir o retorno.</li></ul><//></h2></div>
         <div class="vs-linha vs-ret-barra">
           <input type="search" placeholder="Buscar estabelecimento, endereço…" value=${busca} onInput=${(e) => setBusca(e.target.value)} />
           <button onClick=${() => setImp(true)}>Importar planilha</button>
@@ -227,8 +231,8 @@ export function Retornos() {
           ${ord.map((r) => { const s = situacao(r, hoje); return html`<tr key=${r.id} class=${(s.contato ? 'contato' : s.atraso ? 'atraso' : s.feito ? 'feito' : '') + ' clicavel'}
             onClick=${(e) => { if (!e.target.closest('a,button,select')) setForm(r); }} title="Clique para abrir">
             <td class="est"><button type="button" class="vs-abrir" onClick=${() => setForm(r)} aria-label=${'Abrir o retorno de ' + r.estabelecimento}>Abrir</button><div class=${r.anterior_id ? 'com-prazo' : ''}><${NomeEmpresa} r=${r} onVer=${setVer} />${r.anterior_id ? html`<small class="muted">novo prazo</small>` : ''}</div></td>
-            <td class="end"><${Cel} t=${r.endereco}><${LinkMapa} endereco=${r.endereco} /><//></td><td class="c">${dataBR(r.data_vistoria)}</td><td class="c">${r.dias_retorno}</td><td class="c">${dataBR(r.data_retorno)}</td>
-            <td>${s.atraso ? html`<select class="vs-estado" value=${r.em_contato ? 'contato' : 'atrasado'} onChange=${(e) => estado(r, e.target.value === 'contato')} title="Mudar a situação" aria-label=${'Situação de ' + r.estabelecimento}>
+            <td class="end"><${Cel} t=${r.endereco}><${LinkMapa} endereco=${r.endereco} /><//></td><td class="c">${dataBR(r.data_vistoria)}</td><td class="c">${r.dias_retorno}</td><td class="c quando">${dataBR(r.data_retorno)}</td>
+            <td class="sit">${s.atraso ? html`<select class="vs-estado" value=${r.em_contato ? 'contato' : 'atrasado'} onChange=${(e) => estado(r, e.target.value === 'contato')} title="Mudar a situação" aria-label=${'Situação de ' + r.estabelecimento}>
               <option value="atrasado">${'Atrasado há ' + s.dias + (s.dias === 1 ? ' dia' : ' dias')}</option><option value="contato">Em contato</option></select>` : s.texto}</td>
             <td class="eq" title=${equipe(r.equipe_id)?.nome}><${Etiqueta} equipeId=${r.equipe_id} />${r.fiscal_id ? html`<br /><small>${nomePessoa(r.fiscal_id)}</small>` : ''}</td>
             <td class="obs"><${Cel} t=${comExtras(r)} /></td>

@@ -1,5 +1,6 @@
 /* Leitura dos outros formatos que o Portal da Transparência gera, sem tela (testada em tests/leitura-portal.test.mjs): o PDF de qualquer consulta, o Excel antigo (.xls), o Word (.docx) e o JSON.
    Tudo vira linhas de células, a mesma forma do CSV. O PDF da Ordem Cronológica tem leitura própria, em transparencia-regras.js. */
+import { qtd } from './regras.js?v=4475add1';
 const limpo = (t) => String(t ?? '').replace(/[\u0000-\u0008\u000b-\u001f\ufffe\uffff]/g, ' ').replace(/\s+/g, ' ').trim();
 const VALOR = /^(R\$ ?)?-?[\d.]*\d(,\d+)?%?$|^\d{1,2}\/\d{1,2}\/\d{2,4}$/, NUM = /^(R\$ ?)?-?[\d.]*\d(,\d+)?%?$/;
 /* O portal escreve "Total de Registros" no fim. O texto inteiro, linha por linha: vale também quando o número saiu em outra altura ou a página do fim não repete os títulos. */
@@ -12,7 +13,7 @@ export const textoDe = (paginas) => paginas.map((p) => emLinhas(p).map((l) => li
 /* Uma tabela qualquer em PDF. paginas: [[{ x, y, w, s }]]. Os títulos se repetem em cada página; a célula comprida continua nas linhas de baixo. Se o PDF diz quantos registros tem e a leitura não chega nesse número, dá erro. */
 export function tabelaQualquer(paginas) {
   const erro = (t) => new Error(t + ' No portal, clique na impressora e escolha XLSX ou CSV, e envie esse arquivo.'), pags = paginas.map((p) => emLinhas(p).filter((l) => l.y >= 20)), falta = paginasFaltando(textoDe(paginas), paginas.length);
-  if (falta) throw erro(`Este PDF tem ${falta.tem} página(s), mas o portal diz que são ${falta.total}.`);
+  if (falta) throw erro(`Este PDF tem ${qtd(falta.tem, 'página', 'páginas')}, mas o portal diz que são ${falta.total}.`);
   const texto = (l) => limpo(l.i.map((x) => x.s).join(' ')), juntar = (l) => { const r = []; for (const x of l.i) { const u = r.at(-1); if (u && x.x - (u.x + u.w) < 2.3) { u.s += ' ' + x.s; u.w = x.x + x.w - u.x; } else r.push({ ...x }); } return r; };
   const titulo = (l) => { const c = juntar(l); return c.length > 2 && !/ Igual |P[áa]g\b|^Soma|Total de/i.test(texto(l)) && !c.some((x) => VALOR.test(x.s.trim()) || /:\s*\S/.test(x.s)); };
   const primeira = pags[0] || [], h = primeira.findIndex(titulo); if (h < 0) throw erro('Não achei uma tabela neste PDF.');
@@ -44,7 +45,7 @@ export function tabelaQualquer(paginas) {
   // Três jeitos de separar os registros: o espaço maior entre eles, a primeira coluna preenchida, ou uma linha para cada. Vale o que dá o total que o portal escreveu.
   const jeitos = [montar((l) => l.vao > menor * 1.2), montar((l) => l.cel[0] && cheias(l) >= Math.max(2, col.length / 2)), montar(() => true)], media = (f) => { const l = linhas.filter(f); return l.length ? l.reduce((s, x) => s + cheias(x), 0) / l.length : 0; };
   const certo = registros != null ? jeitos.find((r) => r.length === registros) : media((l) => l.vao <= menor * 1.2) < media((l) => l.vao > menor * 1.2) * 0.7 ? jeitos[0] : jeitos[2];
-  if (!certo) throw erro(`O portal diz que este PDF tem ${registros} linha(s) e o app não conseguiu separar todas.`);
+  if (!certo) throw erro(`O portal diz que este PDF tem ${qtd(registros, 'linha', 'linhas')} e o app não conseguiu separar todas.`);
   return Object.assign([...acima, col.map((c) => c.t), ...certo], { pdf: { conferido: registros != null } });
 }
 
