@@ -1,18 +1,16 @@
-/* Liga a Folha à escala do Sobreaviso. A Folha (folha.js) usa window.FOLHA_ESCALA para conferir o sobreaviso pago; a aba Sobreaviso
-   usa ValorSobreaviso. Os valores saem só dos recibos da própria pessoa e só aparecem para quem vê a Folha e já enviou recibos. */
-import { html, useState, useEffect, S } from './base.js?v=b4540978';
+/* Liga a Folha à escala do Sobreaviso: a Folha (folha.js) usa window.FOLHA_ESCALA para conferir o sobreaviso já pago, só com os
+   recibos da própria pessoa. A aba Sobreaviso não mostra valores. */
+import { S } from './base.js?v=b4540978';
 import { feriadosDoPeriodo } from './feriados.js?v=e93e07d3';
 import { ajustes } from './ajustes.js?v=137ece7a';
 import { abasAjustadas, podeVer } from './ajustes-regras.js?v=e35f7f6d';
-import { diasNoMes } from './sobreaviso-regras.js?v=dc6dec99';
-import { conferirSobreaviso, aReceber, mesPorExtenso } from './sobreaviso-valor-regras.js?v=932fce7d';
+import { diasNoMes } from './sobreaviso-regras.js?v=ac533512';
+import { conferirSobreaviso } from './sobreaviso-valor-regras.js?v=ed86ee2b';
 
 const QUEM_KEY = 'ca_folha_escala'; // quem a pessoa é na escala, quando não é a própria conta
-const reais = (n) => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 let dados = null, pedido = null; // dados: { dono, escalas, feriados: Map(mês → dias) }
 
 const veFolha = () => !!S.perfil?.ativo && podeVer(abasAjustadas(ajustes()).find((a) => a.id === 'folha'), S.perfil.nivel);
-const recibos = () => (veFolha() ? window.CA_FOLHA_RECIBOS?.() || [] : []);
 const feriadosDe = (ini) => dados?.feriados.get(ini.slice(0, 7)) || [];
 
 function carregar() {
@@ -49,25 +47,3 @@ window.FOLHA_ESCALA = {
   sou,
   conferir: (comp, slips) => (prontos() ? conferirSobreaviso({ escalas: dados.escalas, id: euSou(), comp, recibos: slips, feriadosDe }) : null),
 };
-
-/* Na aba Sobreaviso, abaixo da escala do mês: quanto a própria pessoa deve receber e em qual recibo. Quem não usa a Folha não vê nada. */
-export function ValorSobreaviso({ mes, vez }) {
-  const [, atualizar] = useState(0), l = recibos();
-  useEffect(() => {
-    const f = () => atualizar((n) => n + 1);
-    addEventListener('folha-escala', f); addEventListener('folha-lida', f);
-    return () => { removeEventListener('folha-escala', f); removeEventListener('folha-lida', f); };
-  }, []);
-  useEffect(() => { if (vez && dados) carregar(); }, [vez]);
-  if (!l.length || !prontos() || !dados.escalas.some((e) => e.mes === mes)) return null;
-  const id = euSou(), escolher = html`<select aria-label="Quem é você na escala" value=${id} onChange=${(e) => sou(e.target.value)}><option value="">escolha</option>${pessoas().map((p) => html`<option value=${p.id}>${p.nome}</option>`)}</select>`;
-  if (!id) return html`<p class="vs-sob-valor">Para ver quanto você deve receber, diga quem é você na escala: ${escolher}</p>`;
-  const x = aReceber({ escalas: dados.escalas, id, mes: mes.slice(0, 7), recibos: l, feriadosDe }); if (!x) return null;
-  const no = mesPorExtenso(x.no);
-  return html`<div class="vs-sob-valor">
-    <div>${!x.horas ? html`<b>Você não tem dias de sobreaviso neste mês</b>`
-      : x.valor == null ? html`<b>Você tem ${x.horas} horas neste mês</b><small>O valor aparece quando houver um recibo com sobreaviso na Folha.</small>`
-      : html`<span>Você deve receber</span><b class="valor">cerca de ${reais(x.valor)}</b><small>${x.horas} horas em ${x.dias.length} ${x.dias.length === 1 ? 'dia' : 'dias'}, no recibo de ${no}. Conta pelo valor pago em ${mesPorExtenso(x.unidade.comp)}, antes dos descontos.</small>`}
-      ${x.pago && (x.horas || x.pago.v) ? html`<small>O recibo de ${no} já chegou: pagou ${reais(x.pago.v)} de sobreaviso.</small>` : ''}</div>
-    <small class="so-voce">Só você vê este valor.${escolhido() ? html` ${escolher}` : ''}</small></div>`;
-}

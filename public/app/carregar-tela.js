@@ -8,7 +8,7 @@ const TELAS = {
   agenda: () => import('./agenda.js?v=36f529b8').then((m) => m.Agenda),
   calendario: () => import('./calendario.js?v=2e65407d').then((m) => m.Calendario),
   retornos: () => import('./retornos.js?v=373eab2d').then((m) => m.Retornos),
-  sobreaviso: () => comFolha(import('./sobreaviso.js?v=ca623d3b').then((m) => m.Sobreaviso)),
+  sobreaviso: () => import('./sobreaviso.js?v=febef8a6').then((m) => m.Sobreaviso),
   legislacao: () => import('./legislacao.js?v=20d4c518').then((m) => m.Legislacao),
   diario: () => import('./diario.js?v=be43b6a2').then((m) => m.DiarioOficial),
   usuarios: () => import('./usuarios.js?v=00d1002b').then((m) => m.Usuarios),
@@ -20,7 +20,7 @@ const TELAS = {
   transparencia: () => comFolha(import('./transparencia.js?v=b7e946e1').then((m) => m.Transparencia)),
   ruas: () => import('./ruas.js?v=6f0e2413').then((m) => m.Ruas),
   // Peças do topo e da Visão Geral, só para quem as usa.
-  avisoSobreaviso: () => import('./sobreaviso.js?v=ca623d3b').then((m) => m.AvisoSobreaviso),
+  avisoSobreaviso: () => import('./sobreaviso.js?v=febef8a6').then((m) => m.AvisoSobreaviso),
   saudeNumero: () => import('./transparencia-diario.js?v=86994364').then((m) => m.SaudeNumero),
   avisoEmpresas: () => import('./empresas-dados.js?v=d99268b2').then((m) => m.AvisoEmpresas),
   backup: () => import('./backup.js?v=a36bd340').then((m) => m.BackupAutomatico),
@@ -39,8 +39,8 @@ export function carregarFolha() {
     await Promise.all([
       // Sem os gráficos a Folha abre do mesmo jeito.
       script('/vendor/chart.umd.js?v=a8a83948').catch((e) => console.warn('Gráficos', e)),
-      script('/folha-recibo.js?v=9ae4453e').then(() => script('/folha.js?v=6946b821')),
-      import('./folha-escala.js?v=9188ee09'),
+      script('/folha-recibo.js?v=9ae4453e').then(() => script('/folha.js?v=53e4de7c')),
+      import('./folha-escala.js?v=fef1d4d6'),
     ]);
     aplicarTabelasDaFolha(); if (window.APP_USER) window.CA_RENDER_FOLHA?.(); // lê os recibos, também para o Sobreaviso
   })().catch((e) => { folha = null; throw e; });
