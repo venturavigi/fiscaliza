@@ -1,9 +1,9 @@
 /* Mensagens entre usuários, no alto do painel "Hoje" da Visão Geral: as novas como post-it e, abaixo, uma lista só de conversas (recebidas e
    enviadas juntas, a mais recente em cima), com a resposta escrita ali mesmo. Quem enviou vê "Lida" na linha da conversa. O número do menu
    e o da aba do navegador contam só o que falta ler (contas em mensagens-regras.js). */
-import { html, useState, useEffect, useMemo, useRef, S, pessoasVisiveis, q, useDados, Janela, Campo, nomePessoa, nomeCompleto, nomeEquipe, quandoBR, comLinks, tituloDaAba, toast, msgErro, confirmar, tentar, Falha, useSalvar, BotaoSalvar } from './base.js?v=8e0cd57f';
+import { html, useState, useEffect, useMemo, useRef, S, pessoasVisiveis, q, useDados, Janela, Campo, nomePessoa, nomeCompleto, nomeEquipe, quandoBR, comLinks, tituloDaAba, toast, msgErro, confirmar, tentar, Falha, useSalvar, BotaoSalvar } from './base.js?v=4dce7c72';
 import { Icone } from './icones.js?v=43575855';
-import { piscar, pararDePiscar, foraDaAba, compasso } from './aba-piscando.js?v=960bb23c';
+import { piscar, pararDePiscar, foraDaAba, compasso } from './aba-piscando.js?v=fcaa8285';
 import { organizar, resumoDe } from './mensagens-regras.js?v=0527b130';
 
 /* Cores do aviso que aparece na Visão Geral de quem recebe (as mesmas dos post-its). */

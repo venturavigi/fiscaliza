@@ -3,16 +3,16 @@
    O que a pessoa escrever num documento e ainda não estava nos dados dela é guardado para os próximos.
    Cada PDF gerado fica em "Meus documentos" (tabela rh_documentos, só a pessoa vê): baixar de novo, editar ou excluir.
    Administrativo, Coordenação e Administrador incluem modelos novos a partir de um arquivo Word/LibreOffice (rh_modelos). */
-import { html, useState, useEffect, useMemo, useRef, S, q, tentar, confirmar, Campo, Janela, hojeISO, useDados, toast, msgErro, veTudo, quandoBR, CampoData, Falha, qtd } from './base.js?v=8e0cd57f';
+import { html, useState, useEffect, useMemo, useRef, S, q, tentar, confirmar, Campo, Janela, hojeISO, useLeitura, adiantarLeitura, toast, msgErro, veTudo, quandoBR, CampoData, Falha, qtd } from './base.js?v=4dce7c72';
 import { Ordem } from './ordenar.js?v=1ef02d99';
-import { linhaQueAbre } from './ficha.js?v=085fd9af';
-import { gravarParte } from './ajustes.js?v=b857954a';
+import { linhaQueAbre } from './ficha.js?v=14d50c83';
+import { gravarParte } from './ajustes.js?v=d2b32751';
 import { MODELOS, ajustarModelo, camposComPadrao, problemaNoTexto, CAMPOS_PERFIL, valoresIniciais, partes } from './rh-modelos.js?v=730e0829';
 import { IMAGENS, baixarPDF } from './rh-pdf.js?v=845ca475';
 import { baixarDOCX } from './rh-docx.js?v=209f30cd';
 import { textoDoModelo, modeloDeTexto } from './rh-importar.js?v=3dae8dd5';
 import { lerArquivo, extensao } from './ler-arquivo.js?v=1936c664';
-import { useMeusDados, guardarDados, mascara } from './perfil.js?v=cf3201ff';
+import { useMeusDados, adiantarMeusDados, guardarDados, mascara } from './perfil.js?v=f37b19ab';
 import { Icone, iconeDoModelo, DE_DOCUMENTO } from './icones.js?v=43575855';
 import { IconeBaixar } from './icone-baixar.js?v=80e004cb';
 
@@ -21,17 +21,21 @@ const CABECALHOS = { saude: 'Secretaria de Saúde (com rodapé da Vigilância)',
 const nomeArquivo = (modelo, v) => (modelo.nome + ' - ' + (v.nome_completo || 'documento')).normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w -]+/g, '').replace(/\s+/g, ' ').trim() + '.pdf';
 
 /* Modelos prontos + os enviados pela equipe. Se a tabela rh_modelos ainda não existir, ficam só os prontos. */
+const ENVIADOS = ['rh-modelos', async () => {
+  const { data, error } = await S.sb.from('rh_modelos').select('*').order('nome');
+  return error ? [] : data;
+}];
+// Os originais, com os textos que a equipe mudou (configuracoes.rh_modelos_ajustes).
+const MUDADOS = ['rh-modelos-ajustes', async () => {
+  const { data } = await S.sb.from('configuracoes').select('valor').eq('chave', 'rh_modelos_ajustes').maybeSingle();
+  return data?.valor || {};
+}];
+const MEUS = ['rh-documentos', () => q(S.sb.from('rh_documentos').select('*').order('atualizado_em', { ascending: false }).limit(300))];
+DocumentosRH.adiantar = () => Promise.all([adiantarMeusDados(), ...[ENVIADOS, MUDADOS, MEUS].map(adiantarLeitura)]);
 function useModelos() {
-  const { dados, recarregar } = useDados(async () => {
-    const { data, error } = await S.sb.from('rh_modelos').select('*').order('nome');
-    return error ? [] : data;
-  }, ['rh_modelos']);
+  const { dados, recarregar } = useLeitura(ENVIADOS, ['rh_modelos']);
   const extras = useMemo(() => (dados || []).map((r) => { try { return { ...modeloDeTexto(r), registro: r }; } catch (e) { return null; } }).filter(Boolean), [dados]);
-  // Os originais, com os textos que a equipe mudou (configuracoes.rh_modelos_ajustes).
-  const { dados: mudados } = useDados(async () => {
-    const { data } = await S.sb.from('configuracoes').select('valor').eq('chave', 'rh_modelos_ajustes').maybeSingle();
-    return data?.valor || {};
-  }, ['configuracoes']);
+  const { dados: mudados } = useLeitura(MUDADOS, ['configuracoes']);
   const originais = useMemo(() => MODELOS.map((m) => (mudados?.[m.id] ? ajustarModelo(m, mudados[m.id]) : m)), [mudados]);
   return { modelos: [...originais, ...extras], extras, mudados: mudados || {}, recarregar };
 }
@@ -240,7 +244,7 @@ function EditarOriginal({ modelo, mudado, dados, onFechar }) {
 
 /* Histórico: documentos que a pessoa gerou. */
 function MeusDocumentos({ modelos, onEditar }) {
-  const { dados, erro, recarregar } = useDados(() => q(S.sb.from('rh_documentos').select('*').order('atualizado_em', { ascending: false }).limit(300)), ['rh_documentos']);
+  const { dados, erro, recarregar } = useLeitura(MEUS, ['rh_documentos']);
   const [filtro, setFiltro] = useState('');
   if (erro && !dados) return html`<${Falha} erro=${erro} tentar=${recarregar} />`;
   if (!dados) return html`<p class="vs-vazio">Carregando…</p>`;

@@ -8,7 +8,7 @@
    No quadro de cima das duas: a hora da última atualização ao lado do botão do site, a busca exata (a frase digitada) com os
    filtros na mesma linha e, embaixo, os alertas de palavras. */
 export const PRIMEIRA_EDICAO = '2011-10-03';
-import { html, useState, useEffect, useRef, S, q, useDados, veTudo, toast, msgErro, dataBR, hojeISO, somaDias, Janela, esc, souAutor, confirmar, tentar, CampoData, qtd } from './base.js?v=8e0cd57f';
+import { html, useState, useEffect, useRef, S, q, useLeitura, adiantarLeitura, lembrado, veTudo, toast, msgErro, dataBR, hojeISO, somaDias, Janela, esc, souAutor, confirmar, tentar, CampoData, qtd } from './base.js?v=4dce7c72';
 import { DIAS_GUARDADOS, marcarFrases, separarParte, juntarPrimeira } from './diario-regras.js?v=fed2d0b8';
 import { IconeBaixar } from './icone-baixar.js?v=80e004cb';
 
@@ -30,17 +30,18 @@ const PRIMEIROS = 50, MAIS = 100;
 /* Primeiro dia guardado (os alertas novos procuram desde aí). */
 const inicioGuardado = () => somaDias(hojeISO(), -DIAS_GUARDADOS);
 
+const ALERTAS = ['doe-alertas', () => q(S.sb.from('doe_alertas').select('*').order('termo'))];
 /* Lista lida do banco em partes. `funcaoBanco` recebe os filtros e o fim da parte anterior (depois_data, depois_id).
    Filtro novo começa de novo; publicação nova atualiza só a primeira parte. filtros = null: não há o que buscar. */
+const lerParte = async (funcaoBanco, filtros, tamanho, fim) => separarParte(await q(S.sb.rpc(funcaoBanco,
+  { ...filtros, depois_data: fim?.data ?? null, depois_id: fim?.id ?? null, limite: tamanho + 1 })), tamanho);
+const primeiraParte = (funcaoBanco, filtros) => [funcaoBanco + ':' + JSON.stringify(filtros), () => (filtros ? lerParte(funcaoBanco, filtros, PRIMEIROS) : { lista: [], haMais: false })];
 function usePartes(funcaoBanco, tabela, filtros) {
-  const chave = JSON.stringify(filtros), vale = useRef(chave); vale.current = chave;
-  const [st, set] = useState({ chave: '', lista: null, haMais: false }), [lendo, setLendo] = useState(false);
-  const ler = async (tamanho, fim) => separarParte(await q(S.sb.rpc(funcaoBanco,
-    { ...filtros, depois_data: fim?.data ?? null, depois_id: fim?.id ?? null, limite: tamanho + 1 })), tamanho);
-  const { erro } = useDados(async () => {
-    const nova = filtros ? await ler(PRIMEIROS) : { lista: [], haMais: false };
-    if (vale.current === chave) set((a) => ({ chave, ...juntarPrimeira(nova, a.chave === chave ? a : null) }));
-  }, [tabela], [chave]);
+  const [chave, lerPrimeira] = primeiraParte(funcaoBanco, filtros), vale = useRef(chave); vale.current = chave;
+  const [st, set] = useState(() => ({ chave, lista: null, haMais: false, ...lembrado(chave) })), [lendo, setLendo] = useState(false);
+  const ler = (tamanho, fim) => lerParte(funcaoBanco, filtros, tamanho, fim);
+  const { dados: primeira, erro } = useLeitura([chave, lerPrimeira], [tabela]);
+  useEffect(() => { if (primeira && lembrado(chave) === primeira) set((a) => ({ chave, ...juntarPrimeira(primeira, a.chave === chave && a.lista ? a : null) })); }, [primeira, chave]);
   const mais = async () => {
     setLendo(true);
     try {
@@ -117,7 +118,7 @@ function Baixar({ ultima }) {
 /* Alertas: palavras procuradas no Diário Oficial inteiro a cada coleta (avisam nos Informes gerais). */
 function Alertas({ onVer, contagem }) {
   const [termo, setTermo] = useState(''), [ocupado, setOcupado] = useState(false);
-  const { dados } = useDados(() => q(S.sb.from('doe_alertas').select('*').order('termo')), ['doe_alertas']);
+  const { dados } = useLeitura(ALERTAS, ['doe_alertas']);
   const criar = async (e) => {
     e.preventDefault(); const t = termo.trim(); if (t.length < 3) { toast('Escreva pelo menos 3 letras.'); return; }
     setOcupado(true);
@@ -139,17 +140,19 @@ function Alertas({ onVer, contagem }) {
   </div>`;
 }
 
+const RESUMO_DOE = ['doe-resumo', async () => {
+  const [r, alertas] = await Promise.all([q(S.sb.rpc('doe_resumo')), S.sb.from('doe_alertas').select('termo').then((x) => x.data || [])]);
+  // Na lista de cidades entram só Indaial e os alertas da própria pessoa (os alertas dos outros são deles).
+  return { ...r, termos: [...new Set([PADRAO, ...alertas.map((a) => a.termo)])].sort((a, b) => a.localeCompare(b)) };
+}];
+const filtrosDoe = (busca, termo) => ({ q: busca || null, termo: termo || null });
 function DiarioEstado() {
   const [termo, setTermo] = useState(PADRAO), [escrito, setEscrito] = useState(''), [busca, setBusca] = useState('');
   const [aberta, setAberta] = useState(null), [ocupado, setOcupado] = useState(false);
   useEffect(() => { const t = setTimeout(() => setBusca(escrito.trim()), 350); return () => clearTimeout(t); }, [escrito]);
-  const partes = usePartes('listar_doe', 'doe_publicacoes', { q: busca || null, termo: termo || null });
+  const partes = usePartes('listar_doe', 'doe_publicacoes', filtrosDoe(busca, termo));
   const { dados, erro } = partes;
-  const extra = useDados(async () => {
-    const [r, alertas] = await Promise.all([q(S.sb.rpc('doe_resumo')), S.sb.from('doe_alertas').select('termo').then((x) => x.data || [])]);
-    // Na lista de cidades entram só Indaial e os alertas da própria pessoa (os alertas dos outros são deles).
-    return { ...r, termos: [...new Set([PADRAO, ...alertas.map((a) => a.termo)])].sort((a, b) => a.localeCompare(b)) };
-  }, ['doe_publicacoes', 'legis_coletas', 'doe_edicoes', 'doe_alertas']).dados;
+  const extra = useLeitura(RESUMO_DOE, ['doe_publicacoes', 'legis_coletas', 'doe_edicoes', 'doe_alertas']).dados;
   const coletar = async () => {
     setOcupado(true);
     try { const r = await funcao({ acao: 'coletar' }); toast(`Coleta feita: ${qtd(r.doe, 'publicação nova', 'publicações novas')} no Diário Oficial.`); dispatchEvent(new Event('vs-mudou')); }
@@ -227,19 +230,23 @@ function LinhaDom({ p, palavras, onAbrir, outroDia }) {
   </article>`;
 }
 
+const TIPOS_DOM = ['dom-tipos', () => q(S.sb.rpc('dom_tipos'))], RESUMO_DOM = ['dom-resumo', () => q(S.sb.rpc('dom_resumo'))];
+/* Os tipos marcados e os filtros da lista. null: todos os tipos foram desmarcados. */
+const filtrosDom = (tipos, ocultos, busca, entidade) => {
+  const visiveis = tipos.map((t) => t.categoria).filter((c) => !ocultos.includes(c)), filtrando = tipos.length > 0 && visiveis.length < tipos.length;
+  return { visiveis, filtrando, filtros: filtrando && !visiveis.length ? null : { q: busca || null, categorias: filtrando ? visiveis : null, quem: entidade || null } };
+};
 function DiarioMunicipal() {
   const [escrito, setEscrito] = useState(''), [busca, setBusca] = useState(''), [entidade, setEntidade] = useState('');
   const [aberta, setAberta] = useState(null), [ocupado, setOcupado] = useState(false);
   const [ocultos, setOcultosEst] = useState(lerOcultos), [verTipos, setVerTipos] = useState(false);
   const setOcultos = (l) => { setOcultosEst(l); try { localStorage.setItem('vs_dom_ocultos', JSON.stringify(l)); } catch { /* sem localStorage */ } };
   useEffect(() => { const t = setTimeout(() => setBusca(escrito.trim()), 350); return () => clearTimeout(t); }, [escrito]);
-  const tipos = useDados(() => q(S.sb.rpc('dom_tipos')), ['dom_publicacoes']).dados || [];
-  const visiveis = tipos.map((t) => t.categoria).filter((c) => !ocultos.includes(c));
-  const filtrando = tipos.length > 0 && visiveis.length < tipos.length;
-  const partes = usePartes('listar_dom', 'dom_publicacoes', filtrando && !visiveis.length ? null
-    : { q: busca || null, categorias: filtrando ? visiveis : null, quem: entidade || null });
+  const tipos = useLeitura(TIPOS_DOM, ['dom_publicacoes']).dados || [];
+  const { visiveis, filtrando, filtros } = filtrosDom(tipos, ocultos, busca, entidade);
+  const partes = usePartes('listar_dom', 'dom_publicacoes', filtros);
   const { dados, erro, haMais } = partes;
-  const extra = useDados(() => q(S.sb.rpc('dom_resumo')), ['dom_publicacoes', 'dom_dias', 'doe_alertas']).dados;
+  const extra = useLeitura(RESUMO_DOM, ['dom_publicacoes', 'dom_dias', 'doe_alertas']).dados;
   const buscar = async () => {
     setOcupado(true);
     try {
@@ -291,8 +298,15 @@ function DiarioMunicipal() {
 }
 
 /* A aba: Diário dos Municípios (padrão) ou Diário do Estado; a escolha fica guardada neste aparelho. */
+const lerParteAberta = () => { try { return localStorage.getItem('vs_diario_parte') || 'dom'; } catch { return 'dom'; } };
+DiarioOficial.adiantar = async () => {
+  adiantarLeitura(ALERTAS);
+  if (lerParteAberta() !== 'dom') return Promise.all([adiantarLeitura(RESUMO_DOE), adiantarLeitura(primeiraParte('listar_doe', filtrosDoe('', PADRAO)))]);
+  await Promise.all([adiantarLeitura(TIPOS_DOM), adiantarLeitura(RESUMO_DOM)]);
+  return adiantarLeitura(primeiraParte('listar_dom', filtrosDom(lembrado(TIPOS_DOM[0]) || [], lerOcultos(), '', '').filtros));
+};
 export function DiarioOficial() {
-  const [parte, setParte] = useState(() => { try { return localStorage.getItem('vs_diario_parte') || 'dom'; } catch { return 'dom'; } });
+  const [parte, setParte] = useState(lerParteAberta);
   const ir = (p) => { setParte(p); try { localStorage.setItem('vs_diario_parte', p); } catch { /* sem localStorage */ } };
   return html`<div>
     <div class="vs-abas-mini">

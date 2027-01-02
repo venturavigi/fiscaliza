@@ -1,5 +1,5 @@
 /* Feriados: os nacionais são calculados (feriados-regras.js); o resto fica em feriados_excecoes (um por dia). */
-import { S } from './base.js?v=8e0cd57f';
+import { S, useDados, useEffect, adiantarLeitura } from './base.js?v=4dce7c72';
 import { nacionaisDoAno, juntarFeriados } from './feriados-regras.js?v=8a80d5d0';
 
 /* Por padrão sem os pontos facultativos: a Agenda e as horas do Sobreaviso só contam feriado. { facultativos: true } traz todos. */
@@ -13,6 +13,14 @@ export async function feriadosDoPeriodo(inicio, fim, { facultativos = false, est
     banco = data || [];
   } catch (e) { if (estrito) throw e; }
   return juntarFeriados(nacionais.filter((x) => x.dia >= inicio && x.dia <= fim), banco).filter((x) => facultativos || x.tipo !== 'facultativo');
+}
+/* Os feriados do período para uma tela: aparecem na hora se já foram lidos, e de novo quando alguém muda o calendário. */
+const leitura = (inicio, fim, opcoes) => [`feriados:${inicio}:${fim}:${!!opcoes?.facultativos}`, () => feriadosDoPeriodo(inicio, fim, opcoes)];
+export const adiantarFeriados = (inicio, fim, opcoes) => adiantarLeitura(leitura(inicio, fim, opcoes));
+export function useFeriados(inicio, fim, opcoes) {
+  const [chave, ler] = leitura(inicio, fim, opcoes), { dados, erro, recarregar } = useDados(ler, [], [chave], chave);
+  useEffect(() => { addEventListener('vs-feriados-mudou', recarregar); return () => removeEventListener('vs-feriados-mudou', recarregar); }, [recarregar]);
+  return { feriados: dados || [], erro };
 }
 const gravar = async (linhas) => {
   const { error } = await S.sb.from('feriados_excecoes').upsert(linhas.map((l) => ({ ...l, atualizado_por: S.user.id })), { onConflict: 'dia' });

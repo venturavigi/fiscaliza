@@ -1,8 +1,8 @@
 /* Fatos e curiosidades sobre as empresas ativas, abaixo da tabela da aba Empresas: Fiscalização, Cidade e Curiosidades, uma parte por vez,
    e o "Você sabia?" do dia. As contas ficam em empresas-fatos-regras.js. Gráficos em HTML e SVG, sem biblioteca. */
-import { html, useState, useEffect, useMemo, useRef, S, q, veTudo, nomeEquipe } from './base.js?v=8e0cd57f';
+import { html, useState, useEffect, useMemo, useRef, S, q, veTudo, nomeEquipe } from './base.js?v=4dce7c72';
 import { Ordem } from './ordenar.js?v=1ef02d99';
-import { linhaQueAbre } from './ficha.js?v=085fd9af';
+import { linhaQueAbre } from './ficha.js?v=14d50c83';
 import { fatos, data, mesBR, bonito, NOME_RISCO, NIVEIS_RISCO } from './empresas-regras.js?v=f8c70863';
 import { fiscalizacao, cidade, curiosidades, frases, doDia, nomeLimpo, MARCOS } from './empresas-fatos-regras.js?v=305b56e1';
 

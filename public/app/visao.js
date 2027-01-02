@@ -1,10 +1,10 @@
 /* Aba Visão Geral: informes gerais (com curtidas), o painel Hoje (alerta da Defesa Civil e mensagens) e os post-its (meus e da equipe).
    A temperatura de agora (tempo.js) fica no topo, ao lado do título. */
 import { html, useState, useEffect, useRef, S, q, tentar, confirmar, useDados, Autor, Janela, Campo, souAutor, podeModerar,
-  hojeISO, dataBR, nomePessoa, nomeEquipe, funcao, quandoBR, nomeAVista, comLinks, useSalvar, BotaoSalvar, Falha } from './base.js?v=8e0cd57f';
+  hojeISO, dataBR, nomePessoa, nomeEquipe, funcao, quandoBR, nomeAVista, comLinks, useSalvar, BotaoSalvar, Falha } from './base.js?v=4dce7c72';
 import { Icone } from './icones.js?v=43575855';
-import { Mensagens } from './mensagens.js?v=7b804a11';
-import { useCelular } from './movel.js?v=1bbd9564';
+import { Mensagens } from './mensagens.js?v=dd075a9e';
+import { useCelular } from './movel.js?v=daed8f55';
 import { URL_TEMPO, tempoAgora, tempoDe, alertaMaisAtual } from './tempo.js?v=f787d822';
 
 const CORES = { amarelo: '#fde68a', verde: '#bbf7d0', azul: '#bfdbfe', rosa: '#fbcfe8', laranja: '#fed7aa', vermelho: '#fca5a5' };

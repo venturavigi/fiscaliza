@@ -1,12 +1,12 @@
 /* Aba Retornos: a planilha de controle, com a Situação calculada todo dia. A linha fica vermelha só quando atrasa. */
-import { html, useState, S, q, carregarBase, tentar, confirmar, useDados, Autor, Janela, Campo, SeletorEquipe, Etiqueta, equipe, veTudo, equipesGravaveis,
-  hojeISO, somaDias, dataBR, nomePessoa, CampoEndereco, LinkMapa, BotoesEquipe, CampoData, pessoasVisiveis, nomeAVista, useSalvar, BotaoSalvar, Falha, qtd, Ajuda, useAlvo, linkDoRegistro } from './base.js?v=8e0cd57f';
+import { html, useState, S, q, carregarBase, tentar, confirmar, useLeitura, adiantarLeitura, Autor, Janela, Campo, SeletorEquipe, Etiqueta, equipe, veTudo, equipesGravaveis,
+  hojeISO, somaDias, dataBR, nomePessoa, CampoEndereco, LinkMapa, BotoesEquipe, CampoData, pessoasVisiveis, nomeAVista, useSalvar, BotaoSalvar, Falha, qtd, Ajuda, useAlvo, linkDoRegistro } from './base.js?v=4dce7c72';
 import { Icone } from './icones.js?v=43575855';
-import { NovaMensagem } from './mensagens.js?v=7b804a11';
-import { CampoEmpresa, EmpresaDoRetorno } from './empresas-dados.js?v=76b7cb37';
+import { NovaMensagem } from './mensagens.js?v=dd075a9e';
+import { CampoEmpresa, EmpresaDoRetorno } from './empresas-dados.js?v=90a651d8';
 import { Ordem } from './ordenar.js?v=1ef02d99';
 import { enderecoDe, extrasDaEmpresa } from './empresas-regras.js?v=f8c70863';
-import { camposExtras, CamposExtras } from './ajustes.js?v=b857954a';
+import { camposExtras, CamposExtras } from './ajustes.js?v=d2b32751';
 import { textoDosCampos } from './ajustes-regras.js?v=e35f7f6d';
 import { situacao, ordenarRetornos, lerPlanilha, VISTORIA_MIN } from './regras.js?v=4475add1';
 
@@ -150,10 +150,13 @@ function DiasExtra() {
 }
 
 const nomeEquipeFiscal = (r) => `${equipe(r.equipe_id)?.nome || ''} ${r.fiscal_id ? nomePessoa(r.fiscal_id) : ''}`.trim();
+const ABERTOS = ['retornos', () => q(S.sb.from('retornos').select('*').is('concluido_em', null).order('data_retorno').limit(2000))];
+const CONCLUIDOS = ['retornos-concluidos', () => q(S.sb.from('retornos').select('*').not('concluido_em', 'is', null).order('concluido_em', { ascending: false }).limit(3000))];
+Retornos.adiantar = () => Promise.all([ABERTOS, CONCLUIDOS].map(adiantarLeitura));
 /* Histórico: retornos já concluídos, no fim da aba. Dá para abrir, reabrir e excluir (um ou vários). */
 function Historico({ eq, busca, onAbrir, onVer: setVer }) {
   const [sel, setSel] = useState(new Set()), [limite, setLimite] = useState(100);
-  const { dados, erro, recarregar } = useDados(() => q(S.sb.from('retornos').select('*').not('concluido_em', 'is', null).order('concluido_em', { ascending: false }).limit(3000)), ['retornos']);
+  const { dados, erro, recarregar } = useLeitura(CONCLUIDOS, ['retornos']);
   const casa = (r) => !busca || textoBusca(r).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().includes(busca);
   const lista = (dados || []).filter((r) => (!eq || r.equipe_id === eq) && casa(r));
   const marcar = (id, v) => { const n = new Set(sel); v ? n.add(id) : n.delete(id); setSel(n); };
@@ -194,7 +197,7 @@ export function Retornos() {
   const [busca, setBusca] = useState(''), [eq, setEq] = useState('');
   const [form, setForm] = useState(null), [concluir, setConcluir] = useState(null), [imp, setImp] = useState(false), [ver, setVer] = useState(null);
   useAlvo('retornos', 'retornos', setForm); // link vindo de uma mensagem
-  const { dados, erro, recarregar } = useDados(() => q(S.sb.from('retornos').select('*').is('concluido_em', null).order('data_retorno').limit(2000)), ['retornos']);
+  const { dados, erro, recarregar } = useLeitura(ABERTOS, ['retornos']);
   const t = busca.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
   const casa = (r) => !t || textoBusca(r).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().includes(t);
   const lista = ordenarRetornos((dados || []).filter((r) => (!eq || r.equipe_id === eq) && casa(r)), hoje);

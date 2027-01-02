@@ -1,7 +1,7 @@
 /* Dados da aba Empresas para todo o app: a lista guardada (uma cópia por aparelho), o grau de risco das atividades (a tabela da aba Arquivos),
    a ficha da empresa e o campo que sugere empresas na Agenda e nos Retornos. A busca na Receita fica em empresas.js. */
-import { html, useState, useEffect, useRef, S, q, tentar, msgErro, Janela, LinkMapa } from './base.js?v=8e0cd57f';
-import { DaPrefeitura } from './transparencia-dados.js?v=9cfa8851';
+import { html, useState, useEffect, useRef, S, q, tentar, msgErro, Janela, LinkMapa } from './base.js?v=4dce7c72';
+import { DaPrefeitura } from './transparencia-dados.js?v=0eef9918';
 import { preparar, procurar, ficha, enderecoDe, atividadesDe, bonito, lerRisco, sugerir, candidatas, mesBR, NOME_RISCO, realce, porque } from './empresas-regras.js?v=f8c70863';
 
 /* ---------- compactar e guardar ---------- */

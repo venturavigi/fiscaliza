@@ -1,16 +1,16 @@
 /* Aba Agenda: semana de segunda a domingo, de 30 em 30 minutos (08:00–11:30 e 13:00–16:30, ou os horários dos Ajustes do app).
    Clicar e arrastar nos horários de um dia marca o período inteiro. Cada agendamento é um bloco que ocupa todos os
    horários dele (como numa agenda de calendário); agendamentos no mesmo horário ficam lado a lado. */
-import { html, useState, useRef, useEffect, S, q, tentar, confirmar, useDados, Autor, Janela, Campo, Etiqueta, equipe, veTudo, equipesGravaveis,
-  hojeISO, iso, deISO, somaDias, dataBR, DIAS_SEMANA, CampoEndereco, LinkMapa, BotoesEquipe, CampoData, nomePessoa, nomeAVista, useSalvar, BotaoSalvar, Falha, qtd, Ajuda, useAlvo, linkDoRegistro } from './base.js?v=8e0cd57f';
+import { html, useState, useRef, useEffect, S, q, tentar, confirmar, useLeitura, adiantarLeitura, Autor, Janela, Campo, Etiqueta, equipe, veTudo, equipesGravaveis,
+  hojeISO, iso, deISO, somaDias, dataBR, DIAS_SEMANA, CampoEndereco, LinkMapa, BotoesEquipe, CampoData, nomePessoa, nomeAVista, useSalvar, BotaoSalvar, Falha, qtd, Ajuda, useAlvo, linkDoRegistro } from './base.js?v=4dce7c72';
 import { Icone } from './icones.js?v=43575855';
-import { NovaMensagem } from './mensagens.js?v=7b804a11';
-import { CampoEmpresa } from './empresas-dados.js?v=76b7cb37';
+import { NovaMensagem } from './mensagens.js?v=dd075a9e';
+import { CampoEmpresa } from './empresas-dados.js?v=90a651d8';
 import { enderecoDe, extrasDaEmpresa } from './empresas-regras.js?v=f8c70863';
-import { ajustes, camposExtras, CamposExtras } from './ajustes.js?v=b857954a';
+import { ajustes, camposExtras, CamposExtras } from './ajustes.js?v=d2b32751';
 import { horariosDaAgenda, textoDosCampos } from './ajustes-regras.js?v=e35f7f6d';
-import { useCelular } from './movel.js?v=1bbd9564';
-import { feriadosDoPeriodo } from './feriados.js?v=07b43b85';
+import { useCelular } from './movel.js?v=daed8f55';
+import { useFeriados, adiantarFeriados } from './feriados.js?v=7fa50eb1';
 
 // Horários da grade: 08:00–11:30 e 13:00–16:30, ou os escolhidos em Manutenção → Ajustes (lidos ao abrir a aba).
 let { manha, todos: HORARIOS } = horariosDaAgenda();
@@ -94,6 +94,8 @@ function DiaNoCelular({ dias, dia, onDia, lista, feriados, cores, onAbrir, onNov
   </div>`;
 }
 
+const semana = (ini) => ['agenda:' + ini, () => q(S.sb.from('agendamentos').select('*').gte('dia', ini).lte('dia', somaDias(ini, 6)).order('hora'))];
+Agenda.adiantar = () => { const ini = segunda(hojeISO()); return Promise.all([adiantarLeitura(semana(ini)), adiantarFeriados(ini, somaDias(ini, 6))]); };
 export function Agenda() {
   const celular = useCelular(), [diaCel, setDiaCel] = useState(hojeISO());
   ({ manha, todos: HORARIOS } = horariosDaAgenda(ajustes()));
@@ -102,11 +104,10 @@ export function Agenda() {
   const [filtro, setFiltro] = useState(''), [form, setForm] = useState(null);
   const fim = somaDias(ini, 6), hoje = hojeISO();
   useAlvo('agenda', 'agendamentos', (a) => { setIni(segunda(a.dia)); setDiaCel(a.dia); setForm(a); }); // link vindo de uma mensagem
-  const { dados, erro, recarregar } = useDados(() => q(S.sb.from('agendamentos').select('*').gte('dia', ini).lte('dia', fim).order('hora')), ['agendamentos'], [ini]);
+  const { dados, erro, recarregar } = useLeitura(semana(ini), ['agendamentos']);
   const dias = Array.from({ length: 7 }, (_, i) => somaDias(ini, i));
   const diaNaTela = dias.includes(diaCel) ? diaCel : ini; // no celular, um dia por vez
-  const [feriados, setFeriados] = useState([]);
-  useEffect(() => { let vivo = true; feriadosDoPeriodo(ini, fim).then((l) => vivo && setFeriados(l)); return () => { vivo = false; }; }, [ini, fim]);
+  const { feriados } = useFeriados(ini, fim);
   const lista = (dados || []).filter((a) => !filtro || (a.equipes?.length ? a.equipes : [a.equipe_id]).includes(filtro));
   const seletor = useRef(null);
   const escolherDia = () => { const i = seletor.current?.querySelector('.vs-data-nativo'); if (!i) return; try { i.showPicker(); } catch (e) { i.focus(); i.click(); } };

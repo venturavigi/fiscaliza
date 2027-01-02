@@ -1,5 +1,5 @@
 /* Grava uma norma lida de um arquivo: os dados, o texto artigo por artigo e as alterações. */
-import { S, q } from './base.js?v=8e0cd57f';
+import { S, q } from './base.js?v=4dce7c72';
 
 export async function gravarNorma(meta, lido, extra = {}) {
   const n = await q(S.sb.from('normas').insert({ ...meta, texto_hash: lido.hash, texto_conferido_em: new Date().toISOString(), ...extra }).select('id').single());

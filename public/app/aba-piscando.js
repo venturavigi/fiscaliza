@@ -1,7 +1,7 @@
 /* A aba do navegador pisca quando chega mensagem e a pessoa está em outra aba ou em outro programa: o ícone fica na cor da mensagem
    e o título diz de quem ela é. Para quando a pessoa volta ao Fiscaliza. Depois de alguns minutos escondida, o navegador deixa os
    relógios da página lentos; por isso o compasso vem de um Web Worker, que não fica lento. */
-import { tituloDaAba } from './base.js?v=8e0cd57f';
+import { tituloDaAba } from './base.js?v=4dce7c72';
 
 /* As mesmas cores das mensagens, mais fortes para aparecer num ícone pequeno. */
 const CORES = { amarelo: '#facc15', verde: '#22c55e', azul: '#3b82f6', rosa: '#ec4899', laranja: '#f97316', vermelho: '#ef4444' };

@@ -1,10 +1,10 @@
 /* Aba Legislação: busca inteligente (sinônimos, sem acento, por radical) nas normas, artigo por artigo, e nos arquivos de legislação;
    balão com a ementa ao parar o mouse no nome da lei; ficha da norma com o texto, o índice e a busca dentro do texto
    (anterior / próxima e caixa para mudar a busca). As normas entram pelos arquivos de legislação (legis-arquivos.js). */
-import { html, abrirDoArmazenamento, useState, useEffect, useRef, S, q, tentar, confirmar, useDados, Autor, Janela, Campo, veTudo, podeModerar, souAutor,
-  CampoData, dataBR, msgErro, toast, nomeAVista, useSalvar, BotaoSalvar, Falha, qtd } from './base.js?v=8e0cd57f';
+import { html, abrirDoArmazenamento, useState, useEffect, useRef, S, q, tentar, confirmar, useDados, useLeitura, adiantarLeitura, Autor, Janela, Campo, veTudo, podeModerar, souAutor,
+  CampoData, dataBR, msgErro, toast, nomeAVista, useSalvar, BotaoSalvar, Falha, qtd } from './base.js?v=4dce7c72';
 import { trechoHTML } from './regras.js?v=4475add1';
-import { ArquivosLegislacao, SeletorArea, useAreas, areaDe, useBalao, resumoNorma, resumoDe, marcarTrecho } from './legis-arquivos.js?v=2ac5544d';
+import { ArquivosLegislacao, adiantarArquivos, SeletorArea, useAreas, areaDe, useBalao, resumoNorma, resumoDe, marcarTrecho } from './legis-arquivos.js?v=c4beaa5e';
 
 const ESFERAS = { federal: 'Federal', sc: 'Santa Catarina', municipal: 'Municipal' };
 const TIPOS = ['Lei', 'Lei Complementar', 'Decreto', 'Decreto-Lei', 'RDC', 'Resolução', 'Portaria', 'Instrução Normativa', 'Medida Provisória', 'Nota Técnica', 'Outro'];
@@ -342,7 +342,7 @@ function Ficha({ id, disp, busca, exata: exata0 }) {
 /* ------------------------------------------------------------------ sinônimos */
 function Sinonimos() {
   const [aberto, setAberto] = useState(false), [novo, setNovo] = useState('');
-  const { dados, recarregar } = useDados(() => q(S.sb.from('sinonimos').select('*').order('criado_em')), []);
+  const { dados, recarregar } = useLeitura(SINONIMOS, []);
   const [incluir, incluindo] = useSalvar(async () => {
     const termos = novo.split(/[,;\n]/).map((t) => t.trim()).filter(Boolean);
     if (termos.length < 2) { toast('Escreva pelo menos duas palavras separadas por vírgula.'); return; }
@@ -357,6 +357,8 @@ function Sinonimos() {
   </div>`;
 }
 
+const SINONIMOS = ['sinonimos', () => q(S.sb.from('sinonimos').select('*').order('criado_em'))];
+Legislacao.adiantar = () => Promise.all([adiantarArquivos(), adiantarLeitura(SINONIMOS)]);
 export function Legislacao() {
   const r = useRotaLegis();
   const [texto, setTexto] = useState(r.q || ''), [area, setArea] = useState(''), [arquivos, setArquivos] = useState(null);

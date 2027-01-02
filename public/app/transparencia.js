@@ -1,30 +1,30 @@
 /* Aba Transparência: quem tem dinheiro a receber da Prefeitura, o que está atrasado e o que já foi pago. Os dados vêm dos arquivos que o Administrador
    salva no Portal da Transparência e envia aqui: o portal pede uma verificação contra robôs a cada consulta, então o app não busca sozinho.
    As contas e a leitura do arquivo ficam em transparencia-regras.js; as somas vêm prontas do banco (supabase/transparencia.sql). */
-import { html, useState, useEffect, useRef, S, q, toast, msgErro, dataBR, difDias, hojeISO, comProgresso, qtd, Falha } from './base.js?v=8e0cd57f';
+import { html, useState, useEffect, useRef, S, q, toast, msgErro, dataBR, difDias, hojeISO, comProgresso, qtd, Falha, lembrado, lembrar } from './base.js?v=4dce7c72';
 import { Ordem, useOrdem } from './ordenar.js?v=1ef02d99';
 import { TIPOS, FAIXAS, semaforo, reais, mesesDoAno, vencimentos, mesCurto } from './transparencia-regras.js?v=1bb4eb46';
-import { n, administrador, cnpjBR, linhaAbre, abrirOrigem, Quadro, Cartoes, Barras, Legenda, Colunas, Sinal, baixarExcel } from './transparencia-pecas.js?v=c24a20d0';
-import { Contas, Saude } from './transparencia-contas.js?v=f876ba44';
-import { Repasses } from './transparencia-repasses.js?v=f876ba44';
-import { Contratos } from './transparencia-contratos.js?v=a65b73cd';
-import { ServidoresDoPortal } from './transparencia-consultas.js?v=1c29b11c';
-import { Arquivos } from './transparencia-buscar.js?v=6015ca9f';
-import { Orcamento, Pessoal, Licitacoes, Precos, SaudeNumero } from './transparencia-diario.js?v=da9dce5f';
+import { n, administrador, cnpjBR, linhaAbre, abrirOrigem, Quadro, Cartoes, Barras, Legenda, Colunas, Sinal, baixarExcel } from './transparencia-pecas.js?v=fdb92b4b';
+import { Contas, Saude } from './transparencia-contas.js?v=746858ce';
+import { Repasses } from './transparencia-repasses.js?v=746858ce';
+import { Contratos } from './transparencia-contratos.js?v=ad335e2e';
+import { ServidoresDoPortal } from './transparencia-consultas.js?v=41dc33b3';
+import { Arquivos } from './transparencia-buscar.js?v=cc931aa1';
+import { Orcamento, Pessoal, Licitacoes, Precos, SaudeNumero } from './transparencia-diario.js?v=d0c728c4';
 import { foraDosTotais } from './diario-transp-regras.js?v=77fa1da4';
 import { IconeBaixar } from './icone-baixar.js?v=80e004cb';
-import { veioDoPortal } from './transparencia-favorito.js?v=3bcb573a';
-import { useBusca, CompararAnos, RecebidoPorEmpresa, PrecosQueMudaram } from './transparencia-anos.js?v=d7a8cf5c';
-import { Parcerias, DocumentosPublicos } from './transparencia-listas.js?v=02199eaf';
-import { Impostos, Receitas, Programas, Restos, Compras, EmendasDoPortal, Obras } from './transparencia-novas.js?v=cfcabf68';
-import { Resumo, Conferencia, Caminho } from './transparencia-conferencia.js?v=cfcabf68';
-import { dadosTratados, VisaoGeral, Entradas, Saidas, Dividas, Empresas, EmpresaPagina } from './transparencia-visao.js?v=16c342c5';
-import { Diagnostico } from './transparencia-diagnostico.js?v=167ca2a8';
+import { veioDoPortal } from './transparencia-favorito.js?v=c0cb9dd3';
+import { useBusca, CompararAnos, RecebidoPorEmpresa, PrecosQueMudaram } from './transparencia-anos.js?v=264962a8';
+import { Parcerias, DocumentosPublicos } from './transparencia-listas.js?v=8a097da9';
+import { Impostos, Receitas, Programas, Restos, Compras, EmendasDoPortal, Obras } from './transparencia-novas.js?v=1b3fd209';
+import { Resumo, Conferencia, Caminho } from './transparencia-conferencia.js?v=1b3fd209';
+import { dadosTratados, VisaoGeral, Entradas, Saidas, Dividas, Empresas, EmpresaPagina } from './transparencia-visao.js?v=28ce4698';
+import { Diagnostico } from './transparencia-diagnostico.js?v=4dbbffa1';
 import { resumir, orgaoBonito } from './visao-regras.js?v=26d23807';
-import { VigilanciaSanitaria } from './transparencia-visa.js?v=b8d16bf0';
-import { Origem } from './transparencia-origem.js?v=cfcabf68';
-import { ehDom } from './transparencia-ficha.js?v=cfcabf68';
-import { BuscaDaAba, useBuscaAba } from './transparencia-filtro.js?v=1088c371';
+import { VigilanciaSanitaria } from './transparencia-visa.js?v=7ae21906';
+import { Origem } from './transparencia-origem.js?v=1b3fd209';
+import { ehDom } from './transparencia-ficha.js?v=1b3fd209';
+import { BuscaDaAba, useBuscaAba } from './transparencia-filtro.js?v=e05c49e7';
 
 /* ---------- A receber ---------- */
 const ORDENS = [['valor', 'Maior valor'], ['atrasado', 'Maior valor vencido'], ['atraso', 'Mais tempo de atraso'], ['notas', 'Mais contas'], ['nome', 'Nome, de A a Z']];
@@ -125,7 +125,7 @@ function lerEndereco() {
   return { empresa: null, parte: ehParte(id) ? id : veioDoPortal() && administrador() ? 'arquivos' : 'visao' };
 }
 export function Transparencia() {
-  const [{ parte: atual, empresa }, setOnde] = useState(lerEndereco), [entidade, setEntidade] = useState(''), [ano, setAno] = useState(new Date().getFullYear()), [st, setSt] = useState(null), [erro, setErro] = useState(''), [pilha, setPilha] = useState([]), [vez, setVez] = useState(0), [m, erroM, tentarM] = useBusca(dadosTratados), [emTudo, setEmTudo] = useState(''), buscas = useRef({}); // buscas: o que foi digitado em cada aba, para quem abre uma empresa e volta
+  const [{ parte: atual, empresa }, setOnde] = useState(lerEndereco), [entidade, setEntidade] = useState(''), [ano, setAno] = useState(new Date().getFullYear()), [st, setSt] = useState(() => lembrado(`transparencia::${new Date().getFullYear()}`) ?? null), [erro, setErro] = useState(''), [pilha, setPilha] = useState([]), [vez, setVez] = useState(0), [m, erroM, tentarM] = useBusca(dadosTratados), [emTudo, setEmTudo] = useState(''), buscas = useRef({}); // buscas: o que foi digitado em cada aba, para quem abre uma empresa e volta
   useEffect(() => {
     let vivo = true;
     const f = async () => {
@@ -133,7 +133,7 @@ export function Transparencia() {
         const [envios, uso, p1] = await Promise.all([q(S.sb.from('transp_envios').select('*').eq('publicado', true).order('ano', { ascending: false }).order('entidade').order('categoria')), administrador() ? q(S.sb.rpc('transp_uso')) : null, q(S.sb.rpc('transp_painel', { p_entidade: entidade || null, p_ano: ano }))]);
         if (!vivo) return;
         let p = p1, anoP = ano; if (p1.anos.length && !p1.anos.includes(ano)) { anoP = p1.anos[0]; p = await q(S.sb.rpc('transp_painel', { p_entidade: entidade || null, p_ano: anoP })); if (!vivo) return; } // ano sem pagamentos: "Pagamentos" abre no mais novo que tem
-        setSt({ envios: envios || [], uso, p, ano: anoP }); setErro('');
+        setSt(lembrar(`transparencia:${entidade}:${ano}`, { envios: envios || [], uso, p, ano: anoP })); setErro('');
       } catch (e) { if (vivo) setErro(/transp_/.test(e.message) ? 'Falta preparar o banco para esta aba (arquivo supabase/transparencia.sql).' : msgErro(e)); }
     };
     f(); addEventListener('vs-mudou', f); return () => { vivo = false; removeEventListener('vs-mudou', f); };

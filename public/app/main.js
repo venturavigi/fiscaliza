@@ -1,18 +1,18 @@
 /* Estrutura do app: barra lateral com as abas, barra do topo e a aba aberta.
    O login fica no shell.js, que avisa com o evento "app-user" quando alguém entra. */
-import { html, render, useState, useEffect, S, avisar, useSessao, carregarBase, carregarRuas, NIVEIS, veTudo, podeModerar, hojeISO, Janela, Campo, toast, msgErro, funcao, tituloDaAba, ehAdministrador, qtd } from './base.js?v=8e0cd57f';
-import { VisaoGeral, TempoNoTopo } from './visao.js?v=eb3e3e8d';
+import { html, render, useState, useEffect, S, avisar, useSessao, carregarBase, carregarRuas, NIVEIS, veTudo, podeModerar, hojeISO, Janela, Campo, toast, msgErro, funcao, tituloDaAba, ehAdministrador, qtd } from './base.js?v=4dce7c72';
+import { VisaoGeral, TempoNoTopo } from './visao.js?v=cb073c2d';
 import { IconeEquipe } from './icones-equipe.js?v=948d88ad';
-import { MensagensNumero } from './mensagens.js?v=7b804a11';
-import { BotaoModo, LigarModo, VigiaModo } from './modo.js?v=99841aa6';
-import { AvisoExclusoes } from './exclusoes.js?v=3afec683';
-import { contarUso } from './uso.js?v=5449fc45';
-import { ajustes, carregarAjustes } from './ajustes.js?v=b857954a';
+import { MensagensNumero } from './mensagens.js?v=dd075a9e';
+import { BotaoModo, LigarModo, VigiaModo } from './modo.js?v=66c8a598';
+import { AvisoExclusoes } from './exclusoes.js?v=07641580';
+import { contarUso } from './uso.js?v=83dbf074';
+import { ajustes, carregarAjustes } from './ajustes.js?v=d2b32751';
 import { abasAjustadas, podeVer } from './ajustes-regras.js?v=e35f7f6d'; // a lista das abas (nome, ordem e quem vê) fica aqui
 import { senhaRuim } from './regras.js?v=4475add1';
 import { Icone } from './icones.js?v=43575855';
-import { Tela, adiantar, carregarFolha, carregarTudo } from './carregar-tela.js?v=38de7aab';
-import { BarraDeBaixo, EscolherAtalhos, AvisoRede, UsoSemInternet, BaixarApp, noApp, useCelular, atalhosEmUso } from './movel.js?v=1bbd9564';
+import { Tela, adiantar, adiantarAbas, carregarFolha, carregarTudo } from './carregar-tela.js?v=1af17203';
+import { BarraDeBaixo, EscolherAtalhos, AvisoRede, UsoSemInternet, BaixarApp, noApp, useCelular, atalhosEmUso } from './movel.js?v=daed8f55';
 
 const I = (d) => html`<svg viewBox="0 0 24 24" aria-hidden="true"><path d=${d} /></svg>`;
 const ICONES = {
@@ -193,6 +193,7 @@ function SemResposta() {
   </div>`;
 }
 
+const PESADAS = ['empresas', 'ruas', 'transparencia', 'folha']; // as outras ficam em -1, na ordem do menu
 function App() {
   useSessao(); ligarOrigens();
   const r = useRota();
@@ -215,6 +216,10 @@ function App() {
     setMenu(false);
     tituloDaAba({ nome: atual.nome + ' · ' + (window.APP_CONFIG?.name || 'App') });
   }, [atual.id, S.perfil?.trocar_senha]);
+
+  // Com a primeira tela aberta, o resto vem por trás; as abas mais pesadas por último. No aplicativo do celular já veio tudo no começo.
+  const porTras = pend || S.perfil?.trocar_senha || noApp ? '' : [...abas, ...admin].map((a) => a.id).filter((id) => id !== 'visao').sort((a, b) => PESADAS.indexOf(a) - PESADAS.indexOf(b)).join();
+  useEffect(() => (porTras ? adiantarAbas(porTras.split(',')) : undefined), [porTras, S.user?.id]);
 
   const naBarra = new Set(celular && !pend ? atalhosEmUso([...abas, ...admin]).map((a) => a.id) : []); // no celular, o número fica no atalho
   // Número ao lado da aba: mensagens novas, retornos em atraso e agendamentos novos.
@@ -274,7 +279,7 @@ async function abrirFolha() {
   catch (e) { console.warn('Folha', e); host.innerHTML = '<div class="panel"><p class="red" role="alert">Não consegui abrir a Folha. Confira a sua internet e recarregue a página.</p></div>'; }
 }
 let origens = false;
-const ligarOrigens = () => { if (!origens && ehAdministrador()) { origens = true; import('./origens.js?v=6c8f193c').then((m) => m.iniciarOrigens()).catch(() => { origens = false; }); } };
+const ligarOrigens = () => { if (!origens && ehAdministrador()) { origens = true; import('./origens.js?v=39e05c24').then((m) => m.iniciarOrigens()).catch(() => { origens = false; }); } };
 
 /* Perfil, equipes e ajustes de quem entrou. Se não vierem, a tela diz que faltou conexão (e não que a conta espera liberação). */
 async function lerConta() {

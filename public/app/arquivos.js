@@ -2,10 +2,10 @@
    em pastas. Ao enviar, o app lê o texto do arquivo no navegador (PDF, Word, Excel, LibreOffice, PowerPoint, texto) e guarda junto,
    para procurar dentro dele e para a busca de vários itens no visualizador (busca-itens.js). Nome e descrição: só quem não é Fiscal muda.
    Os arquivos de legislação ficam na aba Legislação (aba = 'legislacao'). */
-import { html, abrirDoArmazenamento, useState, useRef, useEffect, useMemo, S, q, tentar, confirmar, useDados, toast, msgErro, quandoBR, nomePessoa, souAutor, podeModerar, veTudo, Janela, Campo, useSalvar, BotaoSalvar, Falha, Ajuda, qtd } from './base.js?v=8e0cd57f';
+import { html, abrirDoArmazenamento, useState, useRef, useEffect, useMemo, S, q, tentar, confirmar, useLeitura, adiantarLeitura, toast, msgErro, quandoBR, nomePessoa, souAutor, podeModerar, veTudo, Janela, Campo, useSalvar, BotaoSalvar, Falha, Ajuda, qtd } from './base.js?v=4dce7c72';
 import { lerArquivo, extensao } from './ler-arquivo.js?v=1936c664';
 import { itensDaBusca, buscarItens, destacar, riscoDasLinhas, sugestoesDoItem, cnaeDaLinha, linkIBGE } from './busca-itens.js?v=fdfa1cf9';
-import { Colinha } from './colinha.js?v=20d11062';
+import { Colinha } from './colinha.js?v=46ba7f2f';
 import { IconeBaixar } from './icone-baixar.js?v=80e004cb';
 import { Icone } from './icones.js?v=43575855';
 import { separarPorTamanho, limiteTexto } from './arquivo-limite.js?v=40f5d993';
@@ -39,14 +39,17 @@ const pastaDaRota = () => { const p = location.hash.replace(/^#\/?/, '').split('
 const abrirPasta = (p) => { location.hash = '#/arquivos' + (p ? '/' + encodeURIComponent(p) : ''); };
 const faltaTabela = (e) => /arquivo_pastas|renomear_pasta|PGRST20[25]|42P01|42883|schema cache/i.test(String(e?.message || e?.code || e));
 
+const ARQUIVOS = ['arquivos', () => q(S.sb.from('arquivos').select('id,nome,descricao,pasta,caminho,tamanho,tipo,criado_por,criado_em').eq('aba', 'arquivos').order('criado_em', { ascending: false }).limit(1000))];
+const PASTAS = ['pastas', () => q(S.sb.from('arquivo_pastas').select('nome,criado_por')).catch(() => [])];
+Arquivos.adiantar = () => Promise.all([adiantarLeitura(ARQUIVOS), adiantarLeitura(PASTAS), Colinha.adiantar()]);
 export function Arquivos() {
   const [pasta, setPasta] = useState(pastaDaRota()), [busca, setBusca] = useState(''), [enviando, setEnviando] = useState('');
   const [aberto, setAberto] = useState(null), [editando, setEditando] = useState(null), [noTexto, setNoTexto] = useState(null), [janelaPasta, setJanelaPasta] = useState(null);
   const entrada = useRef(null);
   useEffect(() => { const f = () => setPasta(pastaDaRota()); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);
-  const { dados, erro, recarregar } = useDados(() => q(S.sb.from('arquivos').select('id,nome,descricao,pasta,caminho,tamanho,tipo,criado_por,criado_em').eq('aba', 'arquivos').order('criado_em', { ascending: false }).limit(1000)), ['arquivos']);
+  const { dados, erro, recarregar } = useLeitura(ARQUIVOS, ['arquivos']);
   // Pastas criadas (também as vazias). Sem o supabase/arquivo-pastas.sql no banco, ficam só as pastas que já têm arquivos.
-  const { dados: criadas } = useDados(() => q(S.sb.from('arquivo_pastas').select('nome,criado_por')).catch(() => []), ['arquivo_pastas']);
+  const { dados: criadas } = useLeitura(PASTAS, ['arquivo_pastas']);
   const pastas = [...new Set([...(criadas || []).map((p) => p.nome), ...(dados || []).map((a) => a.pasta)].filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
   const naColinha = pasta === PASTA_COLINHAS;
   const t = semAc(busca.trim());
