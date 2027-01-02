@@ -3,12 +3,12 @@
    Antes de enviar, confere se já há um arquivo com o mesmo conteúdo (função arquivos_iguais no banco).
    A tabela é editável (área, tipo e título) e aceita apagar vários de uma vez. Clicar na linha abre a norma (ou o arquivo). As normas (leis, decretos, RDC…)
    viram também normas da Legislação, com a busca por artigo. A busca e o filtro por área ficam no alto da aba (legislacao.js). */
-import { html, abrirDoArmazenamento, useState, useEffect, useRef, S, q, tentar, confirmar, useDados, toast, msgErro, quandoBR, nomePessoa, souAutor, podeModerar, semAcento, Janela, Campo, qtd } from './base.js?v=b4540978';
+import { html, abrirDoArmazenamento, useState, useEffect, useRef, S, q, tentar, confirmar, useLeitura, adiantarLeitura, toast, msgErro, quandoBR, nomePessoa, souAutor, podeModerar, semAcento, Janela, Campo, qtd } from './base.js?v=1b00bd99';
 import { Ordem } from './ordenar.js?v=1ef02d99';
 import { lerArquivo, classificar, ehNorma, AREAS, TIPOS_DOC } from './ler-arquivo.js?v=1936c664';
-import { ajustes } from './ajustes.js?v=137ece7a';
+import { ajustes } from './ajustes.js?v=edf74e60';
 import { lerNorma, decodificar } from './legis-texto.js?v=8dc44351';
-import { gravarNorma } from './legis-gravar.js?v=16c27731';
+import { gravarNorma } from './legis-gravar.js?v=8e612c0f';
 import { IconeBaixar } from './icone-baixar.js?v=80e004cb';
 import { separarPorTamanho } from './arquivo-limite.js?v=40f5d993';
 
@@ -36,8 +36,9 @@ const faltaTabela = (e) => /areas|arquivos_iguais|PGRST20[25]|42P01|42883|schema
 
 /* ------------------------------------------------------------------ áreas */
 /* Áreas: as de sempre (AREAS), as criadas pelos usuários (tabela "areas") e as que já estão em uso. */
+const AREAS_CRIADAS = ['areas', () => q(S.sb.from('areas').select('nome').order('nome')).catch(() => [])];
 export function useAreas(usadas = []) {
-  const { dados } = useDados(() => q(S.sb.from('areas').select('nome').order('nome')).catch(() => []), ['areas']);
+  const { dados } = useLeitura(AREAS_CRIADAS, ['areas']);
   const extras = [...(dados || []).map((a) => a.nome), ...usadas].filter((x) => x && !AREAS.some((b) => semAcento(b) === semAcento(x)));
   return [...AREAS, ...[...new Set(extras)].sort((a, b) => a.localeCompare(b, 'pt-BR'))];
 }
@@ -178,12 +179,14 @@ function Linha({ a, trecho, palavras, marcado, onMarcar, onAbrir, onBaixar, onAp
 
 /* busca e area vêm do alto da aba (uma busca só para as normas e os arquivos). */
 /* escondido: com uma busca no alto, os arquivos achados aparecem nos resultados da busca (mesmo modelo das normas) e a tabela fica escondida. */
+const ler = (cols) => q(S.sb.from('arquivos').select(cols).eq('aba', 'legislacao').order('criado_em', { ascending: false }).limit(2000));
+const LISTA = ['legis-arquivos', () => ler(COLUNAS)];
+export const adiantarArquivos = () => Promise.all([AREAS_CRIADAS, LISTA].map(adiantarLeitura));
 export function ArquivosLegislacao({ busca = '', area = '', areas, onContar, escondido }) {
   const [noTexto, setNoTexto] = useState(null);
   const [enviando, setEnviando] = useState(''), [marcados, setMarcados] = useState(new Set()), [soltando, setSoltando] = useState(false);
   const entrada = useRef(null);
-  const ler = (cols) => q(S.sb.from('arquivos').select(cols).eq('aba', 'legislacao').order('criado_em', { ascending: false }).limit(2000));
-  const { dados, erro, recarregar } = useDados(() => ler(COLUNAS), ['arquivos', 'normas']);
+  const { dados, erro, recarregar } = useLeitura(LISTA, ['arquivos', 'normas']);
   useEffect(() => { onContar?.(dados); }, [dados]);
   const t = semAcento(busca.trim());
   const lista = (dados || []).filter((a) => (!area || (area === '_' ? !areaDe(a) : areaDe(a) === area))

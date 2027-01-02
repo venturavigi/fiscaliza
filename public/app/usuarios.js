@@ -1,11 +1,11 @@
 /* Aba Configurações (só Administrativo, Coordenação e Administrador): pessoas, senhas, equipes e histórico (só Administrador). As ruas ficam na aba Ruas. */
-import { QuadroModo } from './modo.js?v=b8c0cc40';
-import { html, useState, useEffect, useRef, S, SENHA_PADRAO, avisar, q, tentar, confirmar, useDados, carregarBase, Janela, Campo, NIVEIS, podeModerar, quandoBR, dataBR, toast, msgErro, funcao, pessoasVisiveis, useSalvar, BotaoSalvar, Falha, Ajuda, useParte, Partes } from './base.js?v=b4540978';
+import { QuadroModo } from './modo.js?v=547ef73a';
+import { html, useState, useEffect, useRef, S, SENHA_PADRAO, avisar, q, tentar, confirmar, useDados, useLeitura, adiantarLeitura, carregarBase, Janela, Campo, NIVEIS, podeModerar, quandoBR, dataBR, toast, msgErro, funcao, pessoasVisiveis, useSalvar, BotaoSalvar, Falha, Ajuda, useParte, Partes } from './base.js?v=1b00bd99';
 import { Ordem } from './ordenar.js?v=1ef02d99';
-import { Ficha, linhaQueAbre } from './ficha.js?v=2e035e53';
+import { Ficha, linhaQueAbre } from './ficha.js?v=35c19b71';
 import { GRUPOS_ICONES, ICONES_EQUIPE, IconeEquipe, sugerirIcone } from './icones-equipe.js?v=948d88ad';
 import { sugerirUsuario, cuidaDe, podeFazerBackup } from './regras.js?v=4475add1';
-import { useRegistrosBackup, Situacao, PastaDoBackup } from './backup.js?v=a36bd340';
+import { useRegistrosBackup, Situacao, PastaDoBackup } from './backup.js?v=d9aeb320';
 
 /* Os níveis que esta pessoa pode dar: só os abaixo do dela; o Administrador dá todos. */
 const niveisQueDou = () => Object.entries(NIVEIS).filter(([k]) => k !== 'pendente' && cuidaDe(S.perfil?.nivel, k));
@@ -53,11 +53,12 @@ const TABELAS = { rh_modelos: 'Modelo RH', informes: 'Informe', avisos: 'Aviso',
   norma_eventos: 'Linha do tempo', sinonimos: 'Sinônimos', legis_fontes: 'Fonte da coleta', doe_alertas: 'Alerta do Diário Oficial', arquivos: 'Arquivo', equipes: 'Equipe', perfis: 'Usuário', modo_acesso: 'Modo administrador' };
 
 /* Aviso de aniversário: quem preencheu a data de nascimento no Meu perfil e, com o aviso marcado, o dia e o mês. */
+const ANIVERSARIOS = ['aniversarios', async () => {
+  const { data, error } = await S.sb.rpc('aniversarios');
+  return error ? {} : Object.fromEntries((data || []).map((r) => [r.id, r]));
+}];
 function useAniversarios() {
-  const { dados, recarregar } = useDados(async () => {
-    const { data, error } = await S.sb.rpc('aniversarios');
-    return error ? {} : Object.fromEntries((data || []).map((r) => [r.id, r]));
-  }, ['perfis', 'dados_pessoais']);
+  const { dados, recarregar } = useLeitura(ANIVERSARIOS, ['perfis', 'dados_pessoais']);
   return { aniv: dados || {}, recarregarAniv: recarregar };
 }
 const diaMes = (s) => (s ? s.slice(3, 5) + '/' + s.slice(0, 2) : '');
@@ -401,6 +402,7 @@ function Historico() {
 }
 
 /* Partes, cada uma com endereço próprio (#/usuarios/equipes). As duas últimas só o Administrador vê. */
+Usuarios.adiantar = () => adiantarLeitura(ANIVERSARIOS);
 export function Usuarios() {
   const admin = S.perfil?.nivel === 'administrador';
   const lista = [['pessoas', 'Usuários'], ['equipes', 'Equipes'], ['backup', 'Backup'], ...(admin ? [['modo', 'Modo administrador'], ['historico', 'Histórico']] : [])];

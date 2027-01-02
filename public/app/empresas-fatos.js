@@ -1,11 +1,11 @@
 /* Fatos e curiosidades sobre as empresas ativas, abaixo da tabela da aba Empresas: Fiscalização, Cidade e Curiosidades, uma parte por vez,
    e o "Você sabia?" do dia, que também aparece na Visão Geral. As contas ficam em empresas-fatos-regras.js. Gráficos em HTML e SVG, sem biblioteca. */
-import { html, useState, useEffect, useMemo, useRef, S, q, veTudo, nomeEquipe } from './base.js?v=b4540978';
+import { html, useState, useEffect, useMemo, useRef, S, q, veTudo, nomeEquipe } from './base.js?v=1b00bd99';
 import { Ordem } from './ordenar.js?v=1ef02d99';
-import { linhaQueAbre } from './ficha.js?v=2e035e53';
+import { linhaQueAbre } from './ficha.js?v=35c19b71';
 import { fatos, data, mesBR, bonito, NOME_RISCO, NIVEIS_RISCO } from './empresas-regras.js?v=f8c70863';
 import { fiscalizacao, cidade, curiosidades, frases, doDia, nomeLimpo, MARCOS } from './empresas-fatos-regras.js?v=305b56e1';
-import { empresas } from './empresas-dados.js?v=d99268b2';
+import { empresas } from './empresas-dados.js?v=e167176b';
 
 const n = (x) => Number(x).toLocaleString('pt-BR'), dec = (x) => Number(x).toLocaleString('pt-BR', { maximumFractionDigits: 1 });
 const abertura = (r) => data(r.item[0][10]), I = (d) => html`<svg class="vs-fato-icone" viewBox="0 0 24 24" aria-hidden="true"><path d=${d} /></svg>`;

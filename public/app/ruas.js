@@ -1,8 +1,8 @@
 /* Aba Ruas (só Administrador): ruas, endereços, bairros e rodovias de Indaial guardados no banco (fonte: OpenStreetMap).
    São usados nas sugestões dos campos de endereço. A busca no OpenStreetMap e nos CEPs (ViaCEP) roda neste navegador, só no botão daqui. */
-import { html, useState, S, ehAdministrador, q, useDados, carregarRuas, semAcento, toast, quandoBR, qtd } from './base.js?v=b4540978';
+import { html, useState, S, ehAdministrador, q, useLeitura, adiantarLeitura, carregarRuas, semAcento, toast, quandoBR, qtd } from './base.js?v=1b00bd99';
 import { Ordem } from './ordenar.js?v=1ef02d99';
-import { Ficha, linhaQueAbre } from './ficha.js?v=2e035e53';
+import { Ficha, linhaQueAbre } from './ficha.js?v=35c19b71';
 import { buscarIndaial, gravarIndaial } from './osm.js?v=acfbf75e';
 import { buscarCeps } from './ceps.js?v=769cade2';
 
@@ -44,29 +44,31 @@ function FichaRua({ r, ceps, numeros, onFechar }) {
     ${numeros.length ? html`<h4>${numeros.length} ${numeros.length === 1 ? 'número no mapa' : 'números no mapa'}</h4><div class="scroll" style="max-height:320px"><${Ordem} itens=${numeros} por=${[(n) => Number.parseInt(n.numero, 10) || n.numero, (n) => n.complemento || n.nome, (n) => n.cep, (n) => n.bairro]}>${(ord, clicar) => html`<table class="vs-tab"><thead onClick=${clicar}><tr><th>Número</th><th>Complemento</th><th>CEP</th><th>Bairro</th></tr></thead><tbody>${ord.map((n) => html`<tr><td>${n.numero}</td><td>${[n.complemento, n.nome].filter(Boolean).join(', ') || '—'}</td><td>${n.cep || '—'}</td><td>${n.bairro || '—'}</td></tr>`)}</tbody></table>`}<//></div>` : html`<p class="note">O mapa não tem números desta rua.</p>`}<//>`;
 }
 
+const RUAS = ['ruas', async () => {
+  const [ruas, numeros, bairros] = await Promise.all([
+    tudo('enderecos', 'id,logradouro,bairro,bairros,tipo,ref,rodovia,extensao_m,osm_ids,atualizado_em', 'logradouro'),
+    tudo('endereco_numeros', 'id,osm_id,rua,numero,cep,complemento,bairro,nome,lat,lon', 'rua'),
+    tudo('bairros', 'id,osm_id,nome,tipo,limites,area_km2,lat,lon,ruas', 'nome'),
+  ]);
+  // CEPs de cada rua: primeiro os do ViaCEP (base dos Correios, um por trecho nas ruas longas, tabela ruas_ceps);
+  // a rua que não está lá usa os CEPs dos endereços com número do mapa.
+  const viacep = await tudo('ruas_ceps', 'id,rua,cep,complemento', 'cep').catch(() => []);
+  const ceps = new Map(), junta = (rua, cep, complemento = '') => {
+    const k = semAcento(rua); if (!ceps.has(k)) ceps.set(k, []);
+    if (!ceps.get(k).some((c) => c.cep === cep)) ceps.get(k).push({ cep, complemento });
+  };
+  for (const c of viacep) junta(c.rua, c.cep, c.complemento);
+  const doViacep = new Set(ceps.keys());
+  for (const n of numeros) if (n.cep && !doViacep.has(semAcento(n.rua))) junta(n.rua, n.cep);
+  // Trechos em ordem de número ("até 299" primeiro, depois "de 301 a …").
+  const inicio = (c) => (/^até/i.test(c.complemento) ? 0 : parseInt((c.complemento.match(/\d+/) || [])[0], 10) || 0);
+  for (const l of ceps.values()) l.sort((a, b) => inicio(a) - inicio(b) || a.cep.localeCompare(b.cep));
+  return { ruas, numeros, bairros, ceps, comCep: ceps.size };
+}];
+Ruas.adiantar = () => adiantarLeitura(RUAS);
 export function Ruas() {
   const [aba, setAba] = useState('ruas'), [aberta, setAberta] = useState(null), [busca, setBusca] = useState(''), [limite, setLimite] = useState(200), [passo, setPasso] = useState(''), [parar, setParar] = useState(null);
-  const { dados, erro } = useDados(async () => {
-    const [ruas, numeros, bairros] = await Promise.all([
-      tudo('enderecos', 'id,logradouro,bairro,bairros,tipo,ref,rodovia,extensao_m,osm_ids,atualizado_em', 'logradouro'),
-      tudo('endereco_numeros', 'id,osm_id,rua,numero,cep,complemento,bairro,nome,lat,lon', 'rua'),
-      tudo('bairros', 'id,osm_id,nome,tipo,limites,area_km2,lat,lon,ruas', 'nome'),
-    ]);
-    // CEPs de cada rua: primeiro os do ViaCEP (base dos Correios, um por trecho nas ruas longas, tabela ruas_ceps);
-    // a rua que não está lá usa os CEPs dos endereços com número do mapa.
-    const viacep = await tudo('ruas_ceps', 'id,rua,cep,complemento', 'cep').catch(() => []);
-    const ceps = new Map(), junta = (rua, cep, complemento = '') => {
-      const k = semAcento(rua); if (!ceps.has(k)) ceps.set(k, []);
-      if (!ceps.get(k).some((c) => c.cep === cep)) ceps.get(k).push({ cep, complemento });
-    };
-    for (const c of viacep) junta(c.rua, c.cep, c.complemento);
-    const doViacep = new Set(ceps.keys());
-    for (const n of numeros) if (n.cep && !doViacep.has(semAcento(n.rua))) junta(n.rua, n.cep);
-    // Trechos em ordem de número ("até 299" primeiro, depois "de 301 a …").
-    const inicio = (c) => (/^até/i.test(c.complemento) ? 0 : parseInt((c.complemento.match(/\d+/) || [])[0], 10) || 0);
-    for (const l of ceps.values()) l.sort((a, b) => inicio(a) - inicio(b) || a.cep.localeCompare(b.cep));
-    return { ruas, numeros, bairros, ceps, comCep: ceps.size };
-  }, ['enderecos', 'ruas_ceps']);
+  const { dados, erro } = useLeitura(RUAS, ['enderecos', 'ruas_ceps']);
   const cepsDa = (rua) => dados?.ceps.get(semAcento(rua)) || [];
   const faltaSql = /column|exist|schema cache|relation/i.test(erro || '');
   const rodar = async (f) => {

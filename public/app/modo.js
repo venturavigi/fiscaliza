@@ -1,6 +1,6 @@
 /* Modo administrador numa conta comum (supabase/modo-administrador.sql). Quem confere tudo é o banco: aqui ficam só o botão no menu do nome,
    o desligar sozinho após 30 minutos sem uso, o aviso antes de gravar com o nome à vista e o quadro do Administrador em Configurações. */
-import { html, useState, useEffect, S, q, tentar, confirmar, useDados, Janela, Campo, quandoBR, toast, msgErro } from './base.js?v=b4540978';
+import { html, useState, useEffect, S, q, tentar, confirmar, useDados, Janela, Campo, quandoBR, toast, msgErro } from './base.js?v=1b00bd99';
 
 const PARADO_MS = 30 * 60000, RENOVAR_MS = 5 * 60000, SINAL = 'vs_modo';
 /* As outras abas do navegador usam o mesmo login: recarregam junto. */

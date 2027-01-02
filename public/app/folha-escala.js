@@ -1,8 +1,8 @@
 /* Liga a Folha à escala do Sobreaviso. A Folha (folha.js) usa window.FOLHA_ESCALA para conferir o sobreaviso pago; a aba Sobreaviso
    usa ValorSobreaviso. Os valores saem só dos recibos da própria pessoa e só aparecem para quem vê a Folha e já enviou recibos. */
-import { html, useState, useEffect, S } from './base.js?v=b4540978';
-import { feriadosDoPeriodo } from './feriados.js?v=e93e07d3';
-import { ajustes } from './ajustes.js?v=137ece7a';
+import { html, useState, useEffect, S } from './base.js?v=1b00bd99';
+import { feriadosDoPeriodo } from './feriados.js?v=c6c65688';
+import { ajustes } from './ajustes.js?v=edf74e60';
 import { abasAjustadas, podeVer } from './ajustes-regras.js?v=e35f7f6d';
 import { diasNoMes } from './sobreaviso-regras.js?v=dc6dec99';
 import { conferirSobreaviso, aReceber, mesPorExtenso } from './sobreaviso-valor-regras.js?v=932fce7d';

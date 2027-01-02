@@ -3,7 +3,7 @@
    pessoa vê. A data de nascimento também serve ao aviso de aniversário (perfis.aniversario, marcado em Configurações):
    no dia, o banco posta um informe com o dia e o mês (supabase/aniversarios.sql). */
 import { Icone } from './icones.js?v=43575855';
-import { html, useState, useEffect, S, q, tentar, Campo, useDados, carregarBase, NIVEIS, CampoData, useSalvar, useNaoSalvo, BotaoSalvar, Falha, confirmar, toast, msgErro } from './base.js?v=b4540978';
+import { html, useState, useEffect, S, q, tentar, Campo, useDados, useLeitura, adiantarLeitura, lembrar, carregarBase, NIVEIS, CampoData, useSalvar, useNaoSalvo, BotaoSalvar, Falha, confirmar, toast, msgErro } from './base.js?v=1b00bd99';
 import { CAMPOS_PERFIL } from './rh-modelos.js?v=730e0829';
 
 const mascaraCPF = (v) => v.replace(/\D/g, '').slice(0, 11).replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d{1,2})$/, '$1-$2');
@@ -11,16 +11,17 @@ const mascaraTel = (v) => { const d = v.replace(/\D/g, '').slice(0, 11); return 
 const mascaraCEP = (v) => v.replace(/\D/g, '').slice(0, 8).replace(/(\d{5})(\d)/, '$1-$2');
 export const mascara = (k, v) => (k === 'cpf' ? mascaraCPF(v) : k === 'telefone' ? mascaraTel(v) : k === 'cep' ? mascaraCEP(v) : v);
 
+const comNome = (dados) => ({ nome_completo: S.perfil?.nome || '', ...(dados || {}) });
+const MEUS_DADOS = ['meus-dados', async () => comNome((await q(S.sb.from('dados_pessoais').select('dados').eq('id', S.user.id).maybeSingle()))?.dados)];
+export const adiantarMeusDados = () => adiantarLeitura(MEUS_DADOS);
 export function useMeusDados() {
-  return useDados(async () => {
-    const r = await q(S.sb.from('dados_pessoais').select('dados').eq('id', S.user.id).maybeSingle());
-    return { nome_completo: S.perfil?.nome || '', ...(r?.dados || {}) };
-  }, []);
+  return useLeitura(MEUS_DADOS, []);
 }
 export async function guardarDados(novos) {
   const limpo = Object.fromEntries(Object.entries(novos).map(([k, v]) => [k, String(v ?? '').trim().slice(0, 200)]).filter(([, v]) => v));
   const { error } = await S.sb.from('dados_pessoais').upsert({ id: S.user.id, dados: limpo });
   if (error) throw error;
+  lembrar(MEUS_DADOS[0], comNome(limpo));
 }
 
 const GRUPOS = [

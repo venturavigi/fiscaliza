@@ -1,10 +1,10 @@
 /* Calendário (mês e ano, no estilo do Google Calendário): feriados nacionais, municipais, pontos facultativos e os agendamentos da Agenda
    (cada pessoa vê só os que já vê lá: quem separa é o banco).
    A Coordenação e o Administrador incluem à mão ou enviando o arquivo da Prefeitura (lido aqui mesmo, no navegador). */
-import { html, useState, useEffect, useRef, S, q, useDados, equipe, podeModerar, confirmar, CampoData, Janela, dataBR, toast, msgErro, comProgresso, hojeISO, iso, deISO, difDias, Falha } from './base.js?v=b4540978';
-import { feriadosDoPeriodo, adicionarFeriados, alternarFeriado, tirarFeriados } from './feriados.js?v=e93e07d3';
+import { html, useState, useEffect, useRef, S, q, useLeitura, adiantarLeitura, equipe, podeModerar, confirmar, CampoData, Janela, dataBR, toast, msgErro, comProgresso, hojeISO, iso, deISO, difDias, Falha } from './base.js?v=1b00bd99';
+import { feriadosDoPeriodo, useFeriados, adiantarFeriados, adicionarFeriados, alternarFeriado, tirarFeriados } from './feriados.js?v=c6c65688';
 import { conferirFeriados, lerFeriados } from './feriados-regras.js?v=8a80d5d0';
-import { FormAgendamento } from './agenda.js?v=36f529b8';
+import { FormAgendamento } from './agenda.js?v=c69d7537';
 import { lerArquivo } from './ler-arquivo.js?v=1936c664';
 
 const TIPOS = { nacional: 'Feriados nacionais', feriado: 'Feriados municipais e outros', facultativo: 'Pontos facultativos' };
@@ -71,25 +71,25 @@ function Conferencia({ r, onFechar }) {
   <//>`;
 }
 
+// Os agendamentos do que está na tela (o ano, um trimestre por vez, para não passar do limite de linhas do banco).
+const agendaDe = (modo, mes) => {
+  const ano = mes.getFullYear(), grade = diasDaGrade(mes), partes = modo === 'ano' ? [0, 3, 6, 9].map((m) => [iso(new Date(ano, m, 1)), iso(new Date(ano, m + 3, 0))]) : [[iso(grade[0]), iso(grade[grade.length - 1])]];
+  return [`calendario:${modo}:${partes[0][0]}`, async () => (await Promise.all(partes.map(([i, f]) => q(S.sb.from('agendamentos').select('*').gte('dia', i).lte('dia', f).order('hora'))))).flat()];
+};
+// Um ano para cada lado: cobre as semanas vizinhas e os próximos feriados.
+const periodo = (ano) => [`${ano - 1}-12-01`, `${ano + 1}-12-31`, { facultativos: true, estrito: true }];
+Calendario.adiantar = () => { const mes = primeiroDia(new Date()); return Promise.all([adiantarLeitura(agendaDe('mes', mes)), adiantarFeriados(...periodo(mes.getFullYear()))]); };
+
 export function Calendario() {
   const [mes, setMes] = useState(() => primeiroDia(new Date())), [modo, setModo] = useState('mes');
-  const [feriados, setFeriados] = useState([]), [ocultos, setOcultos] = useState([]), [aberto, setAberto] = useState(null), [diaAberto, setDiaAberto] = useState(''), [form, setForm] = useState(null), [resultado, setResultado] = useState(null);
+  const [ocultos, setOcultos] = useState([]), [aberto, setAberto] = useState(null), [diaAberto, setDiaAberto] = useState(''), [form, setForm] = useState(null), [resultado, setResultado] = useState(null);
   const [dia, setDia] = useState(''), [nome, setNome] = useState(''), [tipo, setTipo] = useState('feriado'), [ocupado, setOcupado] = useState(false), [arrastando, setArrastando] = useState(false);
   const campoNome = useRef(null), campoArquivo = useRef(null), pode = podeModerar(), hoje = hojeISO(), ano = mes.getFullYear();
 
-  // Um ano para cada lado: cobre as semanas vizinhas e os próximos feriados.
-  const carregar = () => feriadosDoPeriodo(`${ano - 1}-12-01`, `${ano + 1}-12-31`, { facultativos: true, estrito: true }).then(setFeriados);
-  useEffect(() => {
-    const f = () => carregar().catch((e) => toast(msgErro(e)));
-    f(); addEventListener('vs-feriados-mudou', f); return () => removeEventListener('vs-feriados-mudou', f);
-  }, [ano]);
-
-  // Os agendamentos do que está na tela (o ano, um trimestre por vez, para não passar do limite de linhas do banco).
-  const grade = diasDaGrade(mes), de = iso(grade[0]), ate = iso(grade[grade.length - 1]);
-  const { dados: agenda, erro: erroAgenda, recarregar: lerAgenda } = useDados(async () => {
-    const partes = modo === 'ano' ? [0, 3, 6, 9].map((m) => [iso(new Date(ano, m, 1)), iso(new Date(ano, m + 3, 0))]) : [[de, ate]];
-    return (await Promise.all(partes.map(([i, f]) => q(S.sb.from('agendamentos').select('*').gte('dia', i).lte('dia', f).order('hora'))))).flat();
-  }, ['agendamentos'], [modo, modo === 'ano' ? ano : de]);
+  const { feriados, erro: erroFeriados } = useFeriados(...periodo(ano));
+  useEffect(() => { if (erroFeriados) toast(erroFeriados); }, [erroFeriados]);
+  const grade = diasDaGrade(mes);
+  const { dados: agenda, erro: erroAgenda, recarregar: lerAgenda } = useLeitura(agendaDe(modo, mes), ['agendamentos']);
   const agPorDia = new Map();
   if (!ocultos.includes('agenda')) for (const a of agenda || []) agPorDia.set(a.dia, [...(agPorDia.get(a.dia) || []), a]);
 

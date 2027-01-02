@@ -1,7 +1,7 @@
 /* Mensagens entre usuários, no alto do painel "Hoje" da Visão Geral: as novas como post-it e, abaixo, uma lista só de conversas (recebidas e
    enviadas juntas, a mais recente em cima), com a resposta escrita ali mesmo. Quem enviou vê "Lida" na linha da conversa. O número do menu
    e o da aba do navegador contam só o que falta ler (contas em mensagens-regras.js). */
-import { html, useState, useEffect, useMemo, useRef, S, pessoasVisiveis, q, useDados, Janela, Campo, nomePessoa, nomeCompleto, nomeEquipe, quandoBR, comLinks, tituloDaAba, toast, msgErro, confirmar, tentar, Falha, useSalvar, BotaoSalvar } from './base.js?v=b4540978';
+import { html, useState, useEffect, useMemo, useRef, S, pessoasVisiveis, q, useDados, Janela, Campo, nomePessoa, nomeCompleto, nomeEquipe, quandoBR, comLinks, tituloDaAba, toast, msgErro, confirmar, tentar, Falha, useSalvar, BotaoSalvar } from './base.js?v=1b00bd99';
 import { Icone } from './icones.js?v=43575855';
 import { organizar, resumoDe } from './mensagens-regras.js?v=d23fd384';
 

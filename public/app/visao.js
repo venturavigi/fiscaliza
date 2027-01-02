@@ -1,10 +1,10 @@
 /* Aba Visão Geral: previsão do tempo (tempo.js), informes gerais (com curtidas), o resumo do dia e os post-its (meus e da equipe). */
 import { html, useState, useEffect, useRef, S, q, tentar, confirmar, useDados, Autor, Janela, Campo, souAutor, podeModerar,
-  hojeISO, dataBR, nomePessoa, nomeEquipe, funcao, quandoBR, nomeAVista, comLinks, useSalvar, BotaoSalvar, Falha } from './base.js?v=b4540978';
+  hojeISO, dataBR, nomePessoa, nomeEquipe, funcao, quandoBR, nomeAVista, comLinks, useSalvar, BotaoSalvar, Falha } from './base.js?v=1b00bd99';
 import { Icone } from './icones.js?v=43575855';
-import { Mensagens } from './mensagens.js?v=bc82c4fe';
-import { useCelular } from './movel.js?v=380fdc16';
-import { Tela } from './carregar-tela.js?v=c8651dbe';
+import { Mensagens } from './mensagens.js?v=7b4ece00';
+import { useCelular } from './movel.js?v=c17f758e';
+import { Tela } from './carregar-tela.js?v=dbb48f6c';
 import { URL_TEMPO, organizarPrevisao, horasDoGrafico, tempoDe, nomeDia, diaCurto, alertaMaisAtual } from './tempo.js?v=9da5d76e';
 
 const CORES = { amarelo: '#fde68a', verde: '#bbf7d0', azul: '#bfdbfe', rosa: '#fbcfe8', laranja: '#fed7aa', vermelho: '#fca5a5' };

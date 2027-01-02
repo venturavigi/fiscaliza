@@ -1,5 +1,6 @@
 /* Peças comuns das abas: componentes (Preact + htm), acesso ao Supabase, datas e nomes. */
 import { html, render, useState, useEffect, useRef, useMemo, useCallback } from '../vendor/preact-htm.mjs?v=9ba34bb6';
+import { criarMemoria } from './memoria.js?v=ddaff18e';
 import { linkMapa, comCidade, traduzirErro, sessaoVencida, dataEstranha, SEM_CONEXAO, qtd } from './regras.js?v=4475add1';
 export { html, render, useState, useEffect, useRef, useMemo, useCallback, qtd };
 /* Barra de progresso do canto inferior (progresso.js): await comProgresso(trabalho, 'Gerando o PDF…'). */
@@ -276,14 +277,33 @@ export function SeletorEquipe({ valor, onTroca, todas, vazio, aria }) {
 
 export const Etiqueta = ({ equipeId }) => { const e = equipe(equipeId); return e ? html`<span class="vs-tag" style=${'--tag:' + e.cor}>${e.nome}</span>` : null; };
 
-/* Carrega dados e recarrega quando algo muda no banco (tempo real do Supabase). */
-export function useDados(carregar, tabelas, deps = []) {
-  const [st, set] = useState({ dados: null, erro: '' });
-  const rodar = useCallback(async () => {
-    try { set({ dados: await carregar(), erro: '' }); } catch (e) { set((s) => ({ dados: s.dados, erro: msgErro(e) })); }
+/* ---------- o que cada aba já leu (memoria.js) ----------
+   Uma leitura é [nome, função]. useLeitura mostra na hora o que já foi lido e lê de novo por trás; adiantarLeitura lê antes de a aba abrir.
+   Sair da conta apaga tudo. */
+const memoria = criarMemoria(() => [S.user?.id, S.perfil?.nivel, S.perfil?.equipe_id].join('|'));
+document.addEventListener('app-leave', memoria.esquecer);
+export const { lembrado, lembrar } = memoria;
+export const adiantarLeitura = ([chave, carregar]) => memoria.adiantar(chave, carregar);
+export const useLeitura = ([chave, carregar], tabelas) => useDados(carregar, tabelas, [chave], chave);
+/* Quantas leituras de tela estão a caminho, para o carregamento por trás esperar a vez. */
+let lendo = 0;
+export const telaLendo = () => lendo > 0;
+
+/* Carrega dados e recarrega quando algo muda no banco (tempo real do Supabase). chave: o nome da leitura na memória (useLeitura). */
+export function useDados(carregar, tabelas, deps = [], chave = '') {
+  const [st, set] = useState(() => ({ dados: lembrado(chave) ?? null, erro: '' })), vale = useRef(null);
+  const ler = useCallback(async (junto) => {
+    lendo++;
+    // Uma resposta atrasada, de quando a tela mostrava outra coisa, não troca a de agora.
+    try { const dados = await memoria.ler(chave, carregar, junto); if (vale.current === ler) set({ dados, erro: '' }); }
+    catch (e) { if (vale.current === ler) set((s) => ({ dados: s.dados, erro: msgErro(e) })); }
+    finally { lendo--; }
   }, deps);
+  const rodar = useCallback(() => ler(false), [ler]);
   useEffect(() => {
-    rodar();
+    vale.current = ler;
+    const antes = lembrado(chave); if (antes !== undefined) set((s) => (s.dados === antes ? s : { dados: antes, erro: '' }));
+    ler(true);
     let canal = null, t = null;
     if (tabelas?.length && S.sb?.channel) {
       canal = S.sb.channel('vs-' + tabelas.join('-') + '-' + Math.random().toString(36).slice(2));

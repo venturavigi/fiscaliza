@@ -1,10 +1,10 @@
 /* Aba Sobreaviso: escala do mês numa grade, uma linha por fiscal e uma coluna por dia. A Coordenação e o Administrador montam
    (clicar ou arrastar marca os dias); quem tem acesso consulta o mês atual e os outros. No celular, cada fiscal vira um cartão
    com o mês em forma de calendário. As contas ficam em sobreaviso-regras.js. */
-import { html, useState, useEffect, useRef, S, q, tentar, confirmar, podeModerar, toast, msgErro, Etiqueta, pessoa, quandoBR, nomePessoa, hojeISO, useNaoSalvo, Falha } from './base.js?v=b4540978';
-import { feriadosDoPeriodo } from './feriados.js?v=e93e07d3';
+import { html, useState, useEffect, useRef, S, q, tentar, confirmar, podeModerar, toast, msgErro, Etiqueta, pessoa, quandoBR, nomePessoa, hojeISO, useNaoSalvo, Falha, lembrado, lembrar, adiantarLeitura } from './base.js?v=1b00bd99';
+import { feriadosDoPeriodo, adiantarFeriados, useFeriados } from './feriados.js?v=c6c65688';
 import { inicioMes, moverMes, diasNoMes, diaSemana, fimDeSemana, horasDia, horasDe, limparDias, diasEmTexto, escalados, pintar, sobreavisoAgora } from './sobreaviso-regras.js?v=dc6dec99';
-import { ValorSobreaviso } from './folha-escala.js?v=9188ee09';
+import { ValorSobreaviso } from './folha-escala.js?v=194d23c9';
 import { IconeBaixar } from './icone-baixar.js?v=80e004cb';
 
 const LETRAS = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
@@ -71,18 +71,22 @@ async function baixarExcel(mes, linhas, feriados) {
   a.download = `Sobreaviso ${mes.slice(0, 7)}.xlsx`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
 
+/* A escala e os feriados do mês, lidos antes de a aba abrir e lembrados ao voltar. */
+const escalaDe = (mes) => ['sobreaviso:' + mes, () => q(S.sb.from('sobreaviso').select('*').eq('mes', mes).maybeSingle())];
+const fimDoMes = (mes) => mes.slice(0, 8) + dois(diasNoMes(mes));
+Sobreaviso.adiantar = () => { const mes = inicioMes(); return Promise.all([adiantarLeitura(escalaDe(mes)), adiantarFeriados(mes, fimDoMes(mes))]); };
 export function Sobreaviso() {
   const atual = inicioMes();
   const [mes, setMes] = useState(atual), [vez, setVez] = useState(0);
-  const [st, setSt] = useState({ mes: '', escala: null, erro: '' }), [calendario, setCalendario] = useState([]);
+  const [chave, lerEscala] = escalaDe(mes);
+  const [st, setSt] = useState(() => { const e = lembrado(chave); return { mes: e === undefined ? '' : mes, escala: e ?? null, erro: '' }; }); // lida: veio do banco agora; só então dá para editar
+  const { feriados: doMes } = useFeriados(mes, fimDoMes(mes)), calendario = doMes.filter((f) => f.ativo);
   const [ed, setEd] = useState(null), [ocupado, setOcupado] = useState(false); // ed: { linhas, feriados, mudou }
   const podeEditar = podeModerar() && mes >= atual;
 
   useEffect(() => {
     let vivo = true;
-    S.sb.from('sobreaviso').select('*').eq('mes', mes).maybeSingle()
-      .then(({ data, error }) => { if (vivo) setSt({ mes, escala: error ? null : data, erro: error ? msgErro(error) : '' }); });
-    feriadosDoPeriodo(mes, mes.slice(0, 8) + dois(diasNoMes(mes))).then((l) => vivo && setCalendario(l.filter((f) => f.ativo))).catch(() => {});
+    lerEscala().then((escala) => { lembrar(chave, escala); if (vivo) setSt({ mes, escala, erro: '', lida: true }); }, (e) => vivo && setSt({ mes, escala: null, erro: msgErro(e) }));
     return () => { vivo = false; };
   }, [mes, vez]);
   useNaoSalvo(ed?.mudou); // pergunta antes de trocar de aba ou fechar a página
@@ -126,7 +130,7 @@ export function Sobreaviso() {
       </div>
       ${!ed ? html`<div class="vs-linha">
         ${comDias.length ? html`<button type="button" onClick=${() => baixarExcel(mes, linhas, feriados).catch((e) => toast(msgErro(e)))}><${IconeBaixar} />Baixar em Excel</button>` : ''}
-        ${podeEditar && pronto && !st.erro ? html`<button type="button" class="primary" onClick=${editar}>${escala ? 'Editar escala' : 'Montar escala'}</button>` : ''}</div>` : ''}
+        ${podeEditar && pronto && !st.erro ? html`<button type="button" class="primary" disabled=${!st.lida} onClick=${editar}>${escala ? 'Editar escala' : 'Montar escala'}</button>` : ''}</div>` : ''}
     </div>
     ${!pronto ? html`<p class="vs-vazio">Carregando…</p>` : st.erro ? html`<${Falha} erro=${st.erro} tentar=${() => setVez(vez + 1)} />`
       : ed ? html`

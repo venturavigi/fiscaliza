@@ -1,13 +1,13 @@
 /* Aba Transparência, o que vem sozinho do Diário Oficial dos Municípios: "Orçamento", "Pessoal", "Licitações" e "Preços", e as novidades da Saúde.
    Quem lê as publicações é a função diario-dados; as contas ficam em diario-transp-regras.js; o banco, em supabase/diario-dados.sql. */
-import { html, useState, useEffect, S, q, dataBR, hojeISO, msgErro, toast, comProgresso } from './base.js?v=b4540978';
+import { html, useState, useEffect, S, q, dataBR, hojeISO, msgErro, toast, comProgresso } from './base.js?v=1b00bd99';
 import { Ordem, useOrdem } from './ordenar.js?v=1ef02d99';
 import { reais, curto, mesCurto, nomeIgual } from './transparencia-regras.js?v=1bb4eb46';
 import { orcamento, pessoal, licitacoes, novidadesSaude, orgaoCurto, ORIGENS, FASES } from './diario-transp-regras.js?v=77fa1da4';
-import { n, cnpjBR, Quadro, Cartoes, Barras, Legenda, Colunas, linhaAbre, fonteLista, baixarExcel } from './transparencia-pecas.js?v=e0c6429f';
-import { contratosDoDiario, DoPncp } from './transparencia-contratos.js?v=2cb476f9';
+import { n, cnpjBR, Quadro, Cartoes, Barras, Legenda, Colunas, linhaAbre, fonteLista, baixarExcel } from './transparencia-pecas.js?v=517d5e1f';
+import { contratosDoDiario, DoPncp } from './transparencia-contratos.js?v=c29745da';
 import { IconeBaixar } from './icone-baixar.js?v=80e004cb';
-import { useBuscaAba } from './transparencia-filtro.js?v=f30e58d7';
+import { useBuscaAba } from './transparencia-filtro.js?v=c00ae1c3';
 
 let guardado = null;
 export const doDiario = () => (guardado ||= q(S.sb.rpc('transp_diario')).catch((e) => { guardado = null; throw /transp_diario/.test(e.message) ? new Error('Falta preparar o banco para esta parte (arquivo supabase/diario-dados.sql).') : e; }));

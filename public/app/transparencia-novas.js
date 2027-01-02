@@ -1,17 +1,17 @@
 /* Aba Transparência: as telas que usam as consultas do portal que antes só apareciam como tabela: Impostos, Receitas, Programas, Restos a pagar, Compras, Emendas e Obras.
    As contas estão em conferencia-regras.js; clicar em qualquer número abre os lançamentos (transparencia-origem.js). */
-import { html, useState, dataBR, quandoBR, hojeISO, msgErro, toast, q, S, qtd } from './base.js?v=b4540978';
+import { html, useState, dataBR, quandoBR, hojeISO, msgErro, toast, q, S, qtd } from './base.js?v=1b00bd99';
 import { Ordem } from './ordenar.js?v=1ef02d99';
 import { reais, curto, mesCurto, nomeIgual } from './transparencia-regras.js?v=1bb4eb46';
 import { consulta } from './consultas-regras.js?v=f61e8db6';
 import { colunaDe, cortarEm, variacao, pctBR } from './anos-regras.js?v=75ad046a';
 import { tributo, porTributo, ritmo, grupoDaReceita, lerLinhas, somar, juntar, consertar, situacaoDaObra, OBRAS } from './conferencia-regras.js?v=d1e4545e';
-import { n, Quadro, Cartoes, Barras, Colunas, Legenda, linhaAbre, baixarExcel } from './transparencia-pecas.js?v=e0c6429f';
-import { tabelasDe, useBusca, agrupar } from './transparencia-anos.js?v=9af2d51c';
-import { comLinhas, Falta } from './transparencia-listas.js?v=0d81a67b';
-import { empenhosDe } from './transparencia-origem.js?v=4a1d536f';
+import { n, Quadro, Cartoes, Barras, Colunas, Legenda, linhaAbre, baixarExcel } from './transparencia-pecas.js?v=517d5e1f';
+import { tabelasDe, useBusca, agrupar } from './transparencia-anos.js?v=9fc59af9';
+import { comLinhas, Falta } from './transparencia-listas.js?v=be03a040';
+import { empenhosDe } from './transparencia-origem.js?v=564993a9';
 import { IconeBaixar } from './icone-baixar.js?v=80e004cb';
-import { useBuscaAba } from './transparencia-filtro.js?v=f30e58d7';
+import { useBuscaAba } from './transparencia-filtro.js?v=c00ae1c3';
 
 const COR2 = ['var(--s1)', 'var(--s-other)'], pc = (v) => (v == null || !isFinite(v) ? '-' : v.toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + '%'), parte = (v, t) => (t > 0 ? (v / t) * 100 : null), diaMes = (ate) => (ate ? `${ate.slice(3)}/${ate.slice(0, 2)}` : '');
 export const Espera = ({ erro }) => (erro ? html`<p class="red">${erro}</p>` : html`<p class="vs-vazio">Carregando…</p>`);

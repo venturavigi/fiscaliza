@@ -1,13 +1,13 @@
 /* Aba Manutenção (só o Administrador): mudar o app sem código. Partes, cada uma com endereço próprio:
    #/manutencao (ajustes), /tabelas (INSS e IRRF da Folha), /saude (o que está funcionando e o uso do plano grátis, em saude.js), /organizacao (organograma, acessos e mapa do app, em organizacao.js) e /manual (o manual do dono, em public/manual/). */
-import { html, useState, useEffect, S, q, tentar, confirmar, Campo, Janela, hojeISO, useSalvar, useNaoSalvo, BotaoSalvar, useParte, Partes } from './base.js?v=b4540978';
+import { html, useState, useEffect, S, q, tentar, confirmar, Campo, Janela, hojeISO, useSalvar, useNaoSalvo, BotaoSalvar, useParte, Partes } from './base.js?v=1b00bd99';
 import { Ordem } from './ordenar.js?v=1ef02d99';
-import { ajustes, gravarParte } from './ajustes.js?v=137ece7a';
+import { ajustes, gravarParte } from './ajustes.js?v=edf74e60';
 import { abasAjustadas, QUEM, AGENDA, MEIAS_HORAS, problemaNaAgenda, COR, CORES, corLegivel, TIPOS_CAMPO, MAX_CAMPOS, problemaNosCampos, lerNumero, comDeducao, problemaNaTabela } from './ajustes-regras.js?v=e35f7f6d';
 import { TIPOS_DOC } from './ler-arquivo.js?v=1936c664';
-import { Saude } from './saude.js?v=b336b275';
+import { Saude } from './saude.js?v=d1f104e7';
 import { IconeBaixar } from './icone-baixar.js?v=80e004cb';
-import { Organizacao } from './organizacao.js?v=2ae494a8';
+import { Organizacao } from './organizacao.js?v=54725550';
 
 const PARTES = [['ajustes', 'Ajustes do app'], ['tabelas', 'Tabelas da Folha'], ['saude', 'Saúde do app'], ['organizacao', 'Organização'], ['manual', 'Manual do dono']];
 const Opcoes = ({ lista, valor }) => lista.map(([k, t]) => html`<option value=${k} selected=${k === valor}>${t}</option>`);
