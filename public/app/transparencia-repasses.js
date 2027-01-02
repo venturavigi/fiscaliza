@@ -6,9 +6,9 @@ import { reais, curto, mesCurto } from './transparencia-regras.js?v=1bb4eb46';
 import { ultimoBimestre, endereco, mudou, mudouTexto } from './siconfi-regras.js?v=65e9034a';
 import { PRIMEIRO_ANO, enderecoMSC, resumirMSC, soma, doSUS, MENSAIS, mesesDosRepasses, tresMeses, QUEDA, FONTES_GASTO, VIGILANCIAS, TIPOS_EMENDA, ESTADOS, arrumarEmendas, aChegar, porAutor, autorIgual } from './repasses-regras.js?v=19f8cc58';
 import { n, Quadro, Cartoes, Barras, Legenda, Colunas, linhaAbre, fonteLista, baixarExcel } from './transparencia-pecas.js?v=c24a20d0';
-import { pedir, useSiconfi } from './transparencia-contas.js?v=7d2aa029';
+import { pedir, useSiconfi } from './transparencia-contas.js?v=f876ba44';
 import { IconeBaixar } from './icone-baixar.js?v=80e004cb';
-import { DepositosFNS } from './transparencia-fns.js?v=20132366';
+import { DepositosFNS } from './transparencia-fns.js?v=ae798f91';
 import { useBuscaAba } from './transparencia-filtro.js?v=1088c371';
 
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];

@@ -2,12 +2,12 @@
    As regras e os textos estão em diagnostico-regras.js. Os números vêm das planilhas já guardadas, do Tesouro (Siconfi) e da fila de pagamentos (supabase/transparencia-diagnostico.sql); nada novo é guardado no banco. */
 import { html, useState, S, q, dataBR, hojeISO, msgErro } from './base.js?v=8e0cd57f';
 import { reais, curto } from './transparencia-regras.js?v=1bb4eb46';
-import { resumir, orgaoBonito } from './visao-regras.js?v=c72371fd';
+import { resumir, orgaoBonito } from './visao-regras.js?v=26d23807';
 import { endereco, mudou, mudouTexto, ateMes } from './siconfi-regras.js?v=65e9034a';
 import { n, Quadro, Cartoes, Barras, Colunas, Legenda, abrirOrigem, fonteLista } from './transparencia-pecas.js?v=c24a20d0';
-import { useBusca } from './transparencia-anos.js?v=430299e4';
-import { pedir, contasDoMunicipio, extrasDoMunicipio, dividasDoMunicipio, siconfi, Limites } from './transparencia-contas.js?v=7d2aa029';
-import { fonteReceita, verCaixa } from './transparencia-visao.js?v=76b93c8a';
+import { useBusca } from './transparencia-anos.js?v=d7a8cf5c';
+import { pedir, contasDoMunicipio, extrasDoMunicipio, dividasDoMunicipio, siconfi, Limites } from './transparencia-contas.js?v=f876ba44';
+import { fonteReceita, verCaixa } from './transparencia-visao.js?v=16c342c5';
 import { problemas, frase, iptuDoAno, iptuDoPortal, ehIPTU, emprestimosNovos, parcelasEObras, pesoDaDivida, mesesParaZerar, extenso, milhoes, CIDADES, NOTICIA, POR_MES } from './diagnostico-regras.js?v=82a393e2';
 
 const VERMELHO = '#dc2626', CINZA = 'var(--s-other)', AZUL = 'var(--s1)', PARCELAS = 'Empréstimos: parcelas e juros';

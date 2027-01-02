@@ -17,7 +17,7 @@ const TELAS = {
   perfil: () => import('./perfil.js?v=cf3201ff').then((m) => m.Perfil),
   manutencao: () => comFolha(import('./manutencao.js?v=1fa523ba').then((m) => m.Manutencao)),
   empresas: () => import('./empresas.js?v=fab4bbdf').then((m) => m.Empresas),
-  transparencia: () => comFolha(import('./transparencia.js?v=57a70b46').then((m) => m.Transparencia)),
+  transparencia: () => comFolha(import('./transparencia.js?v=4e39712a').then((m) => m.Transparencia)),
   ruas: () => import('./ruas.js?v=6c915f41').then((m) => m.Ruas),
   // Peças do topo e da Visão Geral, só para quem as usa.
   avisoSobreaviso: () => import('./sobreaviso.js?v=c392953a').then((m) => m.AvisoSobreaviso),

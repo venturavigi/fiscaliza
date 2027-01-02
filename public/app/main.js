@@ -11,7 +11,7 @@ import { ajustes, carregarAjustes } from './ajustes.js?v=b857954a';
 import { abasAjustadas, podeVer } from './ajustes-regras.js?v=e35f7f6d'; // a lista das abas (nome, ordem e quem vê) fica aqui
 import { senhaRuim } from './regras.js?v=4475add1';
 import { Icone } from './icones.js?v=43575855';
-import { Tela, adiantar, carregarFolha, carregarTudo } from './carregar-tela.js?v=9a6b03b7';
+import { Tela, adiantar, carregarFolha, carregarTudo } from './carregar-tela.js?v=38de7aab';
 import { BarraDeBaixo, EscolherAtalhos, AvisoRede, UsoSemInternet, BaixarApp, noApp, useCelular, atalhosEmUso } from './movel.js?v=1bbd9564';
 
 const I = (d) => html`<svg viewBox="0 0 24 24" aria-hidden="true"><path d=${d} /></svg>`;

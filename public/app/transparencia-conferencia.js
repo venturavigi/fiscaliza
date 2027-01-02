@@ -6,11 +6,11 @@ import { colunaDe, variacao, pctBR } from './anos-regras.js?v=75ad046a';
 import { repetidas, contratosDaPlanilha, licitacoes, FASES } from './diario-transp-regras.js?v=77fa1da4';
 import { conferirContratos, SITUACOES, caminhos, colunasDoCaminho, lerLinhas, somar } from './conferencia-regras.js?v=d1e4545e';
 import { n, Quadro, Cartoes, Barras, Colunas, Legenda, linhaAbre, fonteLista, abrirOrigem } from './transparencia-pecas.js?v=c24a20d0';
-import { tabelasDe, useBusca, agrupar } from './transparencia-anos.js?v=430299e4';
-import { comLinhas } from './transparencia-listas.js?v=552e97bb';
+import { tabelasDe, useBusca, agrupar } from './transparencia-anos.js?v=d7a8cf5c';
+import { comLinhas } from './transparencia-listas.js?v=02199eaf';
 import { linhasDaTabela, publicacoesDoDiario, buscarPncp } from './transparencia-contratos.js?v=a65b73cd';
 import { doDiario } from './transparencia-diario.js?v=da9dce5f';
-import { impostos, porMes, lerObras, fonteLinhas, pelaMetade, Lista, Espera, empresaDe, CRP } from './transparencia-novas.js?v=1ebdcccb';
+import { impostos, porMes, lerObras, fonteLinhas, pelaMetade, Lista, Espera, empresaDe, CRP } from './transparencia-novas.js?v=cfcabf68';
 import { consulta } from './consultas-regras.js?v=f61e8db6';
 import { useBuscaAba } from './transparencia-filtro.js?v=1088c371';
 

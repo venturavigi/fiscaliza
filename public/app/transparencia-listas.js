@@ -5,7 +5,7 @@ import { consulta } from './consultas-regras.js?v=f61e8db6';
 import { colunaDe, documentosDe } from './anos-regras.js?v=75ad046a';
 import { n, Quadro, Cartoes, Barras } from './transparencia-pecas.js?v=c24a20d0';
 import { linhasDaTabela } from './transparencia-contratos.js?v=a65b73cd';
-import { tabelasDe, useBusca } from './transparencia-anos.js?v=430299e4';
+import { tabelasDe, useBusca } from './transparencia-anos.js?v=d7a8cf5c';
 import { useBuscaAba } from './transparencia-filtro.js?v=1088c371';
 
 /* As tabelas com as linhas dentro. São pequenas: no máximo alguns milhares de linhas. */

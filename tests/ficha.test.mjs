@@ -45,6 +45,12 @@ test('banco: letras iguais às do app, pagamentos do empenho e último dia, só 
   assert.deepEqual(JSON.parse(fila(1)).map((x) => [x.credor, x.empenho]).sort(), [[NOMES[0], '12-1/2026'], [NOMES[0], '12-2/2026']]); assert.equal(fila(2), '');
   const dias = (u) => como(u, `select public.transp_ultimas('${id}', array[1], 3, 4)`);
   assert.deepEqual(JSON.parse(dias(1)), [[[NOMES[0]], '2026-02-05']]); assert.equal(dias(2), '');
+  // As versões rápidas devolvem o mesmo que as antigas, também com valor vazio, texto, uma ou três colunas.
+  como(1, `select public.transp_tabela_gravar(x, 0, ${json([[F, null, '1 / 2025', '2025-01-05', 'abc'], [F, 'BETA', '2 / 2025', 'sem data', '7.50'], [null, 'BETA', 'quebrada', '2025-02-02', 3], [F, 'BETA', '3 / 2025', '2025-03-01', -1]])}) from public.transp_tabela_comecar('empenho-emitido', 'X', 2025, '', '[{"t":"a"}]') x`);
+  const PEDIDOS = ["transp_somas(t.id, '{1}', '{4}')", "transp_somas(t.id, '{0,1}', '{4,4}', 2)", "transp_somas(t.id, '{0,1,9}', '{4,3,4}', 2)", "transp_ultimas(t.id, '{1}', 3, 4)", "transp_ultimas(t.id, '{0,1}', 3, 4)"];
+  const respostas = () => PEDIDOS.map((f) => como(1, `select string_agg((select jsonb_agg(x order by x)::text from jsonb_array_elements(public.${f}) x), ' ' order by t.ano) from public.transp_tabelas t`));
+  const antes = respostas(); arquivo('supabase/transparencia-rapida'); arquivo('supabase/transparencia-rapida'); assert.ok(antes.every(Boolean)); assert.deepEqual(respostas(), antes); assert.equal(dias(2), ''); assert.equal(como(2, `select public.transp_somas('${id}', '{1}', '{4}')`), '');
+  assert.equal(sql("select proconfig is null from pg_proc where oid = 'public.transp_numero(jsonb)'::regprocedure"), 't'); // com search_path fixo o banco não embute a função, e a aba volta a demorar
   const quantos = (f) => JSON.parse(como(1, `select public.transp_linhas('${id}', ${json([f])}, 4, 50, 0)`)).n;
   assert.equal(quantos({ c: 2, empenho: '12/2026' }), 1); assert.equal(quantos({ c: 1, contem: '^constru' }), 3);
 });
