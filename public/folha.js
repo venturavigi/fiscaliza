@@ -833,7 +833,11 @@
 
   /* ---------- Gráficos ---------- */
   function destroyCharts() { for (const c of st.charts) { try { c.destroy(); } catch (e) { /* ignora */ } } st.charts = []; }
-  const mk = (id, cfg) => { const el = $(id); if (el && typeof Chart !== 'undefined') st.charts.push(new Chart(el, cfg)); };
+  const mk = (id, cfg) => {
+    const el = $(id); if (!el) return;
+    try { st.charts.push(new Chart(el, cfg)); } // sem a Chart.js (o arquivo não carregou), uma frase no lugar do gráfico
+    catch (e) { console.warn('Gráfico', e?.message); el.outerHTML = '<p class="fp-note fp-sem-graf" role="status">O gráfico não carregou. Recarregue a página para tentar de novo. Os números das outras partes continuam certos.</p>'; }
+  };
   const shortMoney = (n) => { const a = Math.abs(n); return a >= 1000 ? numBR(a / 1000, a % 1000 ? 1 : 0) + ' mil' : numBR(a, 0); };
   function baseOpts(pct) {
     const text = cssv('--muted');
@@ -905,6 +909,12 @@
   }
   function baixarPDF(f) { const a = document.createElement('a'); a.href = URL.createObjectURL(f.blob); a.download = f.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); }
 
+  /* Cada parte tem endereço próprio (#/folha/tabelas): recarregar e o Voltar do navegador ficam no lugar certo. */
+  const parteDaRota = () => { const p = location.hash.split(/[/?]/); return p[1] !== 'folha' ? '' : PARTES.some(([k]) => k === p[2]) ? p[2] : 'mes'; };
+  function irParte(k) { st.parte = k; const h = '#/folha' + (k === 'mes' ? '' : '/' + k); if (parteDaRota() && location.hash !== h) location.hash = h; }
+  st.parte = parteDaRota() || 'mes';
+  addEventListener('hashchange', () => { const k = parteDaRota(); if (k && k !== st.parte) { st.parte = k; if (!st.loading) render(false); } });
+
   async function render(reload = true) {
     const host = $('folhaHost'); if (!host) return;
     if (reload) { if (st.loading) { st.denovo = true; return; } st.loading = true; // chegaram recibos durante a leitura: lê de novo no fim
@@ -957,7 +967,7 @@
     ipmRecebendo = true;
     const files = d.arquivos.slice(0, 1000).filter((a) => a && typeof a.nome === 'string' && a.bytes instanceof ArrayBuffer && a.bytes.byteLength > 0 && a.bytes.byteLength < 20e6)
       .map((a) => new File([a.bytes], a.nome.replace(/[^\w.\- ]+/g, '_').slice(0, 80).replace(/(\.pdf)?$/i, '.pdf'), { type: 'application/pdf' }));
-    if (location.hash !== '#/folha') location.hash = '#/folha';
+    if (!/^#\/folha\b/.test(location.hash)) location.hash = '#/folha';
     let r = { novos: 0, repetidos: 0, ruins: 0 };
     try { r = await upload(files, { portal: true }); } finally { ipmRecebendo = false; }
     try { e.source.postMessage({ fiscaliza: 'recebido', ...r }, e.origin); } catch (x) { /* ignora */ }
@@ -982,7 +992,7 @@
       added++;
     }
     st.busy = '';
-    if (added) { st.parte = 'mes'; st.uid = ''; st.marcados = null; window.CA_CLOUD?.scheduleSync?.(); document.dispatchEvent(new CustomEvent('ca-file-uploaded', { detail: { kind: KIND } })); }
+    if (added) { irParte('mes'); st.uid = ''; st.marcados = null; window.CA_CLOUD?.scheduleSync?.(); document.dispatchEvent(new CustomEvent('ca-file-uploaded', { detail: { kind: KIND } })); }
     if (op.portal) window.CA_TOAST?.(`Portal da Prefeitura: ${added} ${added === 1 ? 'folha nova' : 'folhas novas'}${rep ? `, ${rep} já estava${rep > 1 ? 'm' : ''} aqui` : ''}${bad.length ? `, ${bad.length} não ${bad.length > 1 ? 'são recibos' : 'é recibo'}` : ''}.`);
     else if (bad.length) alert(`Não reconheci como recibo de pagamento: ${bad.join(', ')}.\nO app procura as colunas de vencimentos (ou proventos) e descontos. Se a sua folha é de outro formato, fale com o suporte.`);
     else if (added) window.CA_TOAST?.(added === 1 ? 'Folha enviada.' : added + ' folhas enviadas.');
@@ -1028,13 +1038,13 @@
     const alvo = (n) => e.target.closest?.(`#folha [data-fp-${n}]`), nav = alvo('parte') || alvo('ir') || alvo('vistos') || alvo('alcance') || alvo('tabela') || alvo('marca') || alvo('naotem') || alvo('buscar') || alvo('troca');
     if (nav) {
       const d = nav.dataset;
-      if (d.fpParte) st.parte = d.fpParte;
+      if (d.fpParte) irParte(d.fpParte);
       else if (d.fpIr) st.uid = d.fpIr;
       else if (d.fpAlcance) guardar(ALCANCE_KEY, d.fpAlcance);
       else if (d.fpTabela) st.tabela = d.fpTabela;
       else if (d.fpMarca) { if (!st.marcados.delete(d.fpMarca)) st.marcados.add(d.fpMarca); }
       else if (d.fpNaotem) setSeen('falta|' + d.fpNaotem, true);
-      else if (nav.matches('[data-fp-buscar]')) { st.parte = 'recibos'; st.portal = true; }
+      else if (nav.matches('[data-fp-buscar]')) { irParte('recibos'); st.portal = true; }
       else if (nav.matches('[data-fp-troca]')) st.trocaQuem = true;
       else st.showSeen = !st.showSeen;
       return render(false);

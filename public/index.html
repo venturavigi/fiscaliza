@@ -19,7 +19,7 @@
 <script src="/tema.js?v=2"></script>
 <script src="/config.js?v=3"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV" crossorigin="anonymous"></script>
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" integrity="sha384-vsrfeLOOY6KuIYKDlmVH5UiBmgIdB1oEf7p01YgWHuqmOHfZr374+odEv96n9tNC" crossorigin="anonymous"></script>
+<script src="/vendor/chart.umd.js?v=4.4.7"></script>
 </head>
 <body data-screen="loading">
 <div id="authScreen" class="auth-screen" hidden>
@@ -32,7 +32,7 @@
     <div class="auth-brand"><img class="marca-logo claro" src="/marca/logo.png" alt="Vigilância Sanitária, Secretaria de Saúde de Indaial" width="800" height="297"><img class="marca-logo escuro" src="/marca/logo-escuro.png" alt="Vigilância Sanitária, Secretaria de Saúde de Indaial" width="800" height="297"></div>
     <h1 class="auth-titulo">Entrar</h1>
     <form data-form="login" method="post" novalidate>
-      <label>Usuário<input id="loginUsuario" name="email" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="ex.: guilherme.lv" required></label>
+      <label>Usuário<input id="loginUsuario" name="email" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="ex.: marcos.lv" required></label>
       <label>Senha<input id="loginSenha" name="password" type="password" autocomplete="current-password" required></label>
       <button type="submit" class="primary">Entrar</button>
       <div class="auth-links"><a href="#" data-go="forgot">Esqueci a senha</a></div>

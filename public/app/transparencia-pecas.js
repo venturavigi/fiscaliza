@@ -7,7 +7,7 @@ export const administrador = () => S.perfil?.nivel === 'administrador';
 export const cnpjBR = (c) => (c ? c.replace(/^(.{2})(.{3})(.{3})(.{4})(.{2})$/, '$1.$2.$3/$4-$5') : '');
 /* PROVISÓRIO: um número em cada elemento, para o dono dizer qual tirar ("apague o 305"). Cada número é fixo: não muda quando outro sai, e número tirado não volta a ser usado.
    A centena é a parte da aba; os cartões ganham .1, .2… Para sumir com todos de uma vez: NUMERADOS = false. tests/conferencia.test.mjs confere que nenhum se repete. */
-export const NUMERADOS = true;
+export const NUMERADOS = false;
 export const Num = ({ n: x }) => (NUMERADOS && x ? html`<span class="vs-tr-n">${x}</span>` : '');
 /* Todo indicador abre a janela "De onde vem" (transparencia-origem.js) com os lançamentos que formam o valor. ver: o que abrir, ou uma função que devolve isso:
    { titulo, valor, nota, campos: [[nome, valor, endereço]], publicacao: endereço no Diário, empresa: { nome, cnpj, chave }, fontes: [{ consulta, ano, filtros, somar } | { ordem: {…} } | { atos: {…} } | { nome, colunas, linhas, links, link, cada }] },

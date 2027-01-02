@@ -86,7 +86,7 @@ export function trechoHTML(t) {
   return esc.replace(/\x01/g, '<mark>').replace(/\x02/g, '</mark>');
 }
 
-/* Usuário sugerido: primeiro nome + "." + a primeira letra de cada sobrenome (Guilherme Luiz Ventura → guilherme.lv).
+/* Usuário sugerido: primeiro nome + "." + a primeira letra de cada sobrenome (Marcos Luiz Vieira → marcos.lv).
    Sem acento; "da", "de", "do", "dos", "das" e "e" não contam. */
 const LIGA = new Set(['da', 'de', 'do', 'das', 'dos', 'e', 'di', 'du', 'del']);
 export function sugerirUsuario(nome, usados = []) {

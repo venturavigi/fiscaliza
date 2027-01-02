@@ -19,10 +19,10 @@ test('situação do retorno junta status e dias em atraso', () => {
 });
 
 test('usuário sugerido: primeiro nome e iniciais dos sobrenomes', () => {
-  assert.equal(sugerirUsuario('Guilherme Luiz Ventura'), 'guilherme.lv');
+  assert.equal(sugerirUsuario('Marcos Luiz Vieira'), 'marcos.lv');
   assert.equal(sugerirUsuario('  Maria da Conceição dos Santos '), 'maria.cs');
   assert.equal(sugerirUsuario('Ângela'), 'angela');
-  assert.equal(sugerirUsuario('Guilherme Luiz Ventura', ['guilherme.lv', 'guilherme.lv2']), 'guilherme.lv3');
+  assert.equal(sugerirUsuario('Marcos Luiz Vieira', ['marcos.lv', 'marcos.lv2']), 'marcos.lv3');
   assert.equal(sugerirUsuario(''), '');
 });
 

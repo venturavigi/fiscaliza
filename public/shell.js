@@ -264,7 +264,7 @@
     try {
       const kind = f.dataset.form, email = val(f, 'email');
       if (kind === 'login') {
-        // Entra com o usuário (ex.: guilherme.lv → conta interna guilherme.lv@fiscaliza.local) ou com o e-mail.
+        // Entra com o usuário (ex.: marcos.lv → conta interna marcos.lv@fiscaliza.local) ou com o e-mail.
         const login = email.includes('@') ? email : email.toLowerCase() + '@fiscaliza.local';
         const { data, error } = await sb.auth.signInWithPassword({ email: login, password: f.elements.password.value }); if (error) throw error;
         window.APP_OFERECER_SENHA(email, f.elements.password.value);
