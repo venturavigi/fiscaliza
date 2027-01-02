@@ -600,7 +600,7 @@
   #folha .fp-n i{flex:none;min-width:66px;text-align:center;font-style:normal;font-size:11.5px;font-weight:700;padding:2px 8px;border-radius:999px}
   #folha .fp-n.erro i{background:var(--red-bg);color:var(--red)}
   #folha .fp-n.aviso i{background:var(--warn-bg);color:var(--warn)}
-  #folha .fp-n.info i{background:var(--accent-soft);color:var(--accent)}
+  #folha .fp-n.info i{background:var(--accent-soft);color:var(--accent-txt)}
   #folha .fp-n.seen p,#folha .fp-n.seen i{opacity:.55}
   #folha .fp-n button{flex:none;height:28px;min-height:0!important;padding:0 10px;font-size:12px;box-shadow:none}
   #folha .fp-ok{color:var(--green);font-size:13.5px;margin:4px 0}
@@ -833,7 +833,11 @@
 
   /* ---------- Gráficos ---------- */
   function destroyCharts() { for (const c of st.charts) { try { c.destroy(); } catch (e) { /* ignora */ } } st.charts = []; }
-  const mk = (id, cfg) => { const el = $(id); if (el && typeof Chart !== 'undefined') st.charts.push(new Chart(el, cfg)); };
+  const mk = (id, cfg) => {
+    const el = $(id); if (!el) return;
+    try { st.charts.push(new Chart(el, cfg)); } // sem a Chart.js (o arquivo não carregou), uma frase no lugar do gráfico
+    catch (e) { console.warn('Gráfico', e?.message); el.outerHTML = '<p class="fp-note fp-sem-graf" role="status">O gráfico não carregou. Recarregue a página para tentar de novo. Os números das outras partes continuam certos.</p>'; }
+  };
   const shortMoney = (n) => { const a = Math.abs(n); return a >= 1000 ? numBR(a / 1000, a % 1000 ? 1 : 0) + ' mil' : numBR(a, 0); };
   function baseOpts(pct) {
     const text = cssv('--muted');
@@ -887,7 +891,7 @@
     const anos = new Map(); for (const f of st.files) { const y = comp(f).slice(0, 4) || 'Sem mês'; if (!anos.has(y)) anos.set(y, []); anos.get(y).push(f); }
     const ultimo = [...anos.keys()].filter((y) => y !== 'Sem mês').sort().at(-1);
     return { html: faltaHTML(slips) + bloco(`Recibos enviados <small>${st.files.length} ${st.files.length === 1 ? 'arquivo' : 'arquivos'}</small>`, envioHTML() + dupHTML() + [...anos.keys()].sort().reverse().map((y) => `<details class="fp-fy"${y === 'Sem mês' || y === ultimo ? ' open' : ''}><summary>${y} <small class="muted">· ${anos.get(y).length}</small></summary><div class="fp-files">${anos.get(y).sort((a, b) => comp(b).localeCompare(comp(a))).map(fileRow).join('')}</div></details>`).join('')
-      + '<p class="fp-note">🔒 Só você vê os seus recibos. As conferências são automáticas e ajudam a achar erros; na dúvida, fale com o RH.</p>') };
+      + '<p class="fp-note">Só você vê os seus recibos. As conferências são automáticas e ajudam a achar erros; na dúvida, fale com o RH.</p>') };
   }
 
   /* ---------- O recibo dentro do app ---------- */
@@ -905,6 +909,12 @@
   }
   function baixarPDF(f) { const a = document.createElement('a'); a.href = URL.createObjectURL(f.blob); a.download = f.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); }
 
+  /* Cada parte tem endereço próprio (#/folha/tabelas): recarregar e o Voltar do navegador ficam no lugar certo. */
+  const parteDaRota = () => { const p = location.hash.split(/[/?]/); return p[1] !== 'folha' ? '' : PARTES.some(([k]) => k === p[2]) ? p[2] : 'mes'; };
+  function irParte(k) { st.parte = k; const h = '#/folha' + (k === 'mes' ? '' : '/' + k); if (parteDaRota() && location.hash !== h) location.hash = h; }
+  st.parte = parteDaRota() || 'mes';
+  addEventListener('hashchange', () => { const k = parteDaRota(); if (k && k !== st.parte) { st.parte = k; if (!st.loading) render(false); } });
+
   async function render(reload = true) {
     const host = $('folhaHost'); if (!host) return;
     if (reload) { if (st.loading) { st.denovo = true; return; } st.loading = true; // chegaram recibos durante a leitura: lê de novo no fim
@@ -915,7 +925,7 @@
     if (!st.files.length) {
       host.innerHTML = `<div class="fp-card fp-empty"><h2>Folha de pagamento</h2><p>Envie os recibos de pagamento (PDF) de cada mês. O app mostra:</p><ul>
         <li>se as contas, o imposto de renda, a previdência e o FGTS estão certos;</li><li>o que entrou, o que foi descontado e o que mudou de um mês para o outro;</li><li>gráficos, tabelas e o resumo do ano para o Imposto de Renda.</li></ul>
-        ${envioHTML()}${busy}<p class="fp-note">🔒 Só você vê os seus recibos.</p></div>`;
+        ${envioHTML()}${busy}<p class="fp-note">Só você vê os seus recibos.</p></div>`;
       return;
     }
     const slips = st.slips.slice().sort((a, b) => (a.comp || '').localeCompare(b.comp || '') || Number(isMensal(b)) - Number(isMensal(a)) || (a.tipo || '').localeCompare(b.tipo || ''));
@@ -945,7 +955,7 @@
       <p><a class="fp-favorito" href="${esc(favoritoJS())}" draggable="true" data-fp-favorito>Enviar ao Fiscaliza</a> <button type="button" data-fp-copiar>Copiar o endereço do botão</button></p>
       <p class="fp-note">No celular ou se não der para arrastar: copie o endereço, crie um favorito qualquer e troque o endereço dele pelo que foi copiado.</p>
       <p><b>2. Sempre que quiser buscar:</b> abra o portal (indaial.atende.net), entre com o seu login, e clique no favorito <b>Enviar ao Fiscaliza</b>. Ele procura todos os seus recibos, mostra quantos achou e, no botão <b>Enviar</b>, abre o Fiscaliza com eles. Os meses que já estão aqui não entram de novo.</p>
-      <p class="fp-note">🔒 O Fiscaliza não vê nem guarda a sua senha do portal: o botão só usa a página que você já abriu.</p></div>`;
+      <p class="fp-note">O Fiscaliza não vê nem guarda a sua senha do portal: o botão só usa a página que você já abriu.</p></div>`;
   }
   const IPM_ORIGEM = /^https:\/\/([a-z0-9-]+\.)*atende\.net$/;
   let ipmRecebendo = false;
@@ -957,7 +967,7 @@
     ipmRecebendo = true;
     const files = d.arquivos.slice(0, 1000).filter((a) => a && typeof a.nome === 'string' && a.bytes instanceof ArrayBuffer && a.bytes.byteLength > 0 && a.bytes.byteLength < 20e6)
       .map((a) => new File([a.bytes], a.nome.replace(/[^\w.\- ]+/g, '_').slice(0, 80).replace(/(\.pdf)?$/i, '.pdf'), { type: 'application/pdf' }));
-    if (location.hash !== '#/folha') location.hash = '#/folha';
+    if (!/^#\/folha\b/.test(location.hash)) location.hash = '#/folha';
     let r = { novos: 0, repetidos: 0, ruins: 0 };
     try { r = await upload(files, { portal: true }); } finally { ipmRecebendo = false; }
     try { e.source.postMessage({ fiscaliza: 'recebido', ...r }, e.origin); } catch (x) { /* ignora */ }
@@ -982,7 +992,7 @@
       added++;
     }
     st.busy = '';
-    if (added) { st.parte = 'mes'; st.uid = ''; st.marcados = null; window.CA_CLOUD?.scheduleSync?.(); document.dispatchEvent(new CustomEvent('ca-file-uploaded', { detail: { kind: KIND } })); }
+    if (added) { irParte('mes'); st.uid = ''; st.marcados = null; window.CA_CLOUD?.scheduleSync?.(); document.dispatchEvent(new CustomEvent('ca-file-uploaded', { detail: { kind: KIND } })); }
     if (op.portal) window.CA_TOAST?.(`Portal da Prefeitura: ${added} ${added === 1 ? 'folha nova' : 'folhas novas'}${rep ? `, ${rep} já estava${rep > 1 ? 'm' : ''} aqui` : ''}${bad.length ? `, ${bad.length} não ${bad.length > 1 ? 'são recibos' : 'é recibo'}` : ''}.`);
     else if (bad.length) alert(`Não reconheci como recibo de pagamento: ${bad.join(', ')}.\nO app procura as colunas de vencimentos (ou proventos) e descontos. Se a sua folha é de outro formato, fale com o suporte.`);
     else if (added) window.CA_TOAST?.(added === 1 ? 'Folha enviada.' : added + ' folhas enviadas.');
@@ -1028,13 +1038,13 @@
     const alvo = (n) => e.target.closest?.(`#folha [data-fp-${n}]`), nav = alvo('parte') || alvo('ir') || alvo('vistos') || alvo('alcance') || alvo('tabela') || alvo('marca') || alvo('naotem') || alvo('buscar') || alvo('troca');
     if (nav) {
       const d = nav.dataset;
-      if (d.fpParte) st.parte = d.fpParte;
+      if (d.fpParte) irParte(d.fpParte);
       else if (d.fpIr) st.uid = d.fpIr;
       else if (d.fpAlcance) guardar(ALCANCE_KEY, d.fpAlcance);
       else if (d.fpTabela) st.tabela = d.fpTabela;
       else if (d.fpMarca) { if (!st.marcados.delete(d.fpMarca)) st.marcados.add(d.fpMarca); }
       else if (d.fpNaotem) setSeen('falta|' + d.fpNaotem, true);
-      else if (nav.matches('[data-fp-buscar]')) { st.parte = 'recibos'; st.portal = true; }
+      else if (nav.matches('[data-fp-buscar]')) { irParte('recibos'); st.portal = true; }
       else if (nav.matches('[data-fp-troca]')) st.trocaQuem = true;
       else st.showSeen = !st.showSeen;
       return render(false);

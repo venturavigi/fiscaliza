@@ -3,6 +3,12 @@
 /* Com quem é a conversa: quem enviou ou, nas minhas, a pessoa que recebeu (null quando mandei para uma equipe ou para todos). */
 export const outroDe = (m, uid) => (m.remetente !== uid ? m.remetente : m.destino === 'pessoa' ? m.para_pessoa : null);
 
+/* A última fala na linha da conversa: sem o endereço do retorno ou agendamento anexado. */
+export function resumoDe(texto) {
+  let anexo = ''; const t = String(texto || '').replace(/https?:\/\/\S+\/#\/(retornos|agenda)\/[0-9a-f-]{36}/gi, (_, x) => { anexo = x.toLowerCase() === 'agenda' ? 'Um agendamento' : 'Um retorno'; return ''; }).trim();
+  return (t || anexo).slice(0, 120);
+}
+
 /* msgs e leituras como vêm do banco. A conversa é sempre entre duas pessoas: quem responde um aviso geral fala só com quem enviou.
    Cada mensagem devolvida leva o `historico` (a conversa inteira, da mais antiga para a mais nova).
    desde = quando a conta foi criada: o que foi enviado para a equipe ou para todos antes disso não aparece como novo. */

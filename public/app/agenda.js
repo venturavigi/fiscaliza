@@ -2,13 +2,15 @@
    Clicar e arrastar nos horários de um dia marca o período inteiro. Cada agendamento é um bloco que ocupa todos os
    horários dele (como numa agenda de calendário); agendamentos no mesmo horário ficam lado a lado. */
 import { html, useState, useRef, useEffect, S, q, tentar, confirmar, useDados, Autor, Janela, Campo, Etiqueta, equipe, veTudo, equipesGravaveis,
-  hojeISO, iso, deISO, somaDias, dataBR, DIAS_SEMANA, CampoEndereco, LinkMapa, BotoesEquipe, CampoData, nomePessoa, nomeAVista, useSalvar, BotaoSalvar, Falha } from './base.js?v=054eff1e';
-import { CampoEmpresa } from './empresas-dados.js?v=a46fc076';
-import { enderecoDe, extrasDaEmpresa } from './empresas-regras.js?v=76086188';
-import { ajustes, camposExtras, CamposExtras } from './ajustes.js?v=71ef0250';
+  hojeISO, iso, deISO, somaDias, dataBR, DIAS_SEMANA, CampoEndereco, LinkMapa, BotoesEquipe, CampoData, nomePessoa, nomeAVista, useSalvar, BotaoSalvar, Falha, qtd, Ajuda, useAlvo, linkDoRegistro } from './base.js?v=b4540978';
+import { Icone } from './icones.js?v=43575855';
+import { NovaMensagem } from './mensagens.js?v=bc82c4fe';
+import { CampoEmpresa } from './empresas-dados.js?v=d99268b2';
+import { enderecoDe, extrasDaEmpresa } from './empresas-regras.js?v=f8c70863';
+import { ajustes, camposExtras, CamposExtras } from './ajustes.js?v=137ece7a';
 import { horariosDaAgenda, textoDosCampos } from './ajustes-regras.js?v=e35f7f6d';
-import { useCelular } from './movel.js?v=75abefe6';
-import { feriadosDoPeriodo } from './feriados.js?v=aa2f25e8';
+import { useCelular } from './movel.js?v=380fdc16';
+import { feriadosDoPeriodo } from './feriados.js?v=e93e07d3';
 
 // Horários da grade: 08:00–11:30 e 13:00–16:30, ou os escolhidos em Manutenção → Ajustes (lidos ao abrir a aba).
 let { manha, todos: HORARIOS } = horariosDaAgenda();
@@ -27,7 +29,7 @@ export function FormAgendamento({ ag, onFechar }) {
     equipes: !veTudo() ? [minhas[0]?.id].filter(Boolean) : ag.equipes?.length ? ag.equipes : ag.equipe_id ? [ag.equipe_id] : [S.perfil?.equipe_id || minhas[0]?.id].filter(Boolean),
     endereco: ag.endereco || '', observacao: ag.observacao || '', extras: ag.extras || {}, cnpj: ag.cnpj || null,
   });
-  const [erro, setErro] = useState('');
+  const [erro, setErro] = useState(''), [avisar, setAvisar] = useState(false);
   const marcar = (id, sim) => set({ ...f, equipes: sim ? [...f.equipes, id] : f.equipes.filter((x) => x !== id) });
   const [salvar, salvando] = useSalvar(async () => {
     setErro('');
@@ -64,11 +66,11 @@ export function FormAgendamento({ ag, onFechar }) {
       <${CamposExtras} tabela="agendamentos" valor=${f.extras} onTroca=${(v) => set({ ...f, extras: v })} />
       ${erro ? html`<p class="red">${erro}</p>` : ''}
       ${ag.id ? html`<p class="note"><${Autor} r=${ag} /></p>` : ''}
-      <div class="vs-acoes">${ag.id ? html`<button type="button" class="danger-btn esq" onClick=${apagar}>Apagar</button>` : ''}
+      <div class="vs-acoes">${ag.id ? html`<button type="button" class="danger-btn esq" onClick=${apagar}>Apagar</button><button type="button" onClick=${() => setAvisar(true)}><${Icone} n="mensagem" />Enviar mensagem</button>` : ''}
         <button type="button" onClick=${onFechar}>Cancelar</button><${BotaoSalvar} salvando=${salvando} disabled=${!minhas.length} /></div>
       ${!minhas.length ? html`<p class="note red">Você ainda não está em nenhuma equipe. Peça para colocarem você numa equipe.</p>` : ''}
     </form>
-  <//>`;
+  <//>${avisar ? html`<${NovaMensagem} assunto=${`${ag.titulo}, ${dataBR(ag.dia)} às ${ag.hora.slice(0, 5)}`} anexo=${{ link: linkDoRegistro('agenda', ag.id), nome: 'o agendamento', equipes: ag.equipes?.length ? ag.equipes : [ag.equipe_id] }} onFechar=${() => setAvisar(false)} />` : ''}`;
 }
 
 const AbreTudo = ({ a }) => html`<button type="button" class="vs-abre-tudo" aria-label=${`${a.titulo}, ${dataBR(a.dia)} às ${a.hora.slice(0, 5)}. Abrir o agendamento`}></button>`;
@@ -80,7 +82,7 @@ function DiaNoCelular({ dias, dia, onDia, lista, feriados, cores, onAbrir, onNov
   return html`<div class="vs-dia-cel">
     <div class="vs-dias" role="tablist">${dias.map((d) => { const n = lista.filter((a) => a.dia === d).length;
       return html`<button type="button" role="tab" key=${d} aria-selected=${d === dia} class=${(d === dia ? 'ativo' : '') + (d === hoje ? ' hoje' : '')} onClick=${() => onDia(d)}
-        aria-label=${dataBR(d) + ', ' + n + ' agendamento(s)'}><small>${DIAS_SEMANA[deISO(d).getDay()].slice(0, 3)}</small><b>${d.slice(8)}</b><i>${n || ''}</i></button>`; })}</div>
+        aria-label=${dataBR(d) + ', ' + qtd(n, 'agendamento', 'agendamentos')}><small>${DIAS_SEMANA[deISO(d).getDay()].slice(0, 3)}</small><b>${d.slice(8)}</b><i>${n || ''}</i></button>`; })}</div>
     <h3>${DIAS_SEMANA[deISO(dia).getDay()]}, ${dataBR(dia)}${feriado ? html` <small class="red">${feriado.nome}</small>` : ''}</h3>
     ${doDia.map((a) => html`<article key=${a.id} class="vs-ag-cartao" style=${'--tag:' + cores(a)[0]} onClick=${() => onAbrir(a)}>
       <div class="vs-ag-quando"><b>${a.hora.slice(0, 5)}</b><small>${hm(min(a.hora.slice(0, 5)) + Number(a.duracao_min || 30))}</small></div>
@@ -99,6 +101,7 @@ export function Agenda() {
   const [ini, setIni] = useState(segunda(hojeISO()));
   const [filtro, setFiltro] = useState(''), [form, setForm] = useState(null);
   const fim = somaDias(ini, 6), hoje = hojeISO();
+  useAlvo('agenda', 'agendamentos', (a) => { setIni(segunda(a.dia)); setDiaCel(a.dia); setForm(a); }); // link vindo de uma mensagem
   const { dados, erro, recarregar } = useDados(() => q(S.sb.from('agendamentos').select('*').gte('dia', ini).lte('dia', fim).order('hora')), ['agendamentos'], [ini]);
   const dias = Array.from({ length: 7 }, (_, i) => somaDias(ini, i));
   const diaNaTela = dias.includes(diaCel) ? diaCel : ini; // no celular, um dia por vez
@@ -163,7 +166,7 @@ export function Agenda() {
       title=${a.titulo + '\n' + a.hora.slice(0, 5) + '–' + hm(b.m0 + Number(a.duracao_min || 30)) + (a.endereco ? '\n' + a.endereco : '') + (textoDosCampos(extras, a.extras) ? '\n' + textoDosCampos(extras, a.extras) : '') + (a.observacao ? '\n' + a.observacao : '')}>
       <${AbreTudo} a=${a} />
       <b>${a.titulo}</b>
-      ${a.endereco ? html`<small class="vs-ag-end"><${LinkMapa} endereco=${a.endereco}>📍 ${a.endereco}<//></small>` : ''}
+      ${a.endereco ? html`<small class="vs-ag-end"><${LinkMapa} endereco=${a.endereco}><${Icone} n="lugar" tam=${13} />${a.endereco}<//></small>` : ''}
       <small>${a.hora.slice(0, 5)}–${hm(b.m0 + Number(a.duracao_min || 30))}${(a.equipes || []).length > 1 ? ' · ' + a.equipes.map((id) => equipe(id)?.nome).filter(Boolean).join(' + ') : ''}</small>
       <small>por ${nomePessoa(a.criado_por)}</small>
     </div>`;
@@ -172,8 +175,8 @@ export function Agenda() {
   const horas = HORARIOS.map((h) => html`<button type="button" class="vs-ag-hora" style=${`grid-column:1;grid-row:${linhaDe(h)}`} title=${'Agendar às ' + h} onClick=${() => novo(dias.includes(hoje) ? hoje : ini, h)}>${h}</button>`);
   return html`<div class="panel">
     <div class="vs-cab">
-      <div><h2><button type="button" class="vs-semana-btn" onClick=${escolherDia} title="Escolher um dia">Semana de ${dataBR(ini)} a ${dataBR(fim)} ▾</button></h2>
-        <p class="note">Clique na data para escolher um dia e ver a semana dele. Clique num horário para agendar, ou clique e arraste para marcar vários horários de uma vez. ${veTudo() ? 'Você vê todas as equipes.' : 'Você vê a agenda da sua equipe.'}</p></div>
+      <div><h2><button type="button" class="vs-semana-btn" onClick=${escolherDia} title="Escolher um dia">Semana de ${dataBR(ini)} a ${dataBR(fim)} ▾</button><${Ajuda} sobre="a Agenda"><ul><li>Clique num horário vazio para agendar.</li><li>Clique e arraste para marcar vários horários de uma vez.</li><li>Clique num agendamento para abrir.</li><li>Clique na data, no alto, para ir a outra semana.</li></ul><//></h2>
+        <p class="note">${veTudo() ? 'Você vê todas as equipes.' : 'Você vê a agenda da sua equipe.'}</p></div>
       <div class="vs-linha">
         <button onClick=${() => setIni(somaDias(ini, -7))} aria-label="Semana anterior">◀</button>
         <button onClick=${() => { setIni(segunda(hoje)); setDiaCel(hoje); }}>Hoje</button>

@@ -1,17 +1,18 @@
 /* Estrutura do app: barra lateral com as abas, barra do topo e a aba aberta.
    O login fica no shell.js, que avisa com o evento "app-user" quando alguém entra. */
-import { html, render, useState, useEffect, S, avisar, useSessao, carregarBase, carregarRuas, NIVEIS, veTudo, podeModerar, hojeISO, Janela, Campo, toast, msgErro, funcao, tituloDaAba, ehAdministrador } from './base.js?v=054eff1e';
-import { VisaoGeral } from './visao.js?v=06e145cb';
+import { html, render, useState, useEffect, S, avisar, useSessao, carregarBase, carregarRuas, NIVEIS, veTudo, podeModerar, hojeISO, Janela, Campo, toast, msgErro, funcao, tituloDaAba, ehAdministrador, qtd } from './base.js?v=b4540978';
+import { VisaoGeral } from './visao.js?v=30fe8db5';
 import { IconeEquipe } from './icones-equipe.js?v=948d88ad';
-import { MensagensNumero } from './mensagens.js?v=63d3f8d4';
-import { BotaoModo, LigarModo, VigiaModo } from './modo.js?v=0ab03663';
-import { AvisoExclusoes } from './exclusoes.js?v=dd86f552';
-import { contarUso } from './uso.js?v=84a680c0';
-import { ajustes, carregarAjustes } from './ajustes.js?v=71ef0250';
+import { MensagensNumero } from './mensagens.js?v=bc82c4fe';
+import { BotaoModo, LigarModo, VigiaModo } from './modo.js?v=b8c0cc40';
+import { AvisoExclusoes } from './exclusoes.js?v=226c74d6';
+import { contarUso } from './uso.js?v=23bbde21';
+import { ajustes, carregarAjustes } from './ajustes.js?v=137ece7a';
 import { abasAjustadas, podeVer } from './ajustes-regras.js?v=e35f7f6d'; // a lista das abas (nome, ordem e quem vê) fica aqui
-import { senhaRuim } from './regras.js?v=c08c7780';
-import { Tela, adiantar, carregarFolha, carregarTudo } from './carregar-tela.js?v=a295b833';
-import { BarraDeBaixo, EscolherAtalhos, AvisoRede, UsoSemInternet, BaixarApp, noApp, useCelular, atalhosEmUso } from './movel.js?v=75abefe6';
+import { senhaRuim } from './regras.js?v=4475add1';
+import { Icone } from './icones.js?v=43575855';
+import { Tela, adiantar, carregarFolha, carregarTudo } from './carregar-tela.js?v=c8651dbe';
+import { BarraDeBaixo, EscolherAtalhos, AvisoRede, UsoSemInternet, BaixarApp, noApp, useCelular, atalhosEmUso } from './movel.js?v=380fdc16';
 
 const I = (d) => html`<svg viewBox="0 0 24 24" aria-hidden="true"><path d=${d} /></svg>`;
 const ICONES = {
@@ -73,7 +74,7 @@ function Atrasados() {
     f(); const t = setInterval(f, 120000); addEventListener('vs-retornos-mudou', f);
     return () => { vivo = false; clearInterval(t); removeEventListener('vs-retornos-mudou', f); };
   }, []);
-  return n ? html`<span class="vs-badge" title=${n + ' retorno(s) em atraso'}>${n}</span>` : null;
+  return n ? html`<span class="vs-badge" title=${qtd(n, 'retorno', 'retornos') + ' em atraso'}>${n}</span>` : null;
 }
 
 /* Agendamentos novos (de outras pessoas) desde a última vez que a pessoa abriu a Agenda: número ao lado da aba, no menu. */
@@ -93,7 +94,7 @@ function AgendaNovos({ aberta }) {
     try { canal = S.sb.channel('vs-agenda-novos-' + Math.random().toString(36).slice(2)).on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'agendamentos' }, f).subscribe(); } catch (e) { /* sem tempo real: fica o intervalo */ }
     return () => { vivo = false; clearInterval(t); if (canal) S.sb.removeChannel(canal); };
   }, [aberta]);
-  return n ? html`<span class="vs-badge vs-badge-azul" title=${n + ' agendamento(s) novo(s)'}>${n}</span>` : null;
+  return n ? html`<span class="vs-badge vs-badge-azul" title=${qtd(n, 'agendamento novo', 'agendamentos novos')}>${n}</span>` : null;
 }
 
 /* Troca da própria senha: obrigatória no primeiro acesso e depois de um reset (senha padrão). */
@@ -121,7 +122,7 @@ function NovaSenha({ obrigatoria, onFechar }) {
     <div class="vs-acoes">${obrigatoria ? html`<button type="button" onClick=${() => window.APP_SAIR?.()}>Sair</button>` : html`<button type="button" onClick=${onFechar}>Cancelar</button>`}
       <button class="primary" disabled=${ocupado}>${ocupado ? 'Salvando…' : 'Salvar senha'}</button></div>
   </form>`;
-  if (obrigatoria) return html`<main class="vs-nova-senha"><section class="panel vs-nova-senha-card"><div class="vs-senha-icone" aria-hidden="true">🔐</div><p class="vs-senha-etapa">PRIMEIRO ACESSO</p><h1>Crie a sua senha</h1>
+  if (obrigatoria) return html`<main class="vs-nova-senha"><section class="panel vs-nova-senha-card"><div class="vs-senha-icone" aria-hidden="true"><${Icone} n="cadeado" so tam=${30} /></div><p class="vs-senha-etapa">PRIMEIRO ACESSO</p><h1>Crie a sua senha</h1>
     <p>Você entrou com a senha inicial. Defina uma senha pessoal para continuar no Fiscaliza.</p>${form}</section></main>`;
   return html`<${Janela} titulo="Trocar minha senha" onFechar=${onFechar}>${form}<//>`;
 }
@@ -159,7 +160,7 @@ function AtualizarSite() {
     const falhas = [], feito = [];
     try {
       setPasso('Buscando normas e Diário Oficial…');
-      try { const r = await funcao({ acao: 'coletar' }); feito.push(`${r.novas || 0} norma(s) nova(s), ${r.doe || 0} publicação(ões) nova(s) no Diário Oficial`); }
+      try { const r = await funcao({ acao: 'coletar' }); feito.push(`${qtd(r.novas, 'norma nova', 'normas novas')}, ${qtd(r.doe, 'publicação nova', 'publicações novas')} no Diário Oficial`); }
       catch (e) { falhas.push('coleta: ' + msgErro(e)); }
       setPasso('Recarregando…');
       try { sessionStorage.removeItem('vs_tempo_v2'); sessionStorage.removeItem('vs_inmet'); } catch (e) { /* sem cache */ }
@@ -273,7 +274,7 @@ async function abrirFolha() {
   catch (e) { console.warn('Folha', e); host.innerHTML = '<div class="panel"><p class="red" role="alert">Não consegui abrir a Folha. Confira a sua internet e recarregue a página.</p></div>'; }
 }
 let origens = false;
-const ligarOrigens = () => { if (!origens && ehAdministrador()) { origens = true; import('./origens.js?v=6d6733c2').then((m) => m.iniciarOrigens()).catch(() => { origens = false; }); } };
+const ligarOrigens = () => { if (!origens && ehAdministrador()) { origens = true; import('./origens.js?v=a16bc79c').then((m) => m.iniciarOrigens()).catch(() => { origens = false; }); } };
 
 /* Perfil, equipes e ajustes de quem entrou. Se não vierem, a tela diz que faltou conexão (e não que a conta espera liberação). */
 async function lerConta() {

@@ -134,13 +134,8 @@
   .vs table.vs-usu-cartoes td:nth-child(n+3):nth-child(-n+4)::before{display:block;margin:4px 0 2px}
   .vs table.vs-usu-cartoes td:nth-child(3)::before{content:"Nível"}
   .vs table.vs-usu-cartoes td:nth-child(4)::before{content:"Equipe"}
-  .vs table.vs-usu-cartoes td:nth-child(5)::before{content:"Senha"}
-  .vs table.vs-usu-cartoes td:nth-child(6)::before{content:"Aniversário"}
-  .vs table.vs-usu-cartoes td:nth-child(7)::before{content:"Sobreaviso"}
-  .vs table.vs-usu-cartoes td:nth-child(8)::before{content:"Backup"}
-  .vs table.vs-usu-cartoes td:nth-child(9){flex:1 1 100%;margin-top:6px}
-  .vs table.vs-usu-cartoes td:nth-child(n+5):nth-child(-n+8){display:flex;align-items:center;min-height:36px}
-  .vs .vs-usu-cartoes .vs-usuario-acoes{justify-content:flex-start}
+  .vs table.vs-usu-cartoes td:nth-child(5)::before{content:"Marcado para"}
+  .vs table.vs-usu-cartoes td:nth-child(6)::before{content:"Situação"}
 
   /* Arquivos de legislação: nome, área, tipo e botões (sem tamanho e quem enviou) */
   .vs-arq-painel .scroll{border:0;overflow:visible}

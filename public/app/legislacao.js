@@ -2,9 +2,9 @@
    balão com a ementa ao parar o mouse no nome da lei; ficha da norma com o texto, o índice e a busca dentro do texto
    (anterior / próxima e caixa para mudar a busca). As normas entram pelos arquivos de legislação (legis-arquivos.js). */
 import { html, abrirDoArmazenamento, useState, useEffect, useRef, S, q, tentar, confirmar, useDados, Autor, Janela, Campo, veTudo, podeModerar, souAutor,
-  CampoData, dataBR, msgErro, toast, nomeAVista, useSalvar, BotaoSalvar, Falha } from './base.js?v=054eff1e';
-import { trechoHTML } from './regras.js?v=c08c7780';
-import { ArquivosLegislacao, SeletorArea, useAreas, areaDe, useBalao, resumoNorma, resumoDe, marcarTrecho } from './legis-arquivos.js?v=5b4ec5c7';
+  CampoData, dataBR, msgErro, toast, nomeAVista, useSalvar, BotaoSalvar, Falha, qtd } from './base.js?v=b4540978';
+import { trechoHTML } from './regras.js?v=4475add1';
+import { ArquivosLegislacao, SeletorArea, useAreas, areaDe, useBalao, resumoNorma, resumoDe, marcarTrecho } from './legis-arquivos.js?v=a065f3fb';
 
 const ESFERAS = { federal: 'Federal', sc: 'Santa Catarina', municipal: 'Municipal' };
 const TIPOS = ['Lei', 'Lei Complementar', 'Decreto', 'Decreto-Lei', 'RDC', 'Resolução', 'Portaria', 'Instrução Normativa', 'Medida Provisória', 'Nota Técnica', 'Outro'];
@@ -140,7 +140,7 @@ function Busca({ texto, setTexto, area, setArea, areas, contar, exata, setExata 
       <button class="primary" disabled=${carregando}>${carregando ? 'Buscando…' : 'Buscar'}</button>
     </form>
     <div class="vs-linha vs-modo-linha"><span class="muted">Mostrar:</span><${ModoBusca} exata=${exata} onTroca=${setExata} />
-      ${res && lista.length ? html`<small class="muted">${lista.length} resultado(s)${exata ? ' com a palavra exata' : ' com sinônimos'}</small>` : ''}</div>
+      ${res && lista.length ? html`<small class="muted">${qtd(lista.length, 'resultado', 'resultados')}${exata ? ' com a palavra exata' : ' com sinônimos'}</small>` : ''}</div>
     ${outros.length ? html`<p class="vs-sin">Também procurei por: ${outros.slice(0, 18).map((t) => html`<span>${t}</span>`)}</p>` : ''}
     ${res && !lista.length ? html`<p class="vs-vazio" style="margin-top:12px">Nada encontrado${area ? ' nesta área' : ''}${exata ? ' com a palavra exata. Experimente "Com sinônimos"' : '. Tente outras palavras ou inclua um sinônimo no fim da página'}.</p>` : ''}
     ${lista.map((g) => html`<${Resultado} key=${g.n ? g.n.id : g.arquivo.id} n=${g.n} arquivo=${g.arquivo} hits=${g.hits} texto=${texto} exata=${exata} />`)}
@@ -158,14 +158,14 @@ function Resultado({ n, arquivo, hits, texto, exata }) {
   const nArt = hits.filter((h) => h.dispositivo_id).length;
   return html`<div class="vs-res">
     <div class="vs-linha">${n ? html`<span class="vs-esf">${ESFERAS[n.esfera]}</span>` : html`<span class="vs-esf">${arquivo.tipo_doc || 'Arquivo'}</span>`}${area ? html`<span class="vs-esf">${area}</span>` : ''}
-      <small class="muted">${nArt ? nArt + ' trecho(s)' : 'achado no arquivo'}</small>
+      <small class="muted">${nArt ? qtd(nArt, 'trecho', 'trechos') : 'achado no arquivo'}</small>
       ${n ? html`<a class="vs-ver-norma esq" href=${link}>Ver norma</a>` : html`<button type="button" class="vs-ver-norma esq" onClick=${() => abrirArquivo(arquivo)}>Abrir arquivo</button>`}</div>
     <h4 style="margin-top:6px">${n ? html`<a href=${link} onMouseEnter=${balao.entrar} onMouseLeave=${balao.sair} onClick=${balao.sair}>${tituloNorma(n)}</a>`
       : html`<a href="#" onClick=${(e) => { e.preventDefault(); abrirArquivo(arquivo); }}>${arquivo.titulo || arquivo.nome}</a>`}${balao.el}</h4>
     ${n ? html`<p class="ementa">${n.ementa}</p>` : arquivo.titulo ? html`<p class="ementa">${arquivo.nome}</p>` : ''}
     ${hits.slice(0, 4).map((h) => html`<button type="button" class="vs-trecho" onClick=${() => abrir(h)}>
       <b>${h.rotulo || 'Texto'}</b> · <span dangerouslySetInnerHTML=${{ __html: h.sem ? marcarTrecho(h.trecho || '', texto) : trechoHTML(h.trecho) }}></span></button>`)}
-    ${hits.length > 4 ? html`<p class="note" style="margin:6px 0 0"><a href=${link}>Mais ${hits.length - 4} trecho(s) nesta norma</a></p>` : ''}
+    ${hits.length > 4 ? html`<p class="note" style="margin:6px 0 0"><a href=${link}>Mais ${qtd(hits.length - 4, 'trecho', 'trechos')} nesta norma</a></p>` : ''}
   </div>`;
 }
 
@@ -301,7 +301,7 @@ function Ficha({ id, disp, busca, exata: exata0 }) {
             ${(n.assuntos || []).map((a) => html`<span class="vs-esf">${a}</span>`)}</div>
           <h2 style="margin-top:8px">${tituloNorma(n)}</h2>
           <p class="ementa">${n.ementa}</p>
-          <p class="note" style="margin-top:8px">${nArt} artigo(s) ou item(ns) · incluída <${Autor} r=${n} /></p>
+          <p class="note" style="margin-top:8px">${qtd(nArt, 'artigo ou item', 'artigos ou itens')} · incluída <${Autor} r=${n} /></p>
         </div>
         <div class="vs-linha" style="flex-direction:column;align-items:stretch">
           ${n.url ? html`<a class="link-btn" href=${n.url} target="_blank" rel="noopener noreferrer">Abrir original ↗</a>` : ''}

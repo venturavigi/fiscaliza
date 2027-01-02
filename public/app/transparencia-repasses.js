@@ -1,15 +1,15 @@
 /* Aba Transparência: "Repasses". O dinheiro que a União e o Estado mandam para Indaial, buscado sozinho nas fontes públicas do governo federal, sem usar o banco.
    Leitura e contas em repasses-regras.js. */
-import { html, useState, useEffect, toast, msgErro, dataBR, hojeISO, comProgresso } from './base.js?v=054eff1e';
+import { html, useState, useEffect, toast, msgErro, dataBR, hojeISO, comProgresso } from './base.js?v=b4540978';
 import { Ordem } from './ordenar.js?v=1ef02d99';
-import { reais, curto, mesCurto } from './transparencia-regras.js?v=6abe74c9';
+import { reais, curto, mesCurto } from './transparencia-regras.js?v=1bb4eb46';
 import { ultimoBimestre, endereco, mudou, mudouTexto } from './siconfi-regras.js?v=65e9034a';
 import { PRIMEIRO_ANO, enderecoMSC, resumirMSC, soma, doSUS, MENSAIS, mesesDosRepasses, tresMeses, QUEDA, FONTES_GASTO, VIGILANCIAS, TIPOS_EMENDA, ESTADOS, arrumarEmendas, aChegar, porAutor, autorIgual } from './repasses-regras.js?v=19f8cc58';
-import { n, Quadro, Cartoes, Barras, Legenda, Colunas, linhaAbre, fonteLista, baixarExcel } from './transparencia-pecas.js?v=821a6238';
-import { pedir, useSiconfi } from './transparencia-contas.js?v=5f71055e';
+import { n, Quadro, Cartoes, Barras, Legenda, Colunas, linhaAbre, fonteLista, baixarExcel } from './transparencia-pecas.js?v=e0c6429f';
+import { pedir, useSiconfi } from './transparencia-contas.js?v=5d448f99';
 import { IconeBaixar } from './icone-baixar.js?v=80e004cb';
-import { DepositosFNS } from './transparencia-fns.js?v=77920b80';
-import { useBuscaAba } from './transparencia-filtro.js?v=9ae6c7c0';
+import { DepositosFNS } from './transparencia-fns.js?v=e5b9c9a2';
+import { useBuscaAba } from './transparencia-filtro.js?v=f30e58d7';
 
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 const pct = (x) => x.toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + '%';

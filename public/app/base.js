@@ -1,7 +1,7 @@
 /* Peças comuns das abas: componentes (Preact + htm), acesso ao Supabase, datas e nomes. */
 import { html, render, useState, useEffect, useRef, useMemo, useCallback } from '../vendor/preact-htm.mjs?v=9ba34bb6';
-import { linkMapa, comCidade, traduzirErro, sessaoVencida, dataEstranha, SEM_CONEXAO } from './regras.js?v=c08c7780';
-export { html, render, useState, useEffect, useRef, useMemo, useCallback };
+import { linkMapa, comCidade, traduzirErro, sessaoVencida, dataEstranha, SEM_CONEXAO, qtd } from './regras.js?v=4475add1';
+export { html, render, useState, useEffect, useRef, useMemo, useCallback, qtd };
 /* Barra de progresso do canto inferior (progresso.js): await comProgresso(trabalho, 'Gerando o PDF…'). */
 export const comProgresso = (p, texto) => (window.VS_PROGRESSO ? window.VS_PROGRESSO.comProgresso(p, texto) : (typeof p === 'function' ? p() : p));
 
@@ -213,15 +213,54 @@ const aba = { nome: '', novas: 0 };
 export function tituloDaAba(muda) { Object.assign(aba, muda); if (aba.nome) document.title = (aba.novas ? `(${aba.novas > 99 ? '99+' : aba.novas}) ` : '') + aba.nome; }
 
 /* Texto com os endereços (http://, https:// e www.) virando links que abrem em outra aba. */
+const RE_REGISTRO = /^https?:\/\/([^/]+)\/(#\/(retornos|agenda)\/[0-9a-f-]{36})$/i;
 const RE_LINK = /(https?:\/\/[^\s<>"']+|www\.[^\s<>"']+)/gi;
 export function comLinks(texto) {
   const partes = String(texto || '').split(RE_LINK);
   return partes.map((t, i) => {
     if (i % 2 === 0) return t;
     const fim = (t.match(/[.,;:!?)\]]+$/) || [''])[0], url = fim ? t.slice(0, -fim.length) : t; // pontuação no fim não faz parte do link
+    const reg = url.match(RE_REGISTRO); // retorno ou agendamento anexado a uma mensagem: abre aqui mesmo
+    if (reg && (reg[1] === location.host || /(^|\.)fiscaliza-app\.pages\.dev$/.test(reg[1]))) return [html`<a class="vs-anexo" href=${reg[2]} onClick=${(e) => e.stopPropagation()}>Abrir o ${reg[3] === 'agenda' ? 'agendamento' : 'retorno'}</a>`, fim];
     const href = /^www\./i.test(url) ? 'https://' + url : url;
     return [html`<a href=${href} target="_blank" rel="noopener noreferrer" onClick=${(e) => e.stopPropagation()}>${url}</a>`, fim];
   });
+}
+
+/* O "?" ao lado de um título: a explicação da tela só aparece para quem pede. Fecha ao clicar fora ou no Esc. */
+export function Ajuda({ sobre, children }) {
+  const [aberta, setAberta] = useState(false), caixa = useRef(null);
+  useEffect(() => {
+    if (!aberta) return undefined;
+    const fora = (e) => { if (!caixa.current?.contains(e.target)) setAberta(false); }, tecla = (e) => { if (e.key === 'Escape') { setAberta(false); caixa.current?.querySelector('button')?.focus(); } };
+    document.addEventListener('pointerdown', fora); document.addEventListener('keydown', tecla);
+    return () => { document.removeEventListener('pointerdown', fora); document.removeEventListener('keydown', tecla); };
+  }, [aberta]);
+  return html`<span class="vs-ajuda" ref=${caixa}><button type="button" aria-expanded=${aberta} aria-label=${'Como funciona: ' + sobre} title="Como funciona" onClick=${() => setAberta(!aberta)}>?</button>
+    ${aberta ? html`<span class="vs-ajuda-txt" role="note">${children}</span>` : ''}</span>`;
+}
+
+/* As partes de uma aba, cada uma com endereço próprio (#/usuarios/equipes): o botão Voltar funciona e o endereço pode ser guardado. */
+export function useParte(aba, ids) {
+  const ler = () => { const [, a, p] = location.hash.split(/[/?]/); return a !== aba ? null : ids.includes(p) ? p : ids[0]; };
+  const [parte, set] = useState(ler() || ids[0]);
+  useEffect(() => { const f = () => { const p = ler(); if (p) set(p); }; addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);
+  return ids.includes(parte) ? parte : ids[0];
+}
+export const Partes = ({ aba, rotulo, lista, parte }) => html`<nav class="vs-mn-partes" aria-label=${rotulo}>${lista.map(([k, t]) => html`<a href=${`#/${aba}/${k}`} class=${k === parte ? 'ativo' : ''} aria-current=${k === parte ? 'page' : null}>${t}</a>`)}</nav>`;
+
+/* Endereço que abre um registro (#/retornos/<id>, #/agenda/<id>), usado no link anexado às mensagens. Depois de abrir, o endereço volta a ser o da aba. */
+export const linkDoRegistro = (aba, id) => `${location.origin}/#/${aba}/${id}`;
+export function useAlvo(aba, tabela, abrir) {
+  const f = useRef(abrir); f.current = abrir;
+  useEffect(() => {
+    const ver = async () => {
+      const [, a, id] = location.hash.split('/'); if (a !== aba || !/^[0-9a-f-]{36}$/i.test(id || '')) return;
+      history.replaceState(null, '', '#/' + aba);
+      try { const r = await q(S.sb.from(tabela).select('*').eq('id', id).maybeSingle()); if (r) f.current(r); else toast('Não achei. Pode ter sido apagado ou ser de outra equipe.'); } catch (e) { toast(msgErro(e)); }
+    };
+    ver(); addEventListener('hashchange', ver); return () => removeEventListener('hashchange', ver);
+  }, []);
 }
 
 /* Campo de formulário com rótulo. */

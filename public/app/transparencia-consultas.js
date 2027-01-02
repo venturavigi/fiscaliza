@@ -1,16 +1,16 @@
 /* Aba Transparência: "Buscar no portal". O guia das consultas que o portal não deixa buscar sozinho (link de cada uma e o passo a passo), o envio da planilha e a tabela com gráfico
    de cada uma. Leitura e guia em consultas-regras.js; banco em supabase/transparencia-consultas.sql. */
-import { html, useState, useEffect, useMemo, S, q, tentar, confirmar, toast, msgErro, quandoBR, dataBR, hojeISO, Janela, Campo, comProgresso } from './base.js?v=054eff1e';
+import { html, useState, useEffect, useMemo, S, q, tentar, confirmar, toast, msgErro, quandoBR, dataBR, hojeISO, Janela, Campo, comProgresso, qtd } from './base.js?v=b4540978';
 import { useOrdem } from './ordenar.js?v=1ef02d99';
-import { reais, curto } from './transparencia-regras.js?v=6abe74c9';
-import { PORTAL, GUIA, consulta, lerConsulta, sugerirGrafico, agrupar, reconhecer, filtroDoArquivo } from './consultas-regras.js?v=0b942ad2';
-import { conferirDocumentos, envioRepetido, repetidas } from './diario-transp-regras.js?v=64deaa70';
-import { doDiario } from './transparencia-diario.js?v=be16137b';
-import { contasDoMunicipio } from './transparencia-contas.js?v=5f71055e';
-import { linhasDaTabela } from './transparencia-contratos.js?v=b1b459ed';
-import { n, administrador, marcaDe, Quadro, Cartoes, Barras, baixarExcel } from './transparencia-pecas.js?v=821a6238';
+import { reais, curto } from './transparencia-regras.js?v=1bb4eb46';
+import { PORTAL, GUIA, consulta, lerConsulta, sugerirGrafico, agrupar, reconhecer, filtroDoArquivo } from './consultas-regras.js?v=f61e8db6';
+import { conferirDocumentos, envioRepetido, repetidas } from './diario-transp-regras.js?v=77fa1da4';
+import { doDiario } from './transparencia-diario.js?v=86994364';
+import { contasDoMunicipio } from './transparencia-contas.js?v=5d448f99';
+import { linhasDaTabela } from './transparencia-contratos.js?v=2cb476f9';
+import { n, administrador, marcaDe, Quadro, Cartoes, Barras, baixarExcel } from './transparencia-pecas.js?v=e0c6429f';
 import { IconeBaixar } from './icone-baixar.js?v=80e004cb';
-import { gravarTabela, chaveTabela } from './transparencia-gravar.js?v=6f6af9e8';
+import { gravarTabela, chaveTabela } from './transparencia-gravar.js?v=494b5da2';
 import { palavras, casaTexto } from './filtro-regras.js?v=7a55444a';
 
 const TODAS = 'TODAS AS ENTIDADES', ENTIDADES = ['MUNICIPIO DE INDAIAL', 'FUNDO MUNICIPAL DE SAUDE'];
@@ -41,7 +41,7 @@ export function ConferirConsulta({ arquivo, brutas, clicado, vez, tabelas, onFec
         ${errado ? opcao(rec.slug, rec.certeza === 'certa' ? 'é o que está escrito no arquivo' : 'as colunas são desta consulta') : rec.opcoes.filter((s) => s !== clicado).slice(0, 3).map((s) => opcao(s, 'tem colunas parecidas'))}${clicado ? opcao(clicado, 'onde você clicou') : ''}
         <label class="outra">Outra: <select value=${slug} onChange=${(e) => setSlug(e.target.value)}><option value="">Escolha…</option>${GUIA.map((g) => { const l = g.itens.filter((x) => x.so !== 'link'); return l.length ? html`<optgroup label=${g.grupo}>${l.map((x) => html`<option value=${x.slug} selected=${x.slug === slug}>${x.nome}</option>`)}</optgroup>` : ''; })}</select></label></div>`
       : html`<p class="note">${rec.slug ? `✓ O app reconheceu este arquivo: ${item.nome}.` : `O app não reconheceu de qual consulta é este arquivo. Confira se é mesmo ${item.nome}.`}</p>`}
-    ${erro ? html`<p class="red">${erro}</p>` : html`<p class="note">${arquivo.name}: ${n(r.linhas.length)} linha(s) e ${n(r.colunas.length)} coluna(s). CPF não é guardado. Veja se as primeiras linhas estão certas.</p>
+    ${erro ? html`<p class="red">${erro}</p>` : html`<p class="note">${arquivo.name}: ${qtd(r.linhas.length, 'linha', 'linhas')} e ${qtd(r.colunas.length, 'coluna', 'colunas')}. CPF não é guardado. Veja se as primeiras linhas estão certas.</p>
     ${brutas.pdf ? html`<p class=${brutas.pdf.conferido ? 'green' : 'vs-emp-novo'}>${brutas.pdf.conferido ? '✓ O número de linhas é o mesmo que o portal escreveu no PDF.' : 'Este PDF não diz quantas linhas tem, então o app não consegue conferir se leu todas. Veja se as linhas abaixo estão certas; se não estiverem, envie em XLSX ou CSV.'}</p>` : ''}
     <div class="scroll"><table class="vs-tab vs-tr-dados"><thead><tr>${r.colunas.map((c) => html`<th class=${c.tipo === 'dinheiro' || c.tipo === 'numero' ? 'num' : ''}>${c.t}</th>`)}</tr></thead><tbody>${r.linhas.slice(0, 5).map((l) => html`<tr>${l.map((v, i) => html`<td class=${r.colunas[i].tipo === 'texto' ? '' : 'junto'}>${mostrar(v, r.colunas[i].tipo)}</td>`)}</tr>`)}</tbody></table></div>
     <div class="vs-linha"><${Campo} rotulo="Entidade escolhida no portal"><input list="vs-tr-entidades" value=${sugerida} maxlength="160" onInput=${(e) => setEnt(e.target.value)} /><datalist id="vs-tr-entidades">${[...new Set([TODAS, ...ENTIDADES, ...tabelas.map((t) => t.entidade)])].map((e) => html`<option value=${e} />`)}</datalist><//><${Campo} rotulo="Ano"><input inputmode="numeric" maxlength="4" value=${ano} onInput=${(e) => setAno(e.target.value.replace(/\D/g, ''))} /><//></div>

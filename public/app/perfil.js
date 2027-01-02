@@ -2,8 +2,9 @@
    todos opcionais, usados para preencher os Documentos. Os dados pessoais ficam na tabela dados_pessoais, que só a própria
    pessoa vê. A data de nascimento também serve ao aviso de aniversário (perfis.aniversario, marcado em Configurações):
    no dia, o banco posta um informe com o dia e o mês (supabase/aniversarios.sql). */
-import { html, useState, useEffect, S, q, tentar, Campo, useDados, carregarBase, NIVEIS, CampoData, useSalvar, useNaoSalvo, BotaoSalvar, Falha, confirmar, toast, msgErro } from './base.js?v=054eff1e';
-import { CAMPOS_PERFIL } from './rh-modelos.js?v=89a37f26';
+import { Icone } from './icones.js?v=43575855';
+import { html, useState, useEffect, S, q, tentar, Campo, useDados, carregarBase, NIVEIS, CampoData, useSalvar, useNaoSalvo, BotaoSalvar, Falha, confirmar, toast, msgErro } from './base.js?v=b4540978';
+import { CAMPOS_PERFIL } from './rh-modelos.js?v=730e0829';
 
 const mascaraCPF = (v) => v.replace(/\D/g, '').slice(0, 11).replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d{1,2})$/, '$1-$2');
 const mascaraTel = (v) => { const d = v.replace(/\D/g, '').slice(0, 11); return d.length <= 2 ? d : d.length <= 6 ? `(${d.slice(0, 2)}) ${d.slice(2)}` : d.length <= 10 ? `(${d.slice(0, 2)}) ${d.slice(2, 6)}-${d.slice(6)}` : `(${d.slice(0, 2)}) ${d.slice(2, 7)}-${d.slice(7)}`; };
@@ -113,8 +114,8 @@ export function Perfil({ onTrocarSenha }) {
     ${S.nivelReal === 'administrador' ? html`<${DuasEtapas} />` : ''}
     <div class="panel">
       <div class="vs-cab"><div><h2>Meus dados pessoais</h2>
-        <p class="note">🔒 Só você vê estes dados. Preencher é opcional: o que estiver aqui entra sozinho nos Documentos, e o que ficar em branco você escreve na hora, no próprio documento. ${dados ? `${preenchidos} de ${CAMPOS_PERFIL.length} campos preenchidos.` : ''}</p>
-        ${aniv ? html`<p class="note">🎂 O aviso de aniversário está ligado para você: no dia do seu aniversário aparece um informe para todos na Visão Geral (só o dia e o mês, nunca o ano). ${dados && !dados.nascimento ? html`<b>Preencha a data de nascimento para o aviso funcionar.</b>` : ''}</p>` : ''}</div></div>
+        <p class="note"><${Icone} n="cadeado" />Só você vê estes dados. Preencher é opcional: o que estiver aqui entra sozinho nos Documentos, e o que ficar em branco você escreve na hora, no próprio documento. ${dados ? `${preenchidos} de ${CAMPOS_PERFIL.length} campos preenchidos.` : ''}</p>
+        ${aniv ? html`<p class="note">O aviso de aniversário está ligado para você: no dia do seu aniversário aparece um informe para todos na Visão Geral (só o dia e o mês, nunca o ano). ${dados && !dados.nascimento ? html`<b>Preencha a data de nascimento para o aviso funcionar.</b>` : ''}</p>` : ''}</div></div>
       ${dados ? html`<${MeusDados} dados=${dados} onSalvo=${recarregar} />` : erro ? html`<${Falha} erro=${erro} tentar=${recarregar} />` : html`<p class="vs-vazio">Carregando…</p>`}
     </div>
   </div>`;

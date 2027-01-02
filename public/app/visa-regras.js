@@ -1,8 +1,8 @@
 /* Transparência, "Vigilância Sanitária", sem tela: o que entrou, o orçamento, as compras e de onde saiu o dinheiro. Testado em tests/visa.test.mjs.
    Só a Sanitária: a Epidemiológica e o valor único que a União manda para toda a Vigilância em Saúde ficam de fora. */
-import { chaveTitulo } from './transparencia-regras.js?v=6abe74c9';
-import { lerLinhas, somar } from './conferencia-regras.js?v=9c823c64';
-import { grupoDoGasto } from './visao-regras.js?v=78cb6dd6';
+import { chaveTitulo } from './transparencia-regras.js?v=1bb4eb46';
+import { lerLinhas, somar } from './conferencia-regras.js?v=d1e4545e';
+import { grupoDoGasto } from './visao-regras.js?v=c72371fd';
 
 const cent = (v) => Math.round(v * 100) / 100;
 /* ---------- o que entrou ---------- */

@@ -1,5 +1,7 @@
 /* Contas das abas que não dependem da tela (testadas em tests/vigilancia.test.mjs). */
 
+/* "1 arquivo", "3 arquivos": o número com a palavra certa, sem "(s)". */
+export const qtd = (n, um, varios) => `${Number(n || 0).toLocaleString('pt-BR')} ${Number(n) === 1 ? um : varios}`;
 const dia = (s) => { const [y, m, d] = String(s).slice(0, 10).split('-').map(Number); return Date.UTC(y, m - 1, d); };
 export const difDias = (a, b) => Math.round((dia(a) - dia(b)) / 86400000);
 
@@ -87,7 +89,7 @@ export function trechoHTML(t) {
   return esc.replace(/\x01/g, '<mark>').replace(/\x02/g, '</mark>');
 }
 
-/* Usuário sugerido: primeiro nome + "." + a primeira letra de cada sobrenome (Guilherme Luiz Ventura → guilherme.lv).
+/* Usuário sugerido: primeiro nome + "." + a primeira letra de cada sobrenome (Marcos Luiz Vieira → marcos.lv).
    Sem acento; "da", "de", "do", "dos", "das" e "e" não contam. */
 const LIGA = new Set(['da', 'de', 'do', 'das', 'dos', 'e', 'di', 'du', 'del']);
 export function sugerirUsuario(nome, usados = []) {

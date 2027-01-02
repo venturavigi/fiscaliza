@@ -1,10 +1,10 @@
 /* Aba Sobreaviso: escala do mês numa grade, uma linha por fiscal e uma coluna por dia. A Coordenação e o Administrador montam
    (clicar ou arrastar marca os dias); quem tem acesso consulta o mês atual e os outros. No celular, cada fiscal vira um cartão
    com o mês em forma de calendário. As contas ficam em sobreaviso-regras.js. */
-import { html, useState, useEffect, useRef, S, q, tentar, confirmar, podeModerar, toast, msgErro, Etiqueta, pessoa, quandoBR, nomePessoa, hojeISO, useNaoSalvo, Falha } from './base.js?v=054eff1e';
-import { feriadosDoPeriodo } from './feriados.js?v=aa2f25e8';
+import { html, useState, useEffect, useRef, S, q, tentar, confirmar, podeModerar, toast, msgErro, Etiqueta, pessoa, quandoBR, nomePessoa, hojeISO, useNaoSalvo, Falha } from './base.js?v=b4540978';
+import { feriadosDoPeriodo } from './feriados.js?v=e93e07d3';
 import { inicioMes, moverMes, diasNoMes, diaSemana, fimDeSemana, horasDia, horasDe, limparDias, diasEmTexto, escalados, pintar, sobreavisoAgora } from './sobreaviso-regras.js?v=dc6dec99';
-import { ValorSobreaviso } from './folha-escala.js?v=4a55437e';
+import { ValorSobreaviso } from './folha-escala.js?v=9188ee09';
 import { IconeBaixar } from './icone-baixar.js?v=80e004cb';
 
 const LETRAS = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
@@ -63,7 +63,7 @@ const Legenda = ({ editando }) => html`<div class="vs-sob-legenda">
   ${editando ? html`<span class="muted">Clique num dia ou arraste para marcar vários.</span>` : ''}</div>`;
 
 async function baixarExcel(mes, linhas, feriados) {
-  const { montarXLSX } = await import('./planilha.js?v=996a6b99');
+  const { montarXLSX } = await import('./planilha.js?v=74e0d585');
   const bytes = montarXLSX([{ nome: 'Sobreaviso ' + mes.slice(5, 7) + '-' + mes.slice(0, 4),
     colunas: [{ t: 'Servidor', l: 28 }, { t: 'Dias de sobreaviso', l: 50 }, { t: 'Horas no mês', l: 16 }],
     linhas: linhas.map((i) => [nomeDe(i), i.dias.map(dois).join(', '), horasDe(i.dias, mes, feriados) + ' h']) }]);

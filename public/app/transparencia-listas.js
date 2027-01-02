@@ -1,12 +1,12 @@
 /* Aba Transparência: parcerias, convênios e os documentos do orçamento e das auditorias, das consultas guardadas. */
-import { html, useState, dataBR } from './base.js?v=054eff1e';
-import { reais, curto, nomeIgual } from './transparencia-regras.js?v=6abe74c9';
-import { consulta } from './consultas-regras.js?v=0b942ad2';
-import { colunaDe, documentosDe } from './anos-regras.js?v=d36f419f';
-import { n, Quadro, Cartoes, Barras } from './transparencia-pecas.js?v=821a6238';
-import { linhasDaTabela } from './transparencia-contratos.js?v=b1b459ed';
-import { tabelasDe, useBusca } from './transparencia-anos.js?v=1e788154';
-import { useBuscaAba } from './transparencia-filtro.js?v=9ae6c7c0';
+import { html, useState, dataBR, qtd } from './base.js?v=b4540978';
+import { reais, curto, nomeIgual } from './transparencia-regras.js?v=1bb4eb46';
+import { consulta } from './consultas-regras.js?v=f61e8db6';
+import { colunaDe, documentosDe } from './anos-regras.js?v=75ad046a';
+import { n, Quadro, Cartoes, Barras } from './transparencia-pecas.js?v=e0c6429f';
+import { linhasDaTabela } from './transparencia-contratos.js?v=2cb476f9';
+import { tabelasDe, useBusca } from './transparencia-anos.js?v=9af2d51c';
+import { useBuscaAba } from './transparencia-filtro.js?v=f30e58d7';
 
 /* As tabelas com as linhas dentro. São pequenas: no máximo alguns milhares de linhas. */
 export const comLinhas = async (slugs) => Promise.all((await tabelasDe(slugs)).map(async (t) => ({ ...t, linhas: await linhasDaTabela(t.id) })));
@@ -15,7 +15,7 @@ export const Falta = ({ slug }) => html`<p class="vs-vazio">Ainda não foi busca
 
 function ListaDocumentos({ docs, grupos: comGrupo }) {
   const [mais, setMais] = useState(20), [busca, setBusca, casa] = useBuscaAba(() => setMais(20)), vistos = docs.filter((d) => casa(`${d.grupo} ${d.nome} ${d.resumo || ''} ${d.data || ''} ${dataBR(d.data) || ''}`));
-  return html`<div class="vs-ruas-busca"><input type="search" placeholder="Procurar pelo nome, número ou ano" aria-label="Procurar documento" value=${busca} onInput=${(e) => setBusca(e.target.value)} /><small class="muted">${n(vistos.length)} documento(s)</small></div>
+  return html`<div class="vs-ruas-busca"><input type="search" placeholder="Procurar pelo nome, número ou ano" aria-label="Procurar documento" value=${busca} onInput=${(e) => setBusca(e.target.value)} /><small class="muted">${qtd(vistos.length, 'documento', 'documentos')}</small></div>
     <ul class="vs-tr-guia" data-achados=${vistos.length}>${vistos.slice(0, mais).map((d) => html`<li>${d.link ? html`<a href=${d.link} target="_blank" rel="noopener noreferrer"><b>${d.nome}</b></a>` : html`<b>${d.nome}</b>`}<p class="note">${[comGrupo && d.grupo, /^\d{4}-\d\d-\d\d/.test(d.data) ? dataBR(d.data) : d.data].filter(Boolean).join(' · ')}</p>${d.resumo ? html`<p class="note">${d.resumo}</p>` : ''}</li>`)}</ul>
     ${vistos.length > mais ? html`<p class="vs-acoes"><button type="button" onClick=${() => setMais(mais + 40)}>Mostrar mais (${n(vistos.length - mais)})</button></p>` : ''}`;
 }
@@ -31,7 +31,7 @@ export function Parcerias({ onAbrir }) {
   const soma = (k) => lista.reduce((s, x) => s + x[k], 0), docs = (slug) => maisNovos(ts.filter((t) => t.consulta === slug).flatMap((t) => documentosDe(t, t.linhas)));
   const conv = docs('convenios'), termos = docs('termos-de-fomento-colaboracao');
   return html`${anos.length > 1 ? html`<div class="vs-ruas-busca"><label class="vs-linha">Ano <select value=${a1} onChange=${(e) => setAno(Number(e.target.value))}>${anos.map((a) => html`<option value=${a} selected=${a === a1}>${a}</option>`)}</select></label></div>` : ''}
-    ${lista.length ? html`<${Cartoes} num=${2001} itens=${[['Combinado em ' + a1, curto(soma('total')), `${n(lista.length)} repasse(s) a associações e entidades`, '', abre()], ['Já prestado', curto(soma('liq')), 'serviço conferido, liberado para pagar', '', abre(null, /liquidado/)], ['Falta', curto(soma('total') - soma('liq')), 'do valor combinado', '', abre(null, /saldo/)]]} />
+    ${lista.length ? html`<${Cartoes} num=${2001} itens=${[['Combinado em ' + a1, curto(soma('total')), `${qtd(lista.length, 'repasse', 'repasses')} a associações e entidades`, '', abre()], ['Já prestado', curto(soma('liq')), 'serviço conferido, liberado para pagar', '', abre(null, /liquidado/)], ['Falta', curto(soma('total') - soma('liq')), 'do valor combinado', '', abre(null, /saldo/)]]} />
       <${Quadro} num=${2002} largo titulo="Quem recebe" nota="A barra é o valor combinado."><${Barras} itens=${lista.slice(0, 15).map((x) => ({ nome: x.nome, v: x.total, rotulo: `${curto(x.total)}, ${Math.round((x.liq / (x.total || 1)) * 100)}% prestado`, dica: x.objeto, ver: { empresa: { nome: x.nome, cnpj: null, chave: nomeIgual(x.nome) }, ...abre(x.nome) } }))} /><//>
       <${Quadro} num=${2003} largo titulo="Para que é o dinheiro"><ul class="vs-tr-guia">${lista.map((x) => html`<li><b>${x.nome}</b><p class="note">${x.objeto}</p><small>${reais(x.total)}${x.fim ? `, até ${dataBR(x.fim)}` : ''}. Já prestado: ${reais(x.liq)}.</small></li>`)}</ul><//>` : html`<${Quadro} num=${2002} largo titulo="Repasses a entidades"><${Falta} slug="transf-terceiros-convenios-com-repasse" /><//>`}
     <${Quadro} num=${2004} largo titulo="Termos de fomento e colaboração" nota="Os documentos das parcerias com associações.">${termos.length ? html`<${ListaDocumentos} docs=${termos} grupos />` : html`<${Falta} slug="termos-de-fomento-colaboracao" />`}<//>

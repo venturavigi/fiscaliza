@@ -1,5 +1,5 @@
 /* A janela de uma linha: tudo o que o app sabe dela, em campos. Usada nas tabelas que não têm uma tela própria para abrir (Histórico, Ruas). A Transparência tem a dela, com as origens (transparencia-ficha.js). */
-import { html, Janela } from './base.js?v=054eff1e';
+import { html, Janela } from './base.js?v=b4540978';
 
 /* campos: [[nome, valor, endereço ou null]]; os vazios não aparecem. */
 export const Campos = ({ campos }) => html`<dl class="vs-campos">${campos.filter((x) => x && x[1] != null && x[1] !== '').map(([t, v, u]) => html`<div><dt>${t}</dt><dd>${u ? html`<a href=${u} target="_blank" rel="noopener noreferrer">${v}</a>` : v}</dd></div>`)}</dl>`;
