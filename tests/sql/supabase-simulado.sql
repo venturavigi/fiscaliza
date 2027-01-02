@@ -12,6 +12,7 @@ create table if not exists auth.users (id uuid primary key, email text, created_
   confirmation_token text, email_change text, email_change_token_new text, recovery_token text);
 create table if not exists auth.identities (id uuid primary key default gen_random_uuid(), user_id uuid references auth.users (id) on delete cascade,
   provider_id text, identity_data jsonb, provider text, last_sign_in_at timestamptz, created_at timestamptz, updated_at timestamptz);
+create table if not exists auth.mfa_factors (id uuid primary key default gen_random_uuid(), user_id uuid references auth.users (id) on delete cascade, factor_type text default 'totp', status text, secret text, friendly_name text, created_at timestamptz default now(), updated_at timestamptz default now());
 create extension if not exists pgcrypto schema extensions;
 create or replace function auth.uid() returns uuid language sql stable as $$
   select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;

@@ -11,7 +11,7 @@ test('excluir conta: o trabalho da equipe fica sem autor, o que é só da pessoa
     'contas-liberadas', 'arquivos-legislacao', 'permissoes-servidor', 'busca-arquivos', 'agenda-so-equipe', 'mensagens-cor-alertas', 'arquivos-descricao-vermelho',
     'areas-arquivos-iguais', 'diario-municipal', 'colinhas', 'arquivo-pastas', 'aniversarios', 'usuarios-backup-exclusoes', 'bot-administrador', 'sobreaviso', 'sobreaviso-acesso-feriados',
     'calendario-feriados-manuais', 'feriados-tipo', 'mensagens-conversa-informes', 'manutencao', 'empresas', 'restaurar-exclusao',
-    'modo-administrador', 'excluir-conta'].map((x) => 'supabase/' + x), 'tests/sql/regras-excluir-conta']) {
+    'modo-administrador', 'excluir-conta', 'seguranca', 'seguranca', 'ajustes-banco', 'ajustes-banco'].map((x) => 'supabase/' + x), 'tests/sql/regras-excluir-conta']) {
     if (process.env.SEM_CORRECAO && f.endsWith('/excluir-conta')) continue;
     const saida = psql([...banco, '-f', f + '.sql']);
     if (f.endsWith('regras-excluir-conta')) assert.match(saida, /regras de excluir conta ok/);

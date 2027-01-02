@@ -6,7 +6,7 @@ let carregando = null;
 function pdfLib() {
   if (window.PDFLib) return Promise.resolve(window.PDFLib);
   if (!carregando) carregando = new Promise((ok, falha) => {
-    const s = document.createElement('script'); s.src = '/vendor/pdf-lib.min.js?v=1';
+    const s = document.createElement('script'); s.src = '/vendor/pdf-lib.min.js?v=0f9a5cad';
     s.onload = () => ok(window.PDFLib); s.onerror = () => { carregando = null; falha(new Error('Não consegui carregar o gerador de PDF.')); };
     document.head.appendChild(s);
   });
@@ -15,6 +15,7 @@ function pdfLib() {
 
 /* Troca o que a fonte do PDF não tem (símbolos raros) por algo parecido ou por "?"; emojis saem do texto. */
 const TROCAS = { '\u2010': '-', '\u2011': '-', '\u2012': '-', '\u2212': '-', '\u2264': '<=', '\u2265': '>=', '\u2192': '->', '\u2190': '<-', '\u00a0': ' ', '\t': ' ', '\u2022': '\u2022', '\u25cf': '\u2022', '\u25aa': '\u2022', '\uf0b7': '\u2022', '\uf0a7': '\u2022' };
+// eslint-disable-next-line no-misleading-character-class -- cada pedaço do emoji conta sozinho
 const EMOJI = /[\p{Extended_Pictographic}\p{Emoji_Modifier}\p{Regional_Indicator}\u200d\ufe0e\ufe0f\u20e3]/u;
 export function seguro(fonte, cache = new Map()) {
   return (t) => {

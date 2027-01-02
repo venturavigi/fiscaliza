@@ -2,9 +2,9 @@
    balão com a ementa ao parar o mouse no nome da lei; ficha da norma com o texto, o índice e a busca dentro do texto
    (anterior / próxima e caixa para mudar a busca). As normas entram pelos arquivos de legislação (legis-arquivos.js). */
 import { html, abrirDoArmazenamento, useState, useEffect, useRef, S, q, tentar, confirmar, useDados, Autor, Janela, Campo, veTudo, podeModerar, souAutor,
-  CampoData, dataBR, msgErro, toast, nomeAVista } from './base.js?v=11';
-import { trechoHTML } from './regras.js?v=5';
-import { ArquivosLegislacao, SeletorArea, useAreas, areaDe, useBalao, resumoNorma, resumoDe, marcarTrecho } from './legis-arquivos.js?v=21';
+  CampoData, dataBR, msgErro, toast, nomeAVista, useSalvar, BotaoSalvar, Falha } from './base.js?v=054eff1e';
+import { trechoHTML } from './regras.js?v=c08c7780';
+import { ArquivosLegislacao, SeletorArea, useAreas, areaDe, useBalao, resumoNorma, resumoDe, marcarTrecho } from './legis-arquivos.js?v=5b4ec5c7';
 
 const ESFERAS = { federal: 'Federal', sc: 'Santa Catarina', municipal: 'Municipal' };
 const TIPOS = ['Lei', 'Lei Complementar', 'Decreto', 'Decreto-Lei', 'RDC', 'Resolução', 'Portaria', 'Instrução Normativa', 'Medida Provisória', 'Nota Técnica', 'Outro'];
@@ -169,29 +169,15 @@ function Resultado({ n, arquivo, hits, texto, exata }) {
   </div>`;
 }
 
-export async function gravarNorma(meta, lido, extra = {}) {
-  const n = await q(S.sb.from('normas').insert({ ...meta, texto_hash: lido.hash, texto_conferido_em: new Date().toISOString(), ...extra }).select('id').single());
-  await gravarTexto(n.id, lido);
-  return n.id;
-}
-async function gravarTexto(id, lido) {
-  await q(S.sb.from('norma_dispositivos').delete().eq('norma_id', id));
-  for (let i = 0; i < lido.dispositivos.length; i += 400) {
-    await q(S.sb.from('norma_dispositivos').insert(lido.dispositivos.slice(i, i + 400).map((d) => ({ norma_id: id, ordem: d.ordem, tipo: d.tipo, rotulo: d.rotulo, texto: d.texto, revogado: d.revogado }))));
-  }
-  if (lido.eventos.length) await q(S.sb.from('norma_eventos').insert(lido.eventos.map((e) => ({ norma_id: id, ...e }))));
-}
-
 /* ------------------------------------------------------------------ ficha da norma */
 function EditarNorma({ n, onFechar }) {
   const [f, set] = useState({ tipo: n.tipo, numero: n.numero, ano: n.ano || '', data: n.data || '', esfera: n.esfera, orgao: n.orgao, ementa: n.ementa, url: n.url || '', assuntos: (n.assuntos || []).join(', ') });
   const M = (k) => (e) => set({ ...f, [k]: e.target.value });
-  const salvar = async (e) => {
-    e.preventDefault();
+  const [salvar, salvando] = useSalvar(async () => {
     if (!souAutor(n) && !(await nomeAVista())) return;
     await tentar(() => q(S.sb.from('normas').update({ ...f, ano: f.ano ? Number(f.ano) : null, data: f.data || null, url: f.url.trim() || null, assuntos: f.assuntos.split(',').map((x) => x.trim()).filter(Boolean) }).eq('id', n.id)), 'Dados salvos.');
     onFechar();
-  };
+  });
   const apagar = async () => {
     if (!(await confirmar('Apagar a norma ' + tituloNorma(n) + ' e todo o texto dela?', { ok: 'Apagar', danger: true }))) return;
     await tentar(() => q(S.sb.from('normas').delete().eq('id', n.id)), 'Norma apagada.'); onFechar(); ir('');
@@ -209,7 +195,7 @@ function EditarNorma({ n, onFechar }) {
       </div>
       <${Campo} rotulo="Ementa"><textarea rows="3" maxlength="4000" value=${f.ementa} onInput=${M('ementa')}></textarea><//>
       <${Campo} rotulo="Assuntos (separados por vírgula)"><input value=${f.assuntos} placeholder="Ex.: alimentos, boas práticas" onInput=${M('assuntos')} /><//>
-      <div class="vs-acoes">${podeModerar() ? html`<button type="button" class="danger-btn esq" onClick=${apagar}>Apagar norma</button>` : ''}<button type="button" onClick=${onFechar}>Cancelar</button><button class="primary">Salvar</button></div>
+      <div class="vs-acoes">${podeModerar() ? html`<button type="button" class="danger-btn esq" onClick=${apagar}>Apagar norma</button>` : ''}<button type="button" onClick=${onFechar}>Cancelar</button><${BotaoSalvar} salvando=${salvando} /></div>
     </form>
   <//>`;
 }
@@ -287,7 +273,7 @@ function Ficha({ id, disp, busca, exata: exata0 }) {
   // Clicar num artigo do índice depois de abrir.
   useEffect(() => { if (dados && disp && disp !== ancora.current) { ancora.current = disp; document.getElementById('d-' + disp)?.scrollIntoView({ block: 'center', behavior: 'smooth' }); } }, [disp]);
 
-  if (erro) return html`<div class="panel"><p class="red">${erro}</p></div>`;
+  if (erro && !dados) return html`<div class="panel"><${Falha} erro=${erro} tentar=${recarregar} /></div>`;
   if (!dados) return html`<div class="panel"><p class="vs-vazio">Carregando a norma…</p></div>`;
   if (!dados.n) return html`<div class="panel"><p>Norma não encontrada.</p><a href="#/legislacao">Voltar</a></div>`;
   const n = dados.n, ds = dados.ds;
@@ -357,17 +343,16 @@ function Ficha({ id, disp, busca, exata: exata0 }) {
 function Sinonimos() {
   const [aberto, setAberto] = useState(false), [novo, setNovo] = useState('');
   const { dados, recarregar } = useDados(() => q(S.sb.from('sinonimos').select('*').order('criado_em')), []);
-  const incluir = async (e) => {
-    e.preventDefault();
+  const [incluir, incluindo] = useSalvar(async () => {
     const termos = novo.split(/[,;\n]/).map((t) => t.trim()).filter(Boolean);
     if (termos.length < 2) { toast('Escreva pelo menos duas palavras separadas por vírgula.'); return; }
     await tentar(() => q(S.sb.from('sinonimos').insert({ termos })), 'Sinônimos incluídos.'); setNovo(''); recarregar();
-  };
+  });
   const apagar = async (s) => { if (await confirmar('Apagar o grupo "' + s.termos.join(', ') + '"?', { ok: 'Apagar', danger: true })) await tentar(() => q(S.sb.from('sinonimos').delete().eq('id', s.id)), 'Grupo apagado.'); recarregar(); };
   return html`<div class="panel">
     <div class="vs-cab"><div><h3>Palavras de mesmo sentido</h3><p class="note">A busca troca uma pela outra. ${dados ? dados.length + ' grupos.' : ''}</p></div>
       <button onClick=${() => setAberto(!aberto)}>${aberto ? 'Esconder' : 'Ver e incluir'}</button></div>
-    ${aberto ? html`<form class="vs-linha" onSubmit=${incluir} style="margin-bottom:10px"><input style="flex:1" placeholder="Ex.: pia, lavatório, cuba" value=${novo} onInput=${(e) => setNovo(e.target.value)} /><button class="primary">Incluir grupo</button></form>
+    ${aberto ? html`<form class="vs-linha" onSubmit=${incluir} style="margin-bottom:10px"><input style="flex:1" placeholder="Ex.: pia, lavatório, cuba" value=${novo} onInput=${(e) => setNovo(e.target.value)} /><${BotaoSalvar} salvando=${incluindo} fazendo="Incluindo…">Incluir grupo<//></form>
       ${(dados || []).map((s) => html`<div class="vs-dia"><span style="flex:1">${s.termos.join(' · ')}</span>${souAutor(s) || veTudo() ? html`<button class="link-btn danger-btn" onClick=${() => apagar(s)}>Apagar</button>` : ''}</div>`)}` : ''}
   </div>`;
 }

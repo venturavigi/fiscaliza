@@ -2,12 +2,12 @@
    em pastas. Ao enviar, o app lê o texto do arquivo no navegador (PDF, Word, Excel, LibreOffice, PowerPoint, texto) e guarda junto,
    para procurar dentro dele e para a busca de vários itens no visualizador (busca-itens.js). Nome e descrição: só quem não é Fiscal muda.
    Os arquivos de legislação ficam na aba Legislação (aba = 'legislacao'). */
-import { html, abrirDoArmazenamento, useState, useRef, useEffect, useMemo, S, q, tentar, confirmar, useDados, toast, msgErro, quandoBR, nomePessoa, souAutor, podeModerar, veTudo, Janela, Campo } from './base.js?v=11';
-import { lerArquivo, extensao } from './ler-arquivo.js?v=4';
-import { itensDaBusca, buscarItens, destacar, riscoDasLinhas, sugestoesDoItem, cnaeDaLinha, linkIBGE } from './busca-itens.js?v=4';
-import { Colinha } from './colinha.js?v=8';
-import { IconeBaixar } from './icone-baixar.js?v=1';
-import { separarPorTamanho, limiteTexto } from './arquivo-limite.js?v=1';
+import { html, abrirDoArmazenamento, useState, useRef, useEffect, useMemo, S, q, tentar, confirmar, useDados, toast, msgErro, quandoBR, nomePessoa, souAutor, podeModerar, veTudo, Janela, Campo, useSalvar, BotaoSalvar, Falha } from './base.js?v=054eff1e';
+import { lerArquivo, extensao } from './ler-arquivo.js?v=1936c664';
+import { itensDaBusca, buscarItens, destacar, riscoDasLinhas, sugestoesDoItem, cnaeDaLinha, linkIBGE } from './busca-itens.js?v=fdfa1cf9';
+import { Colinha } from './colinha.js?v=87ae1d77';
+import { IconeBaixar } from './icone-baixar.js?v=80e004cb';
+import { separarPorTamanho, limiteTexto } from './arquivo-limite.js?v=40f5d993';
 
 const MAX_TEXTO = 200000;
 const tamanho = (b) => (b < 1024 ? b + ' B' : b < 1048576 ? Math.round(b / 1024) + ' KB' : (b / 1048576).toFixed(1).replace('.', ',') + ' MB');
@@ -43,7 +43,7 @@ export function Arquivos() {
   const [aberto, setAberto] = useState(null), [editando, setEditando] = useState(null), [noTexto, setNoTexto] = useState(null), [janelaPasta, setJanelaPasta] = useState(null);
   const entrada = useRef(null);
   useEffect(() => { const f = () => setPasta(pastaDaRota()); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);
-  const { dados, erro } = useDados(() => q(S.sb.from('arquivos').select('id,nome,descricao,pasta,caminho,tamanho,tipo,criado_por,criado_em').eq('aba', 'arquivos').order('criado_em', { ascending: false }).limit(1000)), ['arquivos']);
+  const { dados, erro, recarregar } = useDados(() => q(S.sb.from('arquivos').select('id,nome,descricao,pasta,caminho,tamanho,tipo,criado_por,criado_em').eq('aba', 'arquivos').order('criado_em', { ascending: false }).limit(1000)), ['arquivos']);
   // Pastas criadas (também as vazias). Sem o supabase/arquivo-pastas.sql no banco, ficam só as pastas que já têm arquivos.
   const { dados: criadas } = useDados(() => q(S.sb.from('arquivo_pastas').select('nome,criado_por')).catch(() => []), ['arquivo_pastas']);
   const pastas = [...new Set([...(criadas || []).map((p) => p.nome), ...(dados || []).map((a) => a.pasta)].filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
@@ -135,8 +135,8 @@ export function Arquivos() {
       ${pastas.map((p) => html`<button type="button" class="vs-arq-pasta" key=${p} onClick=${() => abrirPasta(p)}><span class="vs-arq-pasta-ico">📁</span><b>${p}</b><small class="muted">${quantos(p) ? quantos(p) + ' arquivo(s)' : 'vazia'}</small></button>`)}
       <button type="button" class="vs-arq-pasta nova" onClick=${() => setJanelaPasta({})}><span class="vs-arq-pasta-ico">＋</span><b>Nova pasta</b><small class="muted">Para organizar os arquivos</small></button>
     </div>` : ''}
-    ${erro ? html`<p class="red">${erro}</p>` : ''}
-    ${!dados ? html`<p class="vs-vazio">Carregando…</p>` : !lista.length ? (raiz ? '' : html`<div class="vs-arq-nada"><div>${t ? '🔍' : '📭'}</div>
+    ${erro ? html`<${Falha} erro=${erro} tentar=${recarregar} />` : ''}
+    ${!dados && erro ? '' : !dados ? html`<p class="vs-vazio">Carregando…</p>` : !lista.length ? (raiz ? '' : html`<div class="vs-arq-nada"><div>${t ? '🔍' : '📭'}</div>
       <p>${t ? 'Nenhum arquivo encontrado.' : 'Esta pasta ainda está vazia. Arraste arquivos para o quadro acima.'}</p></div>`) : ''}
     ${t && lista.length ? html`<p class="muted" style="margin:10px 0 0">${lista.length} arquivo(s) encontrado(s) em todas as pastas.</p>` : ''}
     <div class="vs-arq-grade">
@@ -201,19 +201,18 @@ function JanelaPasta({ antigo, pastas, onFechar }) {
 /* Nome, descrição e pasta (Administrativo, Coordenação e Administrador). */
 function EditarArquivo({ a, pastas, onFechar }) {
   const [f, set] = useState({ nome: a.nome, descricao: a.descricao || '', pasta: a.pasta || '' });
-  const salvar = async (e) => {
-    e.preventDefault();
+  const [salvar, salvando] = useSalvar(async () => {
     if (!f.nome.trim()) { toast('Escreva o nome do arquivo.'); return; }
     await tentar(() => q(S.sb.from('arquivos').update({ nome: f.nome.trim().slice(0, 200), descricao: f.descricao.trim().slice(0, 2000), pasta: f.pasta.trim().slice(0, 80) }).eq('id', a.id).select('id').single()), 'Arquivo atualizado.')
-      .then(onFechar).catch(() => {});
-  };
+      .then(onFechar);
+  });
   return html`<${Janela} titulo="✏️ Mudar arquivo" onFechar=${onFechar}>
     <form onSubmit=${salvar}>
       <${Campo} rotulo="Nome"><input value=${f.nome} maxlength="200" onInput=${(e) => set({ ...f, nome: e.target.value })} /></${Campo}>
       <${Campo} rotulo="Descrição" dica="Para que serve, de onde veio, quando usar."><textarea rows="4" maxlength="2000" value=${f.descricao} onInput=${(e) => set({ ...f, descricao: e.target.value })}></textarea></${Campo}>
       <${Campo} rotulo="Pasta"><input list="vs-pastas-ed" value=${f.pasta} maxlength="80" onInput=${(e) => set({ ...f, pasta: e.target.value })} placeholder="Sem pasta" />
         <datalist id="vs-pastas-ed">${pastas.map((p) => html`<option value=${p} />`)}</datalist></${Campo}>
-      <div class="vs-acoes"><button type="button" onClick=${onFechar}>Cancelar</button><button class="primary" type="submit">Salvar</button></div>
+      <div class="vs-acoes"><button type="button" onClick=${onFechar}>Cancelar</button><${BotaoSalvar} salvando=${salvando} /></div>
     </form>
   </${Janela}>`;
 }

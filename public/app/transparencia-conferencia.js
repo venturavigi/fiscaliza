@@ -1,18 +1,18 @@
 /* Aba Transparência: "Resumo", "Conferência" (Diário Oficial × portal × PNCP) e "Caminho do dinheiro" (licitação → contrato → empenho → pagamento).
    As contas estão em conferencia-regras.js. Diferença não quer dizer irregularidade: a tela só pede para conferir. */
-import { html, useState, useEffect, S, q, dataBR, hojeISO, difDias } from './base.js?v=11';
-import { reais, curto, mesCurto, nomeIgual } from './transparencia-regras.js?v=4';
-import { colunaDe, variacao, pctBR } from './anos-regras.js?v=2';
-import { repetidas, contratosDaPlanilha, licitacoes, FASES } from './diario-transp-regras.js?v=5';
-import { conferirContratos, SITUACOES, caminhos, colunasDoCaminho, lerLinhas, somar } from './conferencia-regras.js?v=2';
-import { n, Quadro, Cartoes, Barras, Colunas, Legenda, linhaAbre, fonteLista, abrirOrigem } from './transparencia-pecas.js?v=10';
-import { tabelasDe, useBusca, agrupar } from './transparencia-anos.js?v=9';
-import { comLinhas } from './transparencia-listas.js?v=10';
-import { linhasDaTabela, publicacoesDoDiario, buscarPncp } from './transparencia-contratos.js?v=14';
-import { doDiario } from './transparencia-diario.js?v=13';
-import { impostos, porMes, lerObras, fonteLinhas, pelaMetade, Lista, Espera, empresaDe, CRP } from './transparencia-novas.js?v=13';
-import { consulta } from './consultas-regras.js?v=7';
-import { useBuscaAba } from './transparencia-filtro.js?v=4';
+import { html, useState, useEffect, S, q, dataBR, hojeISO, difDias } from './base.js?v=054eff1e';
+import { reais, curto, mesCurto, nomeIgual } from './transparencia-regras.js?v=6abe74c9';
+import { colunaDe, variacao, pctBR } from './anos-regras.js?v=d36f419f';
+import { repetidas, contratosDaPlanilha, licitacoes, FASES } from './diario-transp-regras.js?v=64deaa70';
+import { conferirContratos, SITUACOES, caminhos, colunasDoCaminho, lerLinhas, somar } from './conferencia-regras.js?v=9c823c64';
+import { n, Quadro, Cartoes, Barras, Colunas, Legenda, linhaAbre, fonteLista, abrirOrigem } from './transparencia-pecas.js?v=821a6238';
+import { tabelasDe, useBusca, agrupar } from './transparencia-anos.js?v=1e788154';
+import { comLinhas } from './transparencia-listas.js?v=0996fcbb';
+import { linhasDaTabela, publicacoesDoDiario, buscarPncp } from './transparencia-contratos.js?v=b1b459ed';
+import { doDiario } from './transparencia-diario.js?v=be16137b';
+import { impostos, porMes, lerObras, fonteLinhas, pelaMetade, Lista, Espera, empresaDe, CRP } from './transparencia-novas.js?v=929eb667';
+import { consulta } from './consultas-regras.js?v=0b942ad2';
+import { useBuscaAba } from './transparencia-filtro.js?v=9ae6c7c0';
 
 const VER = ['Nº', 'Data', 'Empresa', 'Objeto', 'Valor'];
 export const dom = (l) => fonteLista('Diário Oficial dos Municípios', [{ t: 'Data', tipo: 'data' }, { t: 'Publicação', tipo: 'texto' }, { t: 'Empresa', tipo: 'texto' }, { t: 'Objeto', tipo: 'texto' }, { t: 'Valor', tipo: 'dinheiro' }], l.map((x) => [x.data, x.titulo, x.empresa, x.objeto, x.valor]), { links: l.map((x) => x.original), cada: (i) => ({ contrato: l[i] }), nota: 'Extratos publicados, como o app leu. O extrato de contrato quase nunca traz o valor.' });
@@ -33,7 +33,7 @@ export const todosCaminhos = () => (caminho ||= (async () => {
 })().catch((e) => { caminho = null; throw e; }));
 
 /* ---------- Conferência ---------- */
-const CORES = { diferente: '#ea580c', faltou: '#dc2626', aguardando: '#eab308', portal: 'var(--s-other)', confirmado: 'var(--s3)' }, mostra = (d, v) => (v == null || v === '' ? '-' : d.dinheiro ? reais(v) : d.data ? dataBR(v) : v);
+const mostra = (d, v) => (v == null || v === '' ? '-' : d.dinheiro ? reais(v) : d.data ? dataBR(v) : v);
 const verItem = (x) => ({ titulo: `Contrato ${x.numero}`, valor: SITUACOES[x.situacao][0], dica: x.empresa, nota: x.situacao === 'diferente' ? 'Uma diferença pode ser aditivo, correção publicada depois ou erro de leitura do app. Abra a publicação original para conferir.' : SITUACOES[x.situacao][2], empresa: { nome: x.empresa, cnpj: x.diario?.cnpj || null, chave: x.diario?.cnpj || nomeIgual(x.empresa) }, fontes: [x.diario && dom([x.diario, ...(x.diario.outras || [])]), x.portal && doPortal([x.portal, ...x.aditivos]), x.pncp && noPncp(x.pncp)] });
 export function Conferencia() {
   const [d, erro] = useBusca(conferencia), [cam] = useBusca(() => todosCaminhos().catch(() => null)), [pncp, setPncp] = useState(null), [so, setSo] = useState('');

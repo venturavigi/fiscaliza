@@ -1,8 +1,8 @@
 /* Mensagens entre usuários, no alto do painel "Hoje" da Visão Geral: as novas como post-it e, abaixo, uma lista só de conversas (recebidas e
    enviadas juntas, a mais recente em cima), com a resposta escrita ali mesmo. Quem enviou vê "Lida" na linha da conversa. O número do menu
    e o da aba do navegador contam só o que falta ler (contas em mensagens-regras.js). */
-import { html, useState, useEffect, useMemo, useRef, S, pessoasVisiveis, q, useDados, Janela, Campo, nomePessoa, nomeCompleto, nomeEquipe, quandoBR, comLinks, tituloDaAba, toast, msgErro, confirmar, tentar } from './base.js?v=11';
-import { organizar } from './mensagens-regras.js?v=2';
+import { html, useState, useEffect, useMemo, useRef, S, pessoasVisiveis, q, useDados, Janela, Campo, nomePessoa, nomeCompleto, nomeEquipe, quandoBR, comLinks, tituloDaAba, toast, msgErro, confirmar, tentar, Falha } from './base.js?v=054eff1e';
+import { organizar } from './mensagens-regras.js?v=c569517b';
 
 /* Cores do aviso que aparece na Visão Geral de quem recebe (as mesmas dos post-its). */
 const CORES_MSG = { amarelo: '#fde68a', verde: '#bbf7d0', azul: '#bfdbfe', rosa: '#fbcfe8', laranja: '#fed7aa', vermelho: '#fca5a5' };
@@ -104,7 +104,7 @@ export function Mensagens() {
 
   return html`<section class="vs-msg-painel" aria-label="Mensagens">
     <div class="vs-msg-painel-cab"><h3>Mensagens</h3><button type="button" class="primary" onClick=${() => setNova(true)}>+ Nova</button></div>
-    ${erro ? html`<p class="red">${erro}</p>` : !dados ? html`<p class="muted">Carregando mensagens…</p>`
+    ${erro ? html`<${Falha} erro=${erro} tentar=${recarregar} />` : !dados ? html`<p class="muted">Carregando mensagens…</p>`
       : !novas.length && !conversas.length ? html`<p class="muted">Nenhuma mensagem ainda. Use “+ Nova” para escrever a uma pessoa, a uma equipe ou a todos.</p>` : ''}
     ${novas.length || conversas.length ? html`<div class="vs-msg-lista">
       ${novas.map((m) => html`<article key=${m.id} class="vs-msg-nova" style=${'--pc:' + (CORES_MSG[m.cor] || CORES_MSG.amarelo)}>

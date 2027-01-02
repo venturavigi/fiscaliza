@@ -1,17 +1,17 @@
 /* Aba Transparência: a janela "De onde vem". Clicar em qualquer indicador, barra, coluna ou linha abre aqui os lançamentos que formam o valor, com a fonte,
    o ano, o dia em que foi buscada e o endereço da publicação. As linhas vêm do banco em partes (supabase/transparencia-lancamentos.sql). */
-import { html, useState, useEffect, S, q, dataBR, quandoBR, msgErro, toast, Janela, comProgresso } from './base.js?v=11';
-import { useOrdem } from './ordenar.js?v=1';
-import { reais, nomeIgual, TIPOS } from './transparencia-regras.js?v=4';
-import { consulta, PORTAL } from './consultas-regras.js?v=7';
-import { colunaDe } from './anos-regras.js?v=2';
-import { regraDe, origem, CHEGADAS } from './origens-regras.js?v=12';
-import { tabelasDe } from './transparencia-anos.js?v=9';
-import { n, baixarExcel, mostrar, linhaAbre } from './transparencia-pecas.js?v=10';
-import { resolver, Publicacao, ehDom, listaDoDiario, COLUNAS_DIARIO } from './transparencia-ficha.js?v=9';
-import { Campos } from './ficha.js?v=3';
-import { palavras, casaTexto, colunaDaSoma } from './filtro-regras.js?v=1';
-import { IconeBaixar } from './icone-baixar.js?v=1';
+import { html, useState, useEffect, S, q, dataBR, quandoBR, msgErro, toast, Janela, comProgresso } from './base.js?v=054eff1e';
+import { useOrdem } from './ordenar.js?v=1ef02d99';
+import { reais, nomeIgual, TIPOS } from './transparencia-regras.js?v=6abe74c9';
+import { consulta, PORTAL } from './consultas-regras.js?v=0b942ad2';
+import { colunaDe } from './anos-regras.js?v=d36f419f';
+import { regraDe, origem, CHEGADAS } from './origens-regras.js?v=d7fcce43';
+import { tabelasDe } from './transparencia-anos.js?v=1e788154';
+import { n, baixarExcel, mostrar, linhaAbre } from './transparencia-pecas.js?v=821a6238';
+import { resolver, Publicacao, ehDom, listaDoDiario, COLUNAS_DIARIO } from './transparencia-ficha.js?v=929eb667';
+import { Campos } from './ficha.js?v=829f8771';
+import { palavras, casaTexto, colunaDaSoma } from './filtro-regras.js?v=7a55444a';
+import { IconeBaixar } from './icone-baixar.js?v=80e004cb';
 
 const POR_VEZ = 25, linhasDiario = (l) => ({ linhas: l.map((x) => [x.data, x.titulo, x.categoria]), links: l.map((x) => x.original_url || x.pdf_url) });
 /* Uma fonte vira { nome, nota, link, colunas: [{ t, tipo }], pedir(limite) → { n, soma, linhas, links } }, uma por tabela guardada. */
