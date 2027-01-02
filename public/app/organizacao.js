@@ -7,7 +7,7 @@ import { abasAjustadas } from './ajustes-regras.js?v=e35f7f6d';
 import { CHEGADAS, ORIGENS, REGRAS, origem, origensDaAba, quadrosDaOrigem } from './origens-regras.js?v=8559f92b';
 import { origensLigadas, ligarOrigens } from './origens.js?v=39e05c24';
 import { IconeEquipe } from './icones-equipe.js?v=948d88ad';
-import { organograma, NIVEIS_ORG, ALCANCES, acessosDo, quadroDeAcessos, paradaDe, GRUPOS, PECAS, LIGACOES, vizinhas, TAREFAS, minutos } from './organizacao-regras.js?v=c9575ea5';
+import { organograma, NIVEIS_ORG, ALCANCES, acessosDo, quadroDeAcessos, paradaDe, GRUPOS, PECAS, LIGACOES, vizinhas, TAREFAS, minutos } from './organizacao-regras.js?v=2dd20cb0';
 
 const DESENHOS = [['equipe', 'Organograma'], ['acessos', 'Quem acessa o quê'], ['mapa', 'Como o app funciona'], ['origens', 'De onde vêm os dados']];
 const nomeDe = (p) => p.nome || p.usuario || p.email;

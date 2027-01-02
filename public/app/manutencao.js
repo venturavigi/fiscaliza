@@ -7,7 +7,7 @@ import { abasAjustadas, QUEM, AGENDA, MEIAS_HORAS, problemaNaAgenda, COR, CORES,
 import { TIPOS_DOC } from './ler-arquivo.js?v=1936c664';
 import { Saude } from './saude.js?v=d153657f';
 import { IconeBaixar } from './icone-baixar.js?v=80e004cb';
-import { Organizacao } from './organizacao.js?v=8212413a';
+import { Organizacao } from './organizacao.js?v=12e4e4dd';
 
 const PARTES = [['ajustes', 'Ajustes do app'], ['tabelas', 'Tabelas da Folha'], ['saude', 'Saúde do app'], ['organizacao', 'Organização'], ['manual', 'Manual do dono']];
 const Opcoes = ({ lista, valor }) => lista.map(([k, t]) => html`<option value=${k} selected=${k === valor}>${t}</option>`);
