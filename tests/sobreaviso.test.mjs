@@ -1,7 +1,7 @@
 // Contas da escala de sobreaviso (public/app/sobreaviso-regras.js).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { moverMes, diasNoMes, horasDia, horasDe, limparDias, diasEmTexto, escalados, pintar, sobreavisoAgora } from '../public/app/sobreaviso-regras.js';
+import { moverMes, diasNoMes, horasDia, horasDe, limparDias, diasEmTexto, escalados, pintar, sobreavisoAgora, moverLinha, naOrdem, nomeQueCabe } from '../public/app/sobreaviso-regras.js';
 
 test('sobreaviso: meses, viradas de ano e fevereiro', () => {
   assert.equal(moverMes('2026-12-01', 1), '2027-01-01');
@@ -43,4 +43,20 @@ test('sobreaviso: aviso diz quando termina, juntando os dias seguidos', () => {
   assert.deepEqual(sobreavisoAgora(e, 'c', em(2026, 11, 22, 1)), { dia: '2026-12-27', hora: 24 }); // semana inteira
   const virada = [{ mes: '2026-12-01', itens: [{ servidor_id: 'a', dias: [30, 31] }], feriados: [] }, { mes: '2027-01-01', itens: [{ servidor_id: 'a', dias: [1, 2, 3] }], feriados: [1] }];
   assert.deepEqual(sobreavisoAgora(virada, 'a', em(2026, 11, 30, 9)), { dia: '2027-01-03', hora: 24 }); // passa para o mês seguinte
+});
+test('sobreaviso: arrastar a linha muda a ordem, e a ordem guardada vale na próxima edição', () => {
+  assert.deepEqual(moverLinha(['a', 'b', 'c', 'd'], 0, 2), ['b', 'c', 'a', 'd']);
+  assert.deepEqual(moverLinha(['a', 'b', 'c', 'd'], 3, 0), ['d', 'a', 'b', 'c']);
+  const l = ['ana', 'bia', 'caio', 'davi'].map((servidor_id) => ({ servidor_id })), ids = (x) => x.map((i) => i.servidor_id).join();
+  assert.equal(ids(naOrdem(l, [{ servidor_id: 'davi' }, { servidor_id: 'saiu' }, { servidor_id: 'bia' }])), 'davi,bia,ana,caio');
+  assert.equal(ids(naOrdem(l, undefined)), 'ana,bia,caio,davi');
+});
+test('sobreaviso: nome comprido abrevia só os nomes do meio', () => {
+  const em = (n) => (t) => t.length <= n;
+  assert.equal(nomeQueCabe('Ana Teste Pereira', em(20)), 'Ana Teste Pereira');
+  assert.equal(nomeQueCabe('Carla Regina Teste de Albuquerque', em(28)), 'Carla R. T. de Albuquerque');
+  assert.equal(nomeQueCabe('Carla Regina Teste de Albuquerque', em(30)), 'Carla Regina T. de Albuquerque');
+  assert.equal(nomeQueCabe('Carla Regina Teste de Albuquerque', em(23)), 'Carla R. T. Albuquerque');
+  assert.equal(nomeQueCabe('Carla Regina Teste de Albuquerque', em(5)), 'Carla Albuquerque');
+  assert.equal(nomeQueCabe('Maximiliano Albuquerque', em(5)), 'Maximiliano Albuquerque');
 });

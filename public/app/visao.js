@@ -4,7 +4,7 @@ import { html, useState, useEffect, useRef, S, q, tentar, confirmar, useDados, A
 import { Icone } from './icones.js?v=43575855';
 import { Mensagens } from './mensagens.js?v=bc82c4fe';
 import { useCelular } from './movel.js?v=380fdc16';
-import { Tela } from './carregar-tela.js?v=1f9dcaf0';
+import { Tela } from './carregar-tela.js?v=a3ba2cd7';
 import { URL_TEMPO, organizarPrevisao, horasDoGrafico, tempoDe, nomeDia, diaCurto, alertaMaisAtual } from './tempo.js?v=9da5d76e';
 
 const CORES = { amarelo: '#fde68a', verde: '#bbf7d0', azul: '#bfdbfe', rosa: '#fbcfe8', laranja: '#fed7aa', vermelho: '#fca5a5' };

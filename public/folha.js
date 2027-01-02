@@ -563,8 +563,6 @@
     } catch (e) { console.warn('Guardar leituras', e?.message); } finally { guardando = false; }
   }
   document.addEventListener('app-leave', () => { st.leituras.clear(); st.slips = []; st.uid = ''; st.marcados = null; $('fpRecibo')?.close(); });
-  // Para a aba Sobreaviso: os recibos lidos da própria pessoa (vazio para quem não enviou nada).
-  window.CA_FOLHA_RECIBOS = () => st.slips;
 
   const css = document.createElement('style');
   css.textContent = `
@@ -918,7 +916,7 @@
   async function render(reload = true) {
     const host = $('folhaHost'); if (!host) return;
     if (reload) { if (st.loading) { st.denovo = true; return; } st.loading = true; // chegaram recibos durante a leitura: lê de novo no fim
-      if (!host.innerHTML) host.innerHTML = '<div class="fp-card"><p class="muted">Lendo as folhas…</p></div>'; try { await readAll(); } finally { st.loading = false; } if (st.denovo) { st.denovo = false; return render(); } dispatchEvent(new Event('folha-lida')); setTimeout(guardarLeituras, 1500); }
+      if (!host.innerHTML) host.innerHTML = '<div class="fp-card"><p class="muted">Lendo as folhas…</p></div>'; try { await readAll(); } finally { st.loading = false; } if (st.denovo) { st.denovo = false; return render(); } setTimeout(guardarLeituras, 1500); }
     const foco = host.contains(document.activeElement) ? document.activeElement.id : '';
     destroyCharts();
     const busy = st.busy ? `<p class="fp-note" role="status">${esc(st.busy)}</p>` : '';
