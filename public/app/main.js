@@ -1,7 +1,7 @@
 /* Estrutura do app: barra lateral com as abas, barra do topo e a aba aberta.
    O login fica no shell.js, que avisa com o evento "app-user" quando alguém entra. */
 import { html, render, useState, useEffect, S, avisar, useSessao, carregarBase, carregarRuas, NIVEIS, veTudo, podeModerar, hojeISO, Janela, Campo, toast, msgErro, funcao, tituloDaAba, ehAdministrador, qtd } from './base.js?v=b4540978';
-import { VisaoGeral } from './visao.js?v=529ac7e6';
+import { VisaoGeral } from './visao.js?v=84b8e94c';
 import { IconeEquipe } from './icones-equipe.js?v=948d88ad';
 import { MensagensNumero } from './mensagens.js?v=bc82c4fe';
 import { BotaoModo, LigarModo, VigiaModo } from './modo.js?v=b8c0cc40';
@@ -11,7 +11,7 @@ import { ajustes, carregarAjustes } from './ajustes.js?v=137ece7a';
 import { abasAjustadas, podeVer } from './ajustes-regras.js?v=e35f7f6d'; // a lista das abas (nome, ordem e quem vê) fica aqui
 import { senhaRuim } from './regras.js?v=4475add1';
 import { Icone } from './icones.js?v=43575855';
-import { Tela, adiantar, carregarFolha, carregarTudo } from './carregar-tela.js?v=ff4521e0';
+import { Tela, adiantar, carregarFolha, carregarTudo } from './carregar-tela.js?v=a3ba2cd7';
 import { BarraDeBaixo, EscolherAtalhos, AvisoRede, UsoSemInternet, BaixarApp, noApp, useCelular, atalhosEmUso } from './movel.js?v=380fdc16';
 
 const I = (d) => html`<svg viewBox="0 0 24 24" aria-hidden="true"><path d=${d} /></svg>`;

@@ -7,7 +7,7 @@ import { Quadro, Cartoes, Barras, Legenda, Colunas, linhaAbre, fonteLista, baixa
 import { porEmpresa } from './contratos-regras.js?v=84f8955a';
 import { contratosDoDiario, fontePublicacoes } from './transparencia-contratos.js?v=2cb476f9';
 import { NovidadesSaude } from './transparencia-diario.js?v=86994364';
-import { RepassesDaSaude } from './transparencia-repasses.js?v=5d448f99';
+import { RepassesDaSaude } from './transparencia-repasses.js?v=65001bf8';
 import { GUIA } from './consultas-regras.js?v=f61e8db6';
 import { IconeBaixar } from './icone-baixar.js?v=80e004cb';
 

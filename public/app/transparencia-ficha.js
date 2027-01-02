@@ -5,10 +5,10 @@ import { html, useState, useEffect, S, q, dataBR } from './base.js?v=b4540978';
 import { reais, nomeIgual, chaveTitulo, empenhoBase } from './transparencia-regras.js?v=1bb4eb46';
 import { colunaDe } from './anos-regras.js?v=75ad046a';
 import { consertar, mesmoNome, numero, modoDe, orgaoDe } from './conferencia-regras.js?v=d1e4545e';
-import { orgaoBonito } from './visao-regras.js?v=c72371fd';
+import { orgaoBonito } from './visao-regras.js?v=26d23807';
 import { fonteLista, mostrar, cnpjBR } from './transparencia-pecas.js?v=e0c6429f';
 import { contratosDoDiario, publicacoesDoDiario } from './transparencia-contratos.js?v=2cb476f9';
-import { contratosDoPortal, todosCaminhos, dom, doPortal, passosDa } from './transparencia-conferencia.js?v=4a1d536f';
+import { contratosDoPortal, todosCaminhos, dom, doPortal, passosDa } from './transparencia-conferencia.js?v=5159105e';
 import { useTexto } from './diario.js?v=be43b6a2';
 
 /* ---------- a publicação do Diário, dentro do app ---------- */

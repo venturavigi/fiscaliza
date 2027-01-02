@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
-import { juntarTudo, resumir, maisRapidas, esperando, grupoDoGasto, gastoInterno, credorInterno, origemDaReceita, orgaoBonito } from '../public/app/visao-regras.js';
+import { juntarTudo, resumir, maisRapidas, esperando, grupoDoGasto, gastoInterno, credorInterno, origemDaReceita, orgaoBonito, emFila } from '../public/app/visao-regras.js';
 import { dividaLonga, caixaDosImpostos } from '../public/app/siconfi-regras.js';
 import { regraDe, REGRAS } from '../public/app/origens-regras.js';
 
@@ -54,6 +54,11 @@ test('as seis abas têm a sua origem no balão, e nenhuma parte sumiu do "Mais"'
   assert.deepEqual(abas, ['Visão geral', 'Diagnóstico', 'Entradas', 'Saídas', 'Dívidas', 'Empresas']);
   for (const p of abas) assert.notEqual(regraDe('transparencia', p, [{ e: (x) => x.split(',').includes('.vs-tr'), titulo: () => '', coluna: () => '', texto: () => '' }]).regra.n, REGRAS.transparencia.at(-1).n, p);
   for (const m of s.slice(s.indexOf('const GRUPOS'), s.indexOf('const PARTES')).matchAll(/\['([a-z]+)', '[^']+', \d+/g)) assert.ok(new RegExp(`[ {]${m[1]}: \\(\\) =>`).test(s), m[1]);
+});
+test('fila de pedidos: no máximo dois de cada vez, e um erro não prende os outros', async () => {
+  const naVez = emFila(2); let juntos = 0, maior = 0;
+  const pedido = (i) => naVez(async () => { maior = Math.max(maior, ++juntos); await new Promise((r) => setTimeout(r, 5)); juntos--; if (i === 1) throw new Error('caiu'); return i; });
+  const r = await Promise.allSettled([0, 1, 2, 3, 4].map(pedido)); assert.equal(maior, 2); assert.deepEqual(r.map((x) => x.value ?? x.reason.message), [0, 'caiu', 2, 3, 4]);
 });
 test('banco: as somas por empresa, só para o Administrador e sem as linhas quebradas', { skip: !process.env.PGTESTE && 'defina PGTESTE="/tmp/pg 5544" para rodar' }, () => {
   const [host, port] = process.env.PGTESTE.split(' '), psql = (a) => execFileSync('psql', ['-h', host, '-p', port, '-U', 'postgres', '-v', 'ON_ERROR_STOP=1', '-q', ...a], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }), sql = (t) => psql(['-d', 'fiscaliza_visao', '-At', '-c', t]).trim();
