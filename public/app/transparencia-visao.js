@@ -1,35 +1,42 @@
 /* Aba Transparência: "Visão geral", "Entradas", "Saídas", "Dívidas" e "Empresas". Os dados do portal, do Diário e do Tesouro já juntados e sem repetição;
    as contas estão em visao-regras.js e as somas vêm prontas do banco (supabase/transparencia-visao.sql). Nada aqui é estimado. */
-import { html, useState, useEffect, S, q, dataBR, difDias, hojeISO } from './base.js?v=b4540978';
+import { html, useState, useEffect, S, q, dataBR, difDias, hojeISO } from './base.js?v=8e0cd57f';
 import { reais, curto, nomeIgual, mesesDoAno, mesCurto, FAIXAS } from './transparencia-regras.js?v=1bb4eb46';
 import { colunaDe } from './anos-regras.js?v=75ad046a';
 import { lerLinhas, mesmoNome, chaveNome } from './conferencia-regras.js?v=d1e4545e';
-import { juntarTudo, resumir, maisRapidas, esperando, orgaoBonito, MINIMO } from './visao-regras.js?v=c72371fd';
+import { juntarTudo, resumir, maisRapidas, esperando, orgaoBonito, MINIMO, emFila } from './visao-regras.js?v=26d23807';
 import { licitacoes } from './diario-transp-regras.js?v=77fa1da4';
-import { n, cnpjBR, Quadro, Cartoes, Barras, Colunas, Legenda, fonteLista } from './transparencia-pecas.js?v=e0c6429f';
-import { tabelasDe, useBusca } from './transparencia-anos.js?v=9af2d51c';
-import { comLinhas } from './transparencia-listas.js?v=0d81a67b';
-import { contratosDoDiario, ListaPublicacoes } from './transparencia-contratos.js?v=2cb476f9';
-import { doDiario } from './transparencia-diario.js?v=86994364';
-import { useSiconfi, extrasDoMunicipio, dividasDoMunicipio, siconfi } from './transparencia-contas.js?v=5d448f99';
-import { Lista } from './transparencia-novas.js?v=4a1d536f';
-import { empresas, Ficha } from './empresas-dados.js?v=d99268b2';
-import { Procurar } from './transparencia-procurar.js?v=07f6f2d2';
-import { Ultimos } from './transparencia-ultimos.js?v=0dd77229';
-import { useBuscaAba } from './transparencia-filtro.js?v=f30e58d7';
+import { n, cnpjBR, Quadro, Cartoes, Barras, Colunas, Legenda, fonteLista } from './transparencia-pecas.js?v=c24a20d0';
+import { tabelasDe, useBusca } from './transparencia-anos.js?v=d7a8cf5c';
+import { comLinhas } from './transparencia-listas.js?v=02199eaf';
+import { contratosDoDiario, ListaPublicacoes } from './transparencia-contratos.js?v=a65b73cd';
+import { doDiario } from './transparencia-diario.js?v=da9dce5f';
+import { useSiconfi, extrasDoMunicipio, dividasDoMunicipio, siconfi } from './transparencia-contas.js?v=f876ba44';
+import { Lista } from './transparencia-novas.js?v=cfcabf68';
+import { empresas, Ficha } from './empresas-dados.js?v=76b7cb37';
+import { Procurar } from './transparencia-procurar.js?v=04235442';
+import { Ultimos } from './transparencia-ultimos.js?v=f57b3d76';
+import { useBuscaAba } from './transparencia-filtro.js?v=1088c371';
 
 /* ---------- os dados, buscados uma vez para as cinco telas ---------- */
 const CR = { entidade: /^entidade/, conta: /^conta$/, desc: /^descricao da conta/, vinculo: /^descricao do vinculo/, previsto: /^orcado/, v: /^valor no periodo/ };
 const EMP = { entidade: /^entidade/, credor: /^credor/, empenho: /^empenho/, despesa: /^descricao despesa/, somas: [/empenhado/, /liquidado/, /valor pago|^pago/] }, RES = { entidade: /^entidade/, credor: /^credor/, somas: [/^total pago/, /^valor a pagar/] };
-const somas = (t, por, somar, empenho) => { const c = (r) => colunaDe(t.colunas, r), p = por.map(c), s = somar.map(c); return [...p, ...s].some((i) => i < 0) ? [] : q(S.sb.rpc('transp_somas', { p_tabela: t.id, p_por: p, p_somar: s, p_empenho: empenho ? c(empenho) : null })).then((l) => l || []); };
+/* Cada planilha pede três somas pesadas: vão duas por vez, e a resposta fica guardada pelo id da planilha, que muda a cada envio novo. */
+const naVez = emFila(2), prontas = new Map();
+function pedir(funcao, p) {
+  const k = funcao + JSON.stringify(p);
+  if (!prontas.has(k)) prontas.set(k, naVez(() => q(S.sb.rpc(funcao, p))).then((l) => l || []).catch((e) => { prontas.delete(k); throw e; }));
+  return prontas.get(k);
+}
+const somas = (t, por, somar, empenho) => { const c = (r) => colunaDe(t.colunas, r), p = por.map(c), s = somar.map(c); return [...p, ...s].some((i) => i < 0) ? [] : pedir('transp_somas', { p_tabela: t.id, p_por: p, p_somar: s, p_empenho: empenho ? c(empenho) : null }); };
 /* O último dia de cada nome (transp_ultimas). Sem a planilha ou sem a coluna, vem vazio e a tela diz que não há dia. */
-const ultimas = async (t, por, data, somar) => { const c = (r) => colunaDe(t.colunas, r), p = por.map(c), d = c(data), s = c(somar); return [...p, d, s].some((i) => i < 0) ? [] : (await q(S.sb.rpc('transp_ultimas', { p_tabela: t.id, p_por: p, p_data: d, p_somar: s }))) || []; };
+const ultimas = async (t, por, data, somar) => { const c = (r) => colunaDe(t.colunas, r), p = por.map(c), d = c(data), s = c(somar); return [...p, d, s].some((i) => i < 0) ? [] : pedir('transp_ultimas', { p_tabela: t.id, p_por: p, p_data: d, p_somar: s }); };
 /* Até que dia vale o total de uma planilha: o dia da busca ou o fim do ano dela. */
 const ateQuando = (t) => { const d = String(t.criado_em || '').slice(0, 10); return d ? (d < `${t.ano}-12-31` ? d : `${t.ano}-12-31`) : null; };
 let guardado = null; addEventListener('vs-mudou', () => { guardado = null; });
 export const dadosTratados = () => (guardado ||= (async () => {
   const ts = (await tabelasDe(['empenho-emitido', 'restos-a-pagar', 'tributos-arrecadados'])), novo = ts.find((t) => t.consulta === 'empenho-emitido')?.ano || ts[0]?.ano || 0, de = (s) => ts.filter((t) => t.consulta === s && t.ano > novo - 4), cada = (l, f) => Promise.all(l.map(async (t) => ({ ano: t.ano, l: await f(t) })));
-  const [rec, credores, despesas, restos, filas, diasEmpenho, diasReceita] = await Promise.all([comLinhas(['receitas-orcamentarias']), cada(de('empenho-emitido'), (t) => somas(t, [EMP.entidade, EMP.credor], EMP.somas, EMP.empenho)), cada(de('empenho-emitido'), (t) => somas(t, [EMP.entidade, EMP.despesa], EMP.somas, EMP.empenho)), cada(de('restos-a-pagar'), (t) => somas(t, [RES.entidade, RES.credor], RES.somas)), q(S.sb.rpc('transp_filas')), cada(de('empenho-emitido'), (t) => ultimas(t, [EMP.entidade, EMP.credor], /^emissao|^data/, EMP.somas[2])), cada(de('tributos-arrecadados'), (t) => ultimas(t, [/^entidade/, CR.desc], /^data/, /valor arrecadado/))]);
+  const [rec, credores, despesas, restos, filas, diasEmpenho, diasReceita] = await Promise.all([comLinhas(['receitas-orcamentarias']), cada(de('empenho-emitido'), (t) => somas(t, [EMP.entidade, EMP.credor], EMP.somas, EMP.empenho)), cada(de('empenho-emitido'), (t) => somas(t, [EMP.entidade, EMP.despesa], EMP.somas, EMP.empenho)), cada(de('restos-a-pagar'), (t) => somas(t, [RES.entidade, RES.credor], RES.somas)), naVez(() => q(S.sb.rpc('transp_filas'))), cada(de('empenho-emitido'), (t) => ultimas(t, [EMP.entidade, EMP.credor], /^emissao|^data/, EMP.somas[2])), cada(de('tributos-arrecadados'), (t) => ultimas(t, [/^entidade/, CR.desc], /^data/, /valor arrecadado/))]);
   const quando = new Map(diasReceita.flatMap(({ ano, l }) => l.map(([[entidade, desc], d]) => [`${ano}|${entidade}|${desc}`, d])));
   const receitas = rec.flatMap((t) => lerLinhas(t, CR).map((x) => ({ dia: quando.get(`${t.ano}|${x.entidade}|${x.desc}`) || null, ate: ateQuando(t), vinculo: x.vinculo || '', ano: t.ano, entidade: x.entidade, conta: String(x.conta ?? ''), desc: x.desc, previsto: Number(x.previsto) || 0, v: Number(x.v) || 0 })));
   return { ...juntarTudo({ receitas, credores, despesas, restos, filas, diasEmpenho }), buscado: [...rec, ...ts].map((t) => t.criado_em).sort()[0] || null };

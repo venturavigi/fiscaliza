@@ -1,6 +1,6 @@
 /* Exclusões que esperam o Administrador: o que alguém apaga some para todos na hora, mas fica guardado
    (tabela exclusoes, gravada pelo banco) até o Administrador confirmar (apaga de vez) ou restaurar. */
-import { html, useState, useMemo, S, q, useDados, Janela, nomePessoa, quandoBR, toast, msgErro, confirmar, comProgresso, qtd } from './base.js?v=b4540978';
+import { html, useState, useMemo, S, q, useDados, Janela, nomePessoa, quandoBR, toast, msgErro, confirmar, comProgresso, qtd } from './base.js?v=8e0cd57f';
 
 const NOMES = { informes: 'Informe', avisos: 'Aviso', postits: 'Post-it', agendamentos: 'Agendamento', retornos: 'Retorno', arquivos: 'Arquivo',
   colinhas: 'Colinha', rh_modelos: 'Modelo de Documento RH', normas: 'Norma', norma_dispositivos: 'Artigo da norma', norma_eventos: 'Fato da linha do tempo',

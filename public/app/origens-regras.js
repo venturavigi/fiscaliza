@@ -36,10 +36,9 @@ const Q = '.vs-fato', P = '.panel', TR = '.vs-tr';
 const FOLHA_CONTA = 'O app refaz a conta com as tabelas do INSS e do IRRF, que ficam em Manutenção, e compara com o que está no recibo.';
 export const REGRAS = {
   visao: [
-    { n: 'Previsão do tempo', s: '.vs-clima', o: ['tempo'], d: 'Previsão para Indaial.' },
+    { n: 'Previsão do tempo', s: '.vs-tempo-topo', o: ['tempo'], d: 'Temperatura de agora em Indaial.' },
     { n: 'Mensagens', s: '.vs-msg-painel', o: ['equipe'], d: 'Escritas pelas pessoas. As confirmações de leitura são feitas pelo app.' },
     { n: 'Alertas do tempo', s: '.vs-clima-alertas,.vs-alerta-inteiro', o: ['inmet'], d: 'Avisos em vigor para Indaial.' },
-    { n: 'Você sabia?', s: '.vs-sabia', o: ['receita', 'conta'], d: 'Totais calculados com a base de empresas.' },
     { n: 'Post-its', s: '.vs-postit', o: ['equipe'], d: 'Escrito por quem criou o post-it.' },
     { n: 'Informes gerais', s: '.vs-informe,.vs-informe-inteiro', o: ['equipe', 'conta'], d: 'Escritos pela equipe. Os de aniversário e de feriado são postados pelo app.' },
     { n: 'Resto da tela', o: ['equipe'], d: 'Escrito pelas pessoas que usam o app.' },

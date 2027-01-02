@@ -1,18 +1,18 @@
 /* Aba Transparência: "Vigilância Sanitária". O que entrou, o orçamento, os salários, as compras, o que falta pagar e até onde dá para seguir o dinheiro.
    Contas em visa-regras.js; as compras vêm de transp_vigilancia (supabase/transparencia-busca-vigilancia.sql). */
-import { html, useState, S, q, dataBR, hojeISO } from './base.js?v=b4540978';
+import { html, useState, S, q, dataBR, hojeISO } from './base.js?v=8e0cd57f';
 import { reais, curto, mesCurto, nomeIgual } from './transparencia-regras.js?v=1bb4eb46';
 import { colunaDe } from './anos-regras.js?v=75ad046a';
 import { ateMes } from './siconfi-regras.js?v=65e9034a';
 import { enderecoMSC } from './repasses-regras.js?v=19f8cc58';
-import { entradas, orcamento, compras, resumirVisa, ehTaxa, FONTES } from './visa-regras.js?v=a971c769';
+import { entradas, orcamento, compras, resumirVisa, ehTaxa, FONTES } from './visa-regras.js?v=0d6a598b';
 import { juntar } from './conferencia-regras.js?v=d1e4545e';
-import { n, Quadro, Cartoes, Barras, Colunas, Legenda, fonteLista } from './transparencia-pecas.js?v=e0c6429f';
-import { tabelasDe, useBusca } from './transparencia-anos.js?v=9af2d51c';
-import { comLinhas, Falta } from './transparencia-listas.js?v=0d81a67b';
-import { VisaFNS } from './transparencia-fns.js?v=e5b9c9a2';
-import { pedir, useSiconfi, contasDoMunicipio } from './transparencia-contas.js?v=5d448f99';
-import { Lista, Ano, Espera, fonteLinhas, empresaDe, porMes } from './transparencia-novas.js?v=4a1d536f';
+import { n, Quadro, Cartoes, Barras, Colunas, Legenda, fonteLista } from './transparencia-pecas.js?v=c24a20d0';
+import { tabelasDe, useBusca } from './transparencia-anos.js?v=d7a8cf5c';
+import { comLinhas, Falta } from './transparencia-listas.js?v=02199eaf';
+import { VisaFNS } from './transparencia-fns.js?v=ae798f91';
+import { pedir, useSiconfi, contasDoMunicipio } from './transparencia-contas.js?v=f876ba44';
+import { Lista, Ano, Espera, fonteLinhas, empresaDe, porMes } from './transparencia-novas.js?v=cfcabf68';
 
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'], pc = (a, b) => (b > 0 ? Math.round((a / b) * 100) + '%' : '-');
 async function dados() {

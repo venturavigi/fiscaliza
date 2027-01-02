@@ -181,7 +181,7 @@ test('regras de acesso e busca no banco', { skip: !process.env.PGTESTE && 'defin
   const [host, port] = process.env.PGTESTE.split(' ');
   const psql = (args) => execFileSync('psql', ['-h', host, '-p', port, '-U', 'postgres', '-v', 'ON_ERROR_STOP=1', '-q', ...args], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
   psql(['-c', 'drop database if exists fiscaliza_teste', '-c', 'create database fiscaliza_teste']);
-  for (const f of ['tests/sql/supabase-simulado.sql', 'supabase/setup.sql', 'supabase/vigilancia.sql', 'supabase/vigilancia.sql', 'supabase/diario-oficial.sql', 'supabase/diario-oficial.sql', 'supabase/contas-agenda-retornos.sql', 'supabase/contas-agenda-retornos.sql', 'supabase/configuracoes-arquivos-informes.sql', 'supabase/configuracoes-arquivos-informes.sql', 'supabase/rh-arquivos-areas.sql', 'supabase/rh-arquivos-areas.sql', 'supabase/mensagens.sql', 'supabase/mensagens.sql', 'supabase/ruas-postits.sql', 'supabase/ruas-postits.sql', 'supabase/contas-liberadas.sql', 'supabase/contas-liberadas.sql', 'supabase/arquivos-legislacao.sql', 'supabase/arquivos-legislacao.sql', 'supabase/permissoes-servidor.sql', 'supabase/busca-arquivos.sql', 'supabase/busca-arquivos.sql', 'supabase/agenda-so-equipe.sql', 'supabase/agenda-so-equipe.sql', 'supabase/mensagens-cor-alertas.sql', 'supabase/mensagens-cor-alertas.sql', 'supabase/arquivos-descricao-vermelho.sql', 'supabase/arquivos-descricao-vermelho.sql', 'supabase/areas-arquivos-iguais.sql', 'supabase/areas-arquivos-iguais.sql', 'supabase/diario-municipal.sql', 'supabase/diario-municipal.sql', 'supabase/colinhas.sql', 'supabase/colinhas.sql', 'supabase/aniversarios.sql', 'supabase/aniversarios.sql', 'supabase/manutencao.sql', 'supabase/manutencao.sql']) psql(['-d', 'fiscaliza_teste', '-f', f]);
+  for (const f of ['tests/sql/supabase-simulado.sql', 'supabase/setup.sql', 'supabase/vigilancia.sql', 'supabase/vigilancia.sql', 'supabase/diario-oficial.sql', 'supabase/diario-oficial.sql', 'supabase/contas-agenda-retornos.sql', 'supabase/contas-agenda-retornos.sql', 'supabase/configuracoes-arquivos-informes.sql', 'supabase/configuracoes-arquivos-informes.sql', 'supabase/rh-arquivos-areas.sql', 'supabase/rh-arquivos-areas.sql', 'supabase/mensagens.sql', 'supabase/mensagens.sql', 'supabase/ruas-postits.sql', 'supabase/ruas-postits.sql', 'supabase/postits-apagar.sql', 'supabase/postits-apagar.sql', 'supabase/contas-liberadas.sql', 'supabase/contas-liberadas.sql', 'supabase/arquivos-legislacao.sql', 'supabase/arquivos-legislacao.sql', 'supabase/permissoes-servidor.sql', 'supabase/busca-arquivos.sql', 'supabase/busca-arquivos.sql', 'supabase/agenda-so-equipe.sql', 'supabase/agenda-so-equipe.sql', 'supabase/mensagens-cor-alertas.sql', 'supabase/mensagens-cor-alertas.sql', 'supabase/arquivos-descricao-vermelho.sql', 'supabase/arquivos-descricao-vermelho.sql', 'supabase/areas-arquivos-iguais.sql', 'supabase/areas-arquivos-iguais.sql', 'supabase/diario-municipal.sql', 'supabase/diario-municipal.sql', 'supabase/colinhas.sql', 'supabase/colinhas.sql', 'supabase/aniversarios.sql', 'supabase/aniversarios.sql', 'supabase/manutencao.sql', 'supabase/manutencao.sql']) psql(['-d', 'fiscaliza_teste', '-f', f]);
   assert.match(psql(['-d', 'fiscaliza_teste', '-f', 'tests/sql/regras.sql']), /regras ok/);
   for (const f of ['supabase/arquivo-pastas.sql', 'supabase/usuarios-backup-exclusoes.sql', 'supabase/bot-administrador.sql', 'supabase/mensagens-conversa-informes.sql', 'supabase/mensagens-conversa-informes.sql']) psql(['-d', 'fiscaliza_teste', '-f', f]);
   assert.match(psql(['-d', 'fiscaliza_teste', '-f', 'tests/sql/regras-mensagens.sql']), /regras das mensagens ok/);
@@ -275,23 +275,11 @@ test('Diário dos Municípios: texto dos arquivos originais (Word, LibreOffice, 
     'DECRETO Nº 1\nABRE CRÉDITO no orçamento vigente, destinados a atender\nArt. 2º - Fim.\nSilvio\nPrefeito');
 });
 
-import { organizarPrevisao, horasDoGrafico, tempoDe, nomeDia, diaCurto, alertaMaisAtual } from '../public/app/tempo.js';
-test('previsão do tempo: agora, sensação térmica, 24 horas e 8 dias', () => {
-  const time = [], temp = [], chuva = [], vento = [], cod = [], dia = [];
-  for (let d = 19; d <= 20; d++) for (let h = 0; h < 24; h++) { time.push(`2026-12-${d}T${String(h).padStart(2, '0')}:00`); temp.push(20 + h / 2); chuva.push(h); vento.push(5); cod.push(3); dia.push(h >= 6 && h < 19 ? 1 : 0); }
-  const p = organizarPrevisao({
-    current: { time: '2026-12-19T21:15', temperature_2m: 24.4, apparent_temperature: 26.6, relative_humidity_2m: 87, wind_speed_10m: 2.2, weather_code: 0, is_day: 0 },
-    hourly: { time, temperature_2m: temp, precipitation_probability: chuva, wind_speed_10m: vento, weather_code: cod, is_day: dia },
-    daily: { time: ['2026-12-19', '2026-12-20'], weather_code: [95, 3], temperature_2m_max: [33.2, 26], temperature_2m_min: [21, 23.4], precipitation_probability_max: [80, 40] },
-  });
-  assert.deepEqual(p.atual, { quando: '2026-12-19T21:15', temp: 24, sensacao: 27, umidade: 87, vento: 2, codigo: 0, deDia: false, chuva: 21 });
-  assert.deepEqual(p.dias[0], { dia: '2026-12-19', codigo: 95, max: 33, min: 21, chuva: 80 });
-  const h = horasDoGrafico(p);
-  assert.equal(h.length, 24); assert.equal(h[0].t, '2026-12-19T21:00'); assert.equal(h[3].dia, '2026-12-20');
-  const amanha = horasDoGrafico(p, '2026-12-20');
-  assert.equal(amanha.length, 24); assert.equal(amanha[0].hora, 0);
+import { tempoAgora, tempoDe, alertaMaisAtual } from '../public/app/tempo.js';
+test('tempo de agora: temperatura e sensação arredondadas, e lua à noite', () => {
+  assert.deepEqual(tempoAgora({ current: { temperature_2m: 24.4, apparent_temperature: 26.6, weather_code: 0, is_day: 0 } }), { temp: 24, sensacao: 27, codigo: 0, deDia: false });
+  assert.equal(tempoAgora({}), null);
   assert.equal(tempoDe(0, false)[0], '🌙'); assert.equal(tempoDe(95)[1], 'Trovoadas');
-  assert.equal(nomeDia('2026-12-19'), 'sábado'); assert.equal(diaCurto('2026-12-21'), 'seg.');
 });
 
 test('atos em RTF (com nome .doc) e em texto puro', () => {

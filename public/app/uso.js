@@ -1,6 +1,6 @@
 /* Conta o uso do app para a Saúde do app: uma abertura ao entrar (e ao voltar depois de meia hora) e as chamadas da função do servidor
    (contadas em progresso.js). Só números: nada do que a pessoa fez. Se falhar, ninguém percebe. */
-import { S } from './base.js?v=b4540978';
+import { S } from './base.js?v=8e0cd57f';
 const MEIA_HORA = 1800000;
 let timer = null, saiu = 0;
 const mandar = (abriu) => {

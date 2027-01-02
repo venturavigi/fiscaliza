@@ -1,16 +1,16 @@
 /* Aba Transparência: "Buscar no portal". O guia das consultas que o portal não deixa buscar sozinho (link de cada uma e o passo a passo), o envio da planilha e a tabela com gráfico
    de cada uma. Leitura e guia em consultas-regras.js; banco em supabase/transparencia-consultas.sql. */
-import { html, useState, useEffect, useMemo, S, q, tentar, confirmar, toast, msgErro, quandoBR, dataBR, hojeISO, Janela, Campo, comProgresso, qtd } from './base.js?v=b4540978';
+import { html, useState, useEffect, useMemo, S, q, tentar, confirmar, toast, msgErro, quandoBR, dataBR, hojeISO, Janela, Campo, comProgresso, qtd } from './base.js?v=8e0cd57f';
 import { useOrdem } from './ordenar.js?v=1ef02d99';
 import { reais, curto } from './transparencia-regras.js?v=1bb4eb46';
 import { PORTAL, GUIA, consulta, lerConsulta, sugerirGrafico, agrupar, reconhecer, filtroDoArquivo } from './consultas-regras.js?v=f61e8db6';
 import { conferirDocumentos, envioRepetido, repetidas } from './diario-transp-regras.js?v=77fa1da4';
-import { doDiario } from './transparencia-diario.js?v=86994364';
-import { contasDoMunicipio } from './transparencia-contas.js?v=5d448f99';
-import { linhasDaTabela } from './transparencia-contratos.js?v=2cb476f9';
-import { n, administrador, marcaDe, Quadro, Cartoes, Barras, baixarExcel } from './transparencia-pecas.js?v=e0c6429f';
+import { doDiario } from './transparencia-diario.js?v=da9dce5f';
+import { contasDoMunicipio } from './transparencia-contas.js?v=f876ba44';
+import { linhasDaTabela } from './transparencia-contratos.js?v=a65b73cd';
+import { n, administrador, marcaDe, Quadro, Cartoes, Barras, baixarExcel } from './transparencia-pecas.js?v=c24a20d0';
 import { IconeBaixar } from './icone-baixar.js?v=80e004cb';
-import { gravarTabela, chaveTabela } from './transparencia-gravar.js?v=494b5da2';
+import { gravarTabela, chaveTabela } from './transparencia-gravar.js?v=ddbac364';
 import { palavras, casaTexto } from './filtro-regras.js?v=7a55444a';
 
 const TODAS = 'TODAS AS ENTIDADES', ENTIDADES = ['MUNICIPIO DE INDAIAL', 'FUNDO MUNICIPAL DE SAUDE'];

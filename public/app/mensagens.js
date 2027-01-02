@@ -1,9 +1,10 @@
 /* Mensagens entre usuários, no alto do painel "Hoje" da Visão Geral: as novas como post-it e, abaixo, uma lista só de conversas (recebidas e
    enviadas juntas, a mais recente em cima), com a resposta escrita ali mesmo. Quem enviou vê "Lida" na linha da conversa. O número do menu
    e o da aba do navegador contam só o que falta ler (contas em mensagens-regras.js). */
-import { html, useState, useEffect, useMemo, useRef, S, pessoasVisiveis, q, useDados, Janela, Campo, nomePessoa, nomeCompleto, nomeEquipe, quandoBR, comLinks, tituloDaAba, toast, msgErro, confirmar, tentar, Falha, useSalvar, BotaoSalvar } from './base.js?v=b4540978';
+import { html, useState, useEffect, useMemo, useRef, S, pessoasVisiveis, q, useDados, Janela, Campo, nomePessoa, nomeCompleto, nomeEquipe, quandoBR, comLinks, tituloDaAba, toast, msgErro, confirmar, tentar, Falha, useSalvar, BotaoSalvar } from './base.js?v=8e0cd57f';
 import { Icone } from './icones.js?v=43575855';
-import { organizar, resumoDe } from './mensagens-regras.js?v=d23fd384';
+import { piscar, pararDePiscar, foraDaAba, compasso } from './aba-piscando.js?v=960bb23c';
+import { organizar, resumoDe } from './mensagens-regras.js?v=0527b130';
 
 /* Cores do aviso que aparece na Visão Geral de quem recebe (as mesmas dos post-its). */
 const CORES_MSG = { amarelo: '#fde68a', verde: '#bbf7d0', azul: '#bfdbfe', rosa: '#fbcfe8', laranja: '#fed7aa', vermelho: '#fca5a5' };
@@ -33,7 +34,7 @@ const naoLidasDe = (dados) => dados?.novas.length || 0;
 
 /* Número de mensagens novas ao lado de "Visão Geral", no menu. Fica sempre montado: também avisa na tela quem enviou, na hora em que alguém lê a mensagem. */
 export function MensagensNumero() {
-  const { dados } = useDados(carregar, ['mensagens', 'mensagem_leituras']);
+  const { dados, recarregar } = useDados(carregar, ['mensagens', 'mensagem_leituras']);
   useEffect(() => {
     const canal = S.sb.channel('vs-aviso-leitura-' + S.user.id + '-' + Math.random().toString(36).slice(2)).on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'mensagem_leituras' }, async (evento) => {
       const leitura = evento.new;
@@ -45,7 +46,26 @@ export function MensagensNumero() {
   }, []);
   const n = naoLidasDe(dados);
   useEffect(() => { tituloDaAba({ novas: n }); }, [n]);
-  useEffect(() => () => tituloDaAba({ novas: 0 }), []);
+  useEffect(() => () => { pararDePiscar(); tituloDaAba({ novas: 0 }); }, []);
+  // Chegou mensagem com a pessoa em outra aba ou programa: a aba pisca na cor dela. As que já estavam ali ao abrir o app não contam.
+  const vistas = useRef(null);
+  useEffect(() => {
+    if (!dados) return;
+    const chegou = vistas.current && dados.novas.find((m) => !vistas.current.has(m.id));
+    vistas.current = new Set([...(vistas.current || []), ...dados.novas.map((m) => m.id)]);
+    if (!dados.novas.length) pararDePiscar(); // lida em outro aparelho
+    else if (chegou && foraDaAba()) piscar({ cor: chegou.cor, titulo: 'Mensagem de ' + nomePessoa(chegou.remetente) });
+  }, [dados]);
+  // Aba escondida há muito tempo pode perder o aviso na hora: uma vez por minuto, pergunta só qual é a última mensagem.
+  useEffect(() => {
+    let ultima = null;
+    return compasso(async () => {
+      if (document.visibilityState !== 'hidden') { ultima = null; return; }
+      const { data, error } = await S.sb.from('mensagens').select('id').order('criado_em', { ascending: false }).limit(1);
+      if (error) return;
+      const id = data?.[0]?.id || ''; if (ultima !== null ? id !== ultima : id && !vistas.current?.has(id)) recarregar(); ultima = id;
+    }, 60000);
+  }, []);
   return n ? html`<span class="vs-badge" title=${n === 1 ? '1 mensagem nova' : n + ' mensagens novas'}>${n > 99 ? '99+' : n}</span>` : null;
 }
 
@@ -61,10 +81,11 @@ function Historico({ itens, onApagar }) {
   </div>`)}</div>`;
 }
 
-/* Resposta escrita na própria conversa, sem assunto nem cor: já vai para a outra pessoa. O que foi escrito e não enviado continua ali se ela fechar ou trocar de aba. */
+/* Resposta escrita na própria conversa, sem assunto nem cor: já vai para a outra pessoa (ou, no aviso que eu mandei, para a mesma equipe ou para todos). O que foi escrito e não enviado continua ali se ela fechar ou trocar de aba. */
 const rascunhos = new Map();
 function Resposta({ m, foco, onEnviada, onCancelar }) {
   const chave = S.user.id + '|' + m.chave;
+  const nome = m.outro ? nomePessoa(m.outro) : m.destino === 'todos' ? 'todos' : 'a equipe ' + nomeEquipe(m.para_equipe);
   const [texto, setTexto] = useState(rascunhos.get(chave) || ''), [enviando, setEnviando] = useState(false), campo = useRef(null);
   const escrever = (t) => { setTexto(t); if (t) rascunhos.set(chave, t); else rascunhos.delete(chave); };
   useEffect(() => { if (foco) campo.current?.focus(); }, []);
@@ -74,14 +95,14 @@ function Resposta({ m, foco, onEnviada, onCancelar }) {
     if (!texto.trim()) { campo.current?.focus(); return; }
     setEnviando(true);
     try {
-      await q(S.sb.from('mensagens').insert({ destino: 'pessoa', para_pessoa: m.outro, para_equipe: null, assunto: '', texto: texto.trim(), responde_a: m.id }));
+      await q(S.sb.from('mensagens').insert({ destino: m.outro ? 'pessoa' : m.destino, para_pessoa: m.outro, para_equipe: m.outro ? null : m.para_equipe, assunto: '', texto: texto.trim(), responde_a: m.id }));
       const porLer = m.historico.filter((x) => !x.lida); // quem responde já leu
       if (porLer.length) await marcarLida(...porLer).catch(() => {});
       escrever(''); toast('Resposta enviada.'); await onEnviada();
     } catch (err) { toast(msgErro(err)); } finally { setEnviando(false); }
   };
   return html`<form class="vs-msg-resp" onSubmit=${enviar}>
-    <textarea ref=${campo} rows="2" maxlength="5000" aria-label=${'Resposta para ' + nomePessoa(m.outro)} placeholder=${'Escreva para ' + nomePessoa(m.outro) + '…'} value=${texto} onInput=${(e) => escrever(e.target.value)}
+    <textarea ref=${campo} rows="3" maxlength="5000" aria-label=${'Resposta para ' + nome} placeholder=${'Escreva para ' + nome + '…'} value=${texto} onInput=${(e) => escrever(e.target.value)}
       onKeyDown=${(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) enviar(e); }}></textarea>
     <div><button type="submit" class="primary" disabled=${enviando}>${enviando ? 'Enviando…' : 'Enviar'}</button>${onCancelar ? html`<button type="button" onClick=${onCancelar}>Cancelar</button>` : ''}</div>
   </form>`;
@@ -111,8 +132,8 @@ export function Mensagens() {
       ${novas.map((m) => html`<article key=${m.id} class="vs-msg-nova" style=${'--pc:' + (CORES_MSG[m.cor] || CORES_MSG.amarelo)}>
         <span class="vs-msg-de"><b>${nomePessoa(m.remetente)}</b>${grupo(m)} · ${quandoBR(m.criado_em)}</span>
         ${m.assunto ? html`<b class="vs-msg-assunto">${m.assunto}</b>` : ''}
-        <div class="vs-msg-corpo">${comLinks(m.texto)}</div>
-        ${m.historico.length > 1 ? html`<details class="vs-msg-antes"><summary>Ver a conversa (${m.historico.length} mensagens)</summary><${Historico} itens=${m.historico} /></details>` : ''}
+        <div class="vs-msg-corpo" title="Clique para responder" onClick=${(e) => { if (!e.target.closest('a') && !String(getSelection())) setRespondendo(m.id); }}>${comLinks(m.texto)}</div>
+        ${m.historico.length > 1 ? html`<details class="vs-msg-antes" onToggle=${(e) => { if (e.currentTarget.open) setRespondendo(m.id); }}><summary>Ver a conversa (${m.historico.length} mensagens)</summary><${Historico} itens=${m.historico} /></details>` : ''}
         ${respondendo === m.id ? html`<${Resposta} m=${m} foco onCancelar=${() => setRespondendo(null)} onEnviada=${async () => { setRespondendo(null); await recarregar(); }} />`
           : html`<div class="vs-msg-pe"><button type="button" class="vs-msg-vista" disabled=${marcando === m.id} title=${nomePessoa(m.remetente) + ' vê que você leu'} onClick=${() => ver(m)}><i aria-hidden="true"></i>Marcar como lida</button>
           <button type="button" class="vs-msg-vista" onClick=${() => setRespondendo(m.id)}>Responder</button></div>`}
@@ -130,7 +151,7 @@ export function Mensagens() {
           ${sim ? html`<div class="vs-msg-dentro">
             <${Historico} itens=${m.historico} onApagar=${apagar} />
             ${m.minha && m.destino !== 'pessoa' ? html`<small class="muted">${dest.map((p) => (leram.has(p.id) ? '✓ ' : '') + nomePessoa(p.id)).join(', ')}</small>` : ''}
-            ${m.outro ? html`<${Resposta} key=${m.chave} m=${m} onEnviada=${recarregar} />` : ''}
+            <${Resposta} key=${m.chave} m=${m} foco onEnviada=${recarregar} />
             ${m.historico.some((x) => !x.minha) ? html`<div class="vs-msg-pe"><button type="button" class="link-btn" onClick=${() => tirar(m)}>Tirar da lista</button></div>` : ''}
           </div>` : ''}
         </article>`;
